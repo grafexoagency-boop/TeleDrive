@@ -1,0 +1,1137 @@
+diff --git a/NOTICE b/NOTICE
+new file mode 100644
+index 0000000..af6c54d
+--- /dev/null
++++ b/NOTICE
+@@ -0,0 +1,4 @@
++Gochao Cloud is based on TeleDrive (https://github.com/Mahmud0808/TeleDrive),
++licensed under the Apache License 2.0 (see LICENSE).
++Changes: app name and application ID, colour theme, built-in Telegram API keys
++supplied at build time, upstream update check switched off.
+diff --git a/android/build.gradle.kts b/android/build.gradle.kts
+index 8562ea8..4865ead 100644
+--- a/android/build.gradle.kts
++++ b/android/build.gradle.kts
+@@ -13,7 +13,7 @@ android {
+     }
+ 
+     defaultConfig {
+-        applicationId = "com.drdisagree.teledrive"
++        applicationId = "com.ritom.gochaocloud"
+         minSdk = 26
+         targetSdk = 37
+         versionCode = libs.versions.appVersionCode.get().toInt()
+diff --git a/android/src/main/res/values-es/strings.xml b/android/src/main/res/values-es/strings.xml
+index c3d1cd8..11ce557 100644
+--- a/android/src/main/res/values-es/strings.xml
++++ b/android/src/main/res/values-es/strings.xml
+@@ -1,6 +1,6 @@
+ <resources>
+     <!-- App-wide -->
+-    <string name="app_name">TeleDrive</string>
++    <string name="app_name">Gochao Cloud</string>
+ 
+     <!-- Shared labels and dialogs -->
+     <string name="common_actions">Más acciones</string>
+@@ -30,7 +30,7 @@
+     <string name="transfer_error_verify_failed">El archivo descargado no coincide con el original. Intenta descargarlo de nuevo.</string>
+     <string name="transfer_error_unexpected">La transferencia se detuvo por un error inesperado. Inténtalo de nuevo.</string>
+     <string name="transfer_error_destination_full">No hay espacio libre suficiente donde se guardan las descargas. Se necesitan %1$s.</string>
+-    <string name="transfer_error_cache_full">No hay espacio libre suficiente para los archivos temporales de TeleDrive. Se necesitan %1$s.</string>
++    <string name="transfer_error_cache_full">No hay espacio libre suficiente para los archivos temporales de Gochao Cloud. Se necesitan %1$s.</string>
+     <string name="transfer_error_upload_ended">La subida terminó de forma inesperada</string>
+     <string name="transfer_error_upload_stalled">La subida dejó de responder</string>
+     <string name="transfer_error_upload_damaged">La subida no coincide con el archivo original. Vuelve a intentarlo para subirlo de nuevo.</string>
+diff --git a/android/src/main/res/values-id/strings.xml b/android/src/main/res/values-id/strings.xml
+index 4382818..3586b1f 100644
+--- a/android/src/main/res/values-id/strings.xml
++++ b/android/src/main/res/values-id/strings.xml
+@@ -1,6 +1,6 @@
+ <resources>
+     <!-- App-wide -->
+-    <string name="app_name">TeleDrive</string>
++    <string name="app_name">Gochao Cloud</string>
+ 
+     <!-- Shared labels and dialogs -->
+     <string name="common_actions">Tindakan lainnya</string>
+@@ -30,7 +30,7 @@
+     <string name="transfer_error_verify_failed">File yang diunduh tidak cocok dengan aslinya. Coba unduh lagi.</string>
+     <string name="transfer_error_unexpected">Transfer berhenti karena kesalahan tak terduga. Coba lagi.</string>
+     <string name="transfer_error_destination_full">Tidak ada cukup ruang kosong di lokasi penyimpanan unduhan. Membutuhkan %1$s.</string>
+-    <string name="transfer_error_cache_full">Tidak ada cukup ruang kosong untuk file sementara TeleDrive. Membutuhkan %1$s.</string>
++    <string name="transfer_error_cache_full">Tidak ada cukup ruang kosong untuk file sementara Gochao Cloud. Membutuhkan %1$s.</string>
+     <string name="transfer_error_upload_ended">Proses unggah berhenti secara tak terduga</string>
+     <string name="transfer_error_upload_stalled">Proses unggah berhenti merespons</string>
+     <string name="transfer_error_upload_damaged">Unggahan tidak cocok dengan file aslinya. Coba unggah lagi.</string>
+diff --git a/android/src/main/res/values-it/strings.xml b/android/src/main/res/values-it/strings.xml
+index 140ad25..8d8c718 100644
+--- a/android/src/main/res/values-it/strings.xml
++++ b/android/src/main/res/values-it/strings.xml
+@@ -1,6 +1,6 @@
+ <resources>
+     <!-- App-wide -->
+-    <string name="app_name">TeleDrive</string>
++    <string name="app_name">Gochao Cloud</string>
+ 
+     <!-- Shared labels and dialogs -->
+     <string name="common_actions">Altre azioni</string>
+@@ -30,7 +30,7 @@
+     <string name="transfer_error_verify_failed">Il file scaricato non corrisponde all\'originale. Prova a scaricarlo di nuovo.</string>
+     <string name="transfer_error_unexpected">Il trasferimento si è interrotto per un errore imprevisto. Riprova.</string>
+     <string name="transfer_error_destination_full">Spazio libero insufficiente nella destinazione dei download. Sono necessari %1$s .</string>
+-    <string name="transfer_error_cache_full">Spazio libero insufficiente per i file temporanei di TeleDrive. Sono necessari %1$s .</string>
++    <string name="transfer_error_cache_full">Spazio libero insufficiente per i file temporanei di Gochao Cloud. Sono necessari %1$s .</string>
+     <string name="transfer_error_upload_ended">Caricamento terminato in modo imprevisto</string>
+     <string name="transfer_error_upload_stalled">Il caricamento ha smesso di rispondere</string>
+     <string name="transfer_error_upload_damaged">Il caricamento non corrisponde al file originale. Riprova per caricarlo di nuovo.</string>
+diff --git a/android/src/main/res/values-pt-rBR/strings.xml b/android/src/main/res/values-pt-rBR/strings.xml
+index 531d3ab..b2c1acd 100644
+--- a/android/src/main/res/values-pt-rBR/strings.xml
++++ b/android/src/main/res/values-pt-rBR/strings.xml
+@@ -1,6 +1,6 @@
+ <resources>
+     <!-- App-wide -->
+-    <string name="app_name">TeleDrive</string>
++    <string name="app_name">Gochao Cloud</string>
+ 
+     <!-- Shared labels and dialogs -->
+     <string name="common_actions">Mais ações</string>
+@@ -30,7 +30,7 @@
+     <string name="transfer_error_verify_failed">O arquivo baixado não corresponde ao original. Tente baixá-lo novamente.</string>
+     <string name="transfer_error_unexpected">A transferência parou por causa de um erro inesperado. Tente de novo.</string>
+     <string name="transfer_error_destination_full">Não há espaço livre suficiente onde os downloads são salvos. São necessários %1$s.</string>
+-    <string name="transfer_error_cache_full">Não há espaço livre suficiente para os arquivos temporários do TeleDrive. São necessários %1$s.</string>
++    <string name="transfer_error_cache_full">Não há espaço livre suficiente para os arquivos temporários do Gochao Cloud. São necessários %1$s.</string>
+     <string name="transfer_error_upload_ended">O envio foi interrompido inesperadamente</string>
+     <string name="transfer_error_upload_stalled">O envio parou de responder</string>
+     <string name="transfer_error_upload_damaged">O envio não corresponde ao arquivo original. Tente enviá-lo novamente.</string>
+diff --git a/android/src/main/res/values-ru/strings.xml b/android/src/main/res/values-ru/strings.xml
+index 2635466..736f691 100644
+--- a/android/src/main/res/values-ru/strings.xml
++++ b/android/src/main/res/values-ru/strings.xml
+@@ -1,6 +1,6 @@
+ <resources>
+     <!-- App-wide -->
+-    <string name="app_name">TeleDrive</string>
++    <string name="app_name">Gochao Cloud</string>
+ 
+     <!-- Shared labels and dialogs -->
+     <string name="common_actions">Действия</string>
+@@ -30,7 +30,7 @@
+     <string name="transfer_error_verify_failed">Скачанный файл не совпадает с оригиналом. Попробуйте скачать его снова.</string>
+     <string name="transfer_error_unexpected">Передача остановилась из-за непредвиденной ошибки. Попробуйте снова.</string>
+     <string name="transfer_error_destination_full">Недостаточно свободного места в папке загрузок. Нужно %1$s.</string>
+-    <string name="transfer_error_cache_full">Недостаточно свободного места для временных файлов TeleDrive. Нужно %1$s.</string>
++    <string name="transfer_error_cache_full">Недостаточно свободного места для временных файлов Gochao Cloud. Нужно %1$s.</string>
+     <string name="transfer_error_upload_ended">Загрузка неожиданно завершилась</string>
+     <string name="transfer_error_upload_stalled">Загрузка перестала отвечать</string>
+     <string name="transfer_error_upload_damaged">Загруженный файл не совпадает с оригиналом. Повторите загрузку.</string>
+diff --git a/android/src/main/res/values-zh-rCN/strings.xml b/android/src/main/res/values-zh-rCN/strings.xml
+index 9283c5b..c0ef623 100644
+--- a/android/src/main/res/values-zh-rCN/strings.xml
++++ b/android/src/main/res/values-zh-rCN/strings.xml
+@@ -1,6 +1,6 @@
+ <resources>
+     <!-- App-wide -->
+-    <string name="app_name">TeleDrive</string>
++    <string name="app_name">Gochao Cloud</string>
+ 
+     <!-- Shared labels and dialogs -->
+     <string name="common_actions">更多操作</string>
+@@ -30,7 +30,7 @@
+     <string name="transfer_error_verify_failed">下载的文件与原文件不一致，请重新下载。</string>
+     <string name="transfer_error_unexpected">传输因意外错误中断，请重试。</string>
+     <string name="transfer_error_destination_full">下载保存位置的可用空间不足，还需要 %1$s。</string>
+-    <string name="transfer_error_cache_full">TeleDrive 临时文件的可用空间不足，需要 %1$s。</string>
++    <string name="transfer_error_cache_full">Gochao Cloud 临时文件的可用空间不足，需要 %1$s。</string>
+     <string name="transfer_error_upload_ended">上传意外中断</string>
+     <string name="transfer_error_upload_stalled">上传无响应</string>
+     <string name="transfer_error_upload_damaged">上传的文件与原文件不一致，请重新上传。</string>
+diff --git a/android/src/main/res/values/strings.xml b/android/src/main/res/values/strings.xml
+index 934a616..91a8c82 100644
+--- a/android/src/main/res/values/strings.xml
++++ b/android/src/main/res/values/strings.xml
+@@ -1,6 +1,6 @@
+ <resources>
+     <!-- App-wide -->
+-    <string name="app_name">TeleDrive</string>
++    <string name="app_name">Gochao Cloud</string>
+ 
+     <!-- Shared labels and dialogs -->
+     <string name="common_actions">More actions</string>
+@@ -30,7 +30,7 @@
+     <string name="transfer_error_verify_failed">The downloaded file doesn\'t match the original. Try downloading it again.</string>
+     <string name="transfer_error_unexpected">The transfer stopped because of an unexpected error. Try again.</string>
+     <string name="transfer_error_destination_full">Not enough free space where downloads are saved. Needs %1$s.</string>
+-    <string name="transfer_error_cache_full">Not enough free space for TeleDrive\'s temporary files. Needs %1$s.</string>
++    <string name="transfer_error_cache_full">Not enough free space for Gochao Cloud\'s temporary files. Needs %1$s.</string>
+     <string name="transfer_error_upload_ended">Upload ended unexpectedly</string>
+     <string name="transfer_error_upload_stalled">Upload stopped responding</string>
+     <string name="transfer_error_upload_damaged">The upload didn\'t match the original file. Retry to upload it again.</string>
+diff --git a/desktop/src/main/composeResources/values-es/strings.xml b/desktop/src/main/composeResources/values-es/strings.xml
+index c3f0974..22aa555 100644
+--- a/desktop/src/main/composeResources/values-es/strings.xml
++++ b/desktop/src/main/composeResources/values-es/strings.xml
+@@ -1,7 +1,7 @@
+ <resources>
+     <!-- App-wide -->
+-    <string name="app_name">TeleDrive</string>
+-    <string name="app_already_running">TeleDrive ya se está ejecutando.</string>
++    <string name="app_name">Gochao Cloud</string>
++    <string name="app_already_running">Gochao Cloud ya se está ejecutando.</string>
+ 
+     <!-- Navigation -->
+     <string name="nav_files">Archivos</string>
+@@ -75,10 +75,10 @@
+     <string name="transfer_error_verify_failed">El archivo descargado no coincide con el original. Intenta descargarlo de nuevo.</string>
+     <string name="transfer_error_unexpected">La transferencia se detuvo por un error inesperado. Inténtalo de nuevo.</string>
+     <string name="transfer_error_destination_full">No hay espacio libre suficiente donde se guardan las descargas. Se necesitan %1$s.</string>
+-    <string name="transfer_error_cache_full">No hay espacio libre suficiente para los archivos temporales de TeleDrive. Se necesitan %1$s.</string>
+-    <string name="tray_open">Abrir TeleDrive</string>
++    <string name="transfer_error_cache_full">No hay espacio libre suficiente para los archivos temporales de Gochao Cloud. Se necesitan %1$s.</string>
++    <string name="tray_open">Abrir Gochao Cloud</string>
+     <string name="tray_back_up_now">Hacer copia ahora</string>
+     <string name="tray_quit">Salir</string>
+-    <string name="tray_running_title">TeleDrive sigue en ejecución</string>
++    <string name="tray_running_title">Gochao Cloud sigue en ejecución</string>
+     <string name="tray_running_message">Las copias y transferencias siguen en segundo plano. Usa el icono de la bandeja para abrir o salir.</string>
+ </resources>
+diff --git a/desktop/src/main/composeResources/values-id/strings.xml b/desktop/src/main/composeResources/values-id/strings.xml
+index 1408be1..8e787e7 100644
+--- a/desktop/src/main/composeResources/values-id/strings.xml
++++ b/desktop/src/main/composeResources/values-id/strings.xml
+@@ -1,7 +1,7 @@
+ <resources>
+     <!-- App-wide -->
+-    <string name="app_name">TeleDrive</string>
+-    <string name="app_already_running">TeleDrive sudah berjalan.</string>
++    <string name="app_name">Gochao Cloud</string>
++    <string name="app_already_running">Gochao Cloud sudah berjalan.</string>
+ 
+     <!-- Navigation -->
+     <string name="nav_files">File</string>
+@@ -75,10 +75,10 @@
+     <string name="transfer_error_verify_failed">File yang diunduh tidak cocok dengan aslinya. Coba unduh lagi.</string>
+     <string name="transfer_error_unexpected">Transfer berhenti karena kesalahan tak terduga. Coba lagi.</string>
+     <string name="transfer_error_destination_full">Tidak ada cukup ruang kosong di lokasi penyimpanan unduhan. Membutuhkan %1$s.</string>
+-    <string name="transfer_error_cache_full">Tidak ada cukup ruang kosong untuk file sementara TeleDrive. Membutuhkan %1$s.</string>
+-    <string name="tray_open">Buka TeleDrive</string>
++    <string name="transfer_error_cache_full">Tidak ada cukup ruang kosong untuk file sementara Gochao Cloud. Membutuhkan %1$s.</string>
++    <string name="tray_open">Buka Gochao Cloud</string>
+     <string name="tray_back_up_now">Cadangkan sekarang</string>
+     <string name="tray_quit">Keluar</string>
+-    <string name="tray_running_title">TeleDrive masih berjalan</string>
++    <string name="tray_running_title">Gochao Cloud masih berjalan</string>
+     <string name="tray_running_message">Pencadangan dan transfer tetap berjalan di latar belakang. Gunakan ikon tray untuk membuka atau keluar.</string>
+ </resources>
+diff --git a/desktop/src/main/composeResources/values-it/strings.xml b/desktop/src/main/composeResources/values-it/strings.xml
+index 5673eef..a7f6022 100644
+--- a/desktop/src/main/composeResources/values-it/strings.xml
++++ b/desktop/src/main/composeResources/values-it/strings.xml
+@@ -1,7 +1,7 @@
+ <resources>
+     <!-- App-wide -->
+-    <string name="app_name">TeleDrive</string>
+-    <string name="app_already_running">TeleDrive è già in esecuzione.</string>
++    <string name="app_name">Gochao Cloud</string>
++    <string name="app_already_running">Gochao Cloud è già in esecuzione.</string>
+ 
+     <!-- Navigation -->
+     <string name="nav_files">​​File</string>
+@@ -75,10 +75,10 @@
+     <string name="transfer_error_verify_failed">Il file scaricato non corrisponde all'originale. Prova a scaricarlo di nuovo.</string>
+     <string name="transfer_error_unexpected">Il trasferimento si è interrotto per un errore imprevisto. Riprova.</string>
+     <string name="transfer_error_destination_full">Spazio insufficiente nella destinazione dei download. Sono necessari %1$s .</string>
+-    <string name="transfer_error_cache_full">Spazio libero insufficiente per i file temporanei di TeleDrive. Sono necessari %1$s.</string>
+-    <string name="tray_open">Apri TeleDrive</string>
++    <string name="transfer_error_cache_full">Spazio libero insufficiente per i file temporanei di Gochao Cloud. Sono necessari %1$s.</string>
++    <string name="tray_open">Apri Gochao Cloud</string>
+     <string name="tray_back_up_now">Esegui backup ora</string>
+     <string name="tray_quit">Esci</string>
+-    <string name="tray_running_title">TeleDrive è ancora in esecuzione</string>
++    <string name="tray_running_title">Gochao Cloud è ancora in esecuzione</string>
+     <string name="tray_running_message">Backup e trasferimenti continuano in background. Usa l\'icona nell\'area di notifica per aprire o uscire.</string>
+ </resources>
+diff --git a/desktop/src/main/composeResources/values-pt-rBR/strings.xml b/desktop/src/main/composeResources/values-pt-rBR/strings.xml
+index a9c8162..b3b53f4 100644
+--- a/desktop/src/main/composeResources/values-pt-rBR/strings.xml
++++ b/desktop/src/main/composeResources/values-pt-rBR/strings.xml
+@@ -1,7 +1,7 @@
+ <resources>
+     <!-- App-wide -->
+-    <string name="app_name">TeleDrive</string>
+-    <string name="app_already_running">O TeleDrive já está em execução.</string>
++    <string name="app_name">Gochao Cloud</string>
++    <string name="app_already_running">O Gochao Cloud já está em execução.</string>
+ 
+     <!-- Navigation -->
+     <string name="nav_files">Arquivos</string>
+@@ -75,10 +75,10 @@
+     <string name="transfer_error_verify_failed">O arquivo baixado não corresponde ao original. Tente baixá-lo novamente.</string>
+     <string name="transfer_error_unexpected">A transferência parou por causa de um erro inesperado. Tente de novo.</string>
+     <string name="transfer_error_destination_full">Não há espaço livre suficiente onde os downloads são salvos. São necessários %1$s.</string>
+-    <string name="transfer_error_cache_full">Não há espaço livre suficiente para os arquivos temporários do TeleDrive. São necessários %1$s.</string>
+-    <string name="tray_open">Abrir o TeleDrive</string>
++    <string name="transfer_error_cache_full">Não há espaço livre suficiente para os arquivos temporários do Gochao Cloud. São necessários %1$s.</string>
++    <string name="tray_open">Abrir o Gochao Cloud</string>
+     <string name="tray_back_up_now">Fazer backup agora</string>
+     <string name="tray_quit">Sair</string>
+-    <string name="tray_running_title">O TeleDrive continua em execução</string>
++    <string name="tray_running_title">O Gochao Cloud continua em execução</string>
+     <string name="tray_running_message">Backups e transferências continuam em segundo plano. Use o ícone na bandeja para abrir ou sair.</string>
+ </resources>
+diff --git a/desktop/src/main/composeResources/values-ru/strings.xml b/desktop/src/main/composeResources/values-ru/strings.xml
+index be8e208..7acadf6 100644
+--- a/desktop/src/main/composeResources/values-ru/strings.xml
++++ b/desktop/src/main/composeResources/values-ru/strings.xml
+@@ -1,7 +1,7 @@
+ <resources>
+     <!-- App-wide -->
+-    <string name="app_name">TeleDrive</string>
+-    <string name="app_already_running">TeleDrive уже запущен.</string>
++    <string name="app_name">Gochao Cloud</string>
++    <string name="app_already_running">Gochao Cloud уже запущен.</string>
+ 
+     <!-- Navigation -->
+     <string name="nav_files">Файлы</string>
+@@ -75,10 +75,10 @@
+     <string name="transfer_error_verify_failed">Скачанный файл не совпадает с оригиналом. Попробуйте скачать его снова.</string>
+     <string name="transfer_error_unexpected">Передача остановилась из-за непредвиденной ошибки. Попробуйте снова.</string>
+     <string name="transfer_error_destination_full">Недостаточно свободного места в папке загрузок. Нужно %1$s.</string>
+-    <string name="transfer_error_cache_full">Недостаточно свободного места для временных файлов TeleDrive. Нужно %1$s.</string>
+-    <string name="tray_open">Открыть TeleDrive</string>
++    <string name="transfer_error_cache_full">Недостаточно свободного места для временных файлов Gochao Cloud. Нужно %1$s.</string>
++    <string name="tray_open">Открыть Gochao Cloud</string>
+     <string name="tray_back_up_now">Создать резервную копию</string>
+     <string name="tray_quit">Выйти</string>
+-    <string name="tray_running_title">TeleDrive продолжает работать</string>
++    <string name="tray_running_title">Gochao Cloud продолжает работать</string>
+     <string name="tray_running_message">Резервное копирование и передачи продолжаются в фоне. Откройте или закройте приложение через значок в трее.</string>
+ </resources>
+diff --git a/desktop/src/main/composeResources/values-zh-rCN/strings.xml b/desktop/src/main/composeResources/values-zh-rCN/strings.xml
+index d7f17b6..ab2e025 100644
+--- a/desktop/src/main/composeResources/values-zh-rCN/strings.xml
++++ b/desktop/src/main/composeResources/values-zh-rCN/strings.xml
+@@ -1,7 +1,7 @@
+ <resources>
+     <!-- App-wide -->
+-    <string name="app_name">TeleDrive</string>
+-    <string name="app_already_running">TeleDrive 已在运行。</string>
++    <string name="app_name">Gochao Cloud</string>
++    <string name="app_already_running">Gochao Cloud 已在运行。</string>
+ 
+     <!-- Navigation -->
+     <string name="nav_files">文件</string>
+@@ -75,10 +75,10 @@
+     <string name="transfer_error_verify_failed">下载的文件与原文件不一致，请重新下载。</string>
+     <string name="transfer_error_unexpected">传输因意外错误中断，请重试。</string>
+     <string name="transfer_error_destination_full">下载保存位置的可用空间不足，还需要 %1$s。</string>
+-    <string name="transfer_error_cache_full">TeleDrive 临时文件的可用空间不足，需要 %1$s。</string>
+-    <string name="tray_open">打开 TeleDrive</string>
++    <string name="transfer_error_cache_full">Gochao Cloud 临时文件的可用空间不足，需要 %1$s。</string>
++    <string name="tray_open">打开 Gochao Cloud</string>
+     <string name="tray_back_up_now">立即备份</string>
+     <string name="tray_quit">退出</string>
+-    <string name="tray_running_title">TeleDrive 仍在运行</string>
++    <string name="tray_running_title">Gochao Cloud 仍在运行</string>
+     <string name="tray_running_message">备份和传输会在后台继续。使用托盘图标打开或退出。</string>
+ </resources>
+diff --git a/desktop/src/main/composeResources/values/strings.xml b/desktop/src/main/composeResources/values/strings.xml
+index 8c66f4a..571c078 100644
+--- a/desktop/src/main/composeResources/values/strings.xml
++++ b/desktop/src/main/composeResources/values/strings.xml
+@@ -1,7 +1,7 @@
+ <resources>
+     <!-- App-wide -->
+-    <string name="app_name">TeleDrive</string>
+-    <string name="app_already_running">TeleDrive is already running.</string>
++    <string name="app_name">Gochao Cloud</string>
++    <string name="app_already_running">Gochao Cloud is already running.</string>
+ 
+     <!-- Navigation -->
+     <string name="nav_files">Files</string>
+@@ -75,10 +75,10 @@
+     <string name="transfer_error_verify_failed">The downloaded file doesn't match the original. Try downloading it again.</string>
+     <string name="transfer_error_unexpected">The transfer stopped because of an unexpected error. Try again.</string>
+     <string name="transfer_error_destination_full">Not enough free space where downloads are saved. Needs %1$s.</string>
+-    <string name="transfer_error_cache_full">Not enough free space for TeleDrive's temporary files. Needs %1$s.</string>
+-    <string name="tray_open">Open TeleDrive</string>
++    <string name="transfer_error_cache_full">Not enough free space for Gochao Cloud's temporary files. Needs %1$s.</string>
++    <string name="tray_open">Open Gochao Cloud</string>
+     <string name="tray_back_up_now">Back up now</string>
+     <string name="tray_quit">Quit</string>
+-    <string name="tray_running_title">TeleDrive is still running</string>
++    <string name="tray_running_title">Gochao Cloud is still running</string>
+     <string name="tray_running_message">Backups and transfers keep going in the background. Use the tray icon to open or quit.</string>
+ </resources>
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/update/UpdateChecker.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/update/UpdateChecker.kt
+index 553fa64..9bdd623 100644
+--- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/update/UpdateChecker.kt
++++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/update/UpdateChecker.kt
+@@ -75,7 +75,7 @@ class UpdateChecker(
+     private companion object {
+         const val TAG = "UpdateChecker"
+         const val RELEASES_URL =
+-            "https://api.github.com/repos/Mahmud0808/TeleDrive/releases/latest"
++            ""  // Upstream updates are switched off for this build.
+         const val USER_AGENT = "TeleDrive"
+         const val TIMEOUT_MS = 15_000
+     }
+diff --git a/ui/src/commonMain/composeResources/values-es/strings.xml b/ui/src/commonMain/composeResources/values-es/strings.xml
+index 05ce95c..1ee2a05 100644
+--- a/ui/src/commonMain/composeResources/values-es/strings.xml
++++ b/ui/src/commonMain/composeResources/values-es/strings.xml
+@@ -1,6 +1,6 @@
+ <resources>
+     <!-- App-wide -->
+-    <string name="app_name">TeleDrive</string>
++    <string name="app_name">Gochao Cloud</string>
+     <string name="app_backed_up">Respaldado</string>
+     <string name="app_drive_recreated">Tu unidad se eliminó en Telegram, así que se creó una nueva vacía</string>
+     <string name="app_no_results">Sin resultados</string>
+@@ -144,8 +144,8 @@
+ 
+     <!-- App lock -->
+     <string name="lock_no_screen_lock">El bloqueo de pantalla no está disponible en este dispositivo. Se desbloqueará.</string>
+-    <string name="lock_prompt_title">Desbloquear TeleDrive</string>
+-    <string name="lock_screen_title">TeleDrive está bloqueado</string>
++    <string name="lock_prompt_title">Desbloquear Gochao Cloud</string>
++    <string name="lock_screen_title">Gochao Cloud está bloqueado</string>
+     <string name="lock_too_many_attempts">Demasiados intentos. Inténtalo más tarde.</string>
+     <string name="lock_unlock">Desbloquear</string>
+     <string name="session_broken_action">Iniciar sesión de nuevo</string>
+@@ -174,7 +174,7 @@
+     <string name="onboarding_api_id">ID de la API</string>
+     <string name="onboarding_api_id_number">El ID de la API debe ser un número</string>
+     <string name="onboarding_choose_api_dev_tools">Elige &quot;API development tools&quot; y crea una aplicación. Cualquier nombre sirve.</string>
+-    <string name="onboarding_copy_api_keys">Copia api_id y api_hash en TeleDrive.</string>
++    <string name="onboarding_copy_api_keys">Copia api_id y api_hash en Gochao Cloud.</string>
+     <string name="onboarding_get_api_keys">Obtén tus claves de la API</string>
+     <string name="onboarding_my_telegram_org">my.telegram.org</string>
+     <string name="onboarding_one_time_setup_keys">Configuración única. Tus claves se quedan en este dispositivo, cifradas.</string>
+@@ -238,7 +238,7 @@
+     <string name="onboarding_allow_media">Permitir acceso a multimedia</string>
+     <string name="onboarding_files_access_covers_documents">El acceso a todos los archivos abarca documentos, descargas y carpetas de la tarjeta SD. Sin él, esas carpetas no se pueden respaldar.</string>
+     <string name="onboarding_storage_access">Acceso al almacenamiento</string>
+-    <string name="onboarding_teledrive_needs_media_files">TeleDrive necesita tus archivos multimedia y tus archivos para respaldarlos, y notificaciones para mostrar el progreso de las transferencias.</string>
++    <string name="onboarding_teledrive_needs_media_files">Gochao Cloud necesita tus archivos multimedia y tus archivos para respaldarlos, y notificaciones para mostrar el progreso de las transferencias.</string>
+ 
+     <!-- Onboarding: drive setup -->
+     <string name="onboarding_channel_files_in_channel">%1$d archivos en este canal</string>
+@@ -247,7 +247,7 @@
+     <string name="onboarding_drive_ready">Tu unidad está lista</string>
+     <string name="onboarding_looking_for_drives">Buscando tus unidades</string>
+     <string name="onboarding_no_drive_yet">No se pudo crear ninguna unidad</string>
+-    <string name="onboarding_pick_drive_desc">Tu cuenta ya tiene canales de TeleDrive. Elige el que quieras abrir en este dispositivo; puedes cambiar o agregar más en Ajustes.</string>
++    <string name="onboarding_pick_drive_desc">Tu cuenta ya tiene canales de Gochao Cloud. Elige el que quieras abrir en este dispositivo; puedes cambiar o agregar más en Ajustes.</string>
+     <string name="onboarding_single_drive_desc">Los archivos se respaldan en este canal privado de tu cuenta. Puedes agregar más unidades después en Ajustes.</string>
+ 
+     <!-- Onboarding: backup setup -->
+@@ -590,7 +590,7 @@
+ 
+     <!-- Drives and channels -->
+     <string name="channels_channel_container">channel-container</string>
+-    <string name="channels_create_one_teledrive_store">Crea una y TeleDrive guardará tus archivos en ese canal privado.</string>
++    <string name="channels_create_one_teledrive_store">Crea una y Gochao Cloud guardará tus archivos en ese canal privado.</string>
+     <string name="channels_creates_private_channel_account">Crea un canal privado en tu cuenta. El nombre te ayuda a distinguir tus unidades.</string>
+     <string name="channels_creating_drive">Creando unidad</string>
+     <string name="channels_delete_confirm_hint">Escribe %1$s para confirmar</string>
+@@ -694,7 +694,7 @@
+     <string name="settings_clear_cache_action">Borrar caché</string>
+     <string name="settings_clear_cache_title">¿Borrar la caché?</string>
+     <string name="settings_download_location">Ubicación de descargas</string>
+-    <string name="settings_download_location_default">Downloads/TeleDrive</string>
++    <string name="settings_download_location_default">Downloads/Gochao Cloud</string>
+     <string name="settings_download_location_reset">Restablecer la ubicación de descargas</string>
+     <string name="settings_free_up_subtitle">%1$s de archivos respaldados guardados localmente</string>
+     <string name="settings_free_up_none">Ningún archivo respaldado ocupa espacio local</string>
+@@ -703,7 +703,7 @@
+     <string name="settings_free_up_space_started">Liberando espacio en segundo plano</string>
+     <string name="settings_free_up_space_title">¿Liberar %1$s?</string>
+     <string name="settings_keep_folder_structure">Mantener estructura de carpetas</string>
+-    <string name="settings_keep_folder_structure_summary">Recrea tus carpetas de TeleDrive al descargar. Si está desactivado, los archivos se guardan directamente en la carpeta TeleDrive.</string>
++    <string name="settings_keep_folder_structure_summary">Recrea tus carpetas de Gochao Cloud al descargar. Si está desactivado, los archivos se guardan directamente en la carpeta Gochao Cloud.</string>
+     <string name="settings_delete_after_upload">Eliminar la copia local después del respaldo</string>
+     <string name="settings_delete_after_upload_summary">Quita el archivo de este dispositivo una vez guardado en el canal y si su hash sigue coincidiendo. Los archivos disponibles sin conexión nunca se quitan.</string>
+     <string name="settings_gallery_previews_regenerated_browse">Las vistas previas de la galería se regenerarán mientras navegas. Tus archivos no se ven afectados.</string>
+@@ -773,7 +773,7 @@
+     <string name="settings_pure_black">Negro puro</string>
+     <string name="settings_pure_black_summary">Usa un fondo negro en el modo oscuro.</string>
+     <string name="settings_app_icon_note_android">Algunos launchers eliminan el acceso directo de la pantalla de inicio al cambiar el icono.</string>
+-    <string name="settings_app_icon_note_desktop">Cambia el icono de la ventana y de la barra de tareas mientras TeleDrive está en ejecución.</string>
++    <string name="settings_app_icon_note_desktop">Cambia el icono de la ventana y de la barra de tareas mientras Gochao Cloud está en ejecución.</string>
+     <string name="language_system">Predeterminado del sistema</string>
+     <string name="language_english">English</string>
+     <string name="language_russian">Русский</string>
+@@ -887,9 +887,9 @@
+     <!-- Permissions -->
+     <string name="permission_all_files_rationale">Necesario para respaldar documentos, descargas y carpetas de la tarjeta SD</string>
+     <string name="permission_all_files_title">Acceso a todos los archivos</string>
+-    <string name="permission_battery_rationale">Mantiene las subidas y la sincronización en marcha después de cerrar TeleDrive</string>
++    <string name="permission_battery_rationale">Mantiene las subidas y la sincronización en marcha después de cerrar Gochao Cloud</string>
+     <string name="permission_battery_title">Uso de batería sin restricciones</string>
+-    <string name="permission_missing_message">TeleDrive no puede leer tus %1$s sin permiso.</string>
++    <string name="permission_missing_message">Gochao Cloud no puede leer tus %1$s sin permiso.</string>
+     <string name="permission_not_allowed">No permitido \u00b7 %1$s</string>
+     <string name="permission_notifications_rationale">Muestra el progreso de las transferencias y los respaldos</string>
+     <string name="permission_notifications_title">Notificaciones</string>
+diff --git a/ui/src/commonMain/composeResources/values-id/strings.xml b/ui/src/commonMain/composeResources/values-id/strings.xml
+index 3592719..9ed7ab6 100644
+--- a/ui/src/commonMain/composeResources/values-id/strings.xml
++++ b/ui/src/commonMain/composeResources/values-id/strings.xml
+@@ -1,6 +1,6 @@
+ <resources>
+     <!-- App-wide -->
+-    <string name="app_name">TeleDrive</string>
++    <string name="app_name">Gochao Cloud</string>
+     <string name="app_backed_up">Dicadangkan</string>
+     <string name="app_drive_recreated">Drive Anda telah dihapus di Telegram, sehingga drive kosong baru telah dibuat</string>
+     <string name="app_no_results">Tidak ada hasil</string>
+@@ -133,8 +133,8 @@
+ 
+     <!-- App lock -->
+     <string name="lock_no_screen_lock">Kunci layar tidak tersedia di perangkat ini. Aplikasi akan terbuka.</string>
+-    <string name="lock_prompt_title">Buka kunci TeleDrive</string>
+-    <string name="lock_screen_title">TeleDrive terkunci</string>
++    <string name="lock_prompt_title">Buka kunci Gochao Cloud</string>
++    <string name="lock_screen_title">Gochao Cloud terkunci</string>
+     <string name="lock_too_many_attempts">Terlalu banyak percobaan. Coba lagi nanti.</string>
+     <string name="lock_unlock">Buka kunci</string>
+     <string name="session_broken_action">Masuk kembali</string>
+@@ -163,7 +163,7 @@
+     <string name="onboarding_api_id">API ID</string>
+     <string name="onboarding_api_id_number">API ID harus berupa angka</string>
+     <string name="onboarding_choose_api_dev_tools">Pilih "API development tools" dan buat aplikasi. Gunakan nama apa saja.</string>
+-    <string name="onboarding_copy_api_keys">Salin api_id dan api_hash ke TeleDrive.</string>
++    <string name="onboarding_copy_api_keys">Salin api_id dan api_hash ke Gochao Cloud.</string>
+     <string name="onboarding_get_api_keys">Dapatkan kunci API Anda</string>
+     <string name="onboarding_my_telegram_org">my.telegram.org</string>
+     <string name="onboarding_one_time_setup_keys">Pengaturan sekali saja. Kunci Anda tersimpan secara lokal dan terenkripsi.</string>
+@@ -227,7 +227,7 @@
+     <string name="onboarding_allow_media">Izinkan akses ke media</string>
+     <string name="onboarding_files_access_covers_documents">Akses ke semua file mencakup dokumen, unduhan, dan kartu SD. Tanpa izin ini, folder tersebut tidak dapat dicadangkan.</string>
+     <string name="onboarding_storage_access">Akses penyimpanan</string>
+-    <string name="onboarding_teledrive_needs_media_files">TeleDrive memerlukan izin akses file dan media untuk mencadangkannya, serta notifikasi untuk menampilkan progres transfer.</string>
++    <string name="onboarding_teledrive_needs_media_files">Gochao Cloud memerlukan izin akses file dan media untuk mencadangkannya, serta notifikasi untuk menampilkan progres transfer.</string>
+ 
+     <!-- Onboarding: drive setup -->
+     <string name="onboarding_channel_files_in_channel">%1$d file di channel ini</string>
+@@ -236,7 +236,7 @@
+     <string name="onboarding_drive_ready">Drive Anda siap</string>
+     <string name="onboarding_looking_for_drives">Mencari drive Anda</string>
+     <string name="onboarding_no_drive_yet">Gagal membuat drive</string>
+-    <string name="onboarding_pick_drive_desc">Akun Anda sudah memiliki channel TeleDrive. Pilih mana yang ingin dibuka di perangkat ini; Anda dapat menambahkannya nanti di Pengaturan.</string>
++    <string name="onboarding_pick_drive_desc">Akun Anda sudah memiliki channel Gochao Cloud. Pilih mana yang ingin dibuka di perangkat ini; Anda dapat menambahkannya nanti di Pengaturan.</string>
+     <string name="onboarding_single_drive_desc">File Anda dicadangkan ke channel pribadi di akun Anda ini. Anda dapat menambahkan drive lain nanti di Pengaturan.</string>
+ 
+     <!-- Onboarding: backup setup -->
+@@ -585,7 +585,7 @@
+ 
+     <!-- Drives and channels -->
+     <string name="channels_channel_container">channel-container</string>
+-    <string name="channels_create_one_teledrive_store">Buat sebuah drive dan TeleDrive akan menyimpan file Anda di channel pribadi tersebut.</string>
++    <string name="channels_create_one_teledrive_store">Buat sebuah drive dan Gochao Cloud akan menyimpan file Anda di channel pribadi tersebut.</string>
+     <string name="channels_creates_private_channel_account">Membuat sebuah channel Telegram pribadi di akun Anda. Penamaan membantu Anda membedakan berbagai drive Anda.</string>
+     <string name="channels_creating_drive">Membuat drive</string>
+     <string name="channels_delete_confirm_hint">Ketik %1$s untuk mengonfirmasi</string>
+@@ -689,7 +689,7 @@
+     <string name="settings_clear_cache_action">Hapus Cache</string>
+     <string name="settings_clear_cache_title">Hapus cache?</string>
+     <string name="settings_download_location">Lokasi unduhan</string>
+-    <string name="settings_download_location_default">Downloads/TeleDrive</string>
++    <string name="settings_download_location_default">Downloads/Gochao Cloud</string>
+     <string name="settings_download_location_reset">Setel ulang lokasi unduhan</string>
+     <string name="settings_free_up_subtitle">%1$s file yang dicadangkan disimpan secara lokal</string>
+     <string name="settings_free_up_none">Tidak ada file cadangan yang menghabiskan ruang lokal</string>
+@@ -698,7 +698,7 @@
+     <string name="settings_free_up_space_started">Mengosongkan ruang di latar belakang</string>
+     <string name="settings_free_up_space_title">Kosongkan %1$s?</string>
+     <string name="settings_keep_folder_structure">Pertahankan struktur folder</string>
+-    <string name="settings_keep_folder_structure_summary">Membuat ulang folder TeleDrive saat mengunduh. Jika nonaktif, file disimpan langsung di folder TeleDrive.</string>
++    <string name="settings_keep_folder_structure_summary">Membuat ulang folder Gochao Cloud saat mengunduh. Jika nonaktif, file disimpan langsung di folder Gochao Cloud.</string>
+     <string name="settings_delete_after_upload">Hapus salinan lokal setelah dicadangkan</string>
+     <string name="settings_delete_after_upload_summary">Hapus file dari perangkat setelah tersimpan di channel dan jika hash-nya masih cocok. File yang dijadikan offline tidak akan pernah dihapus.</string>
+     <string name="settings_gallery_previews_regenerated_browse">Pratinjau galeri akan dibuat ulang secara otomatis saat Anda menjelajah. File Anda tidak terpengaruh.</string>
+@@ -768,7 +768,7 @@
+     <string name="settings_pure_black">Hitam pekat</string>
+     <string name="settings_pure_black_summary">Gunakan latar hitam pada mode gelap.</string>
+     <string name="settings_app_icon_note_android">Beberapa launcher menghapus pintasan layar utama saat ikon diganti.</string>
+-    <string name="settings_app_icon_note_desktop">Mengganti ikon jendela dan taskbar selama TeleDrive berjalan.</string>
++    <string name="settings_app_icon_note_desktop">Mengganti ikon jendela dan taskbar selama Gochao Cloud berjalan.</string>
+     <string name="language_system">Sistem Default</string>
+     <string name="language_english">English</string>
+     <string name="language_russian">Русский</string>
+@@ -882,9 +882,9 @@
+     <!-- Permissions -->
+     <string name="permission_all_files_rationale">Wajib diizinkan untuk mencadangkan Dokumen, Unduhan, dan folder di Kartu SD</string>
+     <string name="permission_all_files_title">Akses Semua File</string>
+-    <string name="permission_battery_rationale">Menjaga proses unggah dan sinkronisasi tetap berjalan walau aplikasi TeleDrive ditutup</string>
++    <string name="permission_battery_rationale">Menjaga proses unggah dan sinkronisasi tetap berjalan walau aplikasi Gochao Cloud ditutup</string>
+     <string name="permission_battery_title">Penggunaan baterai tak dibatasi (unrestricted)</string>
+-    <string name="permission_missing_message">TeleDrive tidak dapat membaca %1$s Anda tanpa izin akses.</string>
++    <string name="permission_missing_message">Gochao Cloud tidak dapat membaca %1$s Anda tanpa izin akses.</string>
+     <string name="permission_not_allowed">Tidak Diizinkan \u00b7 %1$s</string>
+     <string name="permission_notifications_rationale">Menampilkan progres transfer dan status cadangan di bilah notifikasi</string>
+     <string name="permission_notifications_title">Notifikasi</string>
+diff --git a/ui/src/commonMain/composeResources/values-it/strings.xml b/ui/src/commonMain/composeResources/values-it/strings.xml
+index 3365628..5ab5a99 100644
+--- a/ui/src/commonMain/composeResources/values-it/strings.xml
++++ b/ui/src/commonMain/composeResources/values-it/strings.xml
+@@ -1,6 +1,6 @@
+ <resources>
+     <!-- App-wide -->
+-	<string name="app_name">TeleDrive</string>
++	<string name="app_name">Gochao Cloud</string>
+     <string name="app_backed_up">Salvato</string>
+     <string name="app_drive_recreated">Il tuo drive è stato eliminato su Telegram, pertanto ne è stato creato uno nuovo e vuoto</string>
+     <string name="app_no_results">Nessun risultato</string>
+@@ -144,8 +144,8 @@
+ 
+     <!-- App lock -->
+     <string name="lock_no_screen_lock">Il blocco schermo non è disponibile su questo dispositivo. Sblocco in corso.</string>
+-    <string name="lock_prompt_title">Sblocca TeleDrive</string>
+-    <string name="lock_screen_title">TeleDrive è bloccato</string>
++    <string name="lock_prompt_title">Sblocca Gochao Cloud</string>
++    <string name="lock_screen_title">Gochao Cloud è bloccato</string>
+     <string name="lock_too_many_attempts">Troppi tentativi. Riprova più tardi.</string>
+     <string name="lock_unlock">Sblocca</string>
+     <string name="session_broken_action">Accedi di nuovo</string>
+@@ -174,7 +174,7 @@
+     <string name="onboarding_api_id">API ID</string>
+     <string name="onboarding_api_id_number">L\'API ID deve essere un numero</string>
+     <string name="onboarding_choose_api_dev_tools">Seleziona "API development tools" e crea un\'app. Puoi usare qualsiasi nome.</string>
+-    <string name="onboarding_copy_api_keys">Copia l\'api_id e l\'api_hash in TeleDrive.</string>
++    <string name="onboarding_copy_api_keys">Copia l\'api_id e l\'api_hash in Gochao Cloud.</string>
+     <string name="onboarding_get_api_keys">Ottieni le tue chiavi API</string>
+     <string name="onboarding_my_telegram_org">my.telegram.org</string>
+     <string name="onboarding_one_time_setup_keys">Configurazione una tantum. Le tue chiavi rimangono su questo dispositivo, crittografate.</string>
+@@ -238,7 +238,7 @@
+     <string name="onboarding_allow_media">Consenti l\'accesso ai file multimediali</string>
+     <string name="onboarding_files_access_covers_documents">L\'accesso a tutti i file include documenti, download e le cartelle della scheda SD. Senza di esso, non è possibile eseguire il backup di tali cartelle.</string>
+     <string name="onboarding_storage_access">Accesso all\'archiviazione</string>
+-    <string name="onboarding_teledrive_needs_media_files">TeleDrive necessita dell\'accesso ai tuoi file multimediali e agli altri file per effettuarne il backup, e alle notifiche per mostrare l\'avanzamento dei trasferimenti.</string>
++    <string name="onboarding_teledrive_needs_media_files">Gochao Cloud necessita dell\'accesso ai tuoi file multimediali e agli altri file per effettuarne il backup, e alle notifiche per mostrare l\'avanzamento dei trasferimenti.</string>
+ 
+     <!-- Onboarding: drive setup -->
+     <string name="onboarding_channel_files_in_channel">%1$d file in questo canale</string>
+@@ -247,7 +247,7 @@
+     <string name="onboarding_drive_ready">La tua unità è pronta</string>
+     <string name="onboarding_looking_for_drives">Ricerca delle unità in corso</string>
+     <string name="onboarding_no_drive_yet">Impossibile creare un\'unità</string>
+-    <string name="onboarding_pick_drive_desc">Il tuo account dispone già di canali TeleDrive. Seleziona quello da aprire su questo dispositivo; puoi cambiarlo o aggiungerne altri nelle Impostazioni.</string>
++    <string name="onboarding_pick_drive_desc">Il tuo account dispone già di canali Gochao Cloud. Seleziona quello da aprire su questo dispositivo; puoi cambiarlo o aggiungerne altri nelle Impostazioni.</string>
+     <string name="onboarding_single_drive_desc">I file vengono salvati in questo canale privato sul tuo account. Puoi aggiungere altre unità in seguito tramite le Impostazioni.</string>
+ 
+     <!-- Onboarding: backup setup -->
+@@ -590,7 +590,7 @@
+ 	
+ 	<!-- Drives and channels -->
+     <string name="channels_channel_container">contenitore del canale</string>
+-    <string name="channels_create_one_teledrive_store">Creane uno e TeleDrive memorizzerà i tuoi file in quel canale privato.</string>
++    <string name="channels_create_one_teledrive_store">Creane uno e Gochao Cloud memorizzerà i tuoi file in quel canale privato.</string>
+     <string name="channels_creates_private_channel_account">Crea un canale privato nel tuo account. Il nome ti aiuta a distinguere i vari drive.</string>
+     <string name="channels_creating_drive">Creazione del drive</string>
+     <string name="channels_delete_confirm_hint">Digita %1$s per confermare</string>
+@@ -694,7 +694,7 @@
+     <string name="settings_clear_cache_action">Svuota cache</string>
+     <string name="settings_clear_cache_title">Svuotare la cache?</string>
+     <string name="settings_download_location">Percorso di download</string>
+-    <string name="settings_download_location_default">Downloads/TeleDrive</string>
++    <string name="settings_download_location_default">Downloads/Gochao Cloud</string>
+     <string name="settings_download_location_reset">Reimposta percorso di download</string>
+     <string name="settings_free_up_subtitle">%1$s di file di backup archiviati localmente</string>
+     <string name="settings_free_up_none">Nessun file di backup occupa spazio locale</string>
+@@ -703,7 +703,7 @@
+     <string name="settings_free_up_space_started">Liberazione di spazio in background</string>
+     <string name="settings_free_up_space_title">Liberare %1$s ?</string>
+     <string name="settings_keep_folder_structure">Mantieni struttura delle cartelle</string>
+-    <string name="settings_keep_folder_structure_summary">Ricrea le cartelle di TeleDrive durante il download. Se disattivato, i file vengono salvati direttamente nella cartella TeleDrive.</string>
++    <string name="settings_keep_folder_structure_summary">Ricrea le cartelle di Gochao Cloud durante il download. Se disattivato, i file vengono salvati direttamente nella cartella Gochao Cloud.</string>
+     <string name="settings_delete_after_upload">Elimina copia locale dopo il backup</string>
+     <string name="settings_delete_after_upload_summary">Rimuove il file dal dispositivo una volta archiviato nel canale, a condizione che l\'hash corrisponda ancora. I file disponibili offline non vengono mai rimossi.</string>
+     <string name="settings_gallery_previews_regenerated_browse">Le anteprime nella galleria verranno rigenerate durante la navigazione. I tuoi file non verranno toccati.</string>
+@@ -773,7 +773,7 @@
+     <string name="settings_pure_black">Nero puro</string>
+     <string name="settings_pure_black_summary">Usa uno sfondo nero nel tema scuro.</string>
+     <string name="settings_app_icon_note_android">Alcuni launcher rimuovono la scorciatoia dalla schermata Home quando l'icona cambia.</string>
+-    <string name="settings_app_icon_note_desktop">Cambia l'icona della finestra e della barra delle applicazioni mentre TeleDrive è in esecuzione.</string>
++    <string name="settings_app_icon_note_desktop">Cambia l'icona della finestra e della barra delle applicazioni mentre Gochao Cloud è in esecuzione.</string>
+     <string name="language_system">Predefinito di sistema</string>
+     <string name="language_english">Inglese</string>
+     <string name="language_russian">Russo</string>
+@@ -887,9 +887,9 @@
+     <!-- Permissions -->
+     <string name="permission_all_files_rationale">Necessario per eseguire il backup di documenti, download e cartelle della scheda SD</string>
+     <string name="permission_all_files_title">Accesso a tutti i file</string>
+-    <string name="permission_battery_rationale">Consente il caricamento e la sincronizzazione anche dopo la chiusura di TeleDrive</string>
++    <string name="permission_battery_rationale">Consente il caricamento e la sincronizzazione anche dopo la chiusura di Gochao Cloud</string>
+     <string name="permission_battery_title">Utilizzo della batteria senza restrizioni</string>
+-    <string name="permission_missing_message">TeleDrive non può leggere %1$s senza la tua autorizzazione.</string>
++    <string name="permission_missing_message">Gochao Cloud non può leggere %1$s senza la tua autorizzazione.</string>
+     <string name="permission_not_allowed">​​Non consentito · %1$s</string>
+     <string name="permission_notifications_rationale">Mostra l\'avanzamento dei trasferimenti e del backup</string>
+     <string name="permission_notifications_title">Notifiche</string>
+diff --git a/ui/src/commonMain/composeResources/values-pt-rBR/strings.xml b/ui/src/commonMain/composeResources/values-pt-rBR/strings.xml
+index c688759..1039368 100644
+--- a/ui/src/commonMain/composeResources/values-pt-rBR/strings.xml
++++ b/ui/src/commonMain/composeResources/values-pt-rBR/strings.xml
+@@ -1,6 +1,6 @@
+ <resources>
+     <!-- App-wide -->
+-    <string name="app_name">TeleDrive</string>
++    <string name="app_name">Gochao Cloud</string>
+     <string name="app_backed_up">Salvo em backup</string>
+     <string name="app_drive_recreated">Seu drive foi excluído no Telegram, portanto um novo vazio foi criado</string>
+     <string name="app_no_results">Nenhum resultado</string>
+@@ -144,8 +144,8 @@
+ 
+     <!-- App lock -->
+     <string name="lock_no_screen_lock">O bloqueio de tela não está disponível neste dispositivo. Desbloqueando.</string>
+-    <string name="lock_prompt_title">Desbloquear o TeleDrive</string>
+-    <string name="lock_screen_title">O TeleDrive está bloqueado</string>
++    <string name="lock_prompt_title">Desbloquear o Gochao Cloud</string>
++    <string name="lock_screen_title">O Gochao Cloud está bloqueado</string>
+     <string name="lock_too_many_attempts">Muitas tentativas. Tente novamente mais tarde.</string>
+     <string name="lock_unlock">Desbloquear</string>
+     <string name="session_broken_action">Entrar novamente</string>
+@@ -174,7 +174,7 @@
+     <string name="onboarding_api_id">ID da API</string>
+     <string name="onboarding_api_id_number">O ID da API deve ser um número</string>
+     <string name="onboarding_choose_api_dev_tools">Escolha &quot;API development tools&quot; e crie um app. Qualquer nome serve.</string>
+-    <string name="onboarding_copy_api_keys">Copie o api_id e o api_hash no TeleDrive.</string>
++    <string name="onboarding_copy_api_keys">Copie o api_id e o api_hash no Gochao Cloud.</string>
+     <string name="onboarding_get_api_keys">Obtenha suas chaves de API</string>
+     <string name="onboarding_my_telegram_org">my.telegram.org</string>
+     <string name="onboarding_one_time_setup_keys">Configuração única. Suas chaves permanecem neste dispositivo, criptografadas.</string>
+@@ -238,7 +238,7 @@
+     <string name="onboarding_allow_media">Permitir acesso a mídia</string>
+     <string name="onboarding_files_access_covers_documents">O acesso a todos os arquivos abrange documentos, downloads e pastas do cartão SD. Sem ele, essas pastas não poderão ser salvas em backup.</string>
+     <string name="onboarding_storage_access">Acesso ao armazenamento</string>
+-    <string name="onboarding_teledrive_needs_media_files">O TeleDrive precisa de acesso às suas mídias e arquivos para fazer o backup e de notificações para exibir o progresso das transferências.</string>
++    <string name="onboarding_teledrive_needs_media_files">O Gochao Cloud precisa de acesso às suas mídias e arquivos para fazer o backup e de notificações para exibir o progresso das transferências.</string>
+ 
+     <!-- Onboarding: drive setup -->
+     <string name="onboarding_channel_files_in_channel">%1$d arquivos neste canal</string>
+@@ -247,7 +247,7 @@
+     <string name="onboarding_drive_ready">Seu drive está pronto</string>
+     <string name="onboarding_looking_for_drives">Procurando seus drives</string>
+     <string name="onboarding_no_drive_yet">Não foi possível criar um drive</string>
+-    <string name="onboarding_pick_drive_desc">Sua conta já possui canais do TeleDrive. Escolha qual deseja abrir neste dispositivo; você pode alternar ou adicionar mais nas Configurações.</string>
++    <string name="onboarding_pick_drive_desc">Sua conta já possui canais do Gochao Cloud. Escolha qual deseja abrir neste dispositivo; você pode alternar ou adicionar mais nas Configurações.</string>
+     <string name="onboarding_single_drive_desc">Os arquivos são salvos em backup neste canal privado da sua conta. Você pode adicionar mais drives posteriormente nas Configurações.</string>
+ 
+     <!-- Onboarding: backup setup -->
+@@ -590,7 +590,7 @@
+ 
+     <!-- Drives and channels -->
+     <string name="channels_channel_container">contêiner-canal</string>
+-    <string name="channels_create_one_teledrive_store">Crie um e o TeleDrive armazenará seus arquivos nesse canal privado.</string>
++    <string name="channels_create_one_teledrive_store">Crie um e o Gochao Cloud armazenará seus arquivos nesse canal privado.</string>
+     <string name="channels_creates_private_channel_account">Cria um canal privado na sua conta. O nome ajuda a distinguir seus drives.</string>
+     <string name="channels_creating_drive">Criando drive</string>
+     <string name="channels_delete_confirm_hint">Digite %1$s para confirmar</string>
+@@ -694,7 +694,7 @@
+     <string name="settings_clear_cache_action">Limpar cache</string>
+     <string name="settings_clear_cache_title">Limpar cache?</string>
+     <string name="settings_download_location">Local de download</string>
+-    <string name="settings_download_location_default">Downloads/TeleDrive</string>
++    <string name="settings_download_location_default">Downloads/Gochao Cloud</string>
+     <string name="settings_download_location_reset">Redefinir local de download</string>
+     <string name="settings_free_up_subtitle">%1$s de arquivos com backup ocupando espaço local</string>
+     <string name="settings_free_up_none">Nenhum arquivo com backup está ocupando espaço local</string>
+@@ -703,7 +703,7 @@
+     <string name="settings_free_up_space_started">Liberando espaço em segundo plano</string>
+     <string name="settings_free_up_space_title">Liberar %1$s?</string>
+     <string name="settings_keep_folder_structure">Manter estrutura de pastas</string>
+-    <string name="settings_keep_folder_structure_summary">Recria suas pastas do TeleDrive ao baixar. Quando desativado, os arquivos são salvos direto na pasta TeleDrive.</string>
++    <string name="settings_keep_folder_structure_summary">Recria suas pastas do Gochao Cloud ao baixar. Quando desativado, os arquivos são salvos direto na pasta Gochao Cloud.</string>
+     <string name="settings_delete_after_upload">Excluir cópia local após o backup</string>
+     <string name="settings_delete_after_upload_summary">Remove o arquivo deste dispositivo assim que ele estiver armazenado no canal e o hash ainda corresponder. Arquivos disponíveis off-line nunca são removidos.</string>
+     <string name="settings_gallery_previews_regenerated_browse">As pré-visualizações da galeria serão geradas novamente conforme você navega. Seus arquivos não serão afetados.</string>
+@@ -773,7 +773,7 @@
+     <string name="settings_pure_black">Preto puro</string>
+     <string name="settings_pure_black_summary">Usa fundo preto no modo escuro.</string>
+     <string name="settings_app_icon_note_android">Alguns launchers removem o atalho da tela inicial quando o ícone muda.</string>
+-    <string name="settings_app_icon_note_desktop">Muda o ícone da janela e da barra de tarefas enquanto o TeleDrive está em execução.</string>
++    <string name="settings_app_icon_note_desktop">Muda o ícone da janela e da barra de tarefas enquanto o Gochao Cloud está em execução.</string>
+     <string name="language_system">Padrão do sistema</string>
+     <string name="language_english">English</string>
+     <string name="language_russian">Русский</string>
+@@ -884,9 +884,9 @@
+     <!-- Permissions -->
+     <string name="permission_all_files_rationale">Necessário para fazer backup de documentos, downloads e pastas do cartão SD</string>
+     <string name="permission_all_files_title">Acesso a todos os arquivos</string>
+-    <string name="permission_battery_rationale">Mantém envios e sincronização ativos depois que você fecha o TeleDrive</string>
++    <string name="permission_battery_rationale">Mantém envios e sincronização ativos depois que você fecha o Gochao Cloud</string>
+     <string name="permission_battery_title">Uso de bateria sem restrições</string>
+-    <string name="permission_missing_message">O TeleDrive não pode ler %1$s sem permissão.</string>
++    <string name="permission_missing_message">O Gochao Cloud não pode ler %1$s sem permissão.</string>
+     <string name="permission_not_allowed">Não permitido \u00b7 %1$s</string>
+     <string name="permission_notifications_rationale">Exibe o progresso de transferências e backups</string>
+     <string name="permission_notifications_title">Notificações</string>
+diff --git a/ui/src/commonMain/composeResources/values-ru/strings.xml b/ui/src/commonMain/composeResources/values-ru/strings.xml
+index 7829840..9f7b512 100644
+--- a/ui/src/commonMain/composeResources/values-ru/strings.xml
++++ b/ui/src/commonMain/composeResources/values-ru/strings.xml
+@@ -1,6 +1,6 @@
+ <resources>
+     <!-- App-wide -->
+-    <string name="app_name">TeleDrive</string>
++    <string name="app_name">Gochao Cloud</string>
+     <string name="app_backed_up">Загружено</string>
+     <string name="app_drive_recreated">Ваш диск был удален в Telegram, поэтому был создан новый пустой диск</string>
+     <string name="app_no_results">Нет результатов</string>
+@@ -172,8 +172,8 @@
+ 
+     <!-- App lock -->
+     <string name="lock_no_screen_lock">Блокировка экрана недоступна на этом устройстве. Разблокировка.</string>
+-    <string name="lock_prompt_title">Разблокировать TeleDrive</string>
+-    <string name="lock_screen_title">TeleDrive заблокирован</string>
++    <string name="lock_prompt_title">Разблокировать Gochao Cloud</string>
++    <string name="lock_screen_title">Gochao Cloud заблокирован</string>
+     <string name="lock_too_many_attempts">Слишком много попыток. Попробуйте позже.</string>
+     <string name="lock_unlock">Разблокировать</string>
+     <string name="session_broken_action">Войти снова</string>
+@@ -202,7 +202,7 @@
+     <string name="onboarding_api_id">API ID</string>
+     <string name="onboarding_api_id_number">API ID должен быть числом</string>
+     <string name="onboarding_choose_api_dev_tools">Выберите «API development tools» и создайте приложение. Подойдёт любое название.</string>
+-    <string name="onboarding_copy_api_keys">Скопируйте api_id и api_hash в TeleDrive.</string>
++    <string name="onboarding_copy_api_keys">Скопируйте api_id и api_hash в Gochao Cloud.</string>
+     <string name="onboarding_get_api_keys">Получить ключи API</string>
+     <string name="onboarding_my_telegram_org">my.telegram.org</string>
+     <string name="onboarding_one_time_setup_keys">Однократная настройка. Ключи хранятся на устройстве в зашифрованном виде.</string>
+@@ -266,7 +266,7 @@
+     <string name="onboarding_allow_media">Разрешить доступ к медиа</string>
+     <string name="onboarding_files_access_covers_documents">Доступ ко всем файлам включает документы, загрузки и SD-карту. Без него бэкап этих папок недоступен.</string>
+     <string name="onboarding_storage_access">Доступ к хранилищу</string>
+-    <string name="onboarding_teledrive_needs_media_files">TeleDrive требуется доступ к вашим файлам для резервного копирования и уведомления для отображения прогресса.</string>
++    <string name="onboarding_teledrive_needs_media_files">Gochao Cloud требуется доступ к вашим файлам для резервного копирования и уведомления для отображения прогресса.</string>
+ 
+     <!-- Onboarding: drive setup -->
+     <string name="onboarding_channel_files_in_channel">Файлов в канале: %1$d</string>
+@@ -275,7 +275,7 @@
+     <string name="onboarding_drive_ready">Ваш диск готов</string>
+     <string name="onboarding_looking_for_drives">Поиск ваших дисков</string>
+     <string name="onboarding_no_drive_yet">Не удалось создать диск</string>
+-    <string name="onboarding_pick_drive_desc">У вас уже есть диски TeleDrive. Выберите диск для открытия; переключить или добавить диски можно в Настройках.</string>
++    <string name="onboarding_pick_drive_desc">У вас уже есть диски Gochao Cloud. Выберите диск для открытия; переключить или добавить диски можно в Настройках.</string>
+     <string name="onboarding_single_drive_desc">Файлы сохраняются в этот приватный канал. Добавить другие диски можно позже в Настройках.</string>
+ 
+     <!-- Onboarding: backup setup -->
+@@ -618,7 +618,7 @@
+ 
+     <!-- Drives and channels -->
+     <string name="channels_channel_container">channel-container</string>
+-    <string name="channels_create_one_teledrive_store">Создайте диск, и TeleDrive будет сохранять ваши файлы в этом приватном канале.</string>
++    <string name="channels_create_one_teledrive_store">Создайте диск, и Gochao Cloud будет сохранять ваши файлы в этом приватном канале.</string>
+     <string name="channels_creates_private_channel_account">Создает приватный канал в вашем аккаунте. Имя помогает различать диски.</string>
+     <string name="channels_creating_drive">Создание диска</string>
+     <string name="channels_delete_confirm_hint">Введите %1$s для подтверждения</string>
+@@ -722,7 +722,7 @@
+     <string name="settings_clear_cache_action">Очистить кэш</string>
+     <string name="settings_clear_cache_title">Очистить кэш?</string>
+     <string name="settings_download_location">Место скачивания</string>
+-    <string name="settings_download_location_default">Загрузки/TeleDrive</string>
++    <string name="settings_download_location_default">Загрузки/Gochao Cloud</string>
+     <string name="settings_download_location_reset">Сбросить путь скачивания</string>
+     <string name="settings_free_up_subtitle">%1$s загруженных файлов хранятся локально</string>
+     <string name="settings_free_up_none">Нет загруженных файлов, занимающих локальную память</string>
+@@ -731,7 +731,7 @@
+     <string name="settings_free_up_space_started">Место освобождается в фоновом режиме</string>
+     <string name="settings_free_up_space_title">Освободить %1$s?</string>
+     <string name="settings_keep_folder_structure">Сохранять структуру папок</string>
+-    <string name="settings_keep_folder_structure_summary">Воссоздаёт папки TeleDrive при скачивании. Если выключено, файлы сохраняются прямо в папку TeleDrive.</string>
++    <string name="settings_keep_folder_structure_summary">Воссоздаёт папки Gochao Cloud при скачивании. Если выключено, файлы сохраняются прямо в папку Gochao Cloud.</string>
+     <string name="settings_delete_after_upload">Удалять локальную копию после бэкапа</string>
+     <string name="settings_delete_after_upload_summary">Удаляет файл с этого устройства, когда он сохранён в канале и его хеш совпадает. Файлы, доступные офлайн, не удаляются.</string>
+     <string name="settings_gallery_previews_regenerated_browse">Превью в галерее будут пересозданы по мере просмотра. Ваши файлы не затронуты.</string>
+@@ -801,7 +801,7 @@
+     <string name="settings_pure_black">Чисто чёрный</string>
+     <string name="settings_pure_black_summary">Чёрный фон в тёмной теме.</string>
+     <string name="settings_app_icon_note_android">Некоторые лаунчеры удаляют ярлык с главного экрана при смене значка.</string>
+-    <string name="settings_app_icon_note_desktop">Меняет значок окна и панели задач, пока TeleDrive запущен.</string>
++    <string name="settings_app_icon_note_desktop">Меняет значок окна и панели задач, пока Gochao Cloud запущен.</string>
+     <string name="language_system">Системный (по умолчанию)</string>
+     <string name="language_english">English</string>
+     <string name="language_russian">Русский</string>
+@@ -912,9 +912,9 @@
+     <!-- Permissions -->
+     <string name="permission_all_files_rationale">Требуется для бэкапа документов, загрузок и папок на SD-карте</string>
+     <string name="permission_all_files_title">Доступ ко всем файлам</string>
+-    <string name="permission_battery_rationale">Не даёт системе останавливать отправку и синхронизацию после закрытия TeleDrive</string>
++    <string name="permission_battery_rationale">Не даёт системе останавливать отправку и синхронизацию после закрытия Gochao Cloud</string>
+     <string name="permission_battery_title">Работа в фоне без ограничений</string>
+-    <string name="permission_missing_message">TeleDrive не может прочитать %1$s без разрешения.</string>
++    <string name="permission_missing_message">Gochao Cloud не может прочитать %1$s без разрешения.</string>
+     <string name="permission_not_allowed">Запрещено \u00b7 %1$s</string>
+     <string name="permission_notifications_rationale">Показывает прогресс передач и бэкапа</string>
+     <string name="permission_notifications_title">Уведомления</string>
+diff --git a/ui/src/commonMain/composeResources/values-zh-rCN/strings.xml b/ui/src/commonMain/composeResources/values-zh-rCN/strings.xml
+index 499825c..0b1001c 100644
+--- a/ui/src/commonMain/composeResources/values-zh-rCN/strings.xml
++++ b/ui/src/commonMain/composeResources/values-zh-rCN/strings.xml
+@@ -1,6 +1,6 @@
+ <resources>
+     <!-- App-wide -->
+-    <string name="app_name">TeleDrive</string>
++    <string name="app_name">Gochao Cloud</string>
+     <string name="app_backed_up">已备份</string>
+     <string name="app_drive_recreated">你的云端硬盘在 Telegram 中已被删除，因此创建了一个新的空硬盘</string>
+     <string name="app_no_results">无结果</string>
+@@ -130,8 +130,8 @@
+ 
+     <!-- App lock -->
+     <string name="lock_no_screen_lock">此设备不支持屏幕锁定，正在解锁。</string>
+-    <string name="lock_prompt_title">解锁 TeleDrive</string>
+-    <string name="lock_screen_title">TeleDrive 已锁定</string>
++    <string name="lock_prompt_title">解锁 Gochao Cloud</string>
++    <string name="lock_screen_title">Gochao Cloud 已锁定</string>
+     <string name="lock_too_many_attempts">尝试次数过多，请稍后再试。</string>
+     <string name="lock_unlock">解锁</string>
+     <string name="session_broken_action">重新登录</string>
+@@ -160,7 +160,7 @@
+     <string name="onboarding_api_id">API ID</string>
+     <string name="onboarding_api_id_number">API ID 必须是数字</string>
+     <string name="onboarding_choose_api_dev_tools">选择 &quot;API development tools&quot; 并创建一个应用，名称随意。</string>
+-    <string name="onboarding_copy_api_keys">把 api_id 和 api_hash 复制到 TeleDrive。</string>
++    <string name="onboarding_copy_api_keys">把 api_id 和 api_hash 复制到 Gochao Cloud。</string>
+     <string name="onboarding_get_api_keys">获取你的 API 密钥</string>
+     <string name="onboarding_my_telegram_org">my.telegram.org</string>
+     <string name="onboarding_one_time_setup_keys">一次性设置。你的密钥留在本机，并已加密。</string>
+@@ -224,7 +224,7 @@
+     <string name="onboarding_allow_media">允许访问媒体文件</string>
+     <string name="onboarding_files_access_covers_documents">所有文件访问权限涵盖文档、下载和 SD 卡文件夹，没有它这些文件夹就无法备份。</string>
+     <string name="onboarding_storage_access">存储访问权限</string>
+-    <string name="onboarding_teledrive_needs_media_files">TeleDrive 需要你的媒体和文件权限才能备份它们，还需要通知权限以显示传输进度。</string>
++    <string name="onboarding_teledrive_needs_media_files">Gochao Cloud 需要你的媒体和文件权限才能备份它们，还需要通知权限以显示传输进度。</string>
+ 
+     <!-- Onboarding: drive setup -->
+     <string name="onboarding_channel_files_in_channel">此频道中有 %1$d 个文件</string>
+@@ -233,7 +233,7 @@
+     <string name="onboarding_drive_ready">你的云端硬盘已就绪</string>
+     <string name="onboarding_looking_for_drives">正在查找你的云端硬盘</string>
+     <string name="onboarding_no_drive_yet">无法创建云端硬盘</string>
+-    <string name="onboarding_pick_drive_desc">你的账号中已有 TeleDrive 频道，请选择要在此设备上打开的那个；你可以在设置中切换或添加更多。</string>
++    <string name="onboarding_pick_drive_desc">你的账号中已有 Gochao Cloud 频道，请选择要在此设备上打开的那个；你可以在设置中切换或添加更多。</string>
+     <string name="onboarding_single_drive_desc">文件将备份到你账号上的这个私密频道，之后可以在设置中添加更多云端硬盘。</string>
+ 
+     <!-- Onboarding: backup setup -->
+@@ -576,7 +576,7 @@
+ 
+     <!-- Drives and channels -->
+     <string name="channels_channel_container">channel-container</string>
+-    <string name="channels_create_one_teledrive_store">创建一个频道，TeleDrive 就会把你的文件存放在那个私密频道中。</string>
++    <string name="channels_create_one_teledrive_store">创建一个频道，Gochao Cloud 就会把你的文件存放在那个私密频道中。</string>
+     <string name="channels_creates_private_channel_account">在你的账号上创建一个私密频道，名称用于区分不同的云端硬盘。</string>
+     <string name="channels_creating_drive">正在创建云端硬盘</string>
+     <string name="channels_delete_confirm_hint">输入 %1$s 以确认</string>
+@@ -680,7 +680,7 @@
+     <string name="settings_clear_cache_action">清除缓存</string>
+     <string name="settings_clear_cache_title">清除缓存？</string>
+     <string name="settings_download_location">下载位置</string>
+-    <string name="settings_download_location_default">Downloads/TeleDrive</string>
++    <string name="settings_download_location_default">Downloads/Gochao Cloud</string>
+     <string name="settings_download_location_reset">重置下载位置</string>
+     <string name="settings_free_up_subtitle">本机存储了 %1$s 已备份的文件</string>
+     <string name="settings_free_up_none">没有已备份的文件占用本机空间</string>
+@@ -689,7 +689,7 @@
+     <string name="settings_free_up_space_started">正在后台释放空间</string>
+     <string name="settings_free_up_space_title">释放 %1$s？</string>
+     <string name="settings_keep_folder_structure">保留文件夹结构</string>
+-    <string name="settings_keep_folder_structure_summary">下载时重建 TeleDrive 中的文件夹。关闭后，文件直接保存到 TeleDrive 文件夹。</string>
++    <string name="settings_keep_folder_structure_summary">下载时重建 Gochao Cloud 中的文件夹。关闭后，文件直接保存到 Gochao Cloud 文件夹。</string>
+     <string name="settings_delete_after_upload">备份后删除本地副本</string>
+     <string name="settings_delete_after_upload_summary">文件存入频道且哈希仍匹配后，将从本设备移除。离线可用的文件不会被移除。</string>
+     <string name="settings_gallery_previews_regenerated_browse">浏览时会重新生成图库预览，你的文件不受影响。</string>
+@@ -759,7 +759,7 @@
+     <string name="settings_pure_black">纯黑</string>
+     <string name="settings_pure_black_summary">深色模式下使用纯黑背景。</string>
+     <string name="settings_app_icon_note_android">部分启动器会在图标更改时移除主屏幕快捷方式。</string>
+-    <string name="settings_app_icon_note_desktop">在 TeleDrive 运行时更改窗口和任务栏图标。</string>
++    <string name="settings_app_icon_note_desktop">在 Gochao Cloud 运行时更改窗口和任务栏图标。</string>
+     <string name="language_system">跟随系统</string>
+     <string name="language_english">English</string>
+     <string name="language_russian">Русский</string>
+@@ -870,9 +870,9 @@
+     <!-- Permissions -->
+     <string name="permission_all_files_rationale">备份文档、下载和 SD 卡文件夹所需</string>
+     <string name="permission_all_files_title">所有文件访问权限</string>
+-    <string name="permission_battery_rationale">关闭 TeleDrive 后仍可继续上传和同步</string>
++    <string name="permission_battery_rationale">关闭 Gochao Cloud 后仍可继续上传和同步</string>
+     <string name="permission_battery_title">不限制电池使用</string>
+-    <string name="permission_missing_message">未经授权，TeleDrive 无法读取你的%1$s。</string>
++    <string name="permission_missing_message">未经授权，Gochao Cloud 无法读取你的%1$s。</string>
+     <string name="permission_not_allowed">未授权 \u00b7 %1$s</string>
+     <string name="permission_notifications_rationale">显示传输和备份进度</string>
+     <string name="permission_notifications_title">通知</string>
+diff --git a/ui/src/commonMain/composeResources/values/strings.xml b/ui/src/commonMain/composeResources/values/strings.xml
+index 69f9ac5..0ab501b 100644
+--- a/ui/src/commonMain/composeResources/values/strings.xml
++++ b/ui/src/commonMain/composeResources/values/strings.xml
+@@ -1,6 +1,6 @@
+ <resources>
+     <!-- App-wide -->
+-    <string name="app_name">TeleDrive</string>
++    <string name="app_name">Gochao Cloud</string>
+     <string name="app_backed_up">Backed up</string>
+     <string name="app_drive_recreated">Your drive was deleted in Telegram, so a new empty one was created</string>
+     <string name="app_no_results">No results</string>
+@@ -144,8 +144,8 @@
+ 
+     <!-- App lock -->
+     <string name="lock_no_screen_lock">Screen lock is not available on this device. Unlocking.</string>
+-    <string name="lock_prompt_title">Unlock TeleDrive</string>
+-    <string name="lock_screen_title">TeleDrive is locked</string>
++    <string name="lock_prompt_title">Unlock Gochao Cloud</string>
++    <string name="lock_screen_title">Gochao Cloud is locked</string>
+     <string name="lock_too_many_attempts">Too many attempts. Try again later.</string>
+     <string name="lock_unlock">Unlock</string>
+     <string name="session_broken_action">Sign in again</string>
+@@ -174,7 +174,7 @@
+     <string name="onboarding_api_id">API ID</string>
+     <string name="onboarding_api_id_number">API ID must be a number</string>
+     <string name="onboarding_choose_api_dev_tools">Choose &quot;API development tools&quot; and create an app. Any name works.</string>
+-    <string name="onboarding_copy_api_keys">Copy the api_id and api_hash into TeleDrive.</string>
++    <string name="onboarding_copy_api_keys">Copy the api_id and api_hash into Gochao Cloud.</string>
+     <string name="onboarding_get_api_keys">Get your API keys</string>
+     <string name="onboarding_my_telegram_org">my.telegram.org</string>
+     <string name="onboarding_one_time_setup_keys">One-time setup. Your keys stay on this device, encrypted.</string>
+@@ -238,7 +238,7 @@
+     <string name="onboarding_allow_media">Allow media access</string>
+     <string name="onboarding_files_access_covers_documents">All-files access covers documents, downloads and SD card folders. Without it those folders cannot be backed up.</string>
+     <string name="onboarding_storage_access">Storage access</string>
+-    <string name="onboarding_teledrive_needs_media_files">TeleDrive needs your media and your files to back them up, and notifications to show transfer progress.</string>
++    <string name="onboarding_teledrive_needs_media_files">Gochao Cloud needs your media and your files to back them up, and notifications to show transfer progress.</string>
+ 
+     <!-- Onboarding: drive setup -->
+     <string name="onboarding_channel_files_in_channel">%1$d files in this channel</string>
+@@ -247,7 +247,7 @@
+     <string name="onboarding_drive_ready">Your drive is ready</string>
+     <string name="onboarding_looking_for_drives">Looking for your drives</string>
+     <string name="onboarding_no_drive_yet">No drive could be created</string>
+-    <string name="onboarding_pick_drive_desc">Your account already has TeleDrive channels. Pick the one to open on this device; you can switch or add more in Settings.</string>
++    <string name="onboarding_pick_drive_desc">Your account already has Gochao Cloud channels. Pick the one to open on this device; you can switch or add more in Settings.</string>
+     <string name="onboarding_single_drive_desc">Files back up to this private channel on your account. You can add more drives later in Settings.</string>
+ 
+     <!-- Onboarding: backup setup -->
+@@ -590,7 +590,7 @@
+ 
+     <!-- Drives and channels -->
+     <string name="channels_channel_container">channel-container</string>
+-    <string name="channels_create_one_teledrive_store">Create one and TeleDrive will store your files in that private channel.</string>
++    <string name="channels_create_one_teledrive_store">Create one and Gochao Cloud will store your files in that private channel.</string>
+     <string name="channels_creates_private_channel_account">Creates a private channel on your account. The name helps you tell your drives apart.</string>
+     <string name="channels_creating_drive">Creating drive</string>
+     <string name="channels_delete_confirm_hint">Type %1$s to confirm</string>
+@@ -694,7 +694,7 @@
+     <string name="settings_clear_cache_action">Clear cache</string>
+     <string name="settings_clear_cache_title">Clear cache?</string>
+     <string name="settings_download_location">Download location</string>
+-    <string name="settings_download_location_default">Downloads/TeleDrive</string>
++    <string name="settings_download_location_default">Downloads/Gochao Cloud</string>
+     <string name="settings_download_location_reset">Reset download location</string>
+     <string name="settings_free_up_subtitle">%1$s of backed-up files stored locally</string>
+     <string name="settings_free_up_none">No backed-up files are taking local space</string>
+@@ -703,7 +703,7 @@
+     <string name="settings_free_up_space_started">Freeing up space in the background</string>
+     <string name="settings_free_up_space_title">Free up %1$s?</string>
+     <string name="settings_keep_folder_structure">Keep folder structure</string>
+-    <string name="settings_keep_folder_structure_summary">Recreates your TeleDrive folders when downloading. When off, files are saved directly in the TeleDrive folder.</string>
++    <string name="settings_keep_folder_structure_summary">Recreates your Gochao Cloud folders when downloading. When off, files are saved directly in the Gochao Cloud folder.</string>
+     <string name="settings_delete_after_upload">Delete local copy after backup</string>
+     <string name="settings_delete_after_upload_summary">Removes the file from this device once it is stored in the channel and its hash still matches. Files available offline are never removed.</string>
+     <string name="settings_gallery_previews_regenerated_browse">Gallery previews will be regenerated as you browse. Your files are not affected.</string>
+@@ -773,7 +773,7 @@
+     <string name="settings_pure_black">Pure black</string>
+     <string name="settings_pure_black_summary">Use a black background in dark mode.</string>
+     <string name="settings_app_icon_note_android">Some launchers remove the home screen shortcut when the icon changes.</string>
+-    <string name="settings_app_icon_note_desktop">Changes the window and taskbar icon while TeleDrive is running.</string>
++    <string name="settings_app_icon_note_desktop">Changes the window and taskbar icon while Gochao Cloud is running.</string>
+     <string name="language_system">System default</string>
+     <string name="language_english">English</string>
+     <string name="language_russian">Русский</string>
+@@ -887,9 +887,9 @@
+     <!-- Permissions -->
+     <string name="permission_all_files_rationale">Needed to back up documents, downloads and SD card folders</string>
+     <string name="permission_all_files_title">All files access</string>
+-    <string name="permission_battery_rationale">Keeps uploads and syncing going after you close TeleDrive</string>
++    <string name="permission_battery_rationale">Keeps uploads and syncing going after you close Gochao Cloud</string>
+     <string name="permission_battery_title">Unrestricted battery use</string>
+-    <string name="permission_missing_message">TeleDrive cannot read your %1$s without permission.</string>
++    <string name="permission_missing_message">Gochao Cloud cannot read your %1$s without permission.</string>
+     <string name="permission_not_allowed">Not allowed \u00b7 %1$s</string>
+     <string name="permission_notifications_rationale">Shows transfer and backup progress</string>
+     <string name="permission_notifications_title">Notifications</string>
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/onboarding/BrandConfig.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/onboarding/BrandConfig.kt
+new file mode 100644
+index 0000000..0888b89
+--- /dev/null
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/onboarding/BrandConfig.kt
+@@ -0,0 +1,8 @@
++package com.drdisagree.teledrive.presentation.onboarding
++
++/** Filled in by the GitHub workflow from repository secrets. Never commit real values. */
++internal object BrandConfig {
++    val apiId: String = "__API_ID__"
++    val apiHash: String = "__API_HASH__"
++    val hasKeys: Boolean get() = apiId.toIntOrNull() != null && apiHash.length >= 16
++}
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/onboarding/OnboardingViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/onboarding/OnboardingViewModel.kt
+index 65c1bae..61222f9 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/onboarding/OnboardingViewModel.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/onboarding/OnboardingViewModel.kt
+@@ -143,6 +143,7 @@ class OnboardingViewModel(
+ 
+     fun start() {
+         _uiState.update { it.copy(step = OnboardingStep.API_CREDENTIALS, error = null) }
++        if (BrandConfig.hasKeys) submitCredentials(BrandConfig.apiId, BrandConfig.apiHash)
+     }
+ 
+     fun submitCredentials(apiIdText: String, apiHash: String) {
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
+index b6aa9f1..1131a55 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
+@@ -4,6 +4,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.MaterialExpressiveTheme
+ import androidx.compose.material3.MotionScheme
+ import androidx.compose.runtime.Composable
++import androidx.compose.ui.graphics.Color
+ import com.drdisagree.teledrive.domain.model.ThemeColor
+ import com.drdisagree.teledrive.domain.model.ThemeStyle
+ import com.materialkolor.rememberDynamicColorScheme
+@@ -24,7 +25,32 @@ fun TeleDriveTheme(
+             isDark = darkTheme,
+             style = themeStyle.paletteStyle
+         )
+-    val colorScheme = if (darkTheme && pureBlack) baseScheme.toPureBlack() else baseScheme
++    val brandScheme = if (useSystem && darkTheme) {
++        rememberDynamicColorScheme(
++            seedColor = Color(0xFF4FE0B0),
++            isDark = true,
++            style = themeStyle.paletteStyle
++        ).copy(
++            primary = Color(0xFF4FE0B0),
++            onPrimary = Color(0xFF06231A),
++            tertiary = Color(0xFFF2C46D),
++            onTertiary = Color(0xFF2A1D00),
++            background = Color(0xFF0B0D12),
++            onBackground = Color(0xFFEEF1F7),
++            surface = Color(0xFF0B0D12),
++            onSurface = Color(0xFFEEF1F7),
++            onSurfaceVariant = Color(0xFFA3ADC2),
++            surfaceContainerLowest = Color(0xFF080A0E),
++            surfaceContainerLow = Color(0xFF10141C),
++            surfaceContainer = Color(0xFF141821),
++            surfaceContainerHigh = Color(0xFF1A1F2A),
++            surfaceContainerHighest = Color(0xFF222836),
++            outlineVariant = Color(0xFF232938)
++        )
++    } else {
++        baseScheme
++    }
++    val colorScheme = if (darkTheme && pureBlack) brandScheme.toPureBlack() else brandScheme
+ 
+     PlatformThemeSideEffects(darkTheme)
+ 
