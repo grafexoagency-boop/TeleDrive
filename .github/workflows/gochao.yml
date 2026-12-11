@@ -1,0 +1,29 @@
+name: Gochao APK
+on: workflow_dispatch
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Gochao পরিবর্তন বসানো
+        run: git apply --whitespace=nowarn gochao.patch
+      - name: টেলিগ্রাম কী বসানো
+        env:
+          ID: ${{ secrets.TG_API_ID }}
+          HASH: ${{ secrets.TG_API_HASH }}
+        run: |
+          test -n "$ID" && test -n "$HASH" || { echo "TG_API_ID ও TG_API_HASH secret যোগ করুন"; exit 1; }
+          f=ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/onboarding/BrandConfig.kt
+          sed -i "s/__API_ID__/$ID/; s/__API_HASH__/$HASH/" "$f"
+      - name: APK বানানো
+        run: ./gradlew :android:assembleDebug -PsplitAbis=false
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gochao-apk
+          path: android/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
