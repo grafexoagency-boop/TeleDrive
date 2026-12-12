@@ -1,5 +1,14 @@
 name: Gochao APK
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths: ['gochao.patch', '.github/workflows/gochao.yml']
+permissions:
+  contents: write
+concurrency:
+  group: gochao-apk
+  cancel-in-progress: true
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -30,3 +39,13 @@ jobs:
           name: gochao-apk
           path: android/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+      - name: ফোনে সরাসরি নামানোর লিংক (Release)
+        run: cp android/build/outputs/apk/debug/*.apk Gochao-Cloud.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk
+          name: Gochao Cloud APK (সর্বশেষ)
+          body: "সর্বশেষ বিল্ড: ${{ github.sha }}। ফোনে Gochao-Cloud.apk চাপুন, নামলে ইনস্টল করুন।"
+          files: Gochao-Cloud.apk
+          make_latest: true
+          overwrite_files: true
