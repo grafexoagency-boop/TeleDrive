@@ -10,7 +10,7 @@ index 0000000..7908aab
 +supplied at build time, upstream update check switched off, Anek Bangla font (SIL OFL 1.1),
 +Bangla language, redesigned home header.
 diff --git a/android/build.gradle.kts b/android/build.gradle.kts
-index 8562ea8..94b20eb 100644
+index 8562ea8..444d4b0 100644
 --- a/android/build.gradle.kts
 +++ b/android/build.gradle.kts
 @@ -13,11 +13,15 @@ android {
@@ -32,6 +32,15 @@ index 8562ea8..94b20eb 100644
  
          testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
      }
+@@ -35,7 +39,7 @@ android {
+             if (targetAbi != null) {
+                 include(targetAbi)
+             } else {
+-                include("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
++                include("arm64-v8a", "armeabi-v7a")
+             }
+             isUniversalApk = splitAbis && targetAbi == null
+         }
 @@ -142,6 +146,7 @@ dependencies {
      implementation(libs.androidx.room.paging)
  
