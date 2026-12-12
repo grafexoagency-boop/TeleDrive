@@ -57,7 +57,7 @@ jobs:
         with:
           tag_name: apk
           name: Gochao Cloud APK (সর্বশেষ)
-          body: "সর্বশেষ বিল্ড: ${{ github.sha }}। ফোনে Gochao-Cloud.apk চাপুন, নামলে ইনস্টল করুন।"
+          body: "build: ${{ github.run_number }}\nসর্বশেষ বিল্ড: ${{ github.sha }}। ফোনে Gochao-Cloud.apk চাপুন, নামলে ইনস্টল করুন।"
           files: |
             Gochao-Cloud.apk
             Gochao-Cloud-old-phone.apk
