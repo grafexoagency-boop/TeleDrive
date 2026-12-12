@@ -32,6 +32,16 @@ jobs:
           test -n "$ID" && test -n "$HASH" || { echo "TG_API_ID ও TG_API_HASH secret যোগ করুন"; exit 1; }
           f=ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/onboarding/BrandConfig.kt
           sed -i "s/__API_ID__/$ID/; s/__API_HASH__/$HASH/; s/__FB_API_KEY__/$FBKEY/; s/__FB_PROJECT_ID__/$FBPROJ/" "$f"
+      - name: স্থায়ী সাইন (আপডেট সরাসরি বসবে)
+        env:
+          SIGNPASS: ${{ secrets.GOCHAO_SIGN_PASS }}
+        run: |
+          test -n "$SIGNPASS" || { echo "GOCHAO_SIGN_PASS secret যোগ করুন"; exit 1; }
+          base64 -d gochao-signing.p12.b64 > "$RUNNER_TEMP/gochao.p12"
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/gochao.p12" >> "$GITHUB_ENV"
+          echo "KEYSTORE_PASSWORD=$SIGNPASS" >> "$GITHUB_ENV"
+          echo "KEY_PASSWORD=$SIGNPASS" >> "$GITHUB_ENV"
+          echo "KEY_ALIAS=gochao" >> "$GITHUB_ENV"
       - name: APK বানানো
         run: ./gradlew :android:assembleDebug -PsplitAbis=false
       - uses: actions/upload-artifact@v4
