@@ -16,10 +16,13 @@ jobs:
         env:
           ID: ${{ secrets.TG_API_ID }}
           HASH: ${{ secrets.TG_API_HASH }}
+          FBKEY: ${{ secrets.FB_API_KEY }}
+          FBPROJ: ${{ secrets.FB_PROJECT_ID }}
         run: |
+          test -n "$FBKEY" && test -n "$FBPROJ" || { echo "FB_API_KEY ও FB_PROJECT_ID secret যোগ করুন"; exit 1; }
           test -n "$ID" && test -n "$HASH" || { echo "TG_API_ID ও TG_API_HASH secret যোগ করুন"; exit 1; }
           f=ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/onboarding/BrandConfig.kt
-          sed -i "s/__API_ID__/$ID/; s/__API_HASH__/$HASH/" "$f"
+          sed -i "s/__API_ID__/$ID/; s/__API_HASH__/$HASH/; s/__FB_API_KEY__/$FBKEY/; s/__FB_PROJECT_ID__/$FBPROJ/" "$f"
       - name: APK বানানো
         run: ./gradlew :android:assembleDebug -PsplitAbis=false
       - uses: actions/upload-artifact@v4
