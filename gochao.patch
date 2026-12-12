@@ -15218,13 +15218,12 @@ index e90ad9e..b5efd24 100644
      }
  
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt
-index 02e818b..f4e1bb0 100644
+index 02e818b..0360ccf 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt
-@@ -1,5 +1,10 @@
+@@ -1,5 +1,9 @@
  package com.drdisagree.teledrive.presentation.collection
  
-+import com.drdisagree.teledrive.presentation.pro.LocalProGate
 +import com.drdisagree.teledrive.domain.repository.SettingsRepository
 +import com.drdisagree.teledrive.domain.model.UserPreferences
 +import androidx.compose.runtime.saveable.rememberSaveable
@@ -15232,15 +15231,16 @@ index 02e818b..f4e1bb0 100644
  import androidx.compose.animation.AnimatedVisibility
  import androidx.compose.animation.fadeIn
  import androidx.compose.animation.fadeOut
-@@ -80,6 +85,16 @@ fun CollectionScreen(
+@@ -80,6 +84,17 @@ fun CollectionScreen(
      onOpenFolder: (String) -> Unit,
      viewModel: CollectionViewModel = koinViewModel()
  ) {
 +    // Pro vault: with app lock on, the hidden collection asks for the phone's PIN or fingerprint.
 +    val vaultPrefs by koinInject<SettingsRepository>().preferences
 +        .collectAsStateWithLifecycle(UserPreferences())
-+    val vaultLocked = viewModel.type == CollectionType.HIDDEN &&
-+        LocalProGate.current.isPro && vaultPrefs.appLockEnabled
++    // App lock can only be on with Pro (it is switched off when a plan ends), so no Pro check here:
++    // that avoids a moment right after launch where the cached plan is not loaded yet.
++    val vaultLocked = viewModel.type == CollectionType.HIDDEN && vaultPrefs.appLockEnabled
 +    var vaultOpen by rememberSaveable { mutableStateOf(false) }
 +    if (vaultLocked && !vaultOpen) {
 +        VaultGate(onUnlocked = { vaultOpen = true }, onBack = onBack)
