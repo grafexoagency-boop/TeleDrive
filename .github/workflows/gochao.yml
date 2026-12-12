@@ -43,19 +43,23 @@ jobs:
           echo "KEY_PASSWORD=$SIGNPASS" >> "$GITHUB_ENV"
           echo "KEY_ALIAS=gochao" >> "$GITHUB_ENV"
       - name: APK বানানো
-        run: ./gradlew :android:assembleDebug -PsplitAbis=false
+        run: ./gradlew :android:assembleRelease
       - uses: actions/upload-artifact@v4
         with:
           name: gochao-apk
-          path: android/build/outputs/apk/debug/*.apk
+          path: android/build/outputs/apk/release/*.apk
           if-no-files-found: error
       - name: ফোনে সরাসরি নামানোর লিংক (Release)
-        run: cp android/build/outputs/apk/debug/*.apk Gochao-Cloud.apk
+        run: |
+          cp android/build/outputs/apk/release/*arm64-v8a*.apk Gochao-Cloud.apk
+          cp android/build/outputs/apk/release/*armeabi-v7a*.apk Gochao-Cloud-old-phone.apk
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: apk
           name: Gochao Cloud APK (সর্বশেষ)
           body: "সর্বশেষ বিল্ড: ${{ github.sha }}। ফোনে Gochao-Cloud.apk চাপুন, নামলে ইনস্টল করুন।"
-          files: Gochao-Cloud.apk
+          files: |
+            Gochao-Cloud.apk
+            Gochao-Cloud-old-phone.apk
           make_latest: true
           overwrite_files: true
