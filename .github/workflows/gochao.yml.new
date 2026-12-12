@@ -1,0 +1,68 @@
+name: Gochao APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths: ['gochao.patch', '.github/workflows/gochao.yml']
+permissions:
+  contents: write
+concurrency:
+  group: gochao-apk
+  cancel-in-progress: true
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Gochao পরিবর্তন বসানো
+        run: git apply --whitespace=nowarn gochao.patch
+      - name: টেলিগ্রাম কী বসানো
+        env:
+          ID: ${{ secrets.TG_API_ID }}
+          HASH: ${{ secrets.TG_API_HASH }}
+          FBKEY: ${{ secrets.FB_API_KEY }}
+          FBPROJ: ${{ secrets.FB_PROJECT_ID }}
+          FBAPPID: ${{ secrets.FB_ANDROID_APP_ID }}
+          FBSENDER: ${{ secrets.FB_SENDER_ID }}
+        run: |
+          test -n "$FBKEY" && test -n "$FBPROJ" || { echo "FB_API_KEY ও FB_PROJECT_ID secret যোগ করুন"; exit 1; }
+          test -n "$ID" && test -n "$HASH" || { echo "TG_API_ID ও TG_API_HASH secret যোগ করুন"; exit 1; }
+          f=ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/onboarding/BrandConfig.kt
+          test -n "$FBAPPID" && test -n "$FBSENDER" || echo "::warning::FB_ANDROID_APP_ID / FB_SENDER_ID secret নেই — নোটিফিকেশন চলবে না"
+          sed -i "s/__API_ID__/$ID/; s/__API_HASH__/$HASH/; s/__FB_API_KEY__/$FBKEY/; s/__FB_PROJECT_ID__/$FBPROJ/; s/__FB_ANDROID_APP_ID__/$FBAPPID/; s/__FB_SENDER_ID__/$FBSENDER/" "$f"
+      - name: স্থায়ী সাইন (আপডেট সরাসরি বসবে)
+        env:
+          SIGNPASS: ${{ secrets.GOCHAO_SIGN_PASS }}
+        run: |
+          test -n "$SIGNPASS" || { echo "GOCHAO_SIGN_PASS secret যোগ করুন"; exit 1; }
+          base64 -d gochao-signing.p12.b64 > "$RUNNER_TEMP/gochao.p12"
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/gochao.p12" >> "$GITHUB_ENV"
+          echo "KEYSTORE_PASSWORD=$SIGNPASS" >> "$GITHUB_ENV"
+          echo "KEY_PASSWORD=$SIGNPASS" >> "$GITHUB_ENV"
+          echo "KEY_ALIAS=gochao" >> "$GITHUB_ENV"
+      - name: APK বানানো
+        run: ./gradlew :android:assembleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gochao-apk
+          path: android/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+      - name: ফোনে সরাসরি নামানোর লিংক (Release)
+        run: |
+          cp android/build/outputs/apk/release/*universal*.apk Gochao-Cloud.apk
+          cp android/build/outputs/apk/release/*armeabi-v7a*.apk Gochao-Cloud-old-phone.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk
+          name: Gochao Cloud APK (সর্বশেষ)
+          body: "build: ${{ github.run_number }}\nসর্বশেষ বিল্ড: ${{ github.sha }}। সব ফোনে Gochao-Cloud.apk চলবে, নামলে ইনস্টল করুন।"
+          files: |
+            Gochao-Cloud.apk
+            Gochao-Cloud-old-phone.apk
+          make_latest: true
+          overwrite_files: true
