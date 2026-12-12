@@ -1545,19 +1545,20 @@ index 7ec6c86..147eb51 100644
 +    const val COPYRIGHT = "© Grafexo Global App Development"
  }
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/preferences/PreferenceKeys.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/preferences/PreferenceKeys.kt
-index ebc53af..26efc6b 100644
+index ebc53af..e047ad6 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/preferences/PreferenceKeys.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/preferences/PreferenceKeys.kt
-@@ -62,6 +62,8 @@ object PreferenceKeys {
+@@ -62,6 +62,9 @@ object PreferenceKeys {
      val PROXY_ENABLED = booleanPreferencesKey("proxy_enabled")
      val ACTIVE_PROXY_ID = stringPreferencesKey("active_proxy_id")
      val TEXT_PREVIEW_SCALE = floatPreferencesKey("text_preview_scale")
 +    val UI_TEXT_SCALE = floatPreferencesKey("gochao_ui_text_scale")
 +    val LIGHT_DEFAULT_V5 = booleanPreferencesKey("gochao_light_default_v5")
++    val BANGLA_DEFAULT_V6 = booleanPreferencesKey("gochao_bangla_default_v6")
  
      val SORT_FIELD = stringPreferencesKey("sort_field")
      val SORT_DIRECTION = stringPreferencesKey("sort_direction")
-@@ -69,6 +71,9 @@ object PreferenceKeys {
+@@ -69,6 +72,9 @@ object PreferenceKeys {
      val GALLERY_SORT_DIRECTION = stringPreferencesKey("gallery_sort_direction")
  
      val BACKGROUND_PLAYBACK = booleanPreferencesKey("background_playback")
@@ -1568,7 +1569,7 @@ index ebc53af..26efc6b 100644
      val PREFERRED_AUDIO_LANGUAGE = stringPreferencesKey("preferred_audio_language")
      val PREFERRED_SUBTITLE_LANGUAGE = stringPreferencesKey("preferred_subtitle_language")
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/repository/SettingsRepositoryImpl.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/repository/SettingsRepositoryImpl.kt
-index 8e27773..5270959 100644
+index 8e27773..f7ca083 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/repository/SettingsRepositoryImpl.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/repository/SettingsRepositoryImpl.kt
 @@ -8,6 +8,7 @@ import kotlin.io.encoding.Base64
@@ -1579,21 +1580,27 @@ index 8e27773..5270959 100644
  import com.drdisagree.teledrive.domain.model.FileSortField
  import com.drdisagree.teledrive.domain.model.ThemeColor
  import com.drdisagree.teledrive.domain.model.UserPreferences
-@@ -106,7 +107,12 @@ class SettingsRepositoryImpl(
+@@ -106,8 +107,17 @@ class SettingsRepositoryImpl(
                  ?: defaults.folderOwnershipRepaired,
              keyBackupCreated = this[PreferenceKeys.KEY_BACKUP_CREATED]
                  ?: defaults.keyBackupCreated,
 -            theme = enumOrDefault(this[PreferenceKeys.THEME], defaults.theme),
+-            language = AppLanguage.fromCode(this[PreferenceKeys.LANGUAGE]),
 +            theme = if (this[PreferenceKeys.LIGHT_DEFAULT_V5] == true) {
 +                enumOrDefault(this[PreferenceKeys.THEME], defaults.theme)
 +            } else {
 +                AppTheme.LIGHT
 +            },
 +            uiTextScale = this[PreferenceKeys.UI_TEXT_SCALE] ?: defaults.uiTextScale,
-             language = AppLanguage.fromCode(this[PreferenceKeys.LANGUAGE]),
++            language = if (this[PreferenceKeys.BANGLA_DEFAULT_V6] == true) {
++                AppLanguage.fromCode(this[PreferenceKeys.LANGUAGE])
++            } else {
++                AppLanguage.BANGLA
++            },
              launcherIcon = enumOrDefault(this[PreferenceKeys.LAUNCHER_ICON], defaults.launcherIcon),
              themeColor = this[PreferenceKeys.THEME_COLOR]
-@@ -163,6 +169,9 @@ class SettingsRepositoryImpl(
+                 ?.let { runCatching { enumValueOf<ThemeColor>(it) }.getOrNull() }
+@@ -163,6 +173,9 @@ class SettingsRepositoryImpl(
              ),
              backgroundPlayback = this[PreferenceKeys.BACKGROUND_PLAYBACK]
                  ?: defaults.backgroundPlayback,
@@ -1603,16 +1610,17 @@ index 8e27773..5270959 100644
              streamBeforeDownload = this[PreferenceKeys.STREAM_BEFORE_DOWNLOAD]
                  ?: defaults.streamBeforeDownload,
              preferredAudioLanguage = this[PreferenceKeys.PREFERRED_AUDIO_LANGUAGE]
-@@ -209,6 +218,8 @@ class SettingsRepositoryImpl(
+@@ -209,6 +222,9 @@ class SettingsRepositoryImpl(
          this[PreferenceKeys.KEY_BACKUP_CREATED] = prefs.keyBackupCreated
          this[PreferenceKeys.FOLDER_OWNERSHIP_REPAIRED] = prefs.folderOwnershipRepaired
          this[PreferenceKeys.THEME] = prefs.theme.name
 +        this[PreferenceKeys.LIGHT_DEFAULT_V5] = true
++        this[PreferenceKeys.BANGLA_DEFAULT_V6] = true
 +        this[PreferenceKeys.UI_TEXT_SCALE] = prefs.uiTextScale
          this[PreferenceKeys.LANGUAGE] = prefs.language.code
          this[PreferenceKeys.LAUNCHER_ICON] = prefs.launcherIcon.name
          val themeColor = prefs.themeColor
-@@ -244,6 +255,9 @@ class SettingsRepositoryImpl(
+@@ -244,6 +260,9 @@ class SettingsRepositoryImpl(
          this[PreferenceKeys.GALLERY_SORT_FIELD] = prefs.gallerySortField.name
          this[PreferenceKeys.GALLERY_SORT_DIRECTION] = prefs.gallerySortDirection.name
          this[PreferenceKeys.BACKGROUND_PLAYBACK] = prefs.backgroundPlayback
@@ -1623,7 +1631,7 @@ index 8e27773..5270959 100644
          this[PreferenceKeys.PREFERRED_AUDIO_LANGUAGE] = prefs.preferredAudioLanguage
          this[PreferenceKeys.PREFERRED_SUBTITLE_LANGUAGE] = prefs.preferredSubtitleLanguage
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/AppLanguage.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/AppLanguage.kt
-index 1ddd411..4aa2478 100644
+index 1ddd411..df90444 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/AppLanguage.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/AppLanguage.kt
 @@ -1,21 +1,11 @@
@@ -1648,7 +1656,7 @@ index 1ddd411..4aa2478 100644
 -            } ?: SYSTEM
 -        }
 +        fun fromCode(code: String?): AppLanguage =
-+            entries.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: ENGLISH
++            entries.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: BANGLA
      }
  }
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/DriveChannel.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/DriveChannel.kt
@@ -1674,7 +1682,7 @@ index 4fb31f2..ba3a41b 100644
      }
  }
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/UserPreferences.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/UserPreferences.kt
-index 51f65c1..28eb421 100644
+index 51f65c1..29a5fcc 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/UserPreferences.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/UserPreferences.kt
 @@ -27,8 +27,8 @@ data class UserPreferences(
@@ -1684,7 +1692,7 @@ index 51f65c1..28eb421 100644
 -    val theme: AppTheme = AppTheme.SYSTEM,
 -    val language: AppLanguage = AppLanguage.SYSTEM,
 +    val theme: AppTheme = AppTheme.LIGHT,
-+    val language: AppLanguage = AppLanguage.ENGLISH,
++    val language: AppLanguage = AppLanguage.BANGLA,
      val launcherIcon: LauncherIcon = LauncherIcon.CLASSIC,
      val themeColor: ThemeColor? = null,
      val themeStyle: ThemeStyle = ThemeStyle.VIBRANT,
@@ -9052,10 +9060,10 @@ HcmV?d00001
 
 diff --git a/ui/src/commonMain/composeResources/values-bn/strings.xml b/ui/src/commonMain/composeResources/values-bn/strings.xml
 new file mode 100644
-index 0000000..2707c17
+index 0000000..7b10530
 --- /dev/null
 +++ b/ui/src/commonMain/composeResources/values-bn/strings.xml
-@@ -0,0 +1,384 @@
+@@ -0,0 +1,435 @@
 +<resources>
 +    <string name="nav_files">ফাইল</string>
 +    <string name="nav_gallery">গ্যালারি</string>
@@ -9439,6 +9447,57 @@ index 0000000..2707c17
 +    <string name="gpro_month_sub">মাসে মাসে</string>
 +    <string name="gpro_per_month">মাসে ৳%1$s</string>
 +    <string name="gpro_pay_note">bKash / Nagad · অটো কাটা হবে না</string>
++    <string name="onboarding_files_live_own_private">আপনার ফাইল থাকবে আপনার নিজের গোপন Telegram চ্যানেলে। আপনার অ্যাকাউন্ট, আপনার স্টোরেজ।</string>
++    <string name="onboarding_opening">খোলা হচ্ছে</string>
++    <string name="onboarding_api_access">API অ্যাক্সেস</string>
++    <string name="onboarding_api_hash_short">API hash খুব ছোট মনে হচ্ছে</string>
++    <string name="onboarding_api_id_number">API ID শুধু সংখ্যা হবে</string>
++    <string name="onboarding_choose_api_dev_tools">&quot;API development tools&quot; বেছে নিয়ে একটি অ্যাপ বানান। যেকোনো নাম চলবে।</string>
++    <string name="onboarding_copy_api_keys">api_id আর api_hash কপি করে Gochao Cloud-এ দিন।</string>
++    <string name="onboarding_get_api_keys">API key নিন</string>
++    <string name="onboarding_one_time_setup_keys">একবারের সেটআপ। আপনার key এই ফোনেই এনক্রিপ্ট করে রাখা হয়।</string>
++    <string name="onboarding_open_dev_page">Telegram-এর ডেভেলপার পেজ খুলে সাইন ইন করুন</string>
++    <string name="onboarding_set_up_proxy">প্রক্সি সেট করুন</string>
++    <string name="onboarding_telegram_blocked">এই নেটওয়ার্কে Telegram বন্ধ?</string>
++    <string name="onboarding_where_i_get_these">এগুলো কোথায় পাব?</string>
++    <string name="onboarding_code_sent">একটি যাচাই কোড পাঠানো হয়েছে।</string>
++    <string name="onboarding_code_via_call">%1$s নম্বরে একটি কল আসবে, সেখানে কোড বলা হবে।</string>
++    <string name="onboarding_code_via_email">%1$s ঠিকানায় কোড পাঠানো হয়েছে।</string>
++    <string name="onboarding_code_via_flash_call">Telegram %1$s নম্বরে কল দিয়ে কেটে দেবে। যে নম্বর থেকে কল আসবে সেটাই কোড।</string>
++    <string name="onboarding_code_via_fragment">%1$s-এর কোড Fragment-এ আছে। fragment.com খুলে দেখুন।</string>
++    <string name="onboarding_code_via_missed_call">Telegram %1$s নম্বরে কল দিয়ে কেটে দেবে। কল আসা নম্বরের শেষ সংখ্যাগুলোই কোড।</string>
++    <string name="onboarding_code_via_sms">%1$s নম্বরে SMS-এ কোড পাঠানো হয়েছে।</string>
++    <string name="onboarding_code_via_sms_phrase">Telegram %1$s নম্বরে SMS-এ একটি বাক্য পাঠিয়েছে। সেটা লিখুন।</string>
++    <string name="onboarding_code_via_sms_word">Telegram %1$s নম্বরে SMS-এ একটি শব্দ পাঠিয়েছে। সেটা লিখুন।</string>
++    <string name="onboarding_email_code_title">ইমেইলের কোড দিন</string>
++    <string name="onboarding_email_continue">কোড পাঠান</string>
++    <string name="onboarding_email_description">এই অ্যাকাউন্ট ইমেইল দিয়ে লগইন করে। কোড পেতে ইমেইল দিন।</string>
++    <string name="onboarding_email_label">ইমেইল ঠিকানা</string>
++    <string name="onboarding_email_title">লগইন ইমেইল</string>
++    <string name="onboarding_include_country_code_like">দেশের কোডসহ লিখুন, যেমন +880</string>
++    <string name="onboarding_no_account">এই নম্বরে কোনো Telegram অ্যাকাউন্ট নেই। আগে Telegram অ্যাপে অ্যাকাউন্ট খুলুন।</string>
++    <string name="onboarding_no_country_match">কোনো দেশ মেলেনি।</string>
++    <string name="onboarding_search_country">দেশ খুঁজুন</string>
++    <string name="onboarding_qr_code_description">লগইন QR কোড</string>
++    <string name="onboarding_qr_confirm_instead">এর বদলে এই ফোনেই নিশ্চিত করুন</string>
++    <string name="onboarding_qr_description">যে ফোনে Telegram চালু আছে সেখানে খুলে এই কোড স্ক্যান করুন।</string>
++    <string name="onboarding_qr_open_failed">এই ফোনে Telegram খোলা গেল না।</string>
++    <string name="onboarding_qr_open_telegram">Telegram-এ নিশ্চিত করুন</string>
++    <string name="onboarding_qr_same_device_description">এই ফোনে Telegram আছে। লগইন নিশ্চিত করলেই হয়ে যাবে।</string>
++    <string name="onboarding_qr_scan_instead">অন্য ফোন থেকে স্ক্যান করুন</string>
++    <string name="onboarding_qr_sign_in">QR কোড দিয়ে লগইন</string>
++    <string name="onboarding_qr_step_1">অন্য ফোনে Telegram খুলুন</string>
++    <string name="onboarding_qr_step_2">Settings থেকে Devices-এ যান</string>
++    <string name="onboarding_qr_step_3">Link Desktop Device চেপে এই কোড স্ক্যান করুন</string>
++    <string name="onboarding_qr_title">স্ক্যান করে লগইন</string>
++    <string name="onboarding_qr_use_phone">ফোন নম্বর দিয়ে লগইন</string>
++    <string name="onboarding_qr_waiting">স্ক্যানের অপেক্ষায়</string>
++    <string name="onboarding_files_access_covers_documents">সব ফাইলের অনুমতি দিলে ডকুমেন্ট, ডাউনলোড ও SD কার্ডের ফোল্ডারও ব্যাকআপ হবে।</string>
++    <string name="onboarding_channel_files_in_channel">এই চ্যানেলে %1$dটি ফাইল</string>
++    <string name="onboarding_choose_drive">ড্রাইভ বেছে নিন</string>
++    <string name="onboarding_no_drive_yet">ড্রাইভ তৈরি করা গেল না</string>
++    <string name="onboarding_pick_drive_desc">আপনার অ্যাকাউন্টে আগে থেকেই Gochao Cloud চ্যানেল আছে। এই ফোনে কোনটা খুলবেন বেছে নিন; পরে Settings থেকে বদলাতে পারবেন।</string>
++    <string name="onboarding_single_drive_desc">ফাইল এই গোপন চ্যানেলে ব্যাকআপ হবে। পরে Settings থেকে আরও ড্রাইভ যোগ করতে পারবেন।</string>
 +</resources>
 diff --git a/ui/src/commonMain/composeResources/values-es/strings.xml b/ui/src/commonMain/composeResources/values-es/strings.xml
 deleted file mode 100644
@@ -16286,6 +16345,194 @@ index 69f9ac5..182a216 100644
 +    <string name="gpro_per_month">৳%1$s / month</string>
 +    <string name="gpro_pay_note">bKash / Nagad · no automatic charges</string>
  </resources>
+diff --git a/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/RenderGochaoScreens.kt b/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/RenderGochaoScreens.kt
+new file mode 100644
+index 0000000..bf01818
+--- /dev/null
++++ b/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/RenderGochaoScreens.kt
+@@ -0,0 +1,182 @@
++package com.drdisagree.teledrive.presentation.gochao
++
++import androidx.compose.foundation.background
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.Spacer
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.ImageComposeScene
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.graphics.Brush
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.unit.Density
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
++import com.drdisagree.teledrive.presentation.theme.TeleDriveTheme
++import org.jetbrains.skia.EncodedImageFormat
++import org.junit.Test
++import java.io.File
++import java.util.Locale
++
++/**
++ * Renders the Gochao screens with mockup data so they can be compared side by side with the
++ * approved PNGs. Run: gradle :ui:desktopTest --tests '*RenderGochaoScreens*'
++ * Output dir: system property / env GOCHAO_RENDER_DIR (default build/gochao-render).
++ */
++class RenderGochaoScreens {
++
++    private val out = File(System.getenv("GOCHAO_RENDER_DIR") ?: "build/gochao-render").apply { mkdirs() }
++
++    private fun render(name: String, dark: Boolean = false, content: @Composable () -> Unit) {
++        Locale.setDefault(Locale.forLanguageTag("bn"))
++        val scene = ImageComposeScene(width = 1170, height = 2550, density = Density(3f)) {
++            TeleDriveTheme(darkTheme = dark) {
++                Column(Modifier.fillMaxSize().background(G.bg)) {
++                    Row(Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically) {
++                        GText("9:41", 15.sp, FontWeight.SemiBold, modifier = Modifier.weight(1f))
++                        GText("100%", 15.sp, FontWeight.SemiBold)
++                    }
++                    Box(Modifier.weight(1f)) { content() }
++                }
++            }
++        }
++        repeat(3) { scene.render(it * 16_000_000L) }
++        val img = scene.render(100_000_000L)
++        File(out, "$name.png").writeBytes(img.encodeToData(EncodedImageFormat.PNG)!!.bytes)
++        scene.close()
++    }
++
++    private val nav = listOf(GIcons.Home to "হোম", GIcons.Folder to "ফাইল", GIcons.Cloud to "ক্লাউড", GIcons.Grid to "আরও")
++
++    @Composable
++    private fun WithNav(selected: Int, content: @Composable () -> Unit) {
++        Box(Modifier.fillMaxSize()) {
++            content()
++            GBottomBar(nav, selected, {}, Modifier.align(Alignment.BottomCenter))
++        }
++    }
++
++    @Test
++    fun guestHome() = render("app-1-home-guest") {
++        WithNav(0) {
++            GuestHomeLayout(
++                greeting = "শুভ সন্ধ্যা",
++                onSearch = {},
++                ring = { GPhoneRingCard(0.85f, "108.4 GB", "১২৮ GB-এর মধ্যে", "প্রায় ভরা", true) },
++                onFiles = {}, onCleanup = {}, onDuplicates = {}, onScan = {},
++                categories = listOf(
++                    GCategory(GIcons.Image, G.Rose, "ছবি", "32.1 GB · 8,412") {},
++                    GCategory(GIcons.Video, G.Violet, "ভিডিও", "41.7 GB · 612") {},
++                    GCategory(GIcons.Chat, G.Mint, "WhatsApp", "12.3 GB") {},
++                    GCategory(GIcons.Doc, G.Ochre, "ডকুমেন্ট", "3.8 GB · 950") {}
++                ),
++                bottomInset = GBottomBarHeight
++            )
++        }
++    }
++
++    @Test
++    fun cloudConnect() = render("app-2-cloud-connect") {
++        WithNav(2) { GCloudConnectContent(bottomInset = GBottomBarHeight, onConnect = {}) }
++    }
++
++    @Test
++    fun connectedHome() = render("app-3-home-connected") {
++        WithNav(0) {
++            ConnectedHomeLayout(
++                greeting = "শুভ সন্ধ্যা", name = "Ritom", initials = "RK",
++                proChip = { GProChip() }, onSearch = {}, onAvatar = {},
++                cloud = { GCloudCard("46.2 GB", "২,৩১৮টি ফাইল নিরাপদে রাখা", "ব্যাকআপ চালু · ২ মিনিট আগে", true) {} },
++                onUpload = {}, onBackup = {}, onScan = {}, onCleanup = {},
++                phoneBar = {
++                    GPhoneBarCard(
++                        "108 / 128 GB",
++                        listOf(
++                            GSegment(.25f, G.Pink, "ছবি"), GSegment(.33f, G.Violet, "ভিডিও"),
++                            GSegment(.10f, G.Green, "WhatsApp"), GSegment(.06f, G.Amber, "ডক")
++                        )
++                    ) {}
++                },
++                recent = {
++                    GSectionTitle("সাম্প্রতিক", "সব দেখুন") {}
++                    Spacer(Modifier.height(10.dp))
++                    Row {
++                        listOf(
++                            listOf(Color(0xFFB9D3F0), Color(0xFF8FB0DC)),
++                            listOf(Color(0xFFD6C3EF), Color(0xFFA993D6)),
++                            listOf(Color(0xFFBFE6D8), Color(0xFF8CCAB3))
++                        ).forEachIndexed { i, c ->
++                            if (i > 0) Spacer(Modifier.width(8.dp))
++                            Box(Modifier.weight(1f).height(96.dp).clip(RoundedCornerShape(16.dp)).background(Brush.linearGradient(c)))
++                        }
++                    }
++                },
++                bottomInset = GBottomBarHeight
++            )
++        }
++    }
++
++    @Test
++    fun pro() = render("app-4-pro") {
++        Box(Modifier.fillMaxSize().background(G.bg)) {
++            GGlow(G.Amber, 0.08f, 300.dp, 0.22f)
++            Column(Modifier.padding(horizontal = 20.dp)) {
++                GProHeader {}
++                Spacer(Modifier.height(14.dp))
++                GProBenefits(defaultBenefits())
++                Spacer(Modifier.height(14.dp))
++                GProPlans(gPlans(mapOf("month" to 79L, "half" to 369L, "year" to 599L)), "year") {}
++                Spacer(Modifier.height(14.dp))
++                GProCta("Pro নিন · ৳599", true) {}
++            }
++        }
++    }
++
++    @Test
++    fun phoneFiles() = render("app-5-files") {
++        WithNav(1) {
++            PhoneFilesLayout(
++                ring = { GPhoneRingCard(0.31f, "34.8 GB", "109.6 GB-এর মধ্যে", "74.8 GB খালি", false) },
++                rows = listOf(
++                    GCategory(GIcons.Spark, G.Rose, "সবচেয়ে বড় ফাইল", "দ্রুত জায়গা খালি করুন") {},
++                    GCategory(GIcons.Image, G.Rose, "ছবি", "4.1 GB · ২,৯৯৮টি ফাইল") {},
++                    GCategory(GIcons.Video, G.Violet, "ভিডিও", "2.7 GB · ৩৫৭টি ফাইল") {},
++                    GCategory(GIcons.Music, G.Amber, "অডিও", "656.3 MB · ৫,৬১৩টি ফাইল") {},
++                    GCategory(GIcons.Doc, G.Ochre, "ডকুমেন্ট", "968.9 MB · ১৭২টি ফাইল") {},
++                    GCategory(GIcons.Chat, G.Mint, "WhatsApp", "2.0 GB · ৭,৩৯২টি ফাইল") {}
++                ),
++                bottomInset = GBottomBarHeight
++            )
++        }
++    }
++
++    @Test
++    fun guestHomeDark() = render("app-6-home-dark", dark = true) {
++        WithNav(0) {
++            GuestHomeLayout(
++                greeting = "শুভ সন্ধ্যা", onSearch = {},
++                ring = { GPhoneRingCard(0.85f, "108.4 GB", "১২৮ GB-এর মধ্যে", "প্রায় ভরা", true) },
++                onFiles = {}, onCleanup = {}, onDuplicates = {}, onScan = {},
++                categories = listOf(
++                    GCategory(GIcons.Image, G.Rose, "ছবি", "32.1 GB") {},
++                    GCategory(GIcons.Video, G.Violet, "ভিডিও", "41.7 GB") {}
++                ),
++                bottomInset = GBottomBarHeight
++            )
++        }
++    }
++}
++
++@Suppress("unused")
++private val keep = Modifier.size(0.dp)
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/AppUiState.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/AppUiState.kt
 index 18abc8f..6666986 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/AppUiState.kt
@@ -16300,10 +16547,19 @@ index 18abc8f..6666986 100644
      val themeStyle: ThemeStyle = ThemeStyle.VIBRANT,
      val pureBlack: Boolean = false,
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/TeleDriveApp.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/TeleDriveApp.kt
-index e90ad9e..783e16a 100644
+index e90ad9e..515d614 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/TeleDriveApp.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/TeleDriveApp.kt
-@@ -157,39 +157,24 @@ fun TeleDriveApp(
+@@ -1,5 +1,8 @@
+ package com.drdisagree.teledrive.presentation
+ 
++import com.drdisagree.teledrive.presentation.gochao.tr
++import com.drdisagree.teledrive.presentation.gochao.GIcons
++import com.drdisagree.teledrive.presentation.gochao.GBottomBar
+ import com.drdisagree.teledrive.presentation.navigation.TabSwitch
+ import androidx.compose.animation.AnimatedVisibility
+ import androidx.compose.animation.animateColorAsState
+@@ -157,39 +160,24 @@ fun TeleDriveApp(
      val damagedUploadNames by viewModel.damagedUploadNames.collectAsStateWithLifecycle()
      val urlOpener = LocalUrlOpener.current
  
@@ -16354,7 +16610,7 @@ index e90ad9e..783e16a 100644
  
      TeleDriveTheme(
          darkTheme = darkTheme,
-@@ -200,7 +185,8 @@ fun TeleDriveApp(
+@@ -200,7 +188,8 @@ fun TeleDriveApp(
          CompositionLocalProvider(
              (LocalLocaleList as ProvidableCompositionLocal<LocaleList>) provides targetLocaleList,
              LocalCompactLayout provides state.compactLayout,
@@ -16364,7 +16620,7 @@ index e90ad9e..783e16a 100644
          ) {
              when {
                  state.loading -> Box(
-@@ -268,7 +254,8 @@ private fun MainScaffold(
+@@ -268,7 +257,8 @@ private fun MainScaffold(
          currentDestination.belongsTo(destination, useRail)
      }
  
@@ -16374,7 +16630,7 @@ index e90ad9e..783e16a 100644
  
      LaunchedEffect(Unit) {
          driveMissing.collect {
-@@ -280,19 +267,6 @@ private fun MainScaffold(
+@@ -280,19 +270,6 @@ private fun MainScaffold(
          }
      }
  
@@ -16394,7 +16650,7 @@ index e90ad9e..783e16a 100644
      LaunchedEffect(notificationDestination, onboardingComplete) {
          val target = notificationDestination ?: return@LaunchedEffect
          if (!onboardingComplete) return@LaunchedEffect
-@@ -371,6 +345,7 @@ private fun MainScaffold(
+@@ -371,6 +348,7 @@ private fun MainScaffold(
                      navController = navController,
                      startDestination = startDestination,
                      tabSwitch = tabSwitch,
@@ -16402,7 +16658,34 @@ index e90ad9e..783e16a 100644
                      modifier = Modifier
                          .fillMaxSize()
                          .then(
-@@ -613,7 +588,6 @@ private fun NavDestination?.belongsTo(destination: TopLevelDestination, rail: Bo
+@@ -403,15 +381,18 @@ private fun MainScaffold(
+                             fadeOut(tween(BAR_SLIDE_MS)),
+                     modifier = Modifier.align(Alignment.BottomCenter)
+                 ) {
+-                    FloatingNavigationBar(
+-                        backdrop = navBackdrop,
+-                        selectedIndex = selectedNavIndex,
+-                        onNavigate = {
+-                            navigateTopLevel(navController, tabSwitch, selectedNavIndex, it)
++                    GBottomBar(
++                        items = TopLevelDestination.entries.map { destination ->
++                            when (destination) {
++                                TopLevelDestination.HOME -> GIcons.Home to tr("হোম", "Home")
++                                TopLevelDestination.FILES -> GIcons.Folder to tr("ফাইল", "Files")
++                                TopLevelDestination.CLOUD -> GIcons.Cloud to tr("ক্লাউড", "Cloud")
++                                TopLevelDestination.SETTINGS -> GIcons.Grid to tr("আরও", "More")
++                            }
+                         },
+-                        slots = navSlots,
+-                        onSlotMeasured = { index, slot ->
+-                            if (navSlots[index] != slot) navSlots = navSlots + (index to slot)
++                        selected = selectedNavIndex,
++                        onSelect = { index ->
++                            navigateTopLevel(navController, tabSwitch, selectedNavIndex, TopLevelDestination.entries[index])
+                         }
+                     )
+                 }
+@@ -613,7 +594,6 @@ private fun NavDestination?.belongsTo(destination: TopLevelDestination, rail: Bo
      if (this == null) return false
      if (hasRoute(destination.route::class)) return true
      return when (destination) {
@@ -16912,18 +17195,19 @@ index 0000000..b792d2b
 +        .toList()
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
-index 82d6044..31a609b 100644
+index 82d6044..6ae5044 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
-@@ -1,5 +1,7 @@
+@@ -1,5 +1,8 @@
  package com.drdisagree.teledrive.presentation.files
  
++import androidx.compose.runtime.saveable.rememberSaveable
 +import com.drdisagree.teledrive.presentation.pro.LocalProGate
 +import com.drdisagree.teledrive.presentation.pro.ProFeature
  import com.drdisagree.teledrive.presentation.components.glass.LocalGlassBackdrop
  import androidx.compose.foundation.shape.CircleShape
  import androidx.compose.foundation.layout.heightIn
-@@ -170,6 +172,9 @@ import com.drdisagree.teledrive.presentation.platform.LocalFileRevealer
+@@ -170,6 +173,9 @@ import com.drdisagree.teledrive.presentation.platform.LocalFileRevealer
  import com.drdisagree.teledrive.presentation.platform.LocalFileSharer
  import com.drdisagree.teledrive.presentation.platform.LocalFolderPicker
  import com.drdisagree.teledrive.presentation.platform.LocalMultiFilePicker
@@ -16933,7 +17217,11 @@ index 82d6044..31a609b 100644
  import com.drdisagree.teledrive.presentation.platform.LocalPlatformCapabilities
  import com.drdisagree.teledrive.presentation.platform.PickResult
  import com.drdisagree.teledrive.presentation.preview.PreviewSequence
-@@ -265,6 +270,8 @@ fun FilesScreen(
+@@ -262,9 +268,12 @@ fun FilesScreen(
+     onEditNote: (String, String) -> Unit,
+     onBack: (() -> Unit)?,
+     onReplaceFolder: (String) -> Unit,
++    action: String? = null,
      viewModel: FilesViewModel = koinViewModel()
  ) {
      val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -16942,7 +17230,7 @@ index 82d6044..31a609b 100644
      val renameTarget by viewModel.renameTarget.collectAsStateWithLifecycle()
      val files = viewModel.pagedFiles.collectAsLazyPagingItems()
      val infoTarget by viewModel.infoTarget.collectAsStateWithLifecycle()
-@@ -286,6 +293,13 @@ fun FilesScreen(
+@@ -286,6 +295,23 @@ fun FilesScreen(
              if (references.isNotEmpty()) viewModel.importAndUpload(references)
          }
      }
@@ -16953,10 +17241,20 @@ index 82d6044..31a609b 100644
 +        }
 +        Unit
 +    }
++    var actionDone by rememberSaveable(action) { mutableStateOf(false) }
++    LaunchedEffect(action) {
++        if (action != null && !actionDone) {
++            actionDone = true
++            when (action) {
++                "upload" -> onPickUploads()
++                "scan" -> proGate.guard(ProFeature.SCANNER) { onScanDocument() }
++            }
++        }
++    }
      val folderUploadPicker = LocalFolderPicker.current
      val onPickUploadFolder = {
          folderUploadPicker.pick { result ->
-@@ -392,7 +406,7 @@ fun FilesScreen(
+@@ -392,7 +418,7 @@ fun FilesScreen(
                      MenuAction(
                          label = stringResource(Res.string.common_free_space),
                          icon = Icons.Filled.CleaningServices
@@ -16965,7 +17263,7 @@ index 82d6044..31a609b 100644
                  )
              }
              if (fileRevealer != null && revealPath != null) {
-@@ -427,7 +441,7 @@ fun FilesScreen(
+@@ -427,7 +453,7 @@ fun FilesScreen(
                      MenuAction(
                          label = stringResource(Res.string.files_copy),
                          icon = Icons.Filled.ContentCopy
@@ -16974,7 +17272,7 @@ index 82d6044..31a609b 100644
                  )
              }
              if (storage.isNotEmpty()) {
-@@ -622,7 +636,7 @@ fun FilesScreen(
+@@ -622,7 +648,7 @@ fun FilesScreen(
                                                      }
                                                  )
                                              }
@@ -16983,7 +17281,7 @@ index 82d6044..31a609b 100644
                                                  Icon(
                                                      Icons.AutoMirrored.Filled.DriveFileMove,
                                                      contentDescription = stringResource(Res.string.files_move)
-@@ -770,6 +784,16 @@ fun FilesScreen(
+@@ -770,6 +796,16 @@ fun FilesScreen(
                                  },
                                  text = { Text(stringResource(Res.string.files_add_folder)) }
                              )
@@ -17085,6 +17383,1079 @@ index 9ab57f5..54ee65a 100644
              )
              if (storage.isNotEmpty()) {
                  add(
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
+new file mode 100644
+index 0000000..2f851dc
+--- /dev/null
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
+@@ -0,0 +1,487 @@
++package com.drdisagree.teledrive.presentation.gochao
++
++import androidx.compose.foundation.Canvas
++import androidx.compose.foundation.background
++import androidx.compose.foundation.border
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.BoxScope
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.ColumnScope
++import androidx.compose.foundation.layout.PaddingValues
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.RowScope
++import androidx.compose.foundation.layout.Spacer
++import androidx.compose.foundation.layout.WindowInsets
++import androidx.compose.foundation.layout.fillMaxHeight
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.navigationBars
++import androidx.compose.foundation.layout.offset
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.layout.windowInsetsPadding
++import androidx.compose.foundation.shape.CircleShape
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material3.HorizontalDivider
++import androidx.compose.material3.Icon
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.Immutable
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.draw.shadow
++import androidx.compose.ui.geometry.Offset
++import androidx.compose.ui.geometry.Size
++import androidx.compose.ui.graphics.Brush
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.Shape
++import androidx.compose.ui.graphics.SolidColor
++import androidx.compose.ui.graphics.StrokeCap
++import androidx.compose.ui.graphics.StrokeJoin
++import androidx.compose.ui.graphics.drawscope.Stroke
++import androidx.compose.ui.graphics.vector.ImageVector
++import androidx.compose.ui.graphics.vector.addPathNodes
++import androidx.compose.ui.graphics.vector.path
++import androidx.compose.ui.semantics.Role
++import androidx.compose.ui.text.TextStyle
++import androidx.compose.ui.text.style.LineHeightStyle
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.text.style.TextAlign
++import androidx.compose.ui.text.style.TextOverflow
++import androidx.compose.ui.unit.Dp
++import androidx.compose.ui.unit.TextUnit
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
++
++/**
++ * Gochao design system: the exact colours, sizes and icons of the approved v3 mockups
++ * (ui-mockup/v3.html). Sizes are in dp = mockup CSS px.
++ */
++object G {
++    val TgBlue = Color(0xFF2AABEE)
++    val Violet = Color(0xFF7B6CFF)
++    val CardBlue = Color(0xFF1E96E0)
++    val CardViolet = Color(0xFF6A5BFF)
++    val Pink = Color(0xFFFF6B8B)
++    val Rose = Color(0xFFE5486D)
++    val Green = Color(0xFF22C493)
++    val Mint = Color(0xFF14A877)
++    val Amber = Color(0xFFF5A623)
++    val Ochre = Color(0xFFE0920F)
++    val Danger = Color(0xFFE5603D)
++    val GoldA = Color(0xFFFFD36E)
++    val GoldB = Color(0xFFF5A623)
++    val GoldText = Color(0xFF2A1A00)
++    val GoldStar = Color(0xFFFFC24B)
++    val GoldSoft = Color(0xFFFFF8E8)
++    val Ink = Color(0xFF121726)
++    val NavIdle = Color(0xFF7A8398)
++
++    val brandGradient = Brush.linearGradient(listOf(TgBlue, Violet))
++    val cloudGradient = Brush.linearGradient(listOf(CardBlue, CardViolet), start = Offset(0f, 0f), end = Offset(900f, 760f))
++    val goldGradient = Brush.linearGradient(listOf(GoldA, GoldB))
++
++    val CardShape = RoundedCornerShape(22.dp)
++    val TileShape = RoundedCornerShape(14.dp)
++    val QuickShape = RoundedCornerShape(18.dp)
++    val ButtonShape = RoundedCornerShape(16.dp)
++
++    @get:Composable val bg: Color get() = MaterialTheme.colorScheme.background
++    @get:Composable val card: Color get() = MaterialTheme.colorScheme.surfaceContainerLowest
++    @get:Composable val border: Color get() = MaterialTheme.colorScheme.outlineVariant
++    @get:Composable val chip: Color get() = MaterialTheme.colorScheme.surfaceContainerHigh
++    @get:Composable val text: Color get() = MaterialTheme.colorScheme.onSurface
++    @get:Composable val muted: Color get() = MaterialTheme.colorScheme.onSurfaceVariant
++    @get:Composable val chipIcon: Color get() = MaterialTheme.colorScheme.onSurfaceVariant
++}
++
++/** Text in the app font at an exact mockup size. */
++@Composable
++fun GText(
++    text: String,
++    size: TextUnit = 16.sp,
++    weight: FontWeight = FontWeight.Normal,
++    color: Color = G.text,
++    modifier: Modifier = Modifier,
++    align: TextAlign? = null,
++    maxLines: Int = Int.MAX_VALUE,
++    lineHeight: TextUnit = TextUnit.Unspecified
++) {
++    Text(
++        text = text,
++        modifier = modifier,
++        style = TextStyle(
++            fontFamily = MaterialTheme.typography.bodyLarge.fontFamily,
++            fontSize = size,
++            fontWeight = weight,
++            color = color,
++            lineHeight = if (lineHeight == TextUnit.Unspecified) (size.value * 1.18f).sp else lineHeight,
++            lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both)
++        ),
++        textAlign = align,
++        maxLines = maxLines,
++        overflow = TextOverflow.Ellipsis
++    )
++}
++
++/** White mockup card: 22dp radius, 1dp border, soft shadow. */
++@Composable
++fun GCard(
++    modifier: Modifier = Modifier,
++    padding: PaddingValues = PaddingValues(16.dp),
++    shape: Shape = G.CardShape,
++    background: Color = G.card,
++    borderColor: Color = G.border,
++    borderWidth: Dp = 1.dp,
++    onClick: (() -> Unit)? = null,
++    content: @Composable ColumnScope.() -> Unit
++) {
++    Column(
++        modifier = modifier
++            .shadow(6.dp, shape, ambientColor = Color(0x14141E3C), spotColor = Color(0x14141E3C))
++            .clip(shape)
++            .background(background)
++            .border(borderWidth, borderColor, shape)
++            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
++            .padding(padding),
++        content = content
++    )
++}
++
++/** 44dp rounded tile with a tinted background and coloured icon. */
++@Composable
++fun GIconTile(
++    icon: ImageVector,
++    color: Color,
++    size: Dp = 44.dp,
++    shape: Shape = G.TileShape,
++    alpha: Float = 0.12f,
++    iconSize: Dp = 22.dp,
++    background: Brush? = null,
++    iconColor: Color = color
++) {
++    Box(
++        modifier = Modifier
++            .size(size)
++            .clip(shape)
++            .then(if (background != null) Modifier.background(background) else Modifier.background(color.copy(alpha = alpha))),
++        contentAlignment = Alignment.Center
++    ) {
++        Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(iconSize))
++    }
++}
++
++/** Grey square search/close button from the mockup header. */
++@Composable
++fun GRoundButton(icon: ImageVector, size: Dp = 44.dp, contentDescription: String? = null, onClick: () -> Unit) {
++    Box(
++        modifier = Modifier
++            .size(size)
++            .clip(G.TileShape)
++            .background(G.chip)
++            .clickable(role = Role.Button, onClick = onClick),
++        contentAlignment = Alignment.Center
++    ) {
++        Icon(icon, contentDescription = contentDescription, tint = G.chipIcon, modifier = Modifier.size(22.dp))
++    }
++}
++
++/** Header row: leading badge, greeting line, bold title, trailing actions. */
++@Composable
++fun GHeader(
++    greeting: String,
++    title: String,
++    leading: @Composable () -> Unit,
++    modifier: Modifier = Modifier,
++    trailing: @Composable RowScope.() -> Unit = {}
++) {
++    Row(
++        modifier = modifier.fillMaxWidth().padding(top = 6.dp),
++        verticalAlignment = Alignment.CenterVertically
++    ) {
++        leading()
++        Spacer(Modifier.width(12.dp))
++        Column(Modifier.weight(1f)) {
++            GText(greeting, 14.sp, color = G.muted, maxLines = 1)
++            GText(title, 21.sp, FontWeight.Bold, maxLines = 1)
++        }
++        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, content = trailing)
++    }
++}
++
++/** Gradient app badge (cloud) used before login. */
++@Composable
++fun GAppBadge() {
++    GIconTile(GIcons.Cloud, Color.White, background = G.brandGradient, iconColor = Color.White)
++}
++
++/** Gradient initials avatar used after login. */
++@Composable
++fun GAvatar(initials: String, size: Dp = 44.dp) {
++    Box(
++        Modifier.size(size).clip(CircleShape).background(G.brandGradient),
++        contentAlignment = Alignment.Center
++    ) {
++        GText(initials, (size.value * 0.36f).sp, FontWeight.Bold, color = G.Ink)
++    }
++}
++
++/** Gold PRO pill. */
++@Composable
++fun GProChip(label: String = "PRO", onClick: (() -> Unit)? = null) {
++    Row(
++        modifier = Modifier
++            .clip(CircleShape)
++            .background(G.goldGradient)
++            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
++            .padding(horizontal = 11.dp, vertical = 5.dp),
++        verticalAlignment = Alignment.CenterVertically
++    ) {
++        Icon(GIcons.Crown, null, tint = G.GoldText, modifier = Modifier.size(15.dp))
++        Spacer(Modifier.width(4.dp))
++        GText(label, 13.sp, FontWeight.SemiBold, color = G.GoldText, maxLines = 1)
++    }
++}
++
++/** Small rounded chip. */
++@Composable
++fun GChip(text: String, bg: Color, fg: Color, size: TextUnit = 13.sp, modifier: Modifier = Modifier) {
++    Box(modifier.clip(CircleShape).background(bg).padding(horizontal = 11.dp, vertical = 5.dp)) {
++        GText(text, size, FontWeight.SemiBold, color = fg, maxLines = 1)
++    }
++}
++
++/** 54dp pastel quick-action tile with a label under it. */
++@Composable
++fun GQuickAction(icon: ImageVector, label: String, color: Color, modifier: Modifier = Modifier, alpha: Float = 0.14f, onClick: () -> Unit) {
++    Column(
++        modifier = modifier.clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button, onClick = onClick),
++        horizontalAlignment = Alignment.CenterHorizontally
++    ) {
++        GIconTile(icon, color, size = 54.dp, shape = G.QuickShape, alpha = alpha)
++        Spacer(Modifier.height(7.dp))
++        GText(label, 14.sp, maxLines = 1, align = TextAlign.Center)
++    }
++}
++
++@Composable
++fun GQuickRow(content: @Composable RowScope.() -> Unit) {
++    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), content = content)
++}
++
++/** Section title row with optional link at the right. */
++@Composable
++fun GSectionTitle(title: String, action: String? = null, onAction: (() -> Unit)? = null) {
++    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
++        GText(title, 18.sp, FontWeight.SemiBold, modifier = Modifier.weight(1f))
++        if (action != null && onAction != null) {
++            GText(action, 15.sp, color = G.TgBlue, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onAction).padding(4.dp))
++        }
++    }
++}
++
++/** Storage ring with a blue→violet arc and the percent in the middle. */
++@Composable
++fun GStorageRing(fraction: Float, label: String, size: Dp = 112.dp) {
++    val track = G.chip
++    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
++        Canvas(Modifier.size(size)) {
++            val stroke = this.size.minDimension * 13f / 120f
++            val inset = this.size.minDimension * 10f / 120f
++            val arcSize = Size(this.size.width - inset * 2, this.size.height - inset * 2)
++            val topLeft = Offset(inset, inset)
++            drawArc(track, 0f, 360f, false, topLeft, arcSize, style = Stroke(stroke))
++            drawArc(
++                Brush.linearGradient(listOf(G.TgBlue, G.Violet)),
++                -90f, 360f * fraction.coerceIn(0f, 1f), false, topLeft, arcSize,
++                style = Stroke(stroke, cap = StrokeCap.Round)
++            )
++        }
++        GText(label, 24.sp, FontWeight.Bold)
++    }
++}
++
++@Immutable
++data class GSegment(val fraction: Float, val color: Color, val label: String)
++
++/** 10dp segmented usage bar + dot legend. */
++@Composable
++fun GSegmentBar(segments: List<GSegment>, modifier: Modifier = Modifier) {
++    Row(
++        modifier = modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(9.dp)).background(G.chip)
++    ) {
++        segments.forEach { s ->
++            if (s.fraction > 0f) Box(Modifier.fillMaxHeight().weight(s.fraction.coerceAtLeast(0.0001f)).background(s.color))
++        }
++        val rest = 1f - segments.sumOf { it.fraction.toDouble() }.toFloat()
++        if (rest > 0.0001f) Spacer(Modifier.weight(rest))
++    }
++}
++
++@Composable
++fun GLegend(segments: List<GSegment>) {
++    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
++        segments.forEach { s ->
++            Row(verticalAlignment = Alignment.CenterVertically) {
++                Box(Modifier.size(7.dp).clip(CircleShape).background(s.color))
++                Spacer(Modifier.width(5.dp))
++                GText(s.label, 13.sp, color = G.muted, maxLines = 1)
++            }
++        }
++    }
++}
++
++/** Big solid button (Telegram blue or gold). */
++@Composable
++fun GButton(
++    text: String,
++    modifier: Modifier = Modifier,
++    color: Color = G.TgBlue,
++    brush: Brush? = null,
++    textColor: Color = Color.White,
++    enabled: Boolean = true,
++    onClick: () -> Unit
++) {
++    Box(
++        modifier = modifier
++            .fillMaxWidth()
++            .height(54.dp)
++            .shadow(if (enabled) 14.dp else 0.dp, G.ButtonShape, ambientColor = color.copy(alpha = .35f), spotColor = color.copy(alpha = .35f))
++            .clip(G.ButtonShape)
++            .then(if (brush != null) Modifier.background(brush) else Modifier.background(if (enabled) color else color.copy(alpha = .45f)))
++            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
++        contentAlignment = Alignment.Center
++    ) {
++        GText(text, 18.sp, FontWeight.SemiBold, color = textColor, maxLines = 1)
++    }
++}
++
++/** Mockup bottom bar: white, top hairline, icon over label, active in Telegram blue. */
++@Composable
++fun GBottomBar(
++    items: List<Pair<ImageVector, String>>,
++    selected: Int,
++    onSelect: (Int) -> Unit,
++    modifier: Modifier = Modifier
++) {
++    Column(modifier.fillMaxWidth().background(G.card.copy(alpha = 0.97f))) {
++        HorizontalDivider(thickness = 1.dp, color = G.border)
++        Row(
++            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).height(GBottomBarHeight - 1.dp).padding(top = 12.dp),
++            horizontalArrangement = Arrangement.SpaceAround
++        ) {
++            items.forEachIndexed { i, (icon, label) ->
++                val tint = if (i == selected) G.TgBlue else G.NavIdle
++                Column(
++                    Modifier
++                        .weight(1f)
++                        .clip(RoundedCornerShape(12.dp))
++                        .clickable(role = Role.Tab) { onSelect(i) }
++                        .padding(vertical = 2.dp),
++                    horizontalAlignment = Alignment.CenterHorizontally
++                ) {
++                    Icon(icon, label, tint = tint, modifier = Modifier.size(22.dp))
++                    Spacer(Modifier.height(4.dp))
++                    GText(label, 13.sp, if (i == selected) FontWeight.SemiBold else FontWeight.Normal, color = tint, maxLines = 1)
++                }
++            }
++        }
++    }
++}
++
++val GBottomBarHeight: Dp = 74.dp
++
++/** Lucide-style stroke icons, same paths as the mockup's SVG symbols. */
++object GIcons {
++    private fun icon(name: String, vararg paths: String): ImageVector =
++        ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
++            paths.forEach { d ->
++                addPath(
++                    pathData = addPathNodes(d),
++                    fill = null,
++                    stroke = SolidColor(Color.Black),
++                    strokeLineWidth = 2f,
++                    strokeLineCap = StrokeCap.Round,
++                    strokeLineJoin = StrokeJoin.Round
++                )
++            }
++        }.build()
++
++    private fun rect(x: Float, y: Float, w: Float, h: Float, r: Float) =
++        "M${x + r} ${y}H${x + w - r}A$r $r 0 0 1 ${x + w} ${y + r}V${y + h - r}A$r $r 0 0 1 ${x + w - r} ${y + h}H${x + r}A$r $r 0 0 1 $x ${y + h - r}V${y + r}A$r $r 0 0 1 ${x + r} ${y}Z"
++
++    private fun circle(cx: Float, cy: Float, r: Float) =
++        "M${cx - r} ${cy}A$r $r 0 1 0 ${cx + r} ${cy}A$r $r 0 1 0 ${cx - r} ${cy}Z"
++
++    val Home = icon("home", "M3 10a2 2 0 0 1 .7-1.5l7-6a2 2 0 0 1 2.6 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z", "M9 21v-8h6v8")
++    val Folder = icon("folder", "M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9L9.6 3.9A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z")
++    val Cloud = icon("cloud", "M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 1 1 0 9Z")
++    val Grid = icon("grid", rect(3f, 3f, 7f, 7f, 2f), rect(14f, 3f, 7f, 7f, 2f), rect(3f, 14f, 7f, 7f, 2f), rect(14f, 14f, 7f, 7f, 2f))
++    val Image = icon("img", rect(3f, 3f, 18f, 18f, 3f), circle(9f, 9f, 2f), "m21 15-3-3a2 2 0 0 0-2.8 0L6 21")
++    val Video = icon("vid", rect(2f, 6f, 14f, 12f, 2f), "m16 13 5 3.5V7.5L16 11")
++    val Doc = icon("doc", "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z", "M14 2v5h6M8 13h8M8 17h5")
++    val Chat = icon("chat", "M7.9 20A9 9 0 1 0 4 16.1L2 22Z")
++    val Upload = icon("up", "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12")
++    val Sync = icon("sync", "M21 12a9 9 0 1 1-9-9c2.5 0 4.9 1 6.7 2.7L21 8", "M21 3v5h-5")
++    val Scan = icon("scan", "M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10")
++    val Spark = icon("spark", "M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z")
++    val Search = icon("search", circle(11f, 11f, 7f), "m20 20-3.5-3.5")
++    val Lock = icon("lock", rect(3f, 11f, 18f, 11f, 2f), "M7 11V7a5 5 0 0 1 10 0v4")
++    val Crown = icon("crown", "M2 6l4 11h12l4-11-6 5-4-7-4 7z", "M6 21h12")
++    val Check = icon("check", "M20 6 9 17l-5-5")
++    val Zap = icon("zap", "M13 2 3 14h9l-1 8 10-12h-9z")
++    val X = icon("x", "M18 6 6 18M6 6l12 12")
++    val Copy = icon("copy", rect(9f, 9f, 12f, 12f, 2f), "M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1")
++    val Music = icon("music", "M9 18V5l12-2v13", circle(6f, 18f, 3f), circle(18f, 16f, 3f))
++    val Palette = icon("pal", circle(12f, 12f, 9f), circle(8f, 10f, 1f), circle(12f, 7f, 1f), circle(16f, 10f, 1f))
++    val Phone = icon("phone", rect(5f, 2f, 14f, 20f, 3f), "M11 18h2")
++    val Download = icon("download", "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3")
++    val Package = icon("package", "M21 8 12 3 3 8v8l9 5 9-5Z", "M3 8l9 5 9-5M12 13v8")
++    val File = icon("file", "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z", "M14 2v5h6")
++    val ChevronRight = icon("chev", "m9 18 6-6-6-6")
++    val Back = icon("back", "M19 12H5M12 19l-7-7 7-7")
++    val Shield = icon("shield", "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z")
++
++    /** Filled Telegram paper plane. */
++    val Telegram: ImageVector = ImageVector.Builder("tg", 24.dp, 24.dp, 24f, 24f).apply {
++        path(fill = SolidColor(Color.White)) {
++            // M21.9 4.3 18.7 19.4c-.2 1-.9 1.3-1.7.8l-4.8-3.5-2.3 2.2c-.3.3-.5.5-1 .5l.3-4.9 8.9-8c.4-.3-.1-.5-.6-.2L6.5 13.2l-4.7-1.5c-1-.3-1-1 .2-1.5L20.5 3c.9-.3 1.6.2 1.4 1.3z
++            moveTo(21.9f, 4.3f); lineTo(18.7f, 19.4f)
++            curveToRelative(-.2f, 1f, -.9f, 1.3f, -1.7f, .8f)
++            lineToRelative(-4.8f, -3.5f); lineToRelative(-2.3f, 2.2f)
++            curveToRelative(-.3f, .3f, -.5f, .5f, -1f, .5f)
++            lineToRelative(.3f, -4.9f); lineToRelative(8.9f, -8f)
++            curveToRelative(.4f, -.3f, -.1f, -.5f, -.6f, -.2f)
++            lineTo(6.5f, 13.2f); lineToRelative(-4.7f, -1.5f)
++            curveToRelative(-1f, -.3f, -1f, -1f, .2f, -1.5f)
++            lineTo(20.5f, 3f)
++            curveToRelative(.9f, -.3f, 1.6f, .2f, 1.4f, 1.3f)
++            close()
++        }
++    }.build()
++}
++
++/** Soft radial glow behind the connect / Pro screens. */
++@Composable
++fun BoxScope.GGlow(color: Color, centerYFraction: Float, radiusDp: Dp = 300.dp, alpha: Float = 0.16f) {
++    Canvas(Modifier.matchParentSize()) {
++        val r = radiusDp.toPx()
++        drawCircle(
++            Brush.radialGradient(
++                listOf(color.copy(alpha = alpha), Color.Transparent),
++                center = Offset(size.width / 2f, size.height * centerYFraction),
++                radius = r
++            ),
++            radius = r,
++            center = Offset(size.width / 2f, size.height * centerYFraction)
++        )
++    }
++}
++
++@Suppress("unused")
++private val unusedOffset = Modifier.offset(0.dp)
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPro.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPro.kt
+new file mode 100644
+index 0000000..7efe0fb
+--- /dev/null
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPro.kt
+@@ -0,0 +1,142 @@
++package com.drdisagree.teledrive.presentation.gochao
++
++import androidx.compose.foundation.background
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.PaddingValues
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.Spacer
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.offset
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.shape.CircleShape
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material3.Icon
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.graphics.vector.ImageVector
++import androidx.compose.ui.semantics.Role
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.text.style.TextAlign
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
++
++/** One benefit line on the Pro screen. */
++data class GBenefit(val icon: ImageVector, val text: String)
++
++/** One plan card. */
++data class GPlan(val id: String, val title: String, val sub: String, val price: Long, val save: Int)
++
++/** Header of the Pro screen: close button, "পরে", gold crown, title, tagline. */
++@Composable
++fun GProHeader(onClose: () -> Unit) {
++    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
++        GRoundButton(GIcons.X, size = 38.dp, contentDescription = tr("বন্ধ", "Close"), onClick = onClose)
++        Spacer(Modifier.weight(1f))
++        GText(tr("পরে", "Later"), 15.sp, color = G.muted, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClose).padding(6.dp))
++    }
++    Column(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
++        GIconTile(GIcons.Crown, G.GoldText, size = 64.dp, shape = RoundedCornerShape(20.dp), iconSize = 32.dp, background = G.goldGradient, iconColor = G.GoldText)
++        Spacer(Modifier.height(12.dp))
++        Row(verticalAlignment = Alignment.CenterVertically) {
++            GText("Gochao ", 28.sp, FontWeight.Bold)
++            GText("PRO", 28.sp, FontWeight.Bold, color = G.GoldStar)
++        }
++        GText(tr("আরও দ্রুত, আরও নিরাপদ, ঝামেলাহীন", "Faster, safer, hassle-free"), 15.sp, color = G.muted, align = TextAlign.Center)
++    }
++}
++
++@Composable
++fun GProBenefits(items: List<GBenefit>) {
++    GCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
++        items.forEach { b ->
++            Row(Modifier.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
++                Icon(b.icon, null, tint = G.GoldStar, modifier = Modifier.size(20.dp))
++                Spacer(Modifier.width(10.dp))
++                GText(b.text, 16.sp)
++            }
++        }
++    }
++}
++
++@Composable
++fun GProPlans(plans: List<GPlan>, selected: String, onPick: (String) -> Unit) {
++    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
++        plans.forEach { p ->
++            val isSel = p.id == selected
++            val popular = p.id == "year"
++            Box(Modifier.fillMaxWidth().padding(top = if (popular) 6.dp else 0.dp)) {
++                GCard(
++                    Modifier.fillMaxWidth(),
++                    padding = PaddingValues(horizontal = 16.dp, vertical = 13.dp),
++                    background = if (isSel) G.GoldSoft else G.card,
++                    borderColor = if (isSel) G.GoldStar else G.border,
++                    borderWidth = if (isSel) 2.dp else 1.dp,
++                    onClick = { onPick(p.id) }
++                ) {
++                    Row(verticalAlignment = Alignment.CenterVertically) {
++                        Column(Modifier.weight(1f)) {
++                            Row(verticalAlignment = Alignment.CenterVertically) {
++                                GText(p.title, 16.sp, FontWeight.SemiBold, color = if (isSel) G.Ink else G.text)
++                                if (p.save > 0) {
++                                    Spacer(Modifier.width(6.dp))
++                                    GChip(tr("${gCount(p.save)}% সাশ্রয়", "Save ${p.save}%"), G.Green.copy(alpha = .16f), G.Green, 12.sp)
++                                }
++                            }
++                            GText(p.sub, 13.sp, color = G.muted)
++                        }
++                        GText("৳${p.price}", 22.sp, FontWeight.Bold, color = if (isSel) G.Ink else G.text)
++                    }
++                }
++                if (popular) {
++                    Box(
++                        Modifier
++                            .padding(start = 16.dp)
++                            .offset(y = (-12).dp)
++                            .clip(CircleShape)
++                            .background(G.goldGradient)
++                            .padding(horizontal = 10.dp, vertical = 3.dp)
++                    ) { GText(tr("সবচেয়ে জনপ্রিয়", "Most popular"), 12.sp, FontWeight.SemiBold, color = G.GoldText) }
++                }
++            }
++        }
++    }
++}
++
++@Composable
++fun GProCta(text: String, enabled: Boolean, onClick: () -> Unit) {
++    GButton(text, brush = G.goldGradient, color = G.GoldB, textColor = G.GoldText, enabled = enabled, onClick = onClick)
++    Spacer(Modifier.height(8.dp))
++    GText(tr("bKash / Nagad · অটো কাটা হবে না", "bKash / Nagad · never auto-charged"), 13.sp, color = G.muted, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
++}
++
++/** Builds the plan list from panel prices (month/half/year). */
++fun gPlans(prices: Map<String, Long>): List<GPlan> {
++    val month = prices["month"]
++    return listOf("month", "half", "year").mapNotNull { id ->
++        val price = prices[id] ?: return@mapNotNull null
++        val months = when (id) { "half" -> 6; "year" -> 12; else -> 1 }
++        val save = if (month != null && month > 0 && months > 1) Math.round(100 - (price.toDouble() * 100 / (month.toDouble() * months))).toInt() else 0
++        val per = price.toDouble() / months
++        val nearest = Math.round(per)
++        val perText = if (kotlin.math.abs(per - nearest) < 0.15) nearest.toString() else (Math.round(per * 10) / 10.0).toString()
++        GPlan(
++            id = id,
++            title = when (id) { "half" -> tr("৬ মাস", "6 months"); "year" -> tr("১ বছর", "1 year"); else -> tr("১ মাস", "1 month") },
++            sub = when (id) {
++                "month" -> tr("মাসে মাসে", "Billed monthly")
++                "year" -> tr("মাসে মাত্র ৳$perText", "Only ৳$perText / month")
++                else -> tr("মাসে ৳$perText", "৳$perText / month")
++            },
++            price = price,
++            save = save
++        )
++    }
++}
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt
+new file mode 100644
+index 0000000..2c5c59a
+--- /dev/null
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt
+@@ -0,0 +1,426 @@
++package com.drdisagree.teledrive.presentation.gochao
++
++import androidx.compose.foundation.background
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.PaddingValues
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.Spacer
++import androidx.compose.foundation.layout.WindowInsets
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.offset
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.statusBars
++import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.layout.windowInsetsPadding
++import androidx.compose.foundation.rememberScrollState
++import androidx.compose.foundation.shape.CircleShape
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.foundation.verticalScroll
++import androidx.compose.material3.Icon
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.draw.shadow
++import androidx.compose.ui.graphics.Brush
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.vector.ImageVector
++import androidx.compose.ui.semantics.Role
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.text.style.TextAlign
++import androidx.compose.ui.unit.Dp
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
++import java.util.Calendar
++import java.util.Locale
++
++/** Bangla unless the app language is English. */
++fun isBangla(): Boolean = Locale.getDefault().language != "en"
++
++fun tr(bn: String, en: String): String = if (isBangla()) bn else en
++
++private val bnDigits = charArrayOf('০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯')
++
++/** Counts in Bangla digits with thousands separators when the app is in Bangla. */
++fun gCount(n: Int): String {
++    val s = String.format(Locale.US, "%,d", n)
++    return if (isBangla()) s.map { c -> if (c in '0'..'9') bnDigits[c - '0'] else c }.joinToString("") else s
++}
++
++fun gGreeting(hour: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)): String = when (hour) {
++    in 5..11 -> tr("শুভ সকাল", "Good morning")
++    in 12..15 -> tr("শুভ দুপুর", "Good afternoon")
++    in 16..19 -> tr("শুভ সন্ধ্যা", "Good evening")
++    else -> tr("শুভ রাত্রি", "Good night")
++}
++
++fun gInitials(name: String): String =
++    name.split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() }.ifBlank { "G" }
++
++/** A category card / row entry. */
++data class GCategory(
++    val icon: ImageVector,
++    val color: Color,
++    val title: String,
++    val subtitle: String,
++    val onClick: () -> Unit
++)
++
++/** Standard screen frame: mockup background, status-bar inset, 20dp side padding, scroll. */
++@Composable
++fun GScreen(
++    bottomInset: Dp,
++    modifier: Modifier = Modifier,
++    content: @Composable () -> Unit
++) {
++    Box(modifier.fillMaxSize().background(G.bg)) {
++        Column(
++            Modifier
++                .fillMaxSize()
++                .verticalScroll(rememberScrollState())
++                .windowInsetsPadding(WindowInsets.statusBars)
++                .padding(start = 20.dp, end = 20.dp, top = 0.dp, bottom = 24.dp + bottomInset)
++        ) { content() }
++    }
++}
++
++/** ১. Home before Telegram — storage ring card. */
++@Composable
++fun GPhoneRingCard(fraction: Float, used: String, ofTotal: String, statusText: String?, statusDanger: Boolean, onClick: (() -> Unit)? = null) {
++    GCard(Modifier.fillMaxWidth(), onClick = onClick) {
++        Row(verticalAlignment = Alignment.CenterVertically) {
++            GStorageRing(fraction, "${(fraction * 100).toInt()}%")
++            Spacer(Modifier.width(18.dp))
++            Column {
++                GText(tr("ফোনের স্টোরেজ", "Phone storage"), 14.sp, color = G.muted)
++                GText(used, 26.sp, FontWeight.Bold, maxLines = 1)
++                GText(ofTotal, 14.sp, color = G.muted, maxLines = 1)
++                if (statusText != null) {
++                    Spacer(Modifier.height(6.dp))
++                    GText("● $statusText", 14.sp, FontWeight.SemiBold, color = if (statusDanger) G.Danger else G.Mint)
++                }
++            }
++        }
++    }
++}
++
++@Composable
++fun GCategoryGrid(items: List<GCategory>) {
++    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
++        items.chunked(2).forEach { row ->
++            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
++                row.forEach { c ->
++                    GCard(Modifier.weight(1f), padding = PaddingValues(14.dp), onClick = c.onClick) {
++                        GIconTile(c.icon, c.color)
++                        Spacer(Modifier.height(10.dp))
++                        GText(c.title, 16.sp, FontWeight.SemiBold, maxLines = 1)
++                        GText(c.subtitle, 13.sp, color = G.muted, maxLines = 1)
++                    }
++                }
++                if (row.size == 1) Spacer(Modifier.weight(1f))
++            }
++        }
++    }
++}
++
++/** ৩. The gradient Telegram cloud card. */
++@Composable
++fun GCloudCard(size: String, filesLine: String, backupLine: String?, backupOn: Boolean, onClick: () -> Unit) {
++    val ink = G.Ink
++    Box(
++        Modifier
++            .fillMaxWidth()
++            .shadow(10.dp, G.CardShape, ambientColor = G.CardViolet.copy(alpha = .25f), spotColor = G.CardViolet.copy(alpha = .25f))
++            .clip(G.CardShape)
++            .background(G.cloudGradient)
++            .clickable(role = Role.Button, onClick = onClick)
++    ) {
++        Box(
++            Modifier
++                .align(Alignment.TopEnd)
++                .offset(x = 30.dp, y = (-30).dp)
++                .size(150.dp)
++                .clip(CircleShape)
++                .background(Color.White.copy(alpha = .08f))
++        )
++        Column(Modifier.padding(16.dp)) {
++            Row(verticalAlignment = Alignment.CenterVertically) {
++                Icon(GIcons.Cloud, null, tint = ink.copy(alpha = .9f), modifier = Modifier.size(18.dp))
++                Spacer(Modifier.width(6.dp))
++                GText(tr("Telegram ক্লাউড", "Telegram cloud"), 15.sp, color = ink.copy(alpha = .9f), modifier = Modifier.weight(1f))
++                GChip(tr("সীমা নেই", "No limit"), Color.White.copy(alpha = .18f), ink)
++            }
++            Spacer(Modifier.height(8.dp))
++            GText(size, 36.sp, FontWeight.Bold, color = ink, maxLines = 1)
++            GText(filesLine, 15.sp, color = ink.copy(alpha = .88f), maxLines = 1)
++            if (backupLine != null) {
++                Spacer(Modifier.height(14.dp))
++                Row(
++                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha = .2f)).padding(horizontal = 12.dp, vertical = 9.dp),
++                    verticalAlignment = Alignment.CenterVertically
++                ) {
++                    Box(Modifier.size(8.dp).clip(CircleShape).background(if (backupOn) Color(0xFF5CF2B0) else Color(0xFFFFC24B)))
++                    Spacer(Modifier.width(8.dp))
++                    GText(backupLine, 14.sp, color = ink, maxLines = 1)
++                }
++            }
++        }
++    }
++}
++
++/** ৩. Phone storage bar card. */
++@Composable
++fun GPhoneBarCard(usedOfTotal: String, segments: List<GSegment>, onClick: () -> Unit) {
++    GCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 16.dp, vertical = 14.dp), onClick = onClick) {
++        Row(verticalAlignment = Alignment.CenterVertically) {
++            GText(tr("ফোনের স্টোরেজ", "Phone storage"), 16.sp, FontWeight.SemiBold, modifier = Modifier.weight(1f))
++            GText(usedOfTotal, 14.sp, color = G.muted)
++        }
++        Spacer(Modifier.height(12.dp))
++        GSegmentBar(segments)
++        Spacer(Modifier.height(10.dp))
++        GLegend(segments)
++    }
++}
++
++/** ২. Cloud tab when Telegram is not connected. */
++@Composable
++fun GCloudConnectContent(bottomInset: Dp, onConnect: () -> Unit) {
++    Box(Modifier.fillMaxSize().background(G.bg)) {
++        GGlow(G.TgBlue, 0.36f, 300.dp, 0.16f)
++        Column(
++            Modifier
++                .fillMaxSize()
++                .windowInsetsPadding(WindowInsets.statusBars)
++                .padding(horizontal = 20.dp)
++                .padding(bottom = bottomInset + 22.dp)
++        ) {
++            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
++                GText(tr("ক্লাউড", "Cloud"), 26.sp, FontWeight.Bold, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
++                Spacer(Modifier.height(70.dp))
++                Box(
++                    Modifier
++                        .size(188.dp)
++                        .clip(CircleShape)
++                        .background(G.TgBlue.copy(alpha = .05f)),
++                    contentAlignment = Alignment.Center
++                ) {
++                    Box(Modifier.size(156.dp).clip(CircleShape).background(G.TgBlue.copy(alpha = .10f)), contentAlignment = Alignment.Center) {
++                        Box(
++                            Modifier
++                                .size(128.dp)
++                                .shadow(24.dp, CircleShape, ambientColor = G.TgBlue.copy(alpha = .4f), spotColor = G.TgBlue.copy(alpha = .4f))
++                                .clip(CircleShape)
++                                .background(Brush.linearGradient(listOf(Color(0xFF37BBFE), Color(0xFF1E96E0)))),
++                            contentAlignment = Alignment.Center
++                        ) {
++                            Icon(GIcons.Telegram, null, tint = Color.White, modifier = Modifier.size(58.dp))
++                        }
++                    }
++                }
++                Spacer(Modifier.height(22.dp))
++                GText(tr("Telegram যুক্ত করুন", "Connect Telegram"), 27.sp, FontWeight.Bold, align = TextAlign.Center)
++                Spacer(Modifier.height(10.dp))
++                GText(
++                    tr("আপনার ফাইল রাখা হবে আপনার নিজের\nTelegram-এ · স্টোরেজ সীমা নেই", "Your files stay in your own\nTelegram · no storage limit"),
++                    16.sp, color = G.muted, align = TextAlign.Center, lineHeight = 25.sp
++                )
++                Spacer(Modifier.height(22.dp))
++                GCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
++                    listOf(
++                        tr("ছবি-ভিডিও অটো ব্যাকআপ", "Auto backup photos & videos"),
++                        tr("যেকোনো ফোন থেকে ফাইল দেখুন", "See your files from any phone"),
++                        tr("ফোনের জায়গা খালি করুন", "Free up phone space")
++                    ).forEach { line ->
++                        Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
++                            Icon(GIcons.Check, null, tint = G.Mint, modifier = Modifier.size(20.dp))
++                            Spacer(Modifier.width(10.dp))
++                            GText(line, 16.sp)
++                        }
++                    }
++                }
++                Spacer(Modifier.height(16.dp))
++            }
++            GButton(tr("Telegram দিয়ে চালিয়ে যান", "Continue with Telegram"), onClick = onConnect)
++        }
++    }
++}
++
++/** A white list card with icon rows (Files tab). */
++@Composable
++fun GRowCard(rows: List<GCategory>) {
++    GCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) {
++        rows.forEachIndexed { i, r ->
++            Row(
++                Modifier
++                    .fillMaxWidth()
++                    .clip(RoundedCornerShape(12.dp))
++                    .clickable(role = Role.Button, onClick = r.onClick)
++                    .padding(vertical = 11.dp),
++                verticalAlignment = Alignment.CenterVertically
++            ) {
++                GIconTile(r.icon, r.color)
++                Spacer(Modifier.width(12.dp))
++                Column(Modifier.weight(1f)) {
++                    GText(r.title, 16.sp, FontWeight.SemiBold, maxLines = 1)
++                    GText(r.subtitle, 13.sp, color = G.muted, maxLines = 1)
++                }
++                Icon(GIcons.ChevronRight, null, tint = G.muted, modifier = Modifier.size(20.dp))
++            }
++            if (i < rows.lastIndex) Box(Modifier.fillMaxWidth().padding(start = 56.dp).height(1.dp).background(G.border))
++        }
++    }
++}
++
++/** Small info / action card: tinted icon, title, text and an optional button. */
++@Composable
++fun GInfoCard(icon: ImageVector, color: Color, title: String, body: String, action: String? = null, onAction: (() -> Unit)? = null) {
++    GCard(Modifier.fillMaxWidth(), onClick = onAction) {
++        Row(verticalAlignment = Alignment.CenterVertically) {
++            GIconTile(icon, color)
++            Spacer(Modifier.width(12.dp))
++            Column(Modifier.weight(1f)) {
++                GText(title, 16.sp, FontWeight.SemiBold)
++                GText(body, 13.sp, color = G.muted)
++            }
++            if (action != null) {
++                Spacer(Modifier.width(8.dp))
++                GChip(action, color.copy(alpha = .14f), color, 13.sp)
++            }
++        }
++    }
++}
++
++/** ১. Home before Telegram (ui3-1). Extra cards (permission, notice, update) go in [extra]. */
++@Composable
++fun GuestHomeLayout(
++    greeting: String,
++    onSearch: () -> Unit,
++    ring: @Composable () -> Unit,
++    onFiles: () -> Unit,
++    onCleanup: () -> Unit,
++    onDuplicates: () -> Unit,
++    onScan: () -> Unit,
++    categories: List<GCategory>,
++    bottomInset: Dp,
++    extra: @Composable () -> Unit = {}
++) {
++    GScreen(bottomInset) {
++        GHeader(
++            greeting = greeting,
++            title = "Gochao Cloud",
++            leading = { GAppBadge() },
++            trailing = { GRoundButton(GIcons.Search, contentDescription = tr("খুঁজুন", "Search"), onClick = onSearch) }
++        )
++        Spacer(Modifier.height(18.dp))
++        extra()
++        ring()
++        Spacer(Modifier.height(16.dp))
++        GQuickRow {
++            GQuickAction(GIcons.Folder, tr("ফাইল", "Files"), G.TgBlue, Modifier.weight(1f), onClick = onFiles)
++            GQuickAction(GIcons.Spark, tr("ক্লিনআপ", "Cleanup"), G.Rose, Modifier.weight(1f), onClick = onCleanup)
++            GQuickAction(GIcons.Copy, tr("ডুপ্লিকেট", "Duplicates"), G.Violet, Modifier.weight(1f), onClick = onDuplicates)
++            GQuickAction(GIcons.Scan, tr("স্ক্যান", "Scan"), G.Ochre, Modifier.weight(1f), onClick = onScan)
++        }
++        Spacer(Modifier.height(22.dp))
++        GSectionTitle(tr("কী কতটা জায়গা নিচ্ছে", "What takes space"))
++        Spacer(Modifier.height(12.dp))
++        GCategoryGrid(categories)
++    }
++}
++
++/** ৩. Home after Telegram (ui3-3). */
++@Composable
++fun ConnectedHomeLayout(
++    greeting: String,
++    name: String,
++    initials: String,
++    proChip: (@Composable () -> Unit)?,
++    onSearch: () -> Unit,
++    onAvatar: () -> Unit,
++    cloud: @Composable () -> Unit,
++    onUpload: () -> Unit,
++    onBackup: () -> Unit,
++    onScan: () -> Unit,
++    onCleanup: () -> Unit,
++    phoneBar: @Composable () -> Unit,
++    recent: @Composable () -> Unit,
++    bottomInset: Dp,
++    lockButton: (@Composable () -> Unit)? = null,
++    extraTop: @Composable () -> Unit = {},
++    extraBottom: @Composable () -> Unit = {}
++) {
++    GScreen(bottomInset) {
++        GHeader(
++            greeting = greeting,
++            title = name,
++            leading = {
++                Box(Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onAvatar)) { GAvatar(initials) }
++            },
++            trailing = {
++                proChip?.invoke()
++                lockButton?.invoke()
++                GRoundButton(GIcons.Search, contentDescription = tr("খুঁজুন", "Search"), onClick = onSearch)
++            }
++        )
++        Spacer(Modifier.height(18.dp))
++        extraTop()
++        cloud()
++        Spacer(Modifier.height(16.dp))
++        GQuickRow {
++            GQuickAction(GIcons.Upload, tr("আপলোড", "Upload"), G.TgBlue, Modifier.weight(1f), onClick = onUpload)
++            GQuickAction(GIcons.Sync, tr("ব্যাকআপ", "Backup"), G.Green, Modifier.weight(1f), onClick = onBackup)
++            GQuickAction(GIcons.Scan, tr("স্ক্যান", "Scan"), G.Amber, Modifier.weight(1f), onClick = onScan)
++            GQuickAction(GIcons.Spark, tr("ক্লিনআপ", "Cleanup"), G.Pink, Modifier.weight(1f), onClick = onCleanup)
++        }
++        Spacer(Modifier.height(16.dp))
++        phoneBar()
++        Spacer(Modifier.height(20.dp))
++        recent()
++        extraBottom()
++    }
++}
++
++/** Files tab (phone files) in the same style. */
++@Composable
++fun PhoneFilesLayout(
++    ring: @Composable () -> Unit,
++    rows: List<GCategory>,
++    bottomInset: Dp,
++    extra: @Composable () -> Unit = {}
++) {
++    GScreen(bottomInset) {
++        GText(tr("ফোনের ফাইল", "Phone files"), 26.sp, FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
++        Spacer(Modifier.height(16.dp))
++        extra()
++        ring()
++        Spacer(Modifier.height(16.dp))
++        GRowCard(rows)
++    }
++}
++
++/** Pro benefits list in mockup order. */
++fun defaultBenefits(): List<GBenefit> = listOf(
++    GBenefit(GIcons.Sync, tr("অটো ব্যাকআপ (ছবি, ভিডিও, WhatsApp)", "Auto backup (photos, videos, WhatsApp)")),
++    GBenefit(GIcons.Zap, tr("২ GB পর্যন্ত ফাইল, দ্রুত একসাথে আপলোড", "Files up to 2 GB, fast parallel uploads")),
++    GBenefit(GIcons.Lock, tr("অ্যাপ লক ও গোপন ভল্ট", "App lock & private vault")),
++    GBenefit(GIcons.Spark, tr("ক্লিনআপ, ডুপ্লিকেট, স্ক্যানার", "Cleanup, duplicates, scanner")),
++    GBenefit(GIcons.Palette, tr("থিম, মিউজিক, কোনো বিজ্ঞাপন নেই", "Themes, music, no ads"))
++)
++
++/** "২ মিনিট আগে" style age, Bangla digits in Bangla. */
++fun gAgo(epochMillis: Long, now: Long = System.currentTimeMillis()): String {
++    val min = ((now - epochMillis).coerceAtLeast(0) / 60_000).toInt()
++    return when {
++        min < 1 -> tr("এইমাত্র", "just now")
++        min < 60 -> tr("${gCount(min)} মিনিট আগে", "$min min ago")
++        min < 60 * 24 -> tr("${gCount(min / 60)} ঘণ্টা আগে", "${min / 60} h ago")
++        else -> tr("${gCount(min / 1440)} দিন আগে", "${min / 1440} d ago")
++    }
++}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeHero.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeHero.kt
 new file mode 100644
 index 0000000..2ede0d7
@@ -17431,12 +18802,30 @@ index 0000000..f7544b2
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
-index ab17ce8..debe930 100644
+index ab17ce8..995dea2 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
-@@ -1,5 +1,14 @@
+@@ -1,5 +1,32 @@
  package com.drdisagree.teledrive.presentation.home
  
++import com.drdisagree.teledrive.core.update.AppLinks
++import com.drdisagree.teledrive.presentation.pro.compactPlanLabel
++import androidx.compose.foundation.shape.RoundedCornerShape
++import com.drdisagree.teledrive.presentation.gochao.tr
++import com.drdisagree.teledrive.presentation.gochao.gAgo
++import com.drdisagree.teledrive.presentation.gochao.gCount
++import com.drdisagree.teledrive.presentation.gochao.gInitials
++import com.drdisagree.teledrive.presentation.gochao.gGreeting
++import com.drdisagree.teledrive.presentation.gochao.GSectionTitle
++import com.drdisagree.teledrive.presentation.gochao.GQuickAction
++import com.drdisagree.teledrive.presentation.gochao.GQuickRow
++import com.drdisagree.teledrive.presentation.gochao.GCloudCard
++import com.drdisagree.teledrive.presentation.gochao.GIcons
++import com.drdisagree.teledrive.presentation.gochao.GRoundButton
++import com.drdisagree.teledrive.presentation.gochao.GProChip
++import com.drdisagree.teledrive.presentation.gochao.GAvatar
++import com.drdisagree.teledrive.presentation.gochao.GHeader
++import com.drdisagree.teledrive.presentation.gochao.G
 +import com.drdisagree.teledrive.resources.home_gallery_subtitle
 +import com.drdisagree.teledrive.resources.nav_gallery
 +import com.drdisagree.teledrive.presentation.update.LocalAppUpdater
@@ -17449,7 +18838,7 @@ index ab17ce8..debe930 100644
  import androidx.compose.animation.AnimatedVisibility
  import androidx.compose.animation.expandVertically
  import androidx.compose.animation.fadeIn
-@@ -36,6 +45,7 @@ import androidx.compose.material.icons.filled.Delete
+@@ -36,6 +63,7 @@ import androidx.compose.material.icons.filled.Delete
  import androidx.compose.material.icons.filled.Folder
  import androidx.compose.material.icons.filled.Lock
  import androidx.compose.material.icons.filled.SwapVert
@@ -17457,7 +18846,7 @@ index ab17ce8..debe930 100644
  import androidx.compose.material.icons.outlined.ErrorOutline
  import androidx.compose.material3.Button
  import androidx.compose.material3.ButtonDefaults
-@@ -61,6 +71,7 @@ import androidx.compose.runtime.LaunchedEffect
+@@ -61,6 +89,7 @@ import androidx.compose.runtime.LaunchedEffect
  import androidx.compose.runtime.getValue
  import androidx.compose.runtime.mutableStateOf
  import androidx.compose.runtime.remember
@@ -17465,7 +18854,7 @@ index ab17ce8..debe930 100644
  import androidx.compose.runtime.setValue
  import androidx.compose.ui.Alignment
  import androidx.compose.ui.Modifier
-@@ -186,8 +197,28 @@ fun HomeScreen(
+@@ -186,8 +215,31 @@ fun HomeScreen(
      onOpenCategory: (FileCategory) -> Unit,
      onOpenBackupSettings: () -> Unit,
      onOpenSecuritySettings: () -> Unit,
@@ -17474,6 +18863,9 @@ index ab17ce8..debe930 100644
 +    onOpenStorageSettings: () -> Unit = {},
 +    onOpenGallery: () -> Unit = {},
 +    onOpenPhoneFiles: () -> Unit = {},
++    onOpenSearch: () -> Unit = onOpenAllFiles,
++    onUpload: () -> Unit = onOpenAllFiles,
++    onScan: () -> Unit = onOpenAllFiles,
      viewModel: HomeViewModel = koinViewModel()
  ) {
 +    val proRepository = koinInject<ProRepository>()
@@ -17494,22 +18886,101 @@ index ab17ce8..debe930 100644
      val state by viewModel.uiState.collectAsStateWithLifecycle()
      val sections by viewModel.sections.collectAsStateWithLifecycle()
      var lastConnectionStatus by remember { mutableStateOf<ConnectionStatus?>(null) }
-@@ -268,6 +299,14 @@ fun HomeScreen(
-                     lastConnectionStatus = status ?: lastConnectionStatus
-                 },
-                 actions = {
-+                    if (proStatus.subscriptionOn || proStatus.freeForever) {
-+                        PlanChip(
-+                            status = proStatus,
-+                            compact = true,
-+                            onClick = onOpenPro,
-+                            modifier = Modifier.padding(end = 4.dp)
-+                        )
-+                    }
-                     if (state.appLockEnabled) {
-                         GlassToolbarItem {
-                             IconButton(onClick = viewModel::lockNow) {
-@@ -339,7 +378,58 @@ fun HomeScreen(
+@@ -244,62 +296,9 @@ fun HomeScreen(
+     )
+     CollectSnackbarMessages(viewModel.messages, snackbarHostState)
+ 
++    val userName by viewModel.userName.collectAsStateWithLifecycle()
+     GlassScaffold(
+-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+         snackbarHost = { BottomBarSnackbarHost(snackbarHostState) },
+-        topBar = {
+-            LargeFlexibleTopAppBar(
+-                title = { Text(stringResource(Res.string.app_name)) },
+-                subtitle = {
+-                    AnimatedVisibility(
+-                        visible = status != null,
+-                        enter = fadeIn() + expandVertically(),
+-                        exit = fadeOut() + shrinkVertically()
+-                    ) {
+-                        val shown = status ?: lastConnectionStatus
+-                        if (shown != null) {
+-                            Row(verticalAlignment = Alignment.CenterVertically) {
+-                                ConnectionDot(status = shown.indicator)
+-                                Spacer(Modifier.width(4.dp))
+-                                Text(stringResource(shown.labelRes))
+-                            }
+-                        }
+-                    }
+-                    lastConnectionStatus = status ?: lastConnectionStatus
+-                },
+-                actions = {
+-                    if (state.appLockEnabled) {
+-                        GlassToolbarItem {
+-                            IconButton(onClick = viewModel::lockNow) {
+-                                Icon(
+-                                    Icons.Filled.Lock,
+-                                    contentDescription = stringResource(Res.string.home_lock_app)
+-                                )
+-                            }
+-                        }
+-                    }
+-                    state.activeChannel?.let { channel ->
+-                        val driveCount by viewModel.driveCount.collectAsStateWithLifecycle()
+-                        IconButton(
+-                            onClick = onOpenChannels,
+-                            modifier = Modifier.padding(end = 8.dp)
+-                        ) {
+-                            DriveAvatarSwitcher(
+-                                channel = channel,
+-                                canCycle = driveCount > 1,
+-                                onCycle = viewModel::cycleDrive,
+-                                size = AVATAR_SIZE,
+-                                contentDescription = stringResource(
+-                                    Res.string.home_open_drives
+-                                )
+-                            )
+-                        }
+-                    }
+-                },
+-                colors = glassAwareTopAppBarColors(),
+-                scrollBehavior = scrollBehavior
+-            )
+-        }
+     ) { padding ->
+         if (state.loading) {
+             HomeSkeleton(
+@@ -325,6 +324,29 @@ fun HomeScreen(
+                 ),
+                 verticalArrangement = Arrangement.spacedBy(16.dp)
+             ) {
++                item(key = "g-header") {
++                    val shown = status
++                    GHeader(
++                        greeting = if (shown != null) stringResource(shown.labelRes) else gGreeting(),
++                        title = userName ?: AppLinks.APP_NAME,
++                        leading = {
++                            Box(Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onOpenChannels)) {
++                                GAvatar(gInitials(userName ?: AppLinks.APP_NAME))
++                            }
++                        },
++                        trailing = {
++                            if (proStatus.isPro || proStatus.freeForever) {
++                                GProChip(label = if (proStatus.freeForever) compactPlanLabel(proStatus) else "PRO", onClick = onOpenPro)
++                            } else if (proStatus.subscriptionOn) {
++                                PlanChip(status = proStatus, compact = true, onClick = onOpenPro)
++                            }
++                            if (state.appLockEnabled) {
++                                GRoundButton(GIcons.Lock, contentDescription = stringResource(Res.string.home_lock_app), onClick = viewModel::lockNow)
++                            }
++                            GRoundButton(GIcons.Search, contentDescription = tr("খুঁজুন", "Search"), onClick = onOpenSearch)
++                        }
++                    )
++                }
+                 if (state.missingPermissions.isNotEmpty()) {
+                     item(key = "permissions") {
+                         Column(Modifier.animateItem()) {
+@@ -339,7 +361,78 @@ fun HomeScreen(
                          }
                      }
                  }
@@ -17544,13 +19015,30 @@ index ab17ce8..debe930 100644
 +                }
 +                item(key = "hero") {
 +                    Column(Modifier.animateItem()) {
-+                        HomeHero(
-+                            totalFiles = state.totalFiles,
-+                            totalBytes = state.remoteBytes,
-+                            storage = state.storage,
-+                            onOpenAllFiles = onOpenAllFiles,
-+                            onOpenCategory = onOpenCategory
++                        val backupOn = capabilities.supportsAutoBackup && state.autoBackupEnabled && !proStatus.locked(ProFeature.AUTO_BACKUP)
++                        GCloudCard(
++                            size = Formatters.bytes(state.remoteBytes),
++                            filesLine = tr("${gCount(state.totalFiles)}টি ফাইল নিরাপদে রাখা", "${gCount(state.totalFiles)} files stored safely"),
++                            backupLine = if (!capabilities.supportsAutoBackup) null else when {
++                                state.activeBackup != null -> tr("ব্যাকআপ চলছে…", "Backing up…")
++                                backupOn -> tr("ব্যাকআপ চালু", "Backup on") + (state.lastBackupAt?.let { " · " + gAgo(it) } ?: "")
++                                else -> tr("ব্যাকআপ বন্ধ", "Backup off")
++                            },
++                            backupOn = backupOn,
++                            onClick = onOpenAllFiles
 +                        )
++                    }
++                }
++                item(key = "quick") {
++                    Column(Modifier.animateItem()) {
++                        GQuickRow {
++                            GQuickAction(GIcons.Upload, tr("আপলোড", "Upload"), G.TgBlue, Modifier.weight(1f), onClick = onUpload)
++                            GQuickAction(GIcons.Sync, tr("ব্যাকআপ", "Backup"), G.Green, Modifier.weight(1f),
++                                onClick = if (proStatus.locked(ProFeature.AUTO_BACKUP)) onOpenPro else onOpenBackupSettings)
++                            GQuickAction(GIcons.Scan, tr("স্ক্যান", "Scan"), G.Amber, Modifier.weight(1f), onClick = onScan)
++                            GQuickAction(GIcons.Spark, tr("ক্লিনআপ", "Cleanup"), G.Pink, Modifier.weight(1f),
++                                onClick = if (proStatus.locked(ProFeature.CLEANUP)) onOpenPro else onOpenStorageSettings)
++                        }
 +                    }
 +                }
 +                item(key = "phone-storage") {
@@ -17558,18 +19046,101 @@ index ab17ce8..debe930 100644
 +                        com.drdisagree.teledrive.presentation.phone.PhoneStorageMiniCard(onOpen = onOpenPhoneFiles)
 +                    }
 +                }
-+                if (capabilities.supportsAutoBackup && proStatus.locked(ProFeature.AUTO_BACKUP)) {
++                if (capabilities.supportsAutoBackup && proStatus.subscriptionOn && proStatus.locked(ProFeature.AUTO_BACKUP)) {
 +                    item(key = "pro-teaser") {
 +                        Column(Modifier.animateItem()) {
 +                            ProTeaserCard(onClick = onOpenPro)
 +                        }
 +                    }
 +                }
-+                if (capabilities.supportsAutoBackup && !proStatus.locked(ProFeature.AUTO_BACKUP)) {
++                if (capabilities.supportsAutoBackup && !proStatus.locked(ProFeature.AUTO_BACKUP) &&
++                    (state.activeBackup != null || state.backupHold != null || !state.backupFoldersSelected ||
++                        state.failedCount > 0 || state.pendingCount > 0)
++                ) {
                      item(key = "backup") {
                          Column(Modifier.animateItem()) {
                              BackupCard(
-@@ -453,20 +543,14 @@ fun HomeScreen(
+@@ -397,78 +490,36 @@ fun HomeScreen(
+                 }
+                 if (state.showRecentSection && state.recentFiles.isNotEmpty()) {
+                     item(key = "recent") {
+-                        Column(Modifier.animateItem()) {
+-                            SectionHeader(stringResource(Res.string.home_section_recent))
+-                            Spacer(Modifier.height(8.dp))
+-                            val recentState = rememberLazyListState()
+-                            val recentKeyboard = rememberKeyboardCollection(recentState, horizontal = true)
+-                            Column {
+-                                LazyRow(
+-                                    state = recentState,
+-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+-                                    modifier = Modifier.keyboardCollection(
+-                                        recentKeyboard,
+-                                        state.recentFiles.size,
+-                                        label = stringResource(Res.string.home_section_recent)
+-                                    )
+-                                ) {
+-                                    itemsIndexed(state.recentFiles, key = { _, it -> it.id }) { index, file ->
+-                                        Column(
+-                                            modifier = Modifier
+-                                                .keyboardCollectionItem(recentKeyboard, index)
+-                                                .width(112.dp)
+-                                                .clip(MaterialTheme.shapes.large)
+-                                                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+-                                                .clickable(role = Role.Button) {
+-                                                    onOpenFile(
+-                                                        file.id,
+-                                                        PreviewSequence(
+-                                                            sortField = FileSortField.DATE_ADDED,
+-                                                            sortDirection = SortDirection.DESCENDING
+-                                                        )
++                        Column(Modifier.animateItem().padding(top = 4.dp)) {
++                            GSectionTitle(tr("সাম্প্রতিক", "Recent"), tr("সব দেখুন", "See all"), onOpenAllFiles)
++                            Spacer(Modifier.height(10.dp))
++                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
++                                val shownRecent = state.recentFiles.take(3)
++                                shownRecent.forEach { file ->
++                                    FileThumbnail(
++                                        file = file,
++                                        contentDescription = file.name,
++                                        modifier = Modifier
++                                            .weight(1f)
++                                            .height(96.dp)
++                                            .clip(RoundedCornerShape(16.dp))
++                                            .background(G.chip)
++                                            .clickable(role = Role.Button) {
++                                                onOpenFile(
++                                                    file.id,
++                                                    PreviewSequence(
++                                                        sortField = FileSortField.DATE_ADDED,
++                                                        sortDirection = SortDirection.DESCENDING
+                                                     )
+-                                                }
+-                                                .padding(6.dp)
+-                                        ) {
+-                                            FileThumbnail(
+-                                                file = file,
+-                                                contentDescription = null,
+-                                                modifier = Modifier
+-                                                    .size(100.dp)
+-                                                    .clip(MaterialTheme.shapes.medium)
+-                                            )
+-                                            Spacer(Modifier.height(6.dp))
+-                                            Text(
+-                                                text = file.name,
+-                                                style = MaterialTheme.typography.bodySmall,
+-                                                maxLines = 1,
+-                                                overflow = TextOverflow.Ellipsis,
+-                                                modifier = Modifier.padding(horizontal = 2.dp)
+-                                            )
+-                                        }
+-                                    }
++                                                )
++                                            }
++                                    )
+                                 }
+-                                HorizontalScrollbar(recentState, Modifier.padding(top = 6.dp))
++                                repeat(3 - shownRecent.size) { Spacer(Modifier.weight(1f)) }
+                             }
                          }
                      }
                  }
@@ -17587,18 +19158,12 @@ index ab17ce8..debe930 100644
 -                                )
 -                            )
 -                        }
-+                item(key = "tools") {
-+                    Column(Modifier.animateItem()) {
-+                        ProToolsRow(
-+                            dupesLocked = proStatus.locked(ProFeature.DUPLICATES),
-+                            cleanupLocked = proStatus.locked(ProFeature.CLEANUP),
-+                            onOpenDuplicates = onOpenDuplicates,
-+                            onOpenFreeSpace = if (proStatus.locked(ProFeature.CLEANUP)) onOpenPro else onOpenStorageSettings
-+                        )
-                     }
-                 }
+-                    }
+-                }
                  item(key = "collections") {
-@@ -478,7 +562,8 @@ fun HomeScreen(
+                     Column(Modifier.animateItem()) {
+                         CollectionLinks(
+@@ -478,7 +529,8 @@ fun HomeScreen(
                              offlineBytes = state.offlineBytes,
                              onOpenCollection = onOpenCollection,
                              onOpenTransfers = onOpenTransfers,
@@ -17608,7 +19173,7 @@ index ab17ce8..debe930 100644
                          )
                      }
                  }
-@@ -496,9 +581,18 @@ private fun CollectionLinks(
+@@ -496,9 +548,18 @@ private fun CollectionLinks(
      offlineBytes: Long,
      onOpenCollection: (CollectionType) -> Unit,
      onOpenTransfers: () -> Unit,
@@ -17628,8 +19193,34 @@ index ab17ce8..debe930 100644
          CollectionType.entries.forEach { collection ->
              val visible = when (collection) {
                  CollectionType.ARCHIVED -> showArchived
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeViewModel.kt
+index 9584472..2a31732 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeViewModel.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeViewModel.kt
+@@ -76,6 +76,21 @@ class HomeViewModel(
+     private val _messages = MutableSharedFlow<UiText>(extraBufferCapacity = 4)
+ 
+     val scanning: StateFlow<Boolean> = _scanning.asStateFlow()
++
++    private val _userName = MutableStateFlow<String?>(null)
++    /** Telegram first name for the Home greeting. */
++    val userName: StateFlow<String?> = _userName.asStateFlow()
++
++    init {
++        viewModelScope.launch {
++            when (val result = telegramAuthRepository.getCurrentUser()) {
++                is AppResult.Success -> _userName.value =
++                    listOf(result.value.firstName, result.value.lastName)
++                        .filter(String::isNotBlank).joinToString(" ").ifBlank { null }
++                is AppResult.Failure -> Unit
++            }
++        }
++    }
+     val messages: SharedFlow<UiText> = _messages.asSharedFlow()
+ 
+     private val activeDrive: Flow<DriveChannel?> = activeChannel.observe()
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/AppNavHost.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/AppNavHost.kt
-index ee6c34d..8ef4a39 100644
+index ee6c34d..d98afae 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/AppNavHost.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/AppNavHost.kt
 @@ -1,10 +1,27 @@
@@ -17718,7 +19309,7 @@ index ee6c34d..8ef4a39 100644
      NavHost(
          navController = navController,
          startDestination = startDestination,
-@@ -85,14 +134,43 @@ fun AppNavHost(
+@@ -85,14 +134,46 @@ fun AppNavHost(
                  onOpenProxy = { navController.navigateOnce(Route.Proxy) },
                  onFinished = {
                      navController.navigateOnce(Route.Home) {
@@ -17752,6 +19343,9 @@ index ee6c34d..8ef4a39 100644
 +                        }
 +                    )
 +                } else HomeScreen(
++                    onOpenSearch = { navController.navigateOnce(Route.Search()) },
++                    onUpload = { navController.navigateOnce(Route.Files(action = "upload")) },
++                    onScan = { navController.navigateOnce(Route.Files(action = "scan")) },
 +                    onOpenGallery = { navController.navigateOnce(Route.Gallery) },
 +                    onOpenPhoneFiles = {
 +                        navigateTopLevel(
@@ -17764,7 +19358,7 @@ index ee6c34d..8ef4a39 100644
                      onOpenFile = { id, sequence ->
                          navController.navigateOnce(sequence.routeFor(id))
                      },
-@@ -106,7 +184,7 @@ fun AppNavHost(
+@@ -106,7 +187,7 @@ fun AppNavHost(
                              navController,
                              tabSwitch,
                              TopLevelDestination.HOME.ordinal,
@@ -17773,7 +19367,7 @@ index ee6c34d..8ef4a39 100644
                          )
                      },
                      onOpenCategory = { navController.navigateOnce(Route.Search(it.name)) },
-@@ -119,13 +197,37 @@ fun AppNavHost(
+@@ -119,13 +200,37 @@ fun AppNavHost(
                          navController.navigateOnce(
                              Route.SettingsSection(SettingsSectionType.SECURITY.name)
                          )
@@ -17811,7 +19405,15 @@ index ee6c34d..8ef4a39 100644
                  val isRoot = filesRoute.folderId == null
                  FilesScreen(
                      focusFileId = filesRoute.focusFileId,
-@@ -161,6 +263,7 @@ fun AppNavHost(
+@@ -149,6 +254,7 @@ fun AppNavHost(
+                         )
+                     },
+                     onBack = if (isRoot) null else ({ navController.popBackStackOnce() }),
++                    action = filesRoute.action,
+                     onReplaceFolder = { survivorId ->
+                         navController.navigate(Route.Files(survivorId)) {
+                             popUpTo(filesRoute) { inclusive = true }
+@@ -161,6 +267,7 @@ fun AppNavHost(
              UnderBottomBar {
                  val unfiledAlbumName = stringResource(Res.string.album_not_in_folder)
                  GalleryScreen(
@@ -17819,7 +19421,7 @@ index ee6c34d..8ef4a39 100644
                      onOpenFile = { id, sequence ->
                          navController.navigateOnce(sequence.routeFor(id))
                      },
-@@ -229,12 +332,27 @@ fun AppNavHost(
+@@ -229,12 +336,27 @@ fun AppNavHost(
          composable<Route.Trash> {
              TrashScreen(onBack = { navController.popBackStackOnce() })
          }
@@ -17847,7 +19449,7 @@ index ee6c34d..8ef4a39 100644
                      }
                  )
              }
-@@ -251,7 +369,7 @@ fun AppNavHost(
+@@ -251,7 +373,7 @@ fun AppNavHost(
                  onOpenExclusions = { navController.navigateOnce(Route.Exclusions) },
                  onOpenProxy = { navController.navigateOnce(Route.Proxy) },
                  onLoggedOut = {
@@ -17856,7 +19458,7 @@ index ee6c34d..8ef4a39 100644
                          popUpTo(0) { inclusive = true }
                      }
                  }
-@@ -263,6 +381,26 @@ fun AppNavHost(
+@@ -263,6 +385,26 @@ fun AppNavHost(
          composable<Route.Proxy> {
              ProxyScreen(onBack = { navController.popBackStackOnce() })
          }
@@ -17883,6 +19485,21 @@ index ee6c34d..8ef4a39 100644
      }
  }
  
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/BottomBarInset.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/BottomBarInset.kt
+index b361fad..d5604a9 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/BottomBarInset.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/BottomBarInset.kt
+@@ -15,8 +15,8 @@ val LocalBottomBarInset = compositionLocalOf { 0.dp }
+  */
+ val LocalBottomBarHeight = compositionLocalOf { 0.dp }
+ 
+-/** 12dp margin, the 64dp bar, and another 12dp margin. */
+-val BottomBarHeight: Dp = 88.dp
++/** The flat mockup bar (Gochao round 6), above the system navigation inset. */
++val BottomBarHeight: Dp = 74.dp
+ 
+ /** Scaffold already parks a FAB above the system inset with its own margin. */
+ val FabBottomBarInset: Dp = BottomBarHeight - 20.dp
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/NavigationTransitions.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/NavigationTransitions.kt
 index cf899e7..95bd986 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/NavigationTransitions.kt
@@ -17897,10 +19514,21 @@ index cf899e7..95bd986 100644
  
              current.hasRoute(Route.Files::class) -> toRoute<Route.Files>().folderId == null
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/Route.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/Route.kt
-index 797ee50..4f4c51f 100644
+index 797ee50..04f6ae8 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/Route.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/Route.kt
-@@ -48,6 +48,12 @@ sealed interface Route {
+@@ -13,7 +13,9 @@ sealed interface Route {
+     @Serializable
+     data class Files(
+         val folderId: String? = null,
+-        val focusFileId: String? = null
++        val focusFileId: String? = null,
++        /** "upload" or "scan": started once when opened from the Home quick tiles. */
++        val action: String? = null
+     ) : Route
+ 
+     @Serializable
+@@ -48,6 +50,12 @@ sealed interface Route {
      @Serializable
      data class Search(val category: String? = null) : Route
  
@@ -17913,7 +19541,7 @@ index 797ee50..4f4c51f 100644
      @Serializable
      data object Trash : Route
  
-@@ -76,4 +82,12 @@ sealed interface Route {
+@@ -76,4 +84,12 @@ sealed interface Route {
  
      @Serializable
      data object Proxy : Route
@@ -17997,6 +19625,216 @@ index 0000000..5d526d9
 +            firebaseProjectId.isNotBlank() && !firebaseProjectId.startsWith("__")
 +    val hasKeys: Boolean get() = apiId.toIntOrNull() != null && apiHash.length >= 16
 +}
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/onboarding/OnboardingScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/onboarding/OnboardingScreen.kt
+index 306d793..ec9fb11 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/onboarding/OnboardingScreen.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/onboarding/OnboardingScreen.kt
+@@ -1,5 +1,14 @@
+ package com.drdisagree.teledrive.presentation.onboarding
+ 
++import com.drdisagree.teledrive.presentation.gochao.tr
++import com.drdisagree.teledrive.presentation.gochao.GText
++import com.drdisagree.teledrive.presentation.gochao.GIcons
++import com.drdisagree.teledrive.presentation.gochao.GButton
++import com.drdisagree.teledrive.presentation.gochao.G
++import androidx.compose.ui.unit.sp
++import androidx.compose.ui.text.style.TextAlign
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.graphics.Brush
+ import androidx.compose.animation.AnimatedContent
+ import androidx.compose.animation.SizeTransform
+ import androidx.compose.animation.core.CubicBezierEasing
+@@ -234,6 +243,13 @@ fun OnboardingScreen(
+         return
+     }
+ 
++    var advancedPhone by rememberSaveable { mutableStateOf(false) }
++    // With built-in keys there is nothing to explain first: the Cloud tab already did.
++    LaunchedEffect(state.step) {
++        if (state.step == OnboardingStep.WELCOME && BrandConfig.hasKeys) viewModel.start()
++    }
++    val signInStep = state.step in SIGN_IN_STEPS
++
+     Scaffold { padding ->
+         Column(
+             modifier = Modifier
+@@ -242,7 +258,7 @@ fun OnboardingScreen(
+                 .imePadding()
+         ) {
+             Spacer(Modifier.height(20.dp))
+-            StepHeader(
++            if (!signInStep) StepHeader(
+                 step = state.step,
+                 modifier = Modifier.padding(horizontal = PAGE_PADDING)
+             )
+@@ -277,8 +293,11 @@ fun OnboardingScreen(
+                             label = stringResource(Res.string.onboarding_step)
+                         ) { step ->
+                             when (step) {
+-                                OnboardingStep.WELCOME -> WelcomeStep(onContinue = viewModel::start)
+-                                OnboardingStep.API_CREDENTIALS -> CredentialsStep(
++                                OnboardingStep.WELCOME -> if (BrandConfig.hasKeys) ConnectingStep(null) {}
++                                else WelcomeStep(onContinue = viewModel::start)
++                                OnboardingStep.API_CREDENTIALS -> if (BrandConfig.hasKeys) ConnectingStep(state.error) {
++                                    viewModel.submitCredentials(BrandConfig.apiId, BrandConfig.apiHash)
++                                } else CredentialsStep(
+                                     working = state.working,
+                                     error = state.error,
+                                     onSubmit = viewModel::submitCredentials
+@@ -305,7 +324,15 @@ fun OnboardingScreen(
+                                         link = state.qrLink,
+                                         onCancel = viewModel::cancelQrLogin
+                                     )
+-                                } else PhoneStep(
++                                } else if (!advancedPhone) SimplePhoneStep(
++                                    working = state.working,
++                                    error = state.error,
++                                    registrationRequired = state.registrationRequired,
++                                    onUseQrCode = viewModel::startQrLogin,
++                                    onOtherCountry = { advancedPhone = true },
++                                    onOpenProxy = onOpenProxy,
++                                    onSubmit = viewModel::submitPhone
++                                ) else PhoneStep(
+                                     countries = state.countries,
+                                     selectedCountry = state.selectedCountry,
+                                     countryLoadState = state.countryLoadState,
+@@ -1307,8 +1334,9 @@ private fun PasswordStep(
+     OnboardingPage(
+         icon = Icons.Filled.Lock,
+         title = stringResource(Res.string.onboarding_two_step_verification),
+-        description = hint?.let { "Enter your Telegram password. Hint: $it" }
+-            ?: stringResource(Res.string.onboarding_enter_password)
++        description = hint?.takeIf { it.isNotBlank() }?.let {
++            tr("আপনার Telegram-এর ২-ধাপের পাসওয়ার্ড দিন। ইঙ্গিত: $it", "Enter your Telegram password. Hint: $it")
++        } ?: tr("এই অ্যাকাউন্টে ২-ধাপের পাসওয়ার্ড চালু আছে। Telegram-এর পাসওয়ার্ডটি দিন।", "This account has a two-step password. Enter your Telegram password.")
+     ) {
+         OnboardingField(
+             value = password,
+@@ -1606,3 +1634,124 @@ private val QR_PADDING = 16.dp
+ private val QR_STEP_BADGE = 28.dp
+ private val QR_BUTTON_ICON = 18.dp
+ private const val TELEGRAM_PROBE_URI = "tg://login"
++
++private val SIGN_IN_STEPS = setOf(
++    OnboardingStep.WELCOME,
++    OnboardingStep.API_CREDENTIALS,
++    OnboardingStep.PHONE,
++    OnboardingStep.EMAIL_ADDRESS,
++    OnboardingStep.EMAIL_CODE,
++    OnboardingStep.CODE,
++    OnboardingStep.PASSWORD
++)
++
++/** +880 by default: 01XXXXXXXXX, 1XXXXXXXXX, 8801…, or a full +number for another country. */
++internal fun normalizeBdPhone(input: String): String {
++    val trimmed = input.trim()
++    val digits = trimmed.filter(Char::isDigit)
++    return when {
++        trimmed.startsWith("+") -> "+$digits"
++        digits.startsWith("880") -> "+$digits"
++        digits.startsWith("00") -> "+${digits.drop(2)}"
++        digits.startsWith("0") -> "+880${digits.drop(1)}"
++        else -> "+880$digits"
++    }
++}
++
++/** Shown while the built-in keys start Telegram; only an error needs the user. */
++@Composable
++private fun ConnectingStep(error: UiText?, onRetry: () -> Unit) {
++    Column(
++        Modifier.fillMaxWidth().padding(horizontal = PAGE_PADDING, vertical = 48.dp),
++        horizontalAlignment = Alignment.CenterHorizontally
++    ) {
++        TelegramBadge()
++        Spacer(Modifier.height(20.dp))
++        if (error == null) {
++            CircularProgressIndicator(color = G.TgBlue, strokeWidth = 3.dp, modifier = Modifier.size(28.dp))
++            Spacer(Modifier.height(14.dp))
++            GText(tr("Telegram-এর সাথে যুক্ত হচ্ছে…", "Connecting to Telegram…"), 16.sp, color = G.muted)
++        } else {
++            GText(error.resolve(), 15.sp, color = MaterialTheme.colorScheme.error, align = TextAlign.Center)
++            Spacer(Modifier.height(18.dp))
++            GButton(tr("আবার চেষ্টা করুন", "Try again"), onClick = onRetry)
++        }
++    }
++}
++
++@Composable
++private fun TelegramBadge() {
++    Box(
++        Modifier.size(88.dp).clip(CircleShape)
++            .background(Brush.linearGradient(listOf(Color(0xFF37BBFE), Color(0xFF1E96E0)))),
++        contentAlignment = Alignment.Center
++    ) { Icon(GIcons.Telegram, null, tint = Color.White, modifier = Modifier.size(42.dp)) }
++}
++
++/** One field, Bangladesh by default. Everything else waits behind "অন্য উপায়". */
++@Composable
++private fun SimplePhoneStep(
++    working: Boolean,
++    error: UiText?,
++    registrationRequired: Boolean,
++    onUseQrCode: () -> Unit,
++    onOtherCountry: () -> Unit,
++    onOpenProxy: () -> Unit,
++    onSubmit: (String) -> Unit
++) {
++    var number by rememberSaveable { mutableStateOf("") }
++    var more by rememberSaveable { mutableStateOf(false) }
++    val digits = number.filter(Char::isDigit)
++    val ready = digits.length >= 10 && !registrationRequired
++    Column(
++        Modifier.fillMaxWidth().padding(horizontal = PAGE_PADDING, vertical = PAGE_VERTICAL_PADDING),
++        horizontalAlignment = Alignment.CenterHorizontally
++    ) {
++        TelegramBadge()
++        Spacer(Modifier.height(20.dp))
++        GText(tr("আপনার ফোন নম্বর", "Your phone number"), 26.sp, FontWeight.Bold, align = TextAlign.Center)
++        Spacer(Modifier.height(8.dp))
++        GText(
++            tr("যে নম্বরে Telegram খোলা আছে সেটা দিন। Telegram-এ একটি কোড আসবে।",
++                "Enter the number your Telegram uses. A code will arrive in Telegram."),
++            15.sp, color = G.muted, align = TextAlign.Center
++        )
++        Spacer(Modifier.height(24.dp))
++        OutlinedTextField(
++            value = number,
++            onValueChange = { v -> number = v.filter { it.isDigit() || it == '+' || it == ' ' }.take(18) },
++            enabled = !working,
++            singleLine = true,
++            placeholder = { Text("01XXXXXXXXX") },
++            prefix = { Text("+880  ", fontWeight = FontWeight.SemiBold) },
++            textStyle = MaterialTheme.typography.titleMedium,
++            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
++            shape = RoundedCornerShape(16.dp),
++            modifier = Modifier.fillMaxWidth().dpadExit()
++        )
++        error?.let {
++            Spacer(Modifier.height(12.dp))
++            GText(it.resolve(), 14.sp, color = MaterialTheme.colorScheme.error, align = TextAlign.Center)
++        }
++        Spacer(Modifier.height(20.dp))
++        if (working) {
++            CircularProgressIndicator(color = G.TgBlue, strokeWidth = 3.dp, modifier = Modifier.size(28.dp))
++        } else {
++            GButton(tr("কোড পাঠান", "Send code"), enabled = ready, onClick = { onSubmit(normalizeBdPhone(number)) })
++        }
++        Spacer(Modifier.height(10.dp))
++        TextButton(onClick = { more = !more }, enabled = !working) {
++            Text(tr("অন্য উপায়", "Other ways"), color = G.muted)
++        }
++        if (more) {
++            TextButton(onClick = onOtherCountry) { Text(tr("অন্য দেশের নম্বর", "Number from another country")) }
++            TextButton(onClick = onUseQrCode) {
++                Icon(Icons.Filled.QrCode2, null, modifier = Modifier.size(QR_BUTTON_ICON))
++                Spacer(Modifier.width(8.dp))
++                Text(stringResource(Res.string.onboarding_qr_sign_in))
++            }
++            Spacer(Modifier.height(8.dp))
++            BlockedNetworkCard(onOpenProxy = onOpenProxy)
++        }
++    }
++}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/onboarding/OnboardingViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/onboarding/OnboardingViewModel.kt
 index 65c1bae..61222f9 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/onboarding/OnboardingViewModel.kt
@@ -18011,12 +19849,25 @@ index 65c1bae..61222f9 100644
      fun submitCredentials(apiIdText: String, apiHash: String) {
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneScreens.kt
 new file mode 100644
-index 0000000..2b75e49
+index 0000000..c1ead27
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneScreens.kt
-@@ -0,0 +1,849 @@
+@@ -0,0 +1,763 @@
 +package com.drdisagree.teledrive.presentation.phone
 +
++import com.drdisagree.teledrive.presentation.gochao.tr
++import com.drdisagree.teledrive.presentation.gochao.gCount
++import com.drdisagree.teledrive.presentation.gochao.gGreeting
++import com.drdisagree.teledrive.presentation.gochao.G
++import com.drdisagree.teledrive.presentation.gochao.GInfoCard
++import com.drdisagree.teledrive.presentation.gochao.GIcons
++import com.drdisagree.teledrive.presentation.gochao.GSegment
++import com.drdisagree.teledrive.presentation.gochao.GCategory
++import com.drdisagree.teledrive.presentation.gochao.GCloudConnectContent
++import com.drdisagree.teledrive.presentation.gochao.GPhoneBarCard
++import com.drdisagree.teledrive.presentation.gochao.GPhoneRingCard
++import com.drdisagree.teledrive.presentation.gochao.PhoneFilesLayout
++import com.drdisagree.teledrive.presentation.gochao.GuestHomeLayout
 +import androidx.compose.foundation.Canvas
 +import androidx.compose.foundation.background
 +import androidx.compose.foundation.clickable
@@ -18169,26 +20020,26 @@ index 0000000..2b75e49
 +
 +internal val PhoneCategory.icon: ImageVector
 +    get() = when (this) {
-+        PhoneCategory.IMAGES -> Icons.Filled.Image
-+        PhoneCategory.VIDEOS -> Icons.Filled.Movie
-+        PhoneCategory.AUDIO -> Icons.Filled.MusicNote
-+        PhoneCategory.DOCUMENTS -> Icons.Filled.Description
-+        PhoneCategory.WHATSAPP -> Icons.Filled.Chat
-+        PhoneCategory.APKS -> Icons.Filled.Android
-+        PhoneCategory.DOWNLOADS -> Icons.Filled.Download
-+        PhoneCategory.OTHER -> Icons.Filled.FolderOpen
++        PhoneCategory.IMAGES -> GIcons.Image
++        PhoneCategory.VIDEOS -> GIcons.Video
++        PhoneCategory.AUDIO -> GIcons.Music
++        PhoneCategory.DOCUMENTS -> GIcons.Doc
++        PhoneCategory.WHATSAPP -> GIcons.Chat
++        PhoneCategory.APKS -> GIcons.Package
++        PhoneCategory.DOWNLOADS -> GIcons.Download
++        PhoneCategory.OTHER -> GIcons.Folder
 +    }
 +
 +internal val PhoneCategory.color: Color
 +    get() = when (this) {
-+        PhoneCategory.IMAGES -> Color(0xFF2AABEE)
-+        PhoneCategory.VIDEOS -> Color(0xFF8B5CF6)
-+        PhoneCategory.AUDIO -> Color(0xFFF59E0B)
-+        PhoneCategory.DOCUMENTS -> Color(0xFFEF4444)
-+        PhoneCategory.WHATSAPP -> Color(0xFF22C55E)
++        PhoneCategory.IMAGES -> G.Rose
++        PhoneCategory.VIDEOS -> G.Violet
++        PhoneCategory.AUDIO -> G.Amber
++        PhoneCategory.DOCUMENTS -> G.Ochre
++        PhoneCategory.WHATSAPP -> G.Mint
 +        PhoneCategory.APKS -> Color(0xFF14B8A6)
-+        PhoneCategory.DOWNLOADS -> Color(0xFF6366F1)
-+        PhoneCategory.OTHER -> Color(0xFF94A3B8)
++        PhoneCategory.DOWNLOADS -> G.TgBlue
++        PhoneCategory.OTHER -> Color(0xFF8A93A6)
 +    }
 +
 +private class PhoneState {
@@ -18242,63 +20093,68 @@ index 0000000..2b75e49
 +fun PhoneHomeScreen(
 +    onOpenCategory: (String) -> Unit,
 +    onOpenFilesTab: () -> Unit,
-+    onOpenCloud: () -> Unit
++    onOpenCloud: () -> Unit,
++    onSearch: () -> Unit = onOpenFilesTab
 +) {
 +    val phone = rememberPhoneState()
 +    val storage = LocalPhoneStorage.current
 +    val proRepository = koinInject<ProRepository>()
 +    val proStatus by proRepository.status.collectAsStateWithLifecycle()
-+    LazyColumn(
-+        modifier = Modifier
-+            .fillMaxSize()
-+            .background(MaterialTheme.colorScheme.background)
-+            .windowInsetsPadding(WindowInsets.statusBars),
-+        contentPadding = PaddingValues(
-+            start = 16.dp,
-+            end = 16.dp,
-+            top = 12.dp,
-+            bottom = 24.dp + LocalBottomBarInset.current
-+        ),
-+        verticalArrangement = Arrangement.spacedBy(16.dp)
-+    ) {
-+        item(key = "greet") {
-+            Column {
-+                Text(
-+                    greeting(),
-+                    style = MaterialTheme.typography.bodyMedium,
-+                    color = MaterialTheme.colorScheme.onSurfaceVariant
-+                )
-+                Text(
-+                    AppLinks.APP_NAME,
-+                    style = MaterialTheme.typography.headlineSmall,
-+                    fontWeight = FontWeight.Bold
-+                )
-+            }
-+        }
-+        if (proStatus.showNotice) {
-+            item(key = "owner-notice") {
++    val summary = phone.summary
++    GuestHomeLayout(
++        greeting = gGreeting(),
++        onSearch = onSearch,
++        ring = { PhoneRing(summary) },
++        onFiles = onOpenFilesTab,
++        onCleanup = { onOpenCategory(LARGEST_FILES) },
++        onDuplicates = onOpenCloud,
++        onScan = onOpenCloud,
++        categories = listOf(PhoneCategory.IMAGES, PhoneCategory.VIDEOS, PhoneCategory.WHATSAPP, PhoneCategory.DOCUMENTS)
++            .map { categoryCard(it, summary, onOpenCategory) },
++        bottomInset = LocalBottomBarInset.current,
++        extra = {
++            if (proStatus.showNotice) {
 +                OwnerNoticeCard(text = proStatus.notice, onClose = { proRepository.dismissNotice() })
++                Spacer(Modifier.height(14.dp))
++            }
++            if (storage == null) {
++                InfoCard(stringResource(Res.string.gphone_unavailable)); Spacer(Modifier.height(14.dp))
++            } else if (!phone.access) {
++                AccessCard(onAllow = storage::requestAccess); Spacer(Modifier.height(14.dp))
 +            }
 +        }
-+        if (storage == null) {
-+            item(key = "na") { InfoCard(stringResource(Res.string.gphone_unavailable)) }
-+        } else if (!phone.access) {
-+            item(key = "access") { AccessCard(onAllow = storage::requestAccess) }
-+        }
-+        item(key = "storage") { StorageCard(phone.summary, phone.loading) }
-+        item(key = "tiles") {
-+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-+                QuickTile(Icons.AutoMirrored.Filled.InsertDriveFile, stringResource(Res.string.gphone_tile_files), Modifier.weight(1f), onOpenFilesTab)
-+                QuickTile(Icons.Filled.SdStorage, stringResource(Res.string.gphone_tile_largest), Modifier.weight(1f)) { onOpenCategory(LARGEST_FILES) }
-+                QuickTile(Icons.Filled.Chat, stringResource(Res.string.gphone_tile_whatsapp), Modifier.weight(1f)) { onOpenCategory(PhoneCategory.WHATSAPP.name) }
-+                QuickTile(Icons.Filled.Cloud, stringResource(Res.string.gphone_tile_cloud), Modifier.weight(1f), onOpenCloud)
-+            }
-+        }
-+        item(key = "cats") {
-+            CategoryGrid(phone.summary, onOpenCategory)
-+        }
-+        item(key = "connect") { ConnectCard(onOpenCloud) }
-+    }
++    )
++}
++
++@Composable
++private fun PhoneRing(summary: PhoneSummary?) {
++    val fraction = summary?.usedFraction ?: 0f
++    GPhoneRingCard(
++        fraction = fraction,
++        used = summary?.let { Formatters.bytes(it.usedBytes) } ?: "—",
++        ofTotal = summary?.let { stringResource(Res.string.gphone_of_total, Formatters.bytes(it.totalBytes)) } ?: "",
++        statusText = summary?.let {
++            if (fraction >= 0.8f) stringResource(Res.string.gphone_almost_full)
++            else stringResource(Res.string.gphone_free_space, Formatters.bytes(it.freeBytes))
++        },
++        statusDanger = fraction >= 0.8f
++    )
++}
++
++@Composable
++private fun categoryCard(category: PhoneCategory, summary: PhoneSummary?, onOpen: (String) -> Unit): GCategory {
++    val stat = summary?.stat(category)
++    return GCategory(
++        icon = category.icon,
++        color = category.color,
++        title = stringResource(category.label),
++        subtitle = when {
++            stat == null -> "—"
++            stat.count > 0 && category != PhoneCategory.WHATSAPP -> "${Formatters.bytes(stat.bytes)} · ${String.format(java.util.Locale.US, "%,d", stat.count)}"
++            else -> Formatters.bytes(stat.bytes)
++        },
++        onClick = { onOpen(category.name) }
++    )
 +}
 +
 +/** A compact phone-storage card for Home when Telegram is connected. */
@@ -18306,90 +20162,52 @@ index 0000000..2b75e49
 +fun PhoneStorageMiniCard(onOpen: () -> Unit) {
 +    val phone = rememberPhoneState()
 +    val summary = phone.summary ?: return
-+    Row(
-+        modifier = Modifier
-+            .fillMaxWidth()
-+            .clip(MaterialTheme.shapes.large)
-+            .background(MaterialTheme.colorScheme.surfaceContainer)
-+            .clickable(role = Role.Button, onClick = onOpen)
-+            .padding(16.dp),
-+        verticalAlignment = Alignment.CenterVertically
-+    ) {
-+        Icon(Icons.Filled.PhoneAndroid, null, tint = MaterialTheme.colorScheme.primary)
-+        Spacer(Modifier.width(12.dp))
-+        Column(Modifier.weight(1f)) {
-+            Text(stringResource(Res.string.gphone_storage_title), style = MaterialTheme.typography.titleSmall)
-+            Text(
-+                "${Formatters.bytes(summary.usedBytes)} / ${Formatters.bytes(summary.totalBytes)}",
-+                style = MaterialTheme.typography.bodySmall,
-+                color = MaterialTheme.colorScheme.onSurfaceVariant
-+            )
-+            Spacer(Modifier.height(8.dp))
-+            UsageBar(summary)
-+        }
-+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
++    val total = summary.totalBytes.coerceAtLeast(1).toFloat()
++    val segs = listOf(
++        PhoneCategory.IMAGES to G.Pink, PhoneCategory.VIDEOS to G.Violet,
++        PhoneCategory.WHATSAPP to G.Green, PhoneCategory.DOCUMENTS to G.Amber
++    ).map { (c, color) ->
++        GSegment(summary.stat(c).bytes / total, color,
++            if (c == PhoneCategory.DOCUMENTS) tr("ডক", "Docs") else stringResource(c.label))
 +    }
++    GPhoneBarCard(
++        usedOfTotal = "${gb(summary.usedBytes)} / ${gb(summary.totalBytes)} GB",
++        segments = segs,
++        onClick = onOpen
++    )
 +}
 +
++private fun gb(bytes: Long): String = (bytes / 1_000_000_000.0).let { if (it >= 10) Math.round(it).toString() else "%.1f".format(java.util.Locale.US, it) }
++
 +/** The "ফাইল" tab: everything on the phone, by category. */
-+@OptIn(ExperimentalMaterial3Api::class)
 +@Composable
 +fun PhoneFilesScreen(onOpenCategory: (String) -> Unit) {
 +    val phone = rememberPhoneState()
 +    val storage = LocalPhoneStorage.current
-+    Scaffold(
-+        containerColor = MaterialTheme.colorScheme.background,
-+        topBar = {
-+            TopAppBar(
-+                title = { Text(stringResource(Res.string.gphone_title_files), fontWeight = FontWeight.SemiBold) },
-+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
-+            )
-+        }
-+    ) { padding ->
-+        LazyColumn(
-+            modifier = Modifier.fillMaxSize(),
-+            contentPadding = PaddingValues(
-+                start = 16.dp,
-+                end = 16.dp,
-+                top = padding.calculateTopPadding() + 4.dp,
-+                bottom = 24.dp + LocalBottomBarInset.current + padding.calculateBottomPadding()
-+            ),
-+            verticalArrangement = Arrangement.spacedBy(12.dp)
-+        ) {
++    val summary = phone.summary
++    PhoneFilesLayout(
++        ring = { PhoneRing(summary) },
++        rows = buildList {
++            add(GCategory(GIcons.Spark, G.Rose, stringResource(Res.string.gphone_largest), stringResource(Res.string.gphone_largest_subtitle)) {
++                onOpenCategory(LARGEST_FILES)
++            })
++            PhoneCategory.entries.forEach { category ->
++                val stat = summary?.stat(category)
++                add(GCategory(
++                    category.icon, category.color, stringResource(category.label),
++                    if (stat == null) "—" else "${Formatters.bytes(stat.bytes)} · ${stringResource(Res.string.gphone_count_files, stat.count)}"
++                ) { onOpenCategory(category.name) })
++            }
++        },
++        bottomInset = LocalBottomBarInset.current,
++        extra = {
 +            if (storage == null) {
-+                item { InfoCard(stringResource(Res.string.gphone_unavailable)) }
++                InfoCard(stringResource(Res.string.gphone_unavailable)); Spacer(Modifier.height(14.dp))
 +            } else if (!phone.access) {
-+                item { AccessCard(onAllow = storage::requestAccess) }
-+            }
-+            item { StorageCard(phone.summary, phone.loading) }
-+            item {
-+                ListCard {
-+                    ListRow(
-+                        icon = Icons.Filled.SdStorage,
-+                        tint = MaterialTheme.colorScheme.primary,
-+                        title = stringResource(Res.string.gphone_largest),
-+                        subtitle = stringResource(Res.string.gphone_largest_subtitle),
-+                        onClick = { onOpenCategory(LARGEST_FILES) }
-+                    )
-+                }
-+            }
-+            item {
-+                ListCard {
-+                    PhoneCategory.entries.forEach { category ->
-+                        val stat = phone.summary?.stat(category)
-+                        ListRow(
-+                            icon = category.icon,
-+                            tint = category.color,
-+                            title = stringResource(category.label),
-+                            subtitle = if (stat == null) "—" else
-+                                "${Formatters.bytes(stat.bytes)} · ${stringResource(Res.string.gphone_count_files, stat.count)}",
-+                            onClick = { onOpenCategory(category.name) }
-+                        )
-+                    }
-+                }
++                AccessCard(onAllow = storage::requestAccess); Spacer(Modifier.height(14.dp))
 +            }
 +        }
-+    }
++    )
 +}
 +
 +/** Files in one category (or the largest files), each can be opened or shared. */
@@ -18462,50 +20280,7 @@ index 0000000..2b75e49
 +/** The Cloud tab before Telegram is connected. */
 +@Composable
 +fun CloudConnectScreen(onConnect: () -> Unit) {
-+    Column(
-+        modifier = Modifier
-+            .fillMaxSize()
-+            .background(MaterialTheme.colorScheme.background)
-+            .windowInsetsPadding(WindowInsets.statusBars)
-+            .padding(horizontal = 24.dp)
-+            .padding(bottom = LocalBottomBarInset.current),
-+        horizontalAlignment = Alignment.CenterHorizontally,
-+        verticalArrangement = Arrangement.Center
-+    ) {
-+        TelegramLogo(size = 112)
-+        Spacer(Modifier.height(24.dp))
-+        Text(
-+            stringResource(Res.string.gphone_cloud_title),
-+            style = MaterialTheme.typography.headlineSmall,
-+            fontWeight = FontWeight.Bold,
-+            textAlign = TextAlign.Center
-+        )
-+        Spacer(Modifier.height(8.dp))
-+        Text(
-+            stringResource(Res.string.gphone_cloud_body),
-+            style = MaterialTheme.typography.bodyMedium,
-+            color = MaterialTheme.colorScheme.onSurfaceVariant,
-+            textAlign = TextAlign.Center
-+        )
-+        Spacer(Modifier.height(24.dp))
-+        ListCard {
-+            BenefitRow(Icons.Filled.Backup, stringResource(Res.string.gphone_cloud_benefit_1))
-+            BenefitRow(Icons.Filled.PhoneAndroid, stringResource(Res.string.gphone_cloud_benefit_2))
-+            BenefitRow(Icons.Filled.Storage, stringResource(Res.string.gphone_cloud_benefit_3))
-+        }
-+        Spacer(Modifier.height(24.dp))
-+        Button(
-+            onClick = onConnect,
-+            modifier = Modifier
-+                .fillMaxWidth()
-+                .height(52.dp),
-+            colors = ButtonDefaults.buttonColors(containerColor = TelegramBlue, contentColor = Color.White)
-+        ) {
-+            Icon(Icons.AutoMirrored.Filled.Send, null, modifier = Modifier.size(18.dp))
-+            Spacer(Modifier.width(8.dp))
-+            Text(stringResource(Res.string.gphone_cloud_button), fontWeight = FontWeight.SemiBold)
-+        }
-+    }
++    GCloudConnectContent(bottomInset = LocalBottomBarInset.current, onConnect = onConnect)
 +}
 +
 +@Composable
@@ -18731,41 +20506,18 @@ index 0000000..2b75e49
 +
 +@Composable
 +private fun AccessCard(onAllow: () -> Unit) {
-+    Column(
-+        modifier = Modifier
-+            .fillMaxWidth()
-+            .clip(MaterialTheme.shapes.large)
-+            .background(MaterialTheme.colorScheme.primaryContainer)
-+            .padding(16.dp),
-+        verticalArrangement = Arrangement.spacedBy(8.dp)
-+    ) {
-+        Text(
-+            stringResource(Res.string.gphone_access_title),
-+            style = MaterialTheme.typography.titleSmall,
-+            fontWeight = FontWeight.SemiBold,
-+            color = MaterialTheme.colorScheme.onPrimaryContainer
-+        )
-+        Text(
-+            stringResource(Res.string.gphone_access_body),
-+            style = MaterialTheme.typography.bodySmall,
-+            color = MaterialTheme.colorScheme.onPrimaryContainer
-+        )
-+        Button(onClick = onAllow) { Text(stringResource(Res.string.gphone_access_button)) }
-+    }
++    GInfoCard(
++        icon = GIcons.Folder, color = G.TgBlue,
++        title = stringResource(Res.string.gphone_access_title),
++        body = stringResource(Res.string.gphone_access_body),
++        action = stringResource(Res.string.gphone_access_button),
++        onAction = onAllow
++    )
 +}
 +
 +@Composable
 +private fun InfoCard(text: String) {
-+    Text(
-+        text,
-+        style = MaterialTheme.typography.bodyMedium,
-+        color = MaterialTheme.colorScheme.onSurfaceVariant,
-+        modifier = Modifier
-+            .fillMaxWidth()
-+            .clip(MaterialTheme.shapes.large)
-+            .background(MaterialTheme.colorScheme.surface)
-+            .padding(16.dp)
-+    )
++    GInfoCard(icon = GIcons.Phone, color = G.NavIdle, title = text, body = "")
 +}
 +
 +@Composable
@@ -19803,12 +21555,20 @@ index 0000000..9473c98
 +val LocalProGate = staticCompositionLocalOf { ProGate(ProStatus(), openPro = {}) }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProScreen.kt
 new file mode 100644
-index 0000000..234a73a
+index 0000000..0f099d8
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProScreen.kt
-@@ -0,0 +1,591 @@
+@@ -0,0 +1,485 @@
 +package com.drdisagree.teledrive.presentation.pro
 +
++import com.drdisagree.teledrive.presentation.gochao.defaultBenefits
++import com.drdisagree.teledrive.presentation.gochao.gPlans
++import com.drdisagree.teledrive.presentation.gochao.GProCta
++import com.drdisagree.teledrive.presentation.gochao.GProPlans
++import com.drdisagree.teledrive.presentation.gochao.GProBenefits
++import com.drdisagree.teledrive.presentation.gochao.GProHeader
++import com.drdisagree.teledrive.presentation.gochao.GGlow
++import com.drdisagree.teledrive.presentation.gochao.G
 +import androidx.compose.foundation.BorderStroke
 +import com.drdisagree.teledrive.resources.gpro_pay_note
 +import com.drdisagree.teledrive.resources.gpro_per_month
@@ -19907,8 +21667,9 @@ index 0000000..234a73a
 +    }
 +
 +    Scaffold(
++        containerColor = G.bg,
 +        topBar = {
-+            TopAppBar(
++            if (paying) TopAppBar(
 +                title = { Text(stringResource(Res.string.pro_title)) },
 +                navigationIcon = {
 +                    IconButton(onClick = { if (paying) paying = false else onBack() }) {
@@ -19921,16 +21682,18 @@ index 0000000..234a73a
 +            )
 +        }
 +    ) { padding ->
++        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
++        if (!paying) GGlow(G.Amber, 0.06f, 320.dp, 0.22f)
 +        Column(
 +            modifier = Modifier
 +                .fillMaxSize()
 +                .padding(padding)
 +                .verticalScroll(rememberScrollState())
-+                .padding(horizontal = 16.dp, vertical = 8.dp),
-+            verticalArrangement = Arrangement.spacedBy(16.dp)
++                .padding(horizontal = 20.dp, vertical = 4.dp),
++            verticalArrangement = Arrangement.spacedBy(14.dp)
 +        ) {
-+            if (!paying) ProHero()
-+            ProSummaryCard(state = state, onClick = null)
++            if (!paying) GProHeader(onClose = onBack)
++            if (proStatus.isPro || state.payments.isNotEmpty()) ProSummaryCard(state = state, onClick = null)
 +            if (proStatus.freeForever || proStatus.inTrial) {
 +                Surface(
 +                    shape = MaterialTheme.shapes.large,
@@ -19983,6 +21746,7 @@ index 0000000..234a73a
 +
 +            if (state.payments.isNotEmpty()) PaymentHistory(state.payments)
 +            Spacer(Modifier.height(24.dp))
++        }
 +        }
 +    }
 +}
@@ -20115,130 +21879,12 @@ index 0000000..234a73a
 +    onPick: (String) -> Unit,
 +    onContinue: () -> Unit
 +) {
-+    val cardShape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)
-+    // What you get, first
-+    Column(
-+        modifier = Modifier
-+            .fillMaxWidth()
-+            .clip(cardShape)
-+            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
-+            .padding(horizontal = 18.dp, vertical = 14.dp),
-+        verticalArrangement = Arrangement.spacedBy(12.dp)
-+    ) {
-+        Text(stringResource(Res.string.pro_features_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-+        status.sellingFeatures.forEach { feature ->
-+            Row(verticalAlignment = Alignment.CenterVertically) {
-+                Icon(
-+                    Icons.Filled.Check,
-+                    contentDescription = null,
-+                    modifier = Modifier.size(20.dp),
-+                    tint = ProGoldDeep
-+                )
-+                Spacer(Modifier.width(12.dp))
-+                Text(featureName(feature), style = MaterialTheme.typography.bodyLarge)
-+            }
-+        }
-+    }
-+
-+    val month = config.prices["month"]
-+    PLAN_IDS.forEach { id ->
-+        val price = config.prices[id] ?: return@forEach
-+        val selected = id == plan
-+        val months = when (id) { "half" -> 6; "year" -> 12; else -> 1 }
-+        val save = if (month != null && month > 0 && months > 1) {
-+            (100 - (price.toDouble() * 100 / (month.toDouble() * months))).toInt()
-+        } else 0
-+        val perMonth = price.toDouble() / months
-+        val perMonthText = if (perMonth % 1.0 == 0.0) perMonth.toInt().toString() else ((perMonth * 10).toInt() / 10.0).toString()
-+        Column {
-+            if (id == "year") {
-+                Text(
-+                    stringResource(Res.string.gpro_popular),
-+                    modifier = Modifier
-+                        .padding(start = 18.dp)
-+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
-+                        .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(ProGold, ProGoldDeep)))
-+                        .padding(horizontal = 12.dp, vertical = 3.dp),
-+                    style = MaterialTheme.typography.labelMedium,
-+                    fontWeight = FontWeight.Bold,
-+                    color = GoldInk
-+                )
-+                Spacer(Modifier.height(4.dp))
-+            }
-+            Row(
-+                modifier = Modifier
-+                    .fillMaxWidth()
-+                    .clip(cardShape)
-+                    .background(
-+                        if (selected) ProGold.copy(alpha = 0.12f)
-+                        else MaterialTheme.colorScheme.surfaceContainerLowest
-+                    )
-+                    .border(
-+                        BorderStroke(
-+                            if (selected) 2.dp else 1.dp,
-+                            if (selected) ProGold else MaterialTheme.colorScheme.outlineVariant
-+                        ),
-+                        cardShape
-+                    )
-+                    .clickable(role = Role.RadioButton) { onPick(id) }
-+                    .padding(horizontal = 18.dp, vertical = 16.dp),
-+                verticalAlignment = Alignment.CenterVertically
-+            ) {
-+                Column(Modifier.weight(1f)) {
-+                    Row(verticalAlignment = Alignment.CenterVertically) {
-+                        Text(planName(id), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-+                        if (save > 0) {
-+                            Spacer(Modifier.width(8.dp))
-+                            Text(
-+                                stringResource(Res.string.gpro_save, save),
-+                                modifier = Modifier
-+                                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
-+                                    .background(SaveGreen.copy(alpha = 0.14f))
-+                                    .padding(horizontal = 10.dp, vertical = 2.dp),
-+                                style = MaterialTheme.typography.labelMedium,
-+                                fontWeight = FontWeight.SemiBold,
-+                                color = SaveGreen
-+                            )
-+                        }
-+                    }
-+                    Text(
-+                        if (months == 1) stringResource(Res.string.gpro_month_sub)
-+                        else stringResource(Res.string.gpro_per_month, perMonthText),
-+                        style = MaterialTheme.typography.bodySmall,
-+                        color = MaterialTheme.colorScheme.onSurfaceVariant
-+                    )
-+                }
-+                Text(
-+                    "৳$price",
-+                    style = MaterialTheme.typography.headlineSmall,
-+                    fontWeight = FontWeight.Bold
-+                )
-+            }
-+        }
-+    }
-+    Button(
-+        onClick = onContinue,
++    GProBenefits(defaultBenefits())
++    GProPlans(gPlans(config.prices), plan, onPick)
++    GProCta(
++        stringResource(Res.string.pro_get, config.prices[plan]?.toString().orEmpty()),
 +        enabled = config.prices[plan] != null,
-+        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-+            containerColor = ProGoldDeep,
-+            contentColor = GoldInk
-+        ),
-+        shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
-+        modifier = Modifier.fillMaxWidth().height(56.dp)
-+    ) {
-+        Text(
-+            stringResource(Res.string.pro_get, config.prices[plan]?.toString().orEmpty()),
-+            style = MaterialTheme.typography.titleMedium,
-+            fontWeight = FontWeight.Bold
-+        )
-+    }
-+    Text(
-+        stringResource(Res.string.gpro_pay_note),
-+        style = MaterialTheme.typography.bodySmall,
-+        color = MaterialTheme.colorScheme.onSurfaceVariant,
-+        modifier = Modifier.fillMaxWidth(),
-+        textAlign = androidx.compose.ui.text.style.TextAlign.Center
++        onClick = onContinue
 +    )
 +    if (ProFeature.BIG_FILES in status.sellingFeatures) {
 +        Text(
