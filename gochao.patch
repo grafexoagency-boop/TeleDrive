@@ -124,10 +124,10 @@ index 7da5bb6..4d0b731 100644
          fun pathsOf(vararg folders: StandardBackupFolder): Set<String> =
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/update/GochaoUpdater.kt b/android/src/main/java/com/drdisagree/teledrive/core/update/GochaoUpdater.kt
 new file mode 100644
-index 0000000..8707151
+index 0000000..5501af8
 --- /dev/null
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/update/GochaoUpdater.kt
-@@ -0,0 +1,243 @@
+@@ -0,0 +1,255 @@
 +package com.drdisagree.teledrive.core.update
 +
 +import android.content.ActivityNotFoundException
@@ -172,17 +172,19 @@ index 0000000..8707151
 +    override val state: StateFlow<UpdaterState> = _state.asStateFlow()
 +
 +    private var remote: Remote? = null
++    private var checkedThisRun = false
 +    private var job: Job? = null
 +    private val apkFile get() = File(File(context.cacheDir, "update").apply { mkdirs() }, "Gochao-Cloud-update.apk")
 +
 +    override fun check(manual: Boolean) {
 +        if (job?.isActive == true) return
 +        val now = System.currentTimeMillis()
-+        if (!manual && now - prefs.getLong(KEY_LAST_CHECK, 0) < AUTO_INTERVAL_MS) {
++        if (!manual && checkedThisRun && now - prefs.getLong(KEY_LAST_CHECK, 0) < AUTO_INTERVAL_MS) {
 +            // Keep showing a found update between launches without asking GitHub again.
 +            if (_state.value == UpdaterState.Idle) remote = null
 +            return
 +        }
++        checkedThisRun = true
 +        job = scope.launch {
 +            if (manual) _state.value = UpdaterState.Checking
 +            val found = runCatching { fetch() }
@@ -235,8 +237,18 @@ index 0000000..8707151
 +        launchInstaller(version)
 +    }
 +
-+    override fun dismiss() {
-+        _state.value = UpdaterState.Idle
++    // The update is required, so it cannot be put off.
++    override fun dismiss() = Unit
++
++    override fun onForeground() {
++        val current = _state.value
++        if (current is UpdaterState.NeedsPermission) {
++            // Back from the "install unknown apps" screen: carry on by itself.
++            if (context.packageManager.canRequestPackageInstalls()) install()
++            return
++        }
++        if (current is UpdaterState.Downloading) return
++        check(manual = false)
 +    }
 +
 +    private fun launchInstaller(version: String) {
@@ -365,7 +377,7 @@ index 0000000..8707151
 +        const val APK_MIME = "application/vnd.android.package-archive"
 +        const val KEY_LAST_CHECK = "last_check"
 +        const val KEY_READY_URL_VERSION = "ready_version"
-+        const val AUTO_INTERVAL_MS = 3L * 60 * 60 * 1000
++        const val AUTO_INTERVAL_MS = 10L * 60 * 1000
 +        const val UPLOAD_MARGIN_MS = 45L * 60 * 1000
 +        const val TIMEOUT_MS = 20_000
 +        val BUILD_REGEX = Regex("""build:\s*(\d+)""", RegexOption.IGNORE_CASE)
@@ -8358,10 +8370,10 @@ HcmV?d00001
 
 diff --git a/ui/src/commonMain/composeResources/values-bn/strings.xml b/ui/src/commonMain/composeResources/values-bn/strings.xml
 new file mode 100644
-index 0000000..1b44db7
+index 0000000..36e47d8
 --- /dev/null
 +++ b/ui/src/commonMain/composeResources/values-bn/strings.xml
-@@ -0,0 +1,283 @@
+@@ -0,0 +1,285 @@
 +<resources>
 +    <string name="nav_files">ফাইল</string>
 +    <string name="nav_gallery">গ্যালারি</string>
@@ -8644,6 +8656,8 @@ index 0000000..1b44db7
 +    <string name="gscan_title">ডকুমেন্ট স্ক্যান</string>
 +    <string name="gbackup_whatsapp_images">WhatsApp ছবি</string>
 +    <string name="gbackup_whatsapp_video">WhatsApp ভিডিও</string>
++    <string name="gupd_force_title">নতুন আপডেট এসেছে</string>
++    <string name="gupd_force_body">Gochao চালাতে আপডেট করুন। "আপডেট" চাপলে নিজে থেকেই নামবে আর ইনস্টলের পেজ খুলবে। লগইন আর ফাইল সব আগের মতো থাকবে।</string>
 +</resources>
 diff --git a/ui/src/commonMain/composeResources/values-es/strings.xml b/ui/src/commonMain/composeResources/values-es/strings.xml
 deleted file mode 100644
@@ -15139,7 +15153,7 @@ index 499825c..0000000
 -    </string-array>
 -</resources>
 diff --git a/ui/src/commonMain/composeResources/values/strings.xml b/ui/src/commonMain/composeResources/values/strings.xml
-index 69f9ac5..5b1bc84 100644
+index 69f9ac5..5d10664 100644
 --- a/ui/src/commonMain/composeResources/values/strings.xml
 +++ b/ui/src/commonMain/composeResources/values/strings.xml
 @@ -1,6 +1,6 @@
@@ -15252,7 +15266,7 @@ index 69f9ac5..5b1bc84 100644
      </string-array>
      <string-array name="launcher_icon_labels">
          <item>Classic</item>
-@@ -1073,4 +1067,129 @@
+@@ -1073,4 +1067,131 @@
          <item>Rainbow</item>
          <item>Fruit salad</item>
      </string-array>
@@ -15381,6 +15395,8 @@ index 69f9ac5..5b1bc84 100644
 +    <string name="gscan_title">Scan document</string>
 +    <string name="gbackup_whatsapp_images">WhatsApp photos</string>
 +    <string name="gbackup_whatsapp_video">WhatsApp videos</string>
++    <string name="gupd_force_title">New update available</string>
++    <string name="gupd_force_body">Please update to keep using Gochao. Tap Update: it downloads by itself and the installer opens. Your login and files stay as they are.</string>
  </resources>
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/AppUiState.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/AppUiState.kt
 index 18abc8f..6666986 100644
@@ -16450,7 +16466,7 @@ index 0000000..4d29534
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
-index ab17ce8..5a0eb62 100644
+index ab17ce8..27a25f4 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
 @@ -1,5 +1,12 @@
@@ -16505,7 +16521,7 @@ index ab17ce8..5a0eb62 100644
                      lastConnectionStatus = status ?: lastConnectionStatus
                  },
                  actions = {
-+                    if (proStatus.subscriptionOn) {
++                    if (proStatus.subscriptionOn || proStatus.freeForever) {
 +                        PlanChip(
 +                            status = proStatus,
 +                            compact = true,
@@ -16601,7 +16617,7 @@ index ab17ce8..5a0eb62 100644
                  }
                  item(key = "collections") {
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/AppNavHost.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/AppNavHost.kt
-index ee6c34d..5b6b737 100644
+index ee6c34d..73815c6 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/AppNavHost.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/AppNavHost.kt
 @@ -1,10 +1,26 @@
@@ -16639,7 +16655,7 @@ index ee6c34d..5b6b737 100644
  import com.drdisagree.teledrive.presentation.settings.SettingsScreen
  import com.drdisagree.teledrive.presentation.settings.SettingsSectionScreen
  import com.drdisagree.teledrive.presentation.settings.SettingsSectionType
-@@ -43,6 +60,28 @@ fun AppNavHost(
+@@ -43,6 +60,32 @@ fun AppNavHost(
  ) {
      val currentEntry by navController.currentBackStackEntryAsState()
      LaunchedEffect(currentEntry) { tabSwitch.end() }
@@ -16650,25 +16666,29 @@ index ee6c34d..5b6b737 100644
 +        ProGate(status = proStatus, openPro = { navController.navigateOnce(Route.Pro) })
 +    }
 +    val appVersionForStats = LocalAppVersion.current
++    val updaterForLifecycle = remember { androidx.compose.runtime.mutableStateOf<com.drdisagree.teledrive.presentation.update.AppUpdater?>(null) }
 +    val lifecycleOwner = LocalLifecycleOwner.current
 +    DisposableEffect(lifecycleOwner, proRepository) {
 +        proRepository.appVersion = appVersionForStats
 +        val observer = LifecycleEventObserver { _, event ->
-+            if (event == Lifecycle.Event.ON_START) proRepository.onAppOpened()
++            if (event == Lifecycle.Event.ON_START) {
++                proRepository.onAppOpened()
++                updaterForLifecycle.value?.onForeground()
++            }
++            if (event == Lifecycle.Event.ON_STOP) proRepository.onAppHidden()
 +        }
 +        lifecycleOwner.lifecycle.addObserver(observer)
 +        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
 +    }
 +    val appUpdater = rememberAppUpdater()
-+    val settingsForUpdates = koinInject<SettingsRepository>()
-+    LaunchedEffect(appUpdater) {
-+        if (settingsForUpdates.preferences.first().updateCheckEnabled) appUpdater.check(manual = false)
-+    }
++    updaterForLifecycle.value = appUpdater
++    LaunchedEffect(appUpdater) { appUpdater.check(manual = false) }
++    val updaterState by appUpdater.state.collectAsStateWithLifecycle()
 +    CompositionLocalProvider(LocalProGate provides proGate, LocalAppUpdater provides appUpdater) {
      NavHost(
          navController = navController,
          startDestination = startDestination,
-@@ -119,6 +158,13 @@ fun AppNavHost(
+@@ -119,6 +162,13 @@ fun AppNavHost(
                          navController.navigateOnce(
                              Route.SettingsSection(SettingsSectionType.SECURITY.name)
                          )
@@ -16682,7 +16702,7 @@ index ee6c34d..5b6b737 100644
                      }
                  )
              }
-@@ -229,10 +275,15 @@ fun AppNavHost(
+@@ -229,10 +279,15 @@ fun AppNavHost(
          composable<Route.Trash> {
              TrashScreen(onBack = { navController.popBackStackOnce() })
          }
@@ -16698,7 +16718,7 @@ index ee6c34d..5b6b737 100644
                      onOpenSection = { section ->
                          navController.navigateOnce(Route.SettingsSection(section.name))
                      }
-@@ -263,6 +314,10 @@ fun AppNavHost(
+@@ -263,6 +318,11 @@ fun AppNavHost(
          composable<Route.Proxy> {
              ProxyScreen(onBack = { navController.popBackStackOnce() })
          }
@@ -16706,6 +16726,7 @@ index ee6c34d..5b6b737 100644
 +            DuplicatesScreen(onBack = { navController.popBackStackOnce() })
 +        }
 +    }
++    com.drdisagree.teledrive.presentation.update.ForcedUpdateDialog(updaterState, appUpdater)
      }
  }
  
@@ -17240,10 +17261,10 @@ index 0000000..d558a7d
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProRepository.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProRepository.kt
 new file mode 100644
-index 0000000..d918a8b
+index 0000000..c0050fc
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProRepository.kt
-@@ -0,0 +1,321 @@
+@@ -0,0 +1,350 @@
 +package com.drdisagree.teledrive.presentation.pro
 +
 +import androidx.compose.runtime.Composable
@@ -17362,8 +17383,28 @@ index 0000000..d918a8b
 +                lastOpenReportAt = now
 +                reportOpen()
 +            }
-+            refresh(force = false)
++            refresh(force = true)
 +        }
++        startPolling()
++    }
++
++    private var pollJob: kotlinx.coroutines.Job? = null
++
++    /** While the app is on screen, re-reads the owner's switches and this user's plan every minute. */
++    private fun startPolling() {
++        if (pollJob?.isActive == true) return
++        pollJob = scope.launch {
++            while (true) {
++                kotlinx.coroutines.delay(FOREGROUND_POLL_MS)
++                refresh(force = true)
++            }
++        }
++    }
++
++    /** Called when the app goes to the background. */
++    fun onAppHidden() {
++        pollJob?.cancel()
++        pollJob = null
 +    }
 +
 +    private suspend fun reportOpen() {
@@ -17526,7 +17567,8 @@ index 0000000..d918a8b
 +        val CACHED_NOTICE = stringPreferencesKey("gochao_notice")
 +        val CACHED_FIRST_SEEN = longPreferencesKey("gochao_first_seen")
 +        val PROMO_DAY = longPreferencesKey("gochao_promo_day")
-+        const val MIN_REFRESH_GAP_MS = 5 * 60_000L
++        const val MIN_REFRESH_GAP_MS = 10_000L
++        const val FOREGROUND_POLL_MS = 60_000L
 +        const val OPEN_REPORT_GAP_MS = 30 * 60_000L
 +        const val DAY_MS = 86_400_000L
 +
@@ -17534,7 +17576,15 @@ index 0000000..d918a8b
 +            text.split(',').map(String::trim).filter { it in ProFeature.ALL_KEYS }.toSet()
 +
 +        /** Telegram gives digits without "+": e.g. 8801XXXXXXXXX. */
-+        fun phoneDigits(phone: String): String = phone.filter(Char::isDigit)
++        fun phoneDigits(phone: String): String {
++            val d = phone.filter(Char::isDigit)
++            return when {
++                d.length == 11 && d.startsWith("01") -> "88$d"
++                d.length == 10 && d.startsWith("1") -> "880$d"
++                d.startsWith("00880") -> d.removePrefix("00")
++                else -> d
++            }
++        }
 +
 +        /** Android puts the model in the default user agent, e.g. "...; SM-A515F Build/...". */
 +        fun deviceModel(): String {
@@ -18486,7 +18536,7 @@ index 322276a..58aa2d6 100644
              Spacer(Modifier.width(16.dp))
              it()
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-index 3e7f4de..de6c932 100644
+index 3e7f4de..2c34f64 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 @@ -1,5 +1,36 @@
@@ -18560,7 +18610,7 @@ index 3e7f4de..de6c932 100644
                      .verticalScroll(scrollState)
              ) {
                  Spacer(Modifier.height(padding.calculateTopPadding() + 8.dp))
-+                if (proStatus.subscriptionOn) {
++                if (proStatus.subscriptionOn || proStatus.freeForever) {
 +                    PlanBanner(
 +                        status = proStatus,
 +                        onClick = onOpenPro,
@@ -19119,17 +19169,19 @@ index 90c65cc..a6e3677 100644
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/update/AppUpdater.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/update/AppUpdater.kt
 new file mode 100644
-index 0000000..a9c261c
+index 0000000..4ba17d3
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/update/AppUpdater.kt
-@@ -0,0 +1,163 @@
+@@ -0,0 +1,264 @@
 +package com.drdisagree.teledrive.presentation.update
 +
 +import androidx.compose.foundation.layout.Arrangement
 +import androidx.compose.foundation.layout.Column
 +import androidx.compose.foundation.layout.Row
 +import androidx.compose.foundation.layout.Spacer
++import androidx.compose.foundation.layout.fillMaxSize
 +import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.size
 +import androidx.compose.foundation.layout.padding
 +import androidx.compose.foundation.layout.width
 +import androidx.compose.material.icons.Icons
@@ -19153,6 +19205,9 @@ index 0000000..a9c261c
 +import com.drdisagree.teledrive.resources.gupd_available
 +import com.drdisagree.teledrive.resources.gupd_downloading
 +import com.drdisagree.teledrive.resources.gupd_failed
++import com.drdisagree.teledrive.resources.gupd_force_title
++import com.drdisagree.teledrive.resources.gupd_force_body
++import com.drdisagree.teledrive.resources.gupd_permission_help
 +import com.drdisagree.teledrive.resources.gupd_install
 +import com.drdisagree.teledrive.resources.gupd_later
 +import com.drdisagree.teledrive.resources.gupd_permission
@@ -19186,6 +19241,9 @@ index 0000000..a9c261c
 +    fun download()
 +    fun install()
 +    fun dismiss()
++
++    /** App came to the front: continue after the install permission screen, or re-check. */
++    fun onForeground() = Unit
 +}
 +
 +private object NoUpdater : AppUpdater {
@@ -19286,3 +19344,96 @@ index 0000000..a9c261c
 +        }
 +    }
 +}
++
++/**
++ * Full-screen, non-dismissable update screen. Shown over the whole app whenever a newer build is
++ * found; the only way forward is to update. Download, progress and opening Android's installer all
++ * happen here automatically; Android itself still asks for one "Install" tap.
++ */
++@Composable
++fun ForcedUpdateDialog(state: UpdaterState, updater: AppUpdater) {
++    val version = when (state) {
++        is UpdaterState.Available -> state.version
++        is UpdaterState.Downloading -> state.version
++        is UpdaterState.Ready -> state.version
++        is UpdaterState.NeedsPermission -> state.version
++        is UpdaterState.Failed -> state.version ?: return
++        else -> return
++    }
++    androidx.compose.ui.window.Dialog(
++        onDismissRequest = {},
++        properties = androidx.compose.ui.window.DialogProperties(
++            dismissOnBackPress = false,
++            dismissOnClickOutside = false,
++            usePlatformDefaultWidth = false
++        )
++    ) {
++        Surface(
++            modifier = Modifier.fillMaxSize(),
++            color = MaterialTheme.colorScheme.surface
++        ) {
++            Column(
++                modifier = Modifier.padding(28.dp),
++                verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
++                horizontalAlignment = Alignment.CenterHorizontally
++            ) {
++                Icon(
++                    Icons.Filled.SystemUpdate, null,
++                    modifier = Modifier.padding(bottom = 4.dp).size(64.dp),
++                    tint = MaterialTheme.colorScheme.primary
++                )
++                Text(
++                    stringResource(Res.string.gupd_force_title),
++                    style = MaterialTheme.typography.headlineSmall,
++                    fontWeight = FontWeight.Bold
++                )
++                Text(
++                    stringResource(Res.string.gupd_version, version),
++                    style = MaterialTheme.typography.bodyMedium,
++                    color = MaterialTheme.colorScheme.onSurfaceVariant
++                )
++                Text(
++                    stringResource(
++                        when (state) {
++                            is UpdaterState.NeedsPermission -> Res.string.gupd_permission_help
++                            is UpdaterState.Failed -> Res.string.gupd_failed
++                            else -> Res.string.gupd_force_body
++                        }
++                    ),
++                    style = MaterialTheme.typography.bodyMedium,
++                    color = MaterialTheme.colorScheme.onSurfaceVariant
++                )
++                if (state is UpdaterState.Downloading) {
++                    if (state.progress > 0f) {
++                        LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth())
++                    } else {
++                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
++                    }
++                    Text(stringResource(Res.string.gupd_downloading) + "  " + Formatters.percent(state.progress))
++                } else {
++                    Button(
++                        onClick = {
++                            when (state) {
++                                is UpdaterState.Ready, is UpdaterState.NeedsPermission -> updater.install()
++                                else -> updater.download()
++                            }
++                        },
++                        modifier = Modifier.fillMaxWidth()
++                    ) {
++                        Text(
++                            stringResource(
++                                when (state) {
++                                    is UpdaterState.Ready -> Res.string.gupd_install
++                                    is UpdaterState.NeedsPermission -> Res.string.gupd_permission_action
++                                    is UpdaterState.Failed -> Res.string.gupd_retry
++                                    else -> Res.string.gupd_update
++                                }
++                            )
++                        )
++                    }
++                }
++            }
++        }
++    }
++}
++
