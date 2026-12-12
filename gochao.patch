@@ -10,7 +10,7 @@ index 0000000..7908aab
 +supplied at build time, upstream update check switched off, Anek Bangla font (SIL OFL 1.1),
 +Bangla language, redesigned home header.
 diff --git a/android/build.gradle.kts b/android/build.gradle.kts
-index 8562ea8..b0704a8 100644
+index 8562ea8..94b20eb 100644
 --- a/android/build.gradle.kts
 +++ b/android/build.gradle.kts
 @@ -13,11 +13,15 @@ android {
@@ -32,6 +32,14 @@ index 8562ea8..b0704a8 100644
  
          testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
      }
+@@ -142,6 +146,7 @@ dependencies {
+     implementation(libs.androidx.room.paging)
+ 
+     implementation(libs.androidx.work.runtime.ktx)
++    implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0")
+     implementation(libs.androidx.datastore.preferences)
+     implementation(libs.androidx.paging.runtime)
+ 
 diff --git a/android/proguard-rules.pro b/android/proguard-rules.pro
 index 0f21f30..6530fec 100644
 --- a/android/proguard-rules.pro
@@ -66,6 +74,54 @@ index a78c520..3469a10 100644
      <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
      <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
      <uses-permission android:name="android.permission.WAKE_LOCK" />
+diff --git a/android/src/main/java/com/drdisagree/teledrive/core/files/StandardBackupFolder.kt b/android/src/main/java/com/drdisagree/teledrive/core/files/StandardBackupFolder.kt
+index 7da5bb6..4d0b731 100644
+--- a/android/src/main/java/com/drdisagree/teledrive/core/files/StandardBackupFolder.kt
++++ b/android/src/main/java/com/drdisagree/teledrive/core/files/StandardBackupFolder.kt
+@@ -7,21 +7,40 @@ import com.drdisagree.teledrive.resources.backup_folder_documents
+ import com.drdisagree.teledrive.resources.backup_folder_downloads
+ import com.drdisagree.teledrive.resources.backup_folder_movies
+ import com.drdisagree.teledrive.resources.backup_folder_pictures
++import com.drdisagree.teledrive.resources.gbackup_whatsapp_images
++import com.drdisagree.teledrive.resources.gbackup_whatsapp_video
+ import org.jetbrains.compose.resources.StringResource
++import java.io.File
+ 
+ /** Resolved at runtime because the external storage root differs per device. */
+ enum class StandardBackupFolder(
+     val labelRes: StringResource,
+-    private val directory: String
++    /** Tried in order; the first one that exists on this phone wins. */
++    private vararg val directories: String
+ ) {
+     CAMERA(Res.string.backup_folder_camera, Environment.DIRECTORY_DCIM),
+     PICTURES(Res.string.backup_folder_pictures, Environment.DIRECTORY_PICTURES),
+     MOVIES(Res.string.backup_folder_movies, Environment.DIRECTORY_MOVIES),
+     DOWNLOADS(Res.string.backup_folder_downloads, Environment.DIRECTORY_DOWNLOADS),
+-    DOCUMENTS(Res.string.backup_folder_documents, Environment.DIRECTORY_DOCUMENTS);
++    DOCUMENTS(Res.string.backup_folder_documents, Environment.DIRECTORY_DOCUMENTS),
++
++    // WhatsApp moved its media under Android/media on Android 11+; older installs keep the old path.
++    WHATSAPP_IMAGES(
++        Res.string.gbackup_whatsapp_images,
++        "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images",
++        "WhatsApp/Media/WhatsApp Images"
++    ),
++    WHATSAPP_VIDEO(
++        Res.string.gbackup_whatsapp_video,
++        "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Video",
++        "WhatsApp/Media/WhatsApp Video"
++    );
+ 
+     val path: String
+-        get() = Environment.getExternalStoragePublicDirectory(directory).absolutePath
++        get() {
++            val candidates = directories.map { Environment.getExternalStoragePublicDirectory(it) }
++            return (candidates.firstOrNull(File::exists) ?: candidates.first()).absolutePath
++        }
+ 
+     companion object {
+         fun pathsOf(vararg folders: StandardBackupFolder): Set<String> =
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/update/GochaoUpdater.kt b/android/src/main/java/com/drdisagree/teledrive/core/update/GochaoUpdater.kt
 new file mode 100644
 index 0000000..8707151
@@ -332,10 +388,77 @@ index a0d53bb..1fee878 100644
 +    single<AppUpdater> { GochaoUpdater(androidContext()) }
  }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidPlatformProviders.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidPlatformProviders.kt
-index 1ef0b46..59175e7 100644
+index 1ef0b46..aa893c5 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidPlatformProviders.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidPlatformProviders.kt
-@@ -208,6 +208,13 @@ fun ProvidePlatformActions(content: @Composable () -> Unit) {
+@@ -1,7 +1,14 @@
+ package com.drdisagree.teledrive.presentation.platform
+ 
+ import android.app.Activity
++import android.net.Uri
+ import android.os.Environment
++import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
++import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
++import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
++import java.text.SimpleDateFormat
++import java.util.Date
++import java.util.Locale
+ import androidx.activity.compose.LocalActivity
+ import androidx.activity.compose.rememberLauncherForActivityResult
+ import androidx.activity.result.IntentSenderRequest
+@@ -142,6 +149,51 @@ fun ProvidePlatformActions(content: @Composable () -> Unit) {
+         }
+     }
+ 
++    val scanCallback = remember { CallbackHolder<String?>() }
++    val scanLauncher = rememberLauncherForActivityResult(
++        ActivityResultContracts.StartIntentSenderForResult()
++    ) { result ->
++        val pdf = if (result.resultCode == Activity.RESULT_OK) {
++            GmsDocumentScanningResult.fromActivityResultIntent(result.data)?.pdf?.uri
++        } else null
++        if (pdf == null) {
++            scanCallback.fire(null)
++        } else {
++            // Give the scan a readable name before it is uploaded.
++            thread {
++                val named = runCatching {
++                    val stamp = SimpleDateFormat("yyyy-MM-dd HH.mm.ss", Locale.US).format(Date())
++                    val dir = File(context.cacheDir, "scans").apply { mkdirs() }
++                    dir.listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 86_400_000L }
++                        ?.forEach { it.delete() }
++                    val out = File(dir, "Scan $stamp.pdf")
++                    context.contentResolver.openInputStream(pdf)!!.use { input ->
++                        out.outputStream().use { input.copyTo(it) }
++                    }
++                    Uri.fromFile(out).toString()
++                }.getOrNull() ?: pdf.toString()
++                activity?.runOnUiThread { scanCallback.fire(named) } ?: scanCallback.fire(named)
++            }
++        }
++    }
++    val documentScanner = remember(activity) {
++        val host = activity
++        if (host == null) null else DocumentScanner { onResult ->
++            val options = GmsDocumentScannerOptions.Builder()
++                .setGalleryImportAllowed(true)
++                .setPageLimit(50)
++                .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_PDF)
++                .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
++                .build()
++            GmsDocumentScanning.getClient(options).getStartScanIntent(host)
++                .addOnSuccessListener { sender ->
++                    scanCallback.arm(onResult)
++                    scanLauncher.launch(IntentSenderRequest.Builder(sender).build())
++                }
++                .addOnFailureListener { onResult(null) }
++        }
++    }
++
+     val fileSharer = remember(context) {
+         FileSharer { paths, mimeType, chooserTitle ->
+             shareLocalFiles(context, paths, mimeType, chooserTitle)
+@@ -208,6 +260,13 @@ fun ProvidePlatformActions(content: @Composable () -> Unit) {
          )
      }
  
@@ -349,7 +472,7 @@ index 1ef0b46..59175e7 100644
      val externalStorageRoot = remember {
          Environment.getExternalStorageDirectory().absolutePath
      }
-@@ -216,6 +223,7 @@ fun ProvidePlatformActions(content: @Composable () -> Unit) {
+@@ -216,6 +275,7 @@ fun ProvidePlatformActions(content: @Composable () -> Unit) {
          LocalAppIcon provides appIcon,
          LocalStandardFolders provides standardFolders,
          LocalUrlOpener provides urlOpener,
@@ -357,6 +480,14 @@ index 1ef0b46..59175e7 100644
          LocalTelegramLinkOpener provides telegramLinkOpener,
          LocalFolderPicker provides folderPicker,
          LocalFilePicker provides filePicker,
+@@ -227,6 +287,7 @@ fun ProvidePlatformActions(content: @Composable () -> Unit) {
+         LocalSystemScreens provides systemScreens,
+         LocalDeviceOwnerGate provides deviceOwnerGate,
+         LocalAppVersion provides BuildConfig.VERSION_NAME,
++        LocalDocumentScanner provides documentScanner,
+         LocalPlatformScreens provides AndroidPlatformScreens,
+         LocalPlatformCapabilities provides capabilities,
+         LocalLauncherIconOptions provides AndroidLauncherIconOptions.takeUnless { capabilities.usesRemoteControl }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/MediaPlayer.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/MediaPlayer.kt
 index c36a501..83b5a29 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/MediaPlayer.kt
@@ -386,19 +517,20 @@ index c36a501..83b5a29 100644
                  sized = videoSize.width > 0 && videoSize.height > 0
                  videoRatio = videoSize.toRational()
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt
-index 3d826d3..4118412 100644
+index 3d826d3..d859de9 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt
-@@ -1,5 +1,8 @@
+@@ -1,5 +1,9 @@
  package com.drdisagree.teledrive.presentation.preview
  
 +import com.drdisagree.teledrive.presentation.pro.LocalProGate
++import com.drdisagree.teledrive.presentation.pro.ProFeature
 +import com.drdisagree.teledrive.domain.repository.SettingsRepository
 +import kotlinx.coroutines.flow.map
  import com.drdisagree.teledrive.presentation.components.glass.rememberGlassBackdrop
  import com.drdisagree.teledrive.presentation.components.glass.glassSource
  import com.drdisagree.teledrive.presentation.components.glass.LocalLiquidGlass
-@@ -206,6 +209,12 @@ fun PreviewScreen(
+@@ -206,6 +210,12 @@ fun PreviewScreen(
      val state by viewModel.uiState.collectAsStateWithLifecycle()
      val infoTarget by viewModel.infoTarget.collectAsStateWithLifecycle()
      val backgroundPlayback by viewModel.backgroundPlayback.collectAsStateWithLifecycle()
@@ -411,7 +543,7 @@ index 3d826d3..4118412 100644
      val preferredAudioLanguage by viewModel.preferredAudioLanguage.collectAsStateWithLifecycle()
      val preferredSubtitleLanguage by
      viewModel.preferredSubtitleLanguage.collectAsStateWithLifecycle()
-@@ -380,7 +389,17 @@ fun PreviewScreen(
+@@ -380,7 +390,17 @@ fun PreviewScreen(
                      onPreferredSubtitleLanguage = viewModel::setPreferredSubtitleLanguage,
                      onToggleChrome = { chromeVisible = !chromeVisible },
                      onChromeRequested = { visible -> chromeVisible = visible },
@@ -419,7 +551,7 @@ index 3d826d3..4118412 100644
 +                    playerSession = playerSession,
 +                    onMediaEnded = {
 +                        // Pro playlist: when one song or video ends, the next playable one starts.
-+                        if (autoPlayNext && proGate.isPro && pagerState.currentPage == page) {
++                        if (autoPlayNext && !proGate.locked(ProFeature.MUSIC) && pagerState.currentPage == page) {
 +                            val next = (page + 1 until state.files.size).firstOrNull { index ->
 +                                state.files[index].category == FileCategory.AUDIO ||
 +                                    state.files[index].category == FileCategory.VIDEO
@@ -430,7 +562,7 @@ index 3d826d3..4118412 100644
                  )
              }
  
-@@ -655,7 +674,8 @@ private fun PreviewPage(
+@@ -655,7 +675,8 @@ private fun PreviewPage(
      loadLinkMetadata: suspend (String) -> LinkMetadata?,
      playerSession: PlayerSession,
      storedTextScale: Float,
@@ -440,7 +572,7 @@ index 3d826d3..4118412 100644
  ) {
      // One state for the screen's life: re-creating it on save would leave the gesture writing to a
      // state nothing renders.
-@@ -747,7 +767,8 @@ private fun PreviewPage(
+@@ -747,7 +768,8 @@ private fun PreviewPage(
                  onPreferredAudioLanguage = onPreferredAudioLanguage,
                  onPreferredSubtitleLanguage = onPreferredSubtitleLanguage,
                  onControlsVisibilityChanged = onChromeRequested,
@@ -794,34 +926,40 @@ index 8c66f4a..571c078 100644
      <string name="tray_running_message">Backups and transfers keep going in the background. Use the tray icon to open or quit.</string>
  </resources>
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/preferences/PreferenceKeys.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/preferences/PreferenceKeys.kt
-index ebc53af..d485491 100644
+index ebc53af..acf123a 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/preferences/PreferenceKeys.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/preferences/PreferenceKeys.kt
-@@ -69,6 +69,7 @@ object PreferenceKeys {
+@@ -69,6 +69,9 @@ object PreferenceKeys {
      val GALLERY_SORT_DIRECTION = stringPreferencesKey("gallery_sort_direction")
  
      val BACKGROUND_PLAYBACK = booleanPreferencesKey("background_playback")
 +    val AUTO_PLAY_NEXT = booleanPreferencesKey("gochao_auto_play_next")
++    val GOCHAO_MAX_UPLOAD_MB = intPreferencesKey("gochao_max_upload_mb")
++    val GOCHAO_MAX_CONCURRENCY = intPreferencesKey("gochao_max_concurrency")
      val STREAM_BEFORE_DOWNLOAD = booleanPreferencesKey("stream_before_download")
      val PREFERRED_AUDIO_LANGUAGE = stringPreferencesKey("preferred_audio_language")
      val PREFERRED_SUBTITLE_LANGUAGE = stringPreferencesKey("preferred_subtitle_language")
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/repository/SettingsRepositoryImpl.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/repository/SettingsRepositoryImpl.kt
-index 8e27773..83c6dff 100644
+index 8e27773..12bee48 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/repository/SettingsRepositoryImpl.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/repository/SettingsRepositoryImpl.kt
-@@ -163,6 +163,7 @@ class SettingsRepositoryImpl(
+@@ -163,6 +163,9 @@ class SettingsRepositoryImpl(
              ),
              backgroundPlayback = this[PreferenceKeys.BACKGROUND_PLAYBACK]
                  ?: defaults.backgroundPlayback,
 +            autoPlayNext = this[PreferenceKeys.AUTO_PLAY_NEXT] ?: defaults.autoPlayNext,
++            gochaoMaxUploadMb = this[PreferenceKeys.GOCHAO_MAX_UPLOAD_MB] ?: defaults.gochaoMaxUploadMb,
++            gochaoMaxConcurrency = this[PreferenceKeys.GOCHAO_MAX_CONCURRENCY] ?: defaults.gochaoMaxConcurrency,
              streamBeforeDownload = this[PreferenceKeys.STREAM_BEFORE_DOWNLOAD]
                  ?: defaults.streamBeforeDownload,
              preferredAudioLanguage = this[PreferenceKeys.PREFERRED_AUDIO_LANGUAGE]
-@@ -244,6 +245,7 @@ class SettingsRepositoryImpl(
+@@ -244,6 +247,9 @@ class SettingsRepositoryImpl(
          this[PreferenceKeys.GALLERY_SORT_FIELD] = prefs.gallerySortField.name
          this[PreferenceKeys.GALLERY_SORT_DIRECTION] = prefs.gallerySortDirection.name
          this[PreferenceKeys.BACKGROUND_PLAYBACK] = prefs.backgroundPlayback
 +        this[PreferenceKeys.AUTO_PLAY_NEXT] = prefs.autoPlayNext
++        this[PreferenceKeys.GOCHAO_MAX_UPLOAD_MB] = prefs.gochaoMaxUploadMb
++        this[PreferenceKeys.GOCHAO_MAX_CONCURRENCY] = prefs.gochaoMaxConcurrency
          this[PreferenceKeys.STREAM_BEFORE_DOWNLOAD] = prefs.streamBeforeDownload
          this[PreferenceKeys.PREFERRED_AUDIO_LANGUAGE] = prefs.preferredAudioLanguage
          this[PreferenceKeys.PREFERRED_SUBTITLE_LANGUAGE] = prefs.preferredSubtitleLanguage
@@ -855,7 +993,7 @@ index 1ddd411..4aa2478 100644
      }
  }
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/UserPreferences.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/UserPreferences.kt
-index 51f65c1..f39c982 100644
+index 51f65c1..8d7b604 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/UserPreferences.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/UserPreferences.kt
 @@ -28,7 +28,7 @@ data class UserPreferences(
@@ -867,14 +1005,32 @@ index 51f65c1..f39c982 100644
      val launcherIcon: LauncherIcon = LauncherIcon.CLASSIC,
      val themeColor: ThemeColor? = null,
      val themeStyle: ThemeStyle = ThemeStyle.VIBRANT,
-@@ -53,6 +53,7 @@ data class UserPreferences(
+@@ -53,6 +53,10 @@ data class UserPreferences(
      val gallerySortDirection: SortDirection = SortDirection.DESCENDING,
  
      val backgroundPlayback: Boolean = false,
 +    val autoPlayNext: Boolean = false,
++    /** Set from the owner's admin panel: 0 means no limit. */
++    val gochaoMaxUploadMb: Int = 0,
++    val gochaoMaxConcurrency: Int = 0,
      val streamBeforeDownload: Boolean = true,
      val preferredAudioLanguage: String = "",
      val preferredSubtitleLanguage: String = "",
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferQueueDrainer.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferQueueDrainer.kt
+index 3162a94..3c277e7 100644
+--- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferQueueDrainer.kt
++++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferQueueDrainer.kt
+@@ -127,7 +127,9 @@ class TransferQueueDrainer(
+     }
+ 
+     private fun concurrencyOf(prefs: UserPreferences): Int =
+-        prefs.transferConcurrency.coerceIn(1, MAX_CONCURRENCY)
++        prefs.transferConcurrency.coerceIn(1, MAX_CONCURRENCY).let { wanted ->
++            if (prefs.gochaoMaxConcurrency > 0) minOf(wanted, prefs.gochaoMaxConcurrency) else wanted
++        }
+ 
+     /**
+      * Raising the setting wakes a parked slot at once; returns false once the queue drains so the
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/update/UpdateChecker.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/update/UpdateChecker.kt
 index 553fa64..9bdd623 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/update/UpdateChecker.kt
@@ -888,6 +1044,22 @@ index 553fa64..9bdd623 100644
          const val USER_AGENT = "TeleDrive"
          const val TIMEOUT_MS = 15_000
      }
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/BackupRepositoryImpl.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/BackupRepositoryImpl.kt
+index cc359e6..2bcef85 100644
+--- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/BackupRepositoryImpl.kt
++++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/BackupRepositoryImpl.kt
+@@ -93,7 +93,10 @@ class BackupRepositoryImpl(
+ 
+         backupDao.deleteOrphanedRecords()
+         val exclusions = exclusionRepository.getEnabled()
+-        val maxSizeBytes = prefs.backupMaxFileSizeMb.toLong() * 1024 * 1024
++        val maxSizeMb = listOf(prefs.backupMaxFileSizeMb, prefs.gochaoMaxUploadMb)
++            .filter { it > 0 }
++            .minOrNull() ?: 0
++        val maxSizeBytes = maxSizeMb.toLong() * 1024 * 1024
+         val skipHidden = exclusions.any { it.type == ExclusionType.HIDDEN }
+         val candidates = mutableListOf<File>()
+         var unreadable = 0
 diff --git a/ui/build.gradle.kts b/ui/build.gradle.kts
 index 4bb3198..3f413bc 100644
 --- a/ui/build.gradle.kts
@@ -8186,10 +8358,10 @@ HcmV?d00001
 
 diff --git a/ui/src/commonMain/composeResources/values-bn/strings.xml b/ui/src/commonMain/composeResources/values-bn/strings.xml
 new file mode 100644
-index 0000000..4173bf3
+index 0000000..1b44db7
 --- /dev/null
 +++ b/ui/src/commonMain/composeResources/values-bn/strings.xml
-@@ -0,0 +1,259 @@
+@@ -0,0 +1,283 @@
 +<resources>
 +    <string name="nav_files">ফাইল</string>
 +    <string name="nav_gallery">গ্যালারি</string>
@@ -8448,6 +8620,30 @@ index 0000000..4173bf3
 +    <string name="gupd_checking">চেক করা হচ্ছে…</string>
 +    <string name="gupd_up_to_date">আপনার অ্যাপ সর্বশেষ ভার্সনে আছে (%1$s)</string>
 +    <string name="gupd_current">বর্তমান ভার্সন %1$s</string>
++    <string name="gpro_fast_locked">ফ্রি প্ল্যানে একবারে একটি ফাইল আপলোড হয় · Pro-তে একসাথে অনেকগুলো</string>
++    <string name="gpro_promo_title">Gochao Pro-তে আরও সুবিধা</string>
++    <string name="gpro_promo_close">বন্ধ করুন</string>
++    <string name="gpro_promo_action">প্ল্যান দেখুন</string>
++    <string name="gpro_chip_trial">PRO ট্রায়াল · %1$d দিন</string>
++    <string name="gpro_f_auto_backup">ক্যামেরা ও WhatsApp অটো ব্যাকআপ</string>
++    <string name="gpro_f_app_lock">PIN / ফিঙ্গারপ্রিন্ট দিয়ে অ্যাপ লক</string>
++    <string name="gpro_f_vault">গোপন ভল্ট ও এনক্রিপ্টেড আপলোড</string>
++    <string name="gpro_f_big_files">বড় ফাইল আপলোড (২ GB / ৪ GB পর্যন্ত)</string>
++    <string name="gpro_f_fast_upload">দ্রুত আপলোড, একসাথে অনেক ফাইল</string>
++    <string name="gpro_f_cleanup">ব্যাকআপের পর ফোনের জায়গা খালি করা</string>
++    <string name="gpro_f_duplicates">ডুপ্লিকেট ফাইন্ডার</string>
++    <string name="gpro_f_scanner">ডকুমেন্ট স্ক্যানার (ক্যামেরা → PDF)</string>
++    <string name="gpro_f_music">ব্যাকগ্রাউন্ডে গান ও পরেরটা অটো-প্লে</string>
++    <string name="gpro_f_themes">প্রিমিয়াম থিম ও অ্যাপ আইকন</string>
++    <string name="gpro_f_bulk">একসাথে অনেক ফাইল মুভ / কপি</string>
++    <string name="gpro_free_forever_note">আপনার জন্য Gochao Pro আজীবন ফ্রি। উপভোগ করুন!</string>
++    <string name="gpro_trial_note">ফ্রি ট্রায়াল চলছে (%1$s)। শেষ হওয়ার পরও Pro রাখতে একটি প্ল্যান বেছে নিন।</string>
++    <string name="gpro_free_limit">ফ্রি প্ল্যান: প্রতি ফাইল সর্বোচ্চ %1$d MB</string>
++    <string name="gpro_always_free">স্টোরেজের কোনো সীমা নেই, আর নিজের ফাইল দেখা বা ডাউনলোড করা সবসময় ফ্রি।</string>
++    <string name="gpro_too_big">%1$dটি ফাইল %2$d MB-এর বেশি, যা ফ্রি প্ল্যানের সীমা। বড় ফাইল আপলোড করতে Pro নিন।</string>
++    <string name="gscan_title">ডকুমেন্ট স্ক্যান</string>
++    <string name="gbackup_whatsapp_images">WhatsApp ছবি</string>
++    <string name="gbackup_whatsapp_video">WhatsApp ভিডিও</string>
 +</resources>
 diff --git a/ui/src/commonMain/composeResources/values-es/strings.xml b/ui/src/commonMain/composeResources/values-es/strings.xml
 deleted file mode 100644
@@ -14943,7 +15139,7 @@ index 499825c..0000000
 -    </string-array>
 -</resources>
 diff --git a/ui/src/commonMain/composeResources/values/strings.xml b/ui/src/commonMain/composeResources/values/strings.xml
-index 69f9ac5..14317b8 100644
+index 69f9ac5..5b1bc84 100644
 --- a/ui/src/commonMain/composeResources/values/strings.xml
 +++ b/ui/src/commonMain/composeResources/values/strings.xml
 @@ -1,6 +1,6 @@
@@ -15056,7 +15252,7 @@ index 69f9ac5..14317b8 100644
      </string-array>
      <string-array name="launcher_icon_labels">
          <item>Classic</item>
-@@ -1073,4 +1067,105 @@
+@@ -1073,4 +1067,129 @@
          <item>Rainbow</item>
          <item>Fruit salad</item>
      </string-array>
@@ -15161,6 +15357,30 @@ index 69f9ac5..14317b8 100644
 +    <string name="gupd_checking">Checking…</string>
 +    <string name="gupd_up_to_date">You have the latest version (%1$s)</string>
 +    <string name="gupd_current">Current version %1$s</string>
++    <string name="gpro_fast_locked">Free plan uploads one file at a time · Pro uploads several at once</string>
++    <string name="gpro_promo_title">Get more with Gochao Pro</string>
++    <string name="gpro_promo_close">Close</string>
++    <string name="gpro_promo_action">See plans</string>
++    <string name="gpro_chip_trial">PRO trial · %1$d days</string>
++    <string name="gpro_f_auto_backup">Auto backup of camera &amp; WhatsApp</string>
++    <string name="gpro_f_app_lock">App lock with PIN / fingerprint</string>
++    <string name="gpro_f_vault">Private vault &amp; encrypted uploads</string>
++    <string name="gpro_f_big_files">Upload big files (up to 2 GB / 4 GB)</string>
++    <string name="gpro_f_fast_upload">Fast upload, several files at once</string>
++    <string name="gpro_f_cleanup">Free up phone space after backup</string>
++    <string name="gpro_f_duplicates">Duplicate finder</string>
++    <string name="gpro_f_scanner">Document scanner (camera → PDF)</string>
++    <string name="gpro_f_music">Background music &amp; auto-play next</string>
++    <string name="gpro_f_themes">Premium themes &amp; app icons</string>
++    <string name="gpro_f_bulk">Bulk move / copy of many files</string>
++    <string name="gpro_free_forever_note">You have Gochao Pro free for life. Enjoy!</string>
++    <string name="gpro_trial_note">Free trial is running (%1$s). Pick a plan to keep Pro after it ends.</string>
++    <string name="gpro_free_limit">Free plan: up to %1$d MB per file</string>
++    <string name="gpro_always_free">Storage has no limit, and viewing or downloading your files is always free.</string>
++    <string name="gpro_too_big">%1$d file(s) are bigger than %2$d MB, the free plan limit. Get Pro to upload big files.</string>
++    <string name="gscan_title">Scan document</string>
++    <string name="gbackup_whatsapp_images">WhatsApp photos</string>
++    <string name="gbackup_whatsapp_video">WhatsApp videos</string>
  </resources>
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/AppUiState.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/AppUiState.kt
 index 18abc8f..6666986 100644
@@ -15352,10 +15572,10 @@ index 567bdfb..562dddb 100644
      viewModelOf(::CollectionViewModel)
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/duplicates/DuplicatesScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/duplicates/DuplicatesScreen.kt
 new file mode 100644
-index 0000000..b500a7c
+index 0000000..42f9231
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/duplicates/DuplicatesScreen.kt
-@@ -0,0 +1,263 @@
+@@ -0,0 +1,264 @@
 +package com.drdisagree.teledrive.presentation.duplicates
 +
 +import androidx.compose.foundation.layout.Arrangement
@@ -15405,6 +15625,7 @@ index 0000000..b500a7c
 +import com.drdisagree.teledrive.domain.model.DriveFile
 +import com.drdisagree.teledrive.presentation.common.Formatters
 +import com.drdisagree.teledrive.presentation.pro.LocalProGate
++import com.drdisagree.teledrive.presentation.pro.ProFeature
 +import com.drdisagree.teledrive.presentation.pro.ProBadge
 +import com.drdisagree.teledrive.presentation.pro.ProGoldDeep
 +import com.drdisagree.teledrive.resources.Res
@@ -15447,7 +15668,7 @@ index 0000000..b500a7c
 +    ) { padding ->
 +        Box(Modifier.fillMaxSize().padding(padding)) {
 +            when {
-+                !gate.isPro -> LockedNotice(onUnlock = gate.openPro)
++                gate.locked(ProFeature.DUPLICATES) -> LockedNotice(onUnlock = gate.openPro)
 +                state.loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
 +                state.groups.isEmpty() -> EmptyNotice()
 +                else -> LazyColumn(
@@ -15718,63 +15939,163 @@ index 0000000..b792d2b
 +        .toList()
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
-index 82d6044..2f26f81 100644
+index 82d6044..31a609b 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
-@@ -1,5 +1,6 @@
+@@ -1,5 +1,7 @@
  package com.drdisagree.teledrive.presentation.files
  
 +import com.drdisagree.teledrive.presentation.pro.LocalProGate
++import com.drdisagree.teledrive.presentation.pro.ProFeature
  import com.drdisagree.teledrive.presentation.components.glass.LocalGlassBackdrop
  import androidx.compose.foundation.shape.CircleShape
  import androidx.compose.foundation.layout.heightIn
-@@ -265,6 +266,7 @@ fun FilesScreen(
+@@ -170,6 +172,9 @@ import com.drdisagree.teledrive.presentation.platform.LocalFileRevealer
+ import com.drdisagree.teledrive.presentation.platform.LocalFileSharer
+ import com.drdisagree.teledrive.presentation.platform.LocalFolderPicker
+ import com.drdisagree.teledrive.presentation.platform.LocalMultiFilePicker
++import com.drdisagree.teledrive.presentation.platform.LocalDocumentScanner
++import androidx.compose.material.icons.filled.DocumentScanner
++import com.drdisagree.teledrive.resources.gscan_title
+ import com.drdisagree.teledrive.presentation.platform.LocalPlatformCapabilities
+ import com.drdisagree.teledrive.presentation.platform.PickResult
+ import com.drdisagree.teledrive.presentation.preview.PreviewSequence
+@@ -265,6 +270,8 @@ fun FilesScreen(
      viewModel: FilesViewModel = koinViewModel()
  ) {
      val state by viewModel.uiState.collectAsStateWithLifecycle()
 +    val proGate = LocalProGate.current
++    LaunchedEffect(viewModel) { viewModel.openPro.collect { proGate.openPro() } }
      val renameTarget by viewModel.renameTarget.collectAsStateWithLifecycle()
      val files = viewModel.pagedFiles.collectAsLazyPagingItems()
      val infoTarget by viewModel.infoTarget.collectAsStateWithLifecycle()
-@@ -392,7 +394,7 @@ fun FilesScreen(
+@@ -286,6 +293,13 @@ fun FilesScreen(
+             if (references.isNotEmpty()) viewModel.importAndUpload(references)
+         }
+     }
++    val documentScanner = LocalDocumentScanner.current
++    val onScanDocument = {
++        documentScanner?.scan { reference ->
++            if (reference != null) viewModel.importAndUpload(listOf(reference))
++        }
++        Unit
++    }
+     val folderUploadPicker = LocalFolderPicker.current
+     val onPickUploadFolder = {
+         folderUploadPicker.pick { result ->
+@@ -392,7 +406,7 @@ fun FilesScreen(
                      MenuAction(
                          label = stringResource(Res.string.common_free_space),
                          icon = Icons.Filled.CleaningServices
 -                    ) { confirmDeleteLocal = true }
-+                    ) { proGate.guard { confirmDeleteLocal = true } }
++                    ) { proGate.guard(ProFeature.CLEANUP) { confirmDeleteLocal = true } }
                  )
              }
              if (fileRevealer != null && revealPath != null) {
-@@ -427,7 +429,7 @@ fun FilesScreen(
+@@ -427,7 +441,7 @@ fun FilesScreen(
                      MenuAction(
                          label = stringResource(Res.string.files_copy),
                          icon = Icons.Filled.ContentCopy
 -                    ) { showCopyPicker = true }
-+                    ) { if (state.selectionCount > 1) { proGate.guard { showCopyPicker = true } } else { showCopyPicker = true } }
++                    ) { if (state.selectionCount > 1) { proGate.guard(ProFeature.BULK_ACTIONS) { showCopyPicker = true } } else { showCopyPicker = true } }
                  )
              }
              if (storage.isNotEmpty()) {
-@@ -622,7 +624,7 @@ fun FilesScreen(
+@@ -622,7 +636,7 @@ fun FilesScreen(
                                                      }
                                                  )
                                              }
 -                                            IconButton(onClick = { showMovePicker = true }) {
-+                                            IconButton(onClick = { if (state.selectionCount > 1) { proGate.guard { showMovePicker = true } } else { showMovePicker = true } }) {
++                                            IconButton(onClick = { if (state.selectionCount > 1) { proGate.guard(ProFeature.BULK_ACTIONS) { showMovePicker = true } } else { showMovePicker = true } }) {
                                                  Icon(
                                                      Icons.AutoMirrored.Filled.DriveFileMove,
                                                      contentDescription = stringResource(Res.string.files_move)
+@@ -770,6 +784,16 @@ fun FilesScreen(
+                                 },
+                                 text = { Text(stringResource(Res.string.files_add_folder)) }
+                             )
++                            if (documentScanner != null) {
++                                FloatingActionButtonMenuItem(
++                                    onClick = {
++                                        showAddMenu = false
++                                        proGate.guard(ProFeature.SCANNER) { onScanDocument() }
++                                    },
++                                    icon = { Icon(Icons.Filled.DocumentScanner, contentDescription = null) },
++                                    text = { Text(stringResource(Res.string.gscan_title)) }
++                                )
++                            }
+                             FloatingActionButtonMenuItem(
+                                 onClick = {
+                                     showAddMenu = false
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesViewModel.kt
+index b5cad2e..5d6e749 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesViewModel.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesViewModel.kt
+@@ -36,6 +36,7 @@ import com.drdisagree.teledrive.presentation.components.zoomedIn
+ import com.drdisagree.teledrive.presentation.components.zoomedOut
+ import com.drdisagree.teledrive.presentation.navigation.Route
+ import com.drdisagree.teledrive.resources.Res
++import com.drdisagree.teledrive.resources.gpro_too_big
+ import com.drdisagree.teledrive.resources.files_copied_all
+ import com.drdisagree.teledrive.resources.files_copied_partial
+ import com.drdisagree.teledrive.resources.files_cut_count
+@@ -127,6 +128,10 @@ class FilesViewModel(
+     private val _messages = MutableSharedFlow<UiText>(extraBufferCapacity = 8)
+     val messages = _messages.asSharedFlow()
+ 
++    /** Fires when a file was too big for the free plan, so the screen can show Pro. */
++    private val _openPro = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
++    val openPro = _openPro.asSharedFlow()
++
+     private val _folderInfoTarget = MutableStateFlow<DriveFolder?>(null)
+     val folderInfoTarget: StateFlow<DriveFolder?> = _folderInfoTarget.asStateFlow()
+ 
+@@ -717,6 +722,9 @@ class FilesViewModel(
+         var copied = 0
+         var failed = 0
+         val clashes = mutableListOf<PendingImport>()
++        val maxUploadMb = settingsRepository.preferences.first().gochaoMaxUploadMb
++        val maxUploadBytes = maxUploadMb.toLong() * 1024 * 1024
++        var tooBig = 0
+         for (source in sources) {
+             val destination = fileRepository.resolveImportFolder(
+                 source.relativeFolder,
+@@ -727,6 +735,11 @@ class FilesViewModel(
+                 failed++
+                 continue
+             }
++            if (maxUploadBytes > 0 && file.sizeBytes > maxUploadBytes) {
++                tooBig++
++                fileImporter.discard(file)
++                continue
++            }
+             val existing = fileRepository.findDuplicate(file.path)
+             if (existing != null) {
+                 if (existing.folderId == destination) {
+@@ -756,6 +769,10 @@ class FilesViewModel(
+             _messages.tryEmit(importSummary(imported, restored, duplicates, copied, failed))
+         }
+         if (clashes.isNotEmpty()) _fileConflict.value = FileConflict(clashes)
++        if (tooBig > 0) {
++            _messages.tryEmit(UiText.Resource(Res.string.gpro_too_big, tooBig, maxUploadMb))
++            _openPro.tryEmit(Unit)
++        }
+     }
+ 
+     private suspend fun uploadImported(file: ImportedFile, destination: String?): ImportOutcome =
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryScreen.kt
-index 9ab57f5..b43959d 100644
+index 9ab57f5..54ee65a 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryScreen.kt
-@@ -1,5 +1,6 @@
+@@ -1,5 +1,7 @@
  package com.drdisagree.teledrive.presentation.gallery
  
 +import com.drdisagree.teledrive.presentation.pro.LocalProGate
++import com.drdisagree.teledrive.presentation.pro.ProFeature
  import androidx.compose.animation.AnimatedVisibility
  import androidx.compose.animation.expandVertically
  import androidx.compose.animation.fadeIn
-@@ -403,6 +404,7 @@ fun GalleryScreen(
+@@ -403,6 +405,7 @@ fun GalleryScreen(
      viewModel: GalleryViewModel = koinViewModel()
  ) {
      val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -15782,12 +16103,12 @@ index 9ab57f5..b43959d 100644
      val media = viewModel.pagedMedia.collectAsLazyPagingItems()
      val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
      var confirmTrash by remember { mutableStateOf(false) }
-@@ -545,7 +547,7 @@ fun GalleryScreen(
+@@ -545,7 +548,7 @@ fun GalleryScreen(
                  MenuAction(
                      label = stringResource(Res.string.files_move_to),
                      icon = Icons.AutoMirrored.Filled.DriveFileMove
 -                ) { showMovePicker = true }
-+                ) { if (state.selection.size > 1) { proGate.guard { showMovePicker = true } } else { showMovePicker = true } }
++                ) { if (state.selection.size > 1) { proGate.guard(ProFeature.BULK_ACTIONS) { showMovePicker = true } } else { showMovePicker = true } }
              )
              if (storage.isNotEmpty()) {
                  add(
@@ -15909,10 +16230,10 @@ index 0000000..2ede0d7
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeProCards.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeProCards.kt
 new file mode 100644
-index 0000000..c371f25
+index 0000000..4d29534
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeProCards.kt
-@@ -0,0 +1,143 @@
+@@ -0,0 +1,215 @@
 +package com.drdisagree.teledrive.presentation.home
 +
 +import androidx.compose.foundation.background
@@ -15945,7 +16266,16 @@ index 0000000..c371f25
 +import androidx.compose.ui.semantics.Role
 +import androidx.compose.ui.text.font.FontWeight
 +import androidx.compose.ui.unit.dp
++import androidx.compose.material.icons.filled.Campaign
++import androidx.compose.material.icons.filled.Close
++import androidx.compose.material.icons.filled.WorkspacePremium
++import androidx.compose.material3.IconButton
 +import com.drdisagree.teledrive.presentation.pro.ProBadge
++import com.drdisagree.teledrive.presentation.pro.ProStatus
++import com.drdisagree.teledrive.presentation.pro.featureName
++import com.drdisagree.teledrive.resources.gpro_promo_action
++import com.drdisagree.teledrive.resources.gpro_promo_close
++import com.drdisagree.teledrive.resources.gpro_promo_title
 +import com.drdisagree.teledrive.presentation.pro.ProGold
 +import com.drdisagree.teledrive.resources.Res
 +import com.drdisagree.teledrive.resources.home_pro_teaser_action
@@ -16005,7 +16335,12 @@ index 0000000..c371f25
 +
 +/** Quick Pro tools on Home. */
 +@Composable
-+internal fun ProToolsRow(isPro: Boolean, onOpenDuplicates: () -> Unit, onOpenFreeSpace: () -> Unit) {
++internal fun ProToolsRow(
++    dupesLocked: Boolean,
++    cleanupLocked: Boolean,
++    onOpenDuplicates: () -> Unit,
++    onOpenFreeSpace: () -> Unit
++) {
 +    Column {
 +        Text(
 +            stringResource(Res.string.home_tools_title),
@@ -16017,14 +16352,14 @@ index 0000000..c371f25
 +            ToolTile(
 +                icon = Icons.Filled.ContentCopy,
 +                label = stringResource(Res.string.home_tool_dupes),
-+                locked = !isPro,
++                locked = dupesLocked,
 +                onClick = onOpenDuplicates,
 +                modifier = Modifier.weight(1f)
 +            )
 +            ToolTile(
 +                icon = Icons.Filled.CleaningServices,
 +                label = stringResource(Res.string.home_tool_free_space),
-+                locked = !isPro,
++                locked = cleanupLocked,
 +                onClick = onOpenFreeSpace,
 +                modifier = Modifier.weight(1f)
 +            )
@@ -16056,23 +16391,90 @@ index 0000000..c371f25
 +        Text(label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
 +    }
 +}
++
++/** A short message the owner writes in the admin panel, e.g. "Pro is coming on the 15th". */
++@Composable
++internal fun OwnerNoticeCard(text: String) {
++    Row(
++        modifier = Modifier
++            .fillMaxWidth()
++            .clip(MaterialTheme.shapes.large)
++            .background(MaterialTheme.colorScheme.secondaryContainer)
++            .padding(16.dp),
++        verticalAlignment = Alignment.CenterVertically
++    ) {
++        Icon(Icons.Filled.Campaign, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
++        Spacer(Modifier.width(12.dp))
++        Text(
++            text,
++            style = MaterialTheme.typography.bodyMedium,
++            color = MaterialTheme.colorScheme.onSecondaryContainer
++        )
++    }
++}
++
++/** The once-a-day Pro reminder: what the user gets, one tap to see plans, easy to close. */
++@Composable
++internal fun DailyProPromo(status: ProStatus, onOpen: () -> Unit, onDismiss: () -> Unit) {
++    val shape = MaterialTheme.shapes.extraLarge
++    Column(
++        modifier = Modifier
++            .fillMaxWidth()
++            .clip(shape)
++            .background(Brush.linearGradient(listOf(ProGold.copy(alpha = 0.22f), MaterialTheme.colorScheme.surfaceContainer)))
++            .clickable(role = Role.Button, onClick = onOpen)
++            .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 16.dp),
++        verticalArrangement = Arrangement.spacedBy(6.dp)
++    ) {
++        Row(verticalAlignment = Alignment.CenterVertically) {
++            Icon(Icons.Filled.WorkspacePremium, null, tint = ProGold)
++            Spacer(Modifier.width(10.dp))
++            Text(
++                stringResource(Res.string.gpro_promo_title),
++                style = MaterialTheme.typography.titleMedium,
++                fontWeight = FontWeight.SemiBold,
++                modifier = Modifier.weight(1f)
++            )
++            IconButton(onClick = onDismiss) {
++                Icon(Icons.Filled.Close, stringResource(Res.string.gpro_promo_close))
++            }
++        }
++        val names = status.sellingFeatures.take(4).map { featureName(it) }
++        Text(
++            names.joinToString(" · "),
++            style = MaterialTheme.typography.bodyMedium,
++            color = MaterialTheme.colorScheme.onSurfaceVariant,
++            modifier = Modifier.padding(end = 12.dp)
++        )
++        FilledTonalButton(onClick = onOpen) { Text(stringResource(Res.string.gpro_promo_action)) }
++    }
++}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
-index ab17ce8..fcf0b43 100644
+index ab17ce8..5a0eb62 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
-@@ -1,5 +1,11 @@
+@@ -1,5 +1,12 @@
  package com.drdisagree.teledrive.presentation.home
  
 +import com.drdisagree.teledrive.presentation.update.LocalAppUpdater
 +import com.drdisagree.teledrive.presentation.update.UpdateCard
 +import com.drdisagree.teledrive.presentation.update.UpdaterState
 +import com.drdisagree.teledrive.presentation.pro.PlanChip
++import com.drdisagree.teledrive.presentation.pro.ProFeature
 +import com.drdisagree.teledrive.presentation.pro.ProRepository
 +import org.koin.compose.koinInject
  import androidx.compose.animation.AnimatedVisibility
  import androidx.compose.animation.expandVertically
  import androidx.compose.animation.fadeIn
-@@ -186,8 +192,18 @@ fun HomeScreen(
+@@ -61,6 +68,7 @@ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.mutableStateOf
+ import androidx.compose.runtime.remember
++import androidx.compose.runtime.saveable.rememberSaveable
+ import androidx.compose.runtime.setValue
+ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+@@ -186,8 +194,26 @@ fun HomeScreen(
      onOpenCategory: (FileCategory) -> Unit,
      onOpenBackupSettings: () -> Unit,
      onOpenSecuritySettings: () -> Unit,
@@ -16081,7 +16483,15 @@ index ab17ce8..fcf0b43 100644
 +    onOpenStorageSettings: () -> Unit = {},
      viewModel: HomeViewModel = koinViewModel()
  ) {
-+    val proStatus by koinInject<ProRepository>().status.collectAsStateWithLifecycle()
++    val proRepository = koinInject<ProRepository>()
++    val proStatus by proRepository.status.collectAsStateWithLifecycle()
++    var showDailyPromo by rememberSaveable { mutableStateOf(false) }
++    LaunchedEffect(proStatus.subscriptionOn, proStatus.isPro) {
++        if (proRepository.shouldShowDailyPromo()) {
++            showDailyPromo = true
++            proRepository.markDailyPromoShown()
++        }
++    }
 +    val appUpdater = LocalAppUpdater.current
 +    val updaterState by appUpdater.state.collectAsStateWithLifecycle()
 +    val showUpdateCard = updaterState is UpdaterState.Available ||
@@ -16091,20 +16501,22 @@ index ab17ce8..fcf0b43 100644
      val state by viewModel.uiState.collectAsStateWithLifecycle()
      val sections by viewModel.sections.collectAsStateWithLifecycle()
      var lastConnectionStatus by remember { mutableStateOf<ConnectionStatus?>(null) }
-@@ -268,6 +284,12 @@ fun HomeScreen(
+@@ -268,6 +294,14 @@ fun HomeScreen(
                      lastConnectionStatus = status ?: lastConnectionStatus
                  },
                  actions = {
-+                    PlanChip(
-+                        status = proStatus,
-+                        compact = true,
-+                        onClick = onOpenPro,
-+                        modifier = Modifier.padding(end = 4.dp)
-+                    )
++                    if (proStatus.subscriptionOn) {
++                        PlanChip(
++                            status = proStatus,
++                            compact = true,
++                            onClick = onOpenPro,
++                            modifier = Modifier.padding(end = 4.dp)
++                        )
++                    }
                      if (state.appLockEnabled) {
                          GlassToolbarItem {
                              IconButton(onClick = viewModel::lockNow) {
-@@ -339,7 +361,32 @@ fun HomeScreen(
+@@ -339,7 +373,53 @@ fun HomeScreen(
                          }
                      }
                  }
@@ -16113,6 +16525,27 @@ index ab17ce8..fcf0b43 100644
 +                    item(key = "app-update") {
 +                        Column(Modifier.animateItem()) {
 +                            UpdateCard(state = updaterState, updater = appUpdater)
++                        }
++                    }
++                }
++                if (proStatus.notice.isNotBlank()) {
++                    item(key = "owner-notice") {
++                        Column(Modifier.animateItem()) {
++                            OwnerNoticeCard(text = proStatus.notice)
++                        }
++                    }
++                }
++                if (showDailyPromo && proStatus.subscriptionOn && !proStatus.isPro) {
++                    item(key = "daily-promo") {
++                        Column(Modifier.animateItem()) {
++                            DailyProPromo(
++                                status = proStatus,
++                                onOpen = {
++                                    showDailyPromo = false
++                                    onOpenPro()
++                                },
++                                onDismiss = { showDailyPromo = false }
++                            )
 +                        }
 +                    }
 +                }
@@ -16127,18 +16560,18 @@ index ab17ce8..fcf0b43 100644
 +                        )
 +                    }
 +                }
-+                if (capabilities.supportsAutoBackup && !proStatus.isPro) {
++                if (capabilities.supportsAutoBackup && proStatus.locked(ProFeature.AUTO_BACKUP)) {
 +                    item(key = "pro-teaser") {
 +                        Column(Modifier.animateItem()) {
 +                            ProTeaserCard(onClick = onOpenPro)
 +                        }
 +                    }
 +                }
-+                if (capabilities.supportsAutoBackup && proStatus.isPro) {
++                if (capabilities.supportsAutoBackup && !proStatus.locked(ProFeature.AUTO_BACKUP)) {
                      item(key = "backup") {
                          Column(Modifier.animateItem()) {
                              BackupCard(
-@@ -453,20 +500,13 @@ fun HomeScreen(
+@@ -453,20 +533,14 @@ fun HomeScreen(
                          }
                      }
                  }
@@ -16159,18 +16592,19 @@ index ab17ce8..fcf0b43 100644
 +                item(key = "tools") {
 +                    Column(Modifier.animateItem()) {
 +                        ProToolsRow(
-+                            isPro = proStatus.isPro,
++                            dupesLocked = proStatus.locked(ProFeature.DUPLICATES),
++                            cleanupLocked = proStatus.locked(ProFeature.CLEANUP),
 +                            onOpenDuplicates = onOpenDuplicates,
-+                            onOpenFreeSpace = if (proStatus.isPro) onOpenStorageSettings else onOpenPro
++                            onOpenFreeSpace = if (proStatus.locked(ProFeature.CLEANUP)) onOpenPro else onOpenStorageSettings
 +                        )
                      }
                  }
                  item(key = "collections") {
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/AppNavHost.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/AppNavHost.kt
-index ee6c34d..7adc1ee 100644
+index ee6c34d..5b6b737 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/AppNavHost.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/AppNavHost.kt
-@@ -1,10 +1,21 @@
+@@ -1,10 +1,26 @@
  package com.drdisagree.teledrive.presentation.navigation
  
 +import com.drdisagree.teledrive.presentation.update.LocalAppUpdater
@@ -16180,6 +16614,11 @@ index ee6c34d..7adc1ee 100644
  import androidx.navigation.compose.currentBackStackEntryAsState
  import androidx.compose.runtime.getValue
  import androidx.compose.runtime.LaunchedEffect
++import androidx.compose.runtime.DisposableEffect
++import androidx.lifecycle.Lifecycle
++import androidx.lifecycle.LifecycleEventObserver
++import androidx.lifecycle.compose.LocalLifecycleOwner
++import com.drdisagree.teledrive.presentation.platform.LocalAppVersion
  import androidx.compose.runtime.Composable
  import androidx.compose.runtime.CompositionLocalProvider
 +import androidx.compose.runtime.remember
@@ -16192,7 +16631,7 @@ index ee6c34d..7adc1ee 100644
  import androidx.compose.ui.Modifier
  import org.jetbrains.compose.resources.stringResource
  import androidx.navigation.NavHostController
-@@ -27,6 +38,7 @@ import com.drdisagree.teledrive.presentation.onboarding.OnboardingScreen
+@@ -27,6 +43,7 @@ import com.drdisagree.teledrive.presentation.onboarding.OnboardingScreen
  import com.drdisagree.teledrive.presentation.search.SearchScreen
  import com.drdisagree.teledrive.presentation.proxy.ProxyScreen
  import com.drdisagree.teledrive.presentation.settings.ExclusionsScreen
@@ -16200,15 +16639,25 @@ index ee6c34d..7adc1ee 100644
  import com.drdisagree.teledrive.presentation.settings.SettingsScreen
  import com.drdisagree.teledrive.presentation.settings.SettingsSectionScreen
  import com.drdisagree.teledrive.presentation.settings.SettingsSectionType
-@@ -43,6 +55,18 @@ fun AppNavHost(
+@@ -43,6 +60,28 @@ fun AppNavHost(
  ) {
      val currentEntry by navController.currentBackStackEntryAsState()
      LaunchedEffect(currentEntry) { tabSwitch.end() }
 +    val proRepository = koinInject<ProRepository>()
 +    val proStatus by proRepository.status.collectAsStateWithLifecycle()
 +    LaunchedEffect(currentEntry) { proRepository.refreshAsync() }
-+    val proGate = remember(proStatus.isPro, navController) {
-+        ProGate(isPro = proStatus.isPro, openPro = { navController.navigateOnce(Route.Pro) })
++    val proGate = remember(proStatus, navController) {
++        ProGate(status = proStatus, openPro = { navController.navigateOnce(Route.Pro) })
++    }
++    val appVersionForStats = LocalAppVersion.current
++    val lifecycleOwner = LocalLifecycleOwner.current
++    DisposableEffect(lifecycleOwner, proRepository) {
++        proRepository.appVersion = appVersionForStats
++        val observer = LifecycleEventObserver { _, event ->
++            if (event == Lifecycle.Event.ON_START) proRepository.onAppOpened()
++        }
++        lifecycleOwner.lifecycle.addObserver(observer)
++        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
 +    }
 +    val appUpdater = rememberAppUpdater()
 +    val settingsForUpdates = koinInject<SettingsRepository>()
@@ -16219,7 +16668,7 @@ index ee6c34d..7adc1ee 100644
      NavHost(
          navController = navController,
          startDestination = startDestination,
-@@ -119,6 +143,13 @@ fun AppNavHost(
+@@ -119,6 +158,13 @@ fun AppNavHost(
                          navController.navigateOnce(
                              Route.SettingsSection(SettingsSectionType.SECURITY.name)
                          )
@@ -16233,7 +16682,7 @@ index ee6c34d..7adc1ee 100644
                      }
                  )
              }
-@@ -229,10 +260,15 @@ fun AppNavHost(
+@@ -229,10 +275,15 @@ fun AppNavHost(
          composable<Route.Trash> {
              TrashScreen(onBack = { navController.popBackStackOnce() })
          }
@@ -16249,7 +16698,7 @@ index ee6c34d..7adc1ee 100644
                      onOpenSection = { section ->
                          navController.navigateOnce(Route.SettingsSection(section.name))
                      }
-@@ -263,6 +299,10 @@ fun AppNavHost(
+@@ -263,6 +314,10 @@ fun AppNavHost(
          composable<Route.Proxy> {
              ProxyScreen(onBack = { navController.popBackStackOnce() })
          }
@@ -16308,6 +16757,26 @@ index 65c1bae..61222f9 100644
      }
  
      fun submitCredentials(apiIdText: String, apiHash: String) {
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/DocumentScanner.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/DocumentScanner.kt
+new file mode 100644
+index 0000000..6b488c1
+--- /dev/null
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/DocumentScanner.kt
+@@ -0,0 +1,14 @@
++package com.drdisagree.teledrive.presentation.platform
++
++import androidx.compose.runtime.staticCompositionLocalOf
++
++/**
++ * Opens the camera document scanner. [scan] calls back with a reference (URI string) to the
++ * finished PDF, or null when the user cancelled or the scanner is not available on this device.
++ */
++fun interface DocumentScanner {
++    fun scan(onResult: (String?) -> Unit)
++}
++
++/** Null on platforms without a camera scanner. */
++val LocalDocumentScanner = staticCompositionLocalOf<DocumentScanner?> { null }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/TextCopier.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/TextCopier.kt
 new file mode 100644
 index 0000000..6bbd3c1
@@ -16327,10 +16796,10 @@ index 0000000..6bbd3c1
 +val LocalTextCopier = staticCompositionLocalOf { TextCopier { } }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProBackend.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProBackend.kt
 new file mode 100644
-index 0000000..36933d1
+index 0000000..6282d94
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProBackend.kt
-@@ -0,0 +1,263 @@
+@@ -0,0 +1,401 @@
 +package com.drdisagree.teledrive.presentation.pro
 +
 +import androidx.datastore.core.DataStore
@@ -16348,6 +16817,7 @@ index 0000000..36933d1
 +import kotlinx.serialization.json.JsonObject
 +import kotlinx.serialization.json.JsonObjectBuilder
 +import kotlinx.serialization.json.JsonPrimitive
++import kotlinx.serialization.json.add
 +import kotlinx.serialization.json.addJsonObject
 +import kotlinx.serialization.json.buildJsonObject
 +import kotlinx.serialization.json.contentOrNull
@@ -16374,6 +16844,16 @@ index 0000000..36933d1
 +    val isActive: Boolean
 +        get() = expiresAt == null || expiresAt > System.currentTimeMillis()
 +}
++
++/** Owner-controlled switches from Firestore config/app. Defaults mean "everything free". */
++data class RemoteAppConfig(
++    val subscriptionEnabled: Boolean = false,
++    val subscriptionStartedAt: Long? = null,
++    val proFeatures: Set<String> = ProFeature.BALANCED_KEYS,
++    val freeMaxFileMb: Int = 500,
++    val trialDays: Int = 7,
++    val notice: String = ""
++)
 +
 +data class PaymentRow(
 +    val trxId: String,
@@ -16405,10 +16885,134 @@ index 0000000..36933d1
 +        return PayConfig(
 +            bkash = doc.string("bkash").orEmpty(),
 +            nagad = doc.string("nagad").orEmpty(),
-+            prices = listOf("month", "half", "year", "life").mapNotNull { id ->
++            prices = listOf("month", "half", "year").mapNotNull { id ->
 +                prices?.number(id)?.let { id to it }
 +            }.toMap()
 +        )
++    }
++
++    /** Null when the document can't be read; [RemoteAppConfig] defaults when it doesn't exist. */
++    suspend fun appConfig(): RemoteAppConfig {
++        val doc = get("config/app") ?: return RemoteAppConfig()
++        val featureFields = doc.fieldsOf("proFeatures")?.get("fields") as? JsonObject
++        val features = featureFields?.entries
++            ?.filter { (key, value) ->
++                key in ProFeature.ALL_KEYS &&
++                    ((value as? JsonObject)?.get("booleanValue") as? JsonPrimitive)?.contentOrNull == "true"
++            }
++            ?.map { it.key }
++            ?.toSet()
++        return RemoteAppConfig(
++            subscriptionEnabled = doc.bool("subscriptionEnabled") ?: false,
++            subscriptionStartedAt = doc.millis("subscriptionStartedAt"),
++            proFeatures = features ?: ProFeature.BALANCED_KEYS,
++            freeMaxFileMb = (doc.number("freeMaxFileMb") ?: 500L).toInt().coerceIn(1, 4000),
++            trialDays = (doc.number("trialDays") ?: 7L).toInt().coerceIn(0, 365),
++            notice = doc.string("notice").orEmpty().trim()
++        )
++    }
++
++    /** True when the owner put this phone on the "free forever" list. */
++    suspend fun isFreeForever(phoneDigits: String): Boolean {
++        if (phoneDigits.isBlank()) return false
++        return get("freeForever/$phoneDigits") != null
++    }
++
++    /**
++     * Records one app open for the owner's dashboard: the user's own document (name, phone,
++     * first/last seen, open count) and the day's counter. Returns when this user was first seen.
++     */
++    suspend fun reportOpen(
++        telegramId: Long,
++        name: String,
++        phoneDigits: String,
++        appBuild: String,
++        device: String
++    ): Long? {
++        val token = token()
++        // After a reinstall the phone has a new anonymous sign-in, and the rules hide the old
++        // record from it (403). The record exists then, so it is updated, not created.
++        val (getCode, getText) = request("GET", "$docsUrl/users/$telegramId", null, token)
++        val denied = getCode == 403
++        check(getCode in 200..299 || getCode == 404 || denied) { "HTTP $getCode" }
++        val existing = if (getCode in 200..299) json.parseToJsonElement(getText) as? JsonObject else null
++        val day = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Dhaka")).toString()
++        val isNew = existing == null && !denied
++        val body = buildJsonObject {
++            putJsonArray("writes") {
++                addJsonObject {
++                    putJsonObject("update") {
++                        put("name", "$projectPath/users/$telegramId")
++                        putJsonObject("fields") {
++                            text("uid", uid)
++                            text("tg", telegramId.toString())
++                            text("name", name.take(80))
++                            text("phone", phoneDigits.take(20))
++                            text("appBuild", appBuild.take(20))
++                            text("device", device.take(60))
++                        }
++                    }
++                    if (!isNew) {
++                        putJsonObject("updateMask") {
++                            putJsonArray("fieldPaths") {
++                                listOf("uid", "tg", "name", "phone", "appBuild", "device").forEach {
++                                    add(JsonPrimitive(it))
++                                }
++                            }
++                        }
++                    }
++                    putJsonArray("updateTransforms") {
++                        if (isNew) {
++                            addJsonObject {
++                                put("fieldPath", "firstSeen")
++                                put("setToServerValue", "REQUEST_TIME")
++                            }
++                        }
++                        addJsonObject {
++                            put("fieldPath", "lastSeen")
++                            put("setToServerValue", "REQUEST_TIME")
++                        }
++                        addJsonObject {
++                            put("fieldPath", "openCount")
++                            putJsonObject("increment") { put("integerValue", "1") }
++                        }
++                    }
++                    putJsonObject("currentDocument") { put("exists", !isNew) }
++                }
++                addJsonObject {
++                    putJsonObject("update") {
++                        put("name", "$projectPath/stats/$day")
++                        putJsonObject("fields") {
++                            putJsonObject("active") {
++                                putJsonObject("mapValue") {
++                                    putJsonObject("fields") {
++                                        putJsonObject("u$telegramId") { put("booleanValue", true) }
++                                    }
++                                }
++                            }
++                        }
++                    }
++                    putJsonObject("updateMask") {
++                        putJsonArray("fieldPaths") { add(JsonPrimitive("active.u$telegramId")) }
++                    }
++                    putJsonArray("updateTransforms") {
++                        addJsonObject {
++                            put("fieldPath", "opens")
++                            putJsonObject("increment") { put("integerValue", "1") }
++                        }
++                        if (isNew) {
++                            addJsonObject {
++                                put("fieldPath", "newUsers")
++                                putJsonObject("increment") { put("integerValue", "1") }
++                            }
++                        }
++                    }
++                }
++            }
++        }.toString()
++        val (code, _) = request("POST", "$docsUrl:commit", body, token)
++        check(code in 200..299) { "HTTP $code" }
++        return existing?.millis("firstSeen") ?: if (denied) null else System.currentTimeMillis()
 +    }
 +
 +    suspend fun subscription(telegramId: Long): Subscription? {
@@ -16577,6 +17181,9 @@ index 0000000..36933d1
 +    private fun JsonObject.string(name: String): String? =
 +        (field(name)?.get("stringValue") as? JsonPrimitive)?.contentOrNull
 +
++    private fun JsonObject.bool(name: String): Boolean? =
++        (field(name)?.get("booleanValue") as? JsonPrimitive)?.contentOrNull?.toBooleanStrictOrNull()
++
 +    private fun JsonObject.number(name: String): Long? {
 +        val value = field(name) ?: return null
 +        val integer = (value["integerValue"] as? JsonPrimitive)?.contentOrNull?.toLongOrNull()
@@ -16594,12 +17201,49 @@ index 0000000..36933d1
 +        val REFRESH_TOKEN = stringPreferencesKey("gochao_refresh_token")
 +    }
 +}
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProFeature.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProFeature.kt
+new file mode 100644
+index 0000000..d558a7d
+--- /dev/null
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProFeature.kt
+@@ -0,0 +1,31 @@
++package com.drdisagree.teledrive.presentation.pro
++
++/**
++ * Every feature the owner can put behind Pro from the admin panel. [key] matches the field names
++ * in Firestore config/app.proFeatures and in the admin panel.
++ */
++enum class ProFeature(val key: String) {
++    AUTO_BACKUP("auto_backup"),
++    APP_LOCK("app_lock"),
++    VAULT("vault"),
++    BIG_FILES("big_files"),
++    FAST_UPLOAD("fast_upload"),
++    CLEANUP("cleanup"),
++    DUPLICATES("duplicates"),
++    SCANNER("scanner"),
++    MUSIC("music"),
++    THEMES("themes"),
++    BULK_ACTIONS("bulk_actions");
++
++    companion object {
++        val ALL_KEYS: Set<String> = entries.map { it.key }.toSet()
++
++        /** The "balanced" template, used until the owner's own choice has been downloaded. */
++        val BALANCED_KEYS: Set<String> = setOf(
++            AUTO_BACKUP, APP_LOCK, VAULT, BIG_FILES, FAST_UPLOAD, CLEANUP,
++            DUPLICATES, SCANNER, MUSIC, THEMES
++        ).map { it.key }.toSet()
++
++        fun fromKey(key: String): ProFeature? = entries.firstOrNull { it.key == key }
++    }
++}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProRepository.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProRepository.kt
 new file mode 100644
-index 0000000..554e46f
+index 0000000..d918a8b
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProRepository.kt
-@@ -0,0 +1,154 @@
+@@ -0,0 +1,321 @@
 +package com.drdisagree.teledrive.presentation.pro
 +
 +import androidx.compose.runtime.Composable
@@ -16607,10 +17251,13 @@ index 0000000..554e46f
 +import androidx.datastore.core.DataStore
 +import androidx.datastore.preferences.core.Preferences
 +import androidx.datastore.preferences.core.edit
++import androidx.datastore.preferences.core.booleanPreferencesKey
++import androidx.datastore.preferences.core.intPreferencesKey
 +import androidx.datastore.preferences.core.longPreferencesKey
 +import androidx.datastore.preferences.core.stringPreferencesKey
 +import com.drdisagree.teledrive.core.telegram.TelegramClient
 +import com.drdisagree.teledrive.core.transfer.MaintenanceScheduler
++import com.drdisagree.teledrive.domain.model.UserPreferences
 +import com.drdisagree.teledrive.domain.repository.SettingsRepository
 +import com.drdisagree.teledrive.presentation.onboarding.BrandConfig
 +import kotlinx.coroutines.CancellationException
@@ -16625,14 +17272,36 @@ index 0000000..554e46f
 +import kotlinx.coroutines.sync.Mutex
 +import kotlinx.coroutines.sync.withLock
 +
-+/** What the app knows about the plan right now. [expiresAt] null with [plan] set means lifetime. */
++/**
++ * What the app knows about the plan right now. While the owner keeps [subscriptionOn] off, every
++ * feature is open to everyone and nothing about plans or prices is shown.
++ */
 +data class ProStatus(
 +    val plan: String? = null,
 +    val expiresAt: Long? = null,
-+    val known: Boolean = false
++    val known: Boolean = false,
++    val subscriptionOn: Boolean = false,
++    val trialUntil: Long? = null,
++    val freeForever: Boolean = false,
++    val proFeatures: Set<String> = ProFeature.BALANCED_KEYS,
++    val freeMaxFileMb: Int = 500,
++    val notice: String = ""
 +) {
-+    val isPro: Boolean
++    val hasPaidPlan: Boolean
 +        get() = plan != null && (expiresAt == null || expiresAt > System.currentTimeMillis())
++
++    val inTrial: Boolean
++        get() = !hasPaidPlan && !freeForever && trialUntil != null && trialUntil > System.currentTimeMillis()
++
++    val isPro: Boolean
++        get() = freeForever || hasPaidPlan || inTrial
++
++    fun locked(feature: ProFeature): Boolean =
++        subscriptionOn && !isPro && feature.key in proFeatures
++
++    /** The Pro features in the owner's current setup, in a stable order. */
++    val sellingFeatures: List<ProFeature>
++        get() = ProFeature.entries.filter { it.key in proFeatures }
 +}
 +
 +/**
@@ -16649,6 +17318,11 @@ index 0000000..554e46f
 +    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 +    private val refreshLock = Mutex()
 +    private var lastRefreshAt = 0L
++    private var lastOpenReportAt = 0L
++
++    /** Set by the UI once, so the dashboard can show which build each user runs. */
++    @Volatile
++    var appVersion: String = ""
 +
 +    private val _status = MutableStateFlow(ProStatus())
 +    val status: StateFlow<ProStatus> = _status.asStateFlow()
@@ -16656,16 +17330,61 @@ index 0000000..554e46f
 +    init {
 +        scope.launch {
 +            val saved = runCatching { dataStore.data.first() }.getOrNull()
-+            val plan = saved?.get(CACHED_PLAN)?.takeIf { it.isNotBlank() }
-+            val expires = saved?.get(CACHED_EXPIRES)?.takeIf { it > 0 }
-+            if (!_status.value.known) _status.value = ProStatus(plan, expires, known = saved != null)
++            if (saved != null && !_status.value.known) {
++                val plan = saved[CACHED_PLAN]?.takeIf { it.isNotBlank() }
++                val expires = saved[CACHED_EXPIRES]?.takeIf { it > 0 }
++                _status.value = ProStatus(
++                    plan = plan,
++                    expiresAt = expires,
++                    known = true,
++                    subscriptionOn = saved[CACHED_SUB_ON] ?: false,
++                    trialUntil = saved[CACHED_TRIAL_UNTIL]?.takeIf { it > 0 },
++                    freeForever = saved[CACHED_FREE_FOREVER] ?: false,
++                    proFeatures = saved[CACHED_FEATURES]?.let(::splitKeys) ?: ProFeature.BALANCED_KEYS,
++                    freeMaxFileMb = saved[CACHED_FREE_MB] ?: 500,
++                    notice = saved[CACHED_NOTICE].orEmpty()
++                )
++            }
 +            refresh(force = true)
 +        }
 +    }
 +
-+    /** Light: only the subscription document. Skipped if asked again within a few minutes. */
++    /** Skipped if asked again within a few minutes. */
 +    fun refreshAsync(force: Boolean = false) {
 +        scope.launch { refresh(force) }
++    }
++
++    /** Called when the app comes to the front: counts an open (at most every 30 min) and refreshes. */
++    fun onAppOpened() {
++        scope.launch {
++            val now = System.currentTimeMillis()
++            if (now - lastOpenReportAt >= OPEN_REPORT_GAP_MS) {
++                lastOpenReportAt = now
++                reportOpen()
++            }
++            refresh(force = false)
++        }
++    }
++
++    private suspend fun reportOpen() {
++        try {
++            if (!BrandConfig.hasFirebase) return
++            val user = telegramClient.getCurrentUser()
++            val name = listOf(user.firstName, user.lastName).filter(String::isNotBlank).joinToString(" ")
++            val firstSeen = backend.reportOpen(
++                telegramId = user.id,
++                name = name,
++                phoneDigits = phoneDigits(user.phoneNumber),
++                appBuild = appVersion,
++                device = deviceModel()
++            )
++            if (firstSeen != null) dataStore.edit { it[CACHED_FIRST_SEEN] = firstSeen }
++        } catch (e: CancellationException) {
++            throw e
++        } catch (e: Exception) {
++            // Not signed in yet or offline: the next open tries again.
++            lastOpenReportAt = 0L
++        }
 +    }
 +
 +    suspend fun refresh(force: Boolean = false): Boolean = refreshLock.withLock {
@@ -16673,9 +17392,29 @@ index 0000000..554e46f
 +        if (!force && now - lastRefreshAt < MIN_REFRESH_GAP_MS) return@withLock true
 +        try {
 +            if (!BrandConfig.hasFirebase) return@withLock false
-+            val user = telegramClient.getCurrentUser()
++            val config = backend.appConfig()
++            val user = runCatching { telegramClient.getCurrentUser() }.getOrNull()
++            if (user == null) {
++                // Before sign-in only the owner's switches matter.
++                publish(_status.value.copy(known = true).withConfig(config, firstSeen = null))
++                return@withLock false
++            }
 +            val subscription = backend.subscription(user.id)
-+            apply(subscription)
++            val freeForever = runCatching { backend.isFreeForever(phoneDigits(user.phoneNumber)) }
++                .getOrDefault(_status.value.freeForever)
++            // Remember the first signed-in launch on this phone, so a trial can never restart
++            // by itself even if the usage report cannot reach the server.
++            val firstSeen = dataStore.data.first()[CACHED_FIRST_SEEN]
++                ?: now.also { first -> dataStore.edit { it[CACHED_FIRST_SEEN] = first } }
++            val active = subscription?.takeIf { it.isActive }
++            publish(
++                ProStatus(
++                    plan = active?.plan,
++                    expiresAt = active?.expiresAt,
++                    known = true,
++                    freeForever = freeForever
++                ).withConfig(config, firstSeen)
++            )
 +            lastRefreshAt = now
 +            true
 +        } catch (e: CancellationException) {
@@ -16685,81 +17424,153 @@ index 0000000..554e46f
 +        }
 +    }
 +
++    /** After the Pro screen reads a fresh subscription. */
 +    internal suspend fun apply(subscription: Subscription?) {
 +        val active = subscription?.takeIf { it.isActive }
-+        val next = ProStatus(active?.plan, active?.expiresAt, known = true)
++        publish(_status.value.copy(plan = active?.plan, expiresAt = active?.expiresAt, known = true))
++    }
++
++    private fun ProStatus.withConfig(config: RemoteAppConfig, firstSeen: Long?): ProStatus {
++        val trialStart = listOfNotNull(firstSeen ?: System.currentTimeMillis(), config.subscriptionStartedAt).maxOrNull()
++        val trialUntil = if (config.subscriptionEnabled && config.trialDays > 0 && trialStart != null) {
++            trialStart + config.trialDays * DAY_MS
++        } else {
++            null
++        }
++        return copy(
++            subscriptionOn = config.subscriptionEnabled,
++            trialUntil = trialUntil,
++            proFeatures = config.proFeatures,
++            freeMaxFileMb = config.freeMaxFileMb,
++            notice = config.notice
++        )
++    }
++
++    private suspend fun publish(next: ProStatus) {
 +        _status.value = next
 +        dataStore.edit {
-+            it[CACHED_PLAN] = active?.plan.orEmpty()
-+            it[CACHED_EXPIRES] = active?.expiresAt ?: 0L
++            it[CACHED_PLAN] = next.plan.orEmpty()
++            it[CACHED_EXPIRES] = next.expiresAt ?: 0L
++            it[CACHED_SUB_ON] = next.subscriptionOn
++            it[CACHED_TRIAL_UNTIL] = next.trialUntil ?: 0L
++            it[CACHED_FREE_FOREVER] = next.freeForever
++            it[CACHED_FEATURES] = next.proFeatures.sorted().joinToString(",")
++            it[CACHED_FREE_MB] = next.freeMaxFileMb
++            it[CACHED_NOTICE] = next.notice
 +        }
-+        if (!next.isPro) turnOffProOnlySettings()
++        applyLimits(next)
 +    }
 +
 +    /**
-+     * When the server confirms there is no active plan, Pro-only switches go back to free
-+     * defaults. Files stay viewable and downloadable; encrypted files keep opening because the
-+     * key restore stays free.
++     * Keeps the stored limits in step with the plan: locked features switch back to free
++     * defaults, and the upload limits follow the owner's settings. Files always stay viewable and
++     * downloadable; encrypted files keep opening because the key restore stays free.
 +     */
-+    private suspend fun turnOffProOnlySettings() {
++    private suspend fun applyLimits(status: ProStatus) {
 +        val prefs = settingsRepository.preferences.first()
-+        val needsChange = prefs.autoBackupEnabled || prefs.instantBackupEnabled ||
-+            prefs.backgroundPlayback || prefs.appLockEnabled || prefs.encryptFiles ||
-+            prefs.deleteAfterUpload || prefs.themeColor != null || prefs.autoPlayNext
-+        if (!needsChange) return
-+        settingsRepository.update {
-+            it.copy(
-+                autoBackupEnabled = false,
-+                instantBackupEnabled = false,
-+                backgroundPlayback = false,
-+                appLockEnabled = false,
-+                encryptFiles = false,
-+                deleteAfterUpload = false,
-+                themeColor = null,
-+                autoPlayNext = false
-+            )
++        val backupLocked = status.locked(ProFeature.AUTO_BACKUP)
++        val limited = limitedFor(prefs, status)
++        if (limited == prefs) return
++        settingsRepository.update { current -> limitedFor(current, status) }
++        if (backupLocked && (prefs.autoBackupEnabled || prefs.instantBackupEnabled)) {
++            runCatching {
++                maintenanceScheduler.scheduleAll(
++                    backupEnabled = false,
++                    backupIntervalHours = limited.backupIntervalHours,
++                    wifiOnly = limited.backupWifiOnly,
++                    chargingOnly = limited.backupChargingOnly,
++                    instantBackup = false,
++                    updateChecks = limited.updateCheckEnabled
++                )
++            }
 +        }
-+        val current = settingsRepository.preferences.first()
-+        runCatching {
-+            maintenanceScheduler.scheduleAll(
-+                backupEnabled = false,
-+                backupIntervalHours = current.backupIntervalHours,
-+                wifiOnly = current.backupWifiOnly,
-+                chargingOnly = current.backupChargingOnly,
-+                instantBackup = false,
-+                updateChecks = current.updateCheckEnabled
-+            )
-+        }
++    }
++
++    private fun limitedFor(prefs: UserPreferences, status: ProStatus): UserPreferences {
++        val backupLocked = status.locked(ProFeature.AUTO_BACKUP)
++        val musicLocked = status.locked(ProFeature.MUSIC)
++        return prefs.copy(
++            gochaoMaxUploadMb = if (status.locked(ProFeature.BIG_FILES)) status.freeMaxFileMb else 0,
++            gochaoMaxConcurrency = if (status.locked(ProFeature.FAST_UPLOAD)) 1 else 0,
++            autoBackupEnabled = prefs.autoBackupEnabled && !backupLocked,
++            instantBackupEnabled = prefs.instantBackupEnabled && !backupLocked,
++            backgroundPlayback = prefs.backgroundPlayback && !musicLocked,
++            autoPlayNext = prefs.autoPlayNext && !musicLocked,
++            appLockEnabled = prefs.appLockEnabled && !status.locked(ProFeature.APP_LOCK),
++            encryptFiles = prefs.encryptFiles && !status.locked(ProFeature.VAULT),
++            deleteAfterUpload = prefs.deleteAfterUpload && !status.locked(ProFeature.CLEANUP),
++            themeColor = if (status.locked(ProFeature.THEMES)) null else prefs.themeColor
++        )
++    }
++
++    /** At most one small Pro reminder a day, and only while the plan is visible and not owned. */
++    suspend fun shouldShowDailyPromo(): Boolean {
++        val status = _status.value
++        if (!status.subscriptionOn || status.isPro) return false
++        val today = java.time.LocalDate.now().toEpochDay()
++        return (dataStore.data.first()[PROMO_DAY] ?: -1L) != today
++    }
++
++    fun markDailyPromoShown() {
++        scope.launch { dataStore.edit { it[PROMO_DAY] = java.time.LocalDate.now().toEpochDay() } }
 +    }
 +
 +    private companion object {
 +        val CACHED_PLAN = stringPreferencesKey("gochao_pro_plan")
 +        val CACHED_EXPIRES = longPreferencesKey("gochao_pro_expires")
++        val CACHED_SUB_ON = booleanPreferencesKey("gochao_sub_on")
++        val CACHED_TRIAL_UNTIL = longPreferencesKey("gochao_trial_until")
++        val CACHED_FREE_FOREVER = booleanPreferencesKey("gochao_free_forever")
++        val CACHED_FEATURES = stringPreferencesKey("gochao_pro_features")
++        val CACHED_FREE_MB = intPreferencesKey("gochao_free_mb")
++        val CACHED_NOTICE = stringPreferencesKey("gochao_notice")
++        val CACHED_FIRST_SEEN = longPreferencesKey("gochao_first_seen")
++        val PROMO_DAY = longPreferencesKey("gochao_promo_day")
 +        const val MIN_REFRESH_GAP_MS = 5 * 60_000L
++        const val OPEN_REPORT_GAP_MS = 30 * 60_000L
++        const val DAY_MS = 86_400_000L
++
++        fun splitKeys(text: String): Set<String> =
++            text.split(',').map(String::trim).filter { it in ProFeature.ALL_KEYS }.toSet()
++
++        /** Telegram gives digits without "+": e.g. 8801XXXXXXXXX. */
++        fun phoneDigits(phone: String): String = phone.filter(Char::isDigit)
++
++        /** Android puts the model in the default user agent, e.g. "...; SM-A515F Build/...". */
++        fun deviceModel(): String {
++            val agent = System.getProperty("http.agent").orEmpty()
++            val inside = agent.substringAfter('(', "").substringBefore(')')
++            val part = inside.split(';').map(String::trim).lastOrNull().orEmpty()
++            return part.substringBefore(" Build").ifBlank { System.getProperty("os.name").orEmpty() }
++        }
 +    }
 +}
 +
-+/** Lets any screen ask "is this user Pro?" and send them to the Pro screen when not. */
++/** Lets any screen ask "is this feature open?" and send the user to the Pro screen when not. */
 +class ProGate(
-+    val isPro: Boolean,
++    val status: ProStatus,
 +    val openPro: () -> Unit
 +) {
-+    /** Runs [action] for Pro users; otherwise opens the Pro screen. */
-+    inline fun guard(action: () -> Unit) {
-+        if (isPro) action() else openPro()
++    /** Plans, prices and badges are only shown once the owner turns subscriptions on. */
++    val showPlans: Boolean get() = status.subscriptionOn
++
++    val isPro: Boolean get() = status.isPro
++
++    fun locked(feature: ProFeature): Boolean = status.locked(feature)
++
++    /** Runs [action] when [feature] is open for this user; otherwise opens the Pro screen. */
++    inline fun guard(feature: ProFeature, action: () -> Unit) {
++        if (locked(feature)) openPro() else action()
 +    }
 +}
 +
-+val LocalProGate = staticCompositionLocalOf { ProGate(isPro = false, openPro = {}) }
-+
-+@Composable
-+fun rememberIsPro(): Boolean = LocalProGate.current.isPro
++val LocalProGate = staticCompositionLocalOf { ProGate(ProStatus(), openPro = {}) }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProScreen.kt
 new file mode 100644
-index 0000000..07a5228
+index 0000000..bc870c0
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProScreen.kt
-@@ -0,0 +1,450 @@
+@@ -0,0 +1,473 @@
 +package com.drdisagree.teledrive.presentation.pro
 +
 +import androidx.compose.foundation.BorderStroke
@@ -16809,13 +17620,18 @@ index 0000000..07a5228
 +import androidx.compose.ui.text.input.KeyboardType
 +import androidx.compose.ui.unit.dp
 +import androidx.lifecycle.compose.collectAsStateWithLifecycle
++import org.koin.compose.koinInject
++import com.drdisagree.teledrive.resources.gpro_free_forever_note
++import com.drdisagree.teledrive.resources.gpro_trial_note
++import com.drdisagree.teledrive.resources.gpro_free_limit
++import com.drdisagree.teledrive.resources.gpro_always_free
 +import com.drdisagree.teledrive.presentation.common.Formatters
 +import com.drdisagree.teledrive.presentation.platform.LocalTextCopier
 +import com.drdisagree.teledrive.resources.*
 +import org.jetbrains.compose.resources.stringResource
 +import org.koin.compose.viewmodel.koinViewModel
 +
-+private val PLAN_IDS = listOf("month", "half", "year", "life")
++private val PLAN_IDS = listOf("month", "half", "year")
 +private const val DAY_MS = 86_400_000L
 +
 +@Composable
@@ -16835,6 +17651,7 @@ index 0000000..07a5228
 +    viewModel: ProViewModel = koinViewModel()
 +) {
 +    val state by viewModel.state.collectAsStateWithLifecycle()
++    val proStatus by koinInject<ProRepository>().status.collectAsStateWithLifecycle()
 +    var paying by remember { mutableStateOf(false) }
 +    var plan by remember { mutableStateOf("year") }
 +
@@ -16869,6 +17686,21 @@ index 0000000..07a5228
 +            verticalArrangement = Arrangement.spacedBy(16.dp)
 +        ) {
 +            ProSummaryCard(state = state, onClick = null)
++            if (proStatus.freeForever || proStatus.inTrial) {
++                Surface(
++                    shape = MaterialTheme.shapes.large,
++                    color = MaterialTheme.colorScheme.tertiaryContainer,
++                    modifier = Modifier.fillMaxWidth()
++                ) {
++                    Text(
++                        if (proStatus.freeForever) stringResource(Res.string.gpro_free_forever_note)
++                        else stringResource(Res.string.gpro_trial_note, planLabel(proStatus)),
++                        modifier = Modifier.padding(16.dp),
++                        style = MaterialTheme.typography.bodyMedium,
++                        color = MaterialTheme.colorScheme.onTertiaryContainer
++                    )
++                }
++            }
 +
 +            when {
 +                state.loading && state.config == null -> Row(
@@ -16895,6 +17727,7 @@ index 0000000..07a5228
 +                )
 +
 +                else -> PlanSection(
++                    status = proStatus,
 +                    config = state.config!!,
 +                    plan = plan,
 +                    onPick = { plan = it },
@@ -16986,6 +17819,7 @@ index 0000000..07a5228
 +
 +@Composable
 +private fun PlanSection(
++    status: ProStatus,
 +    config: PayConfig,
 +    plan: String,
 +    onPick: (String) -> Unit,
@@ -17024,11 +17858,6 @@ index 0000000..07a5228
 +                            style = MaterialTheme.typography.labelMedium
 +                        )
 +
-+                        "life" -> Text(
-+                            stringResource(Res.string.pro_tag_life),
-+                            color = MaterialTheme.colorScheme.tertiary,
-+                            style = MaterialTheme.typography.labelMedium
-+                        )
 +                    }
 +                }
 +                Text(
@@ -17048,14 +17877,7 @@ index 0000000..07a5228
 +    }
 +
 +    Text(stringResource(Res.string.pro_features_title), style = MaterialTheme.typography.titleMedium)
-+    listOf(
-+        Res.string.pro_feat_folders,
-+        Res.string.pro_feat_backup,
-+        Res.string.pro_feat_lock,
-+        Res.string.pro_feat_playlists,
-+        Res.string.pro_feat_dupes,
-+        Res.string.pro_feat_accounts
-+    ).forEach { res ->
++    status.sellingFeatures.forEach { feature ->
 +        Row(verticalAlignment = Alignment.CenterVertically) {
 +            Icon(
 +                Icons.Filled.Check,
@@ -17064,9 +17886,21 @@ index 0000000..07a5228
 +                tint = MaterialTheme.colorScheme.primary
 +            )
 +            Spacer(Modifier.width(12.dp))
-+            Text(stringResource(res))
++            Text(featureName(feature))
 +        }
 +    }
++    if (ProFeature.BIG_FILES in status.sellingFeatures) {
++        Text(
++            stringResource(Res.string.gpro_free_limit, status.freeMaxFileMb),
++            style = MaterialTheme.typography.bodySmall,
++            color = MaterialTheme.colorScheme.onSurfaceVariant
++        )
++    }
++    Text(
++        stringResource(Res.string.gpro_always_free),
++        style = MaterialTheme.typography.bodySmall,
++        color = MaterialTheme.colorScheme.onSurfaceVariant
++    )
 +}
 +
 +@Composable
@@ -17212,10 +18046,10 @@ index 0000000..07a5228
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProUi.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProUi.kt
 new file mode 100644
-index 0000000..75d85a9
+index 0000000..fe6b8f7
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProUi.kt
-@@ -0,0 +1,188 @@
+@@ -0,0 +1,228 @@
 +package com.drdisagree.teledrive.presentation.pro
 +
 +import androidx.compose.foundation.background
@@ -17259,6 +18093,18 @@ index 0000000..75d85a9
 +import com.drdisagree.teledrive.resources.plan_chip_pro_days
 +import com.drdisagree.teledrive.resources.plan_chip_pro_until
 +import com.drdisagree.teledrive.resources.pro_badge_pro
++import com.drdisagree.teledrive.resources.gpro_chip_trial
++import com.drdisagree.teledrive.resources.gpro_f_auto_backup
++import com.drdisagree.teledrive.resources.gpro_f_app_lock
++import com.drdisagree.teledrive.resources.gpro_f_vault
++import com.drdisagree.teledrive.resources.gpro_f_big_files
++import com.drdisagree.teledrive.resources.gpro_f_fast_upload
++import com.drdisagree.teledrive.resources.gpro_f_cleanup
++import com.drdisagree.teledrive.resources.gpro_f_duplicates
++import com.drdisagree.teledrive.resources.gpro_f_scanner
++import com.drdisagree.teledrive.resources.gpro_f_music
++import com.drdisagree.teledrive.resources.gpro_f_themes
++import com.drdisagree.teledrive.resources.gpro_f_bulk
 +import org.jetbrains.compose.resources.stringResource
 +
 +internal val ProGold = Color(0xFFF5C451)
@@ -17289,24 +18135,52 @@ index 0000000..75d85a9
 +}
 +
 +@Composable
-+fun planLabel(status: ProStatus): String = when {
-+    !status.isPro -> stringResource(Res.string.plan_chip_free)
-+    else -> status.expiresAt?.let { stringResource(Res.string.plan_chip_pro_until, Formatters.date(it)) }
-+        ?: stringResource(Res.string.plan_chip_pro_life)
++fun planLabel(status: ProStatus): String {
++    val trialEnd = status.trialUntil
++    return when {
++        !status.isPro -> stringResource(Res.string.plan_chip_free)
++        status.freeForever -> stringResource(Res.string.plan_chip_pro_life)
++        status.hasPaidPlan -> status.expiresAt?.let { stringResource(Res.string.plan_chip_pro_until, Formatters.date(it)) }
++            ?: stringResource(Res.string.plan_chip_pro_life)
++        trialEnd != null -> stringResource(Res.string.gpro_chip_trial, daysLeft(trialEnd))
++        else -> stringResource(Res.string.plan_chip_free)
++    }
 +}
 +
 +@Composable
 +fun compactPlanLabel(status: ProStatus): String {
 +    val expires = status.expiresAt
++    val trialEnd = status.trialUntil
 +    return when {
 +        !status.isPro -> stringResource(Res.string.plan_chip_free)
-+        expires == null -> stringResource(Res.string.plan_chip_pro_life)
-+        else -> {
-+            val days = ((expires - System.currentTimeMillis() + DAY_MILLIS - 1) / DAY_MILLIS).toInt().coerceAtLeast(0)
-+            stringResource(Res.string.plan_chip_pro_days, days)
-+        }
++        status.freeForever -> stringResource(Res.string.plan_chip_pro_life)
++        status.hasPaidPlan && expires == null -> stringResource(Res.string.plan_chip_pro_life)
++        status.hasPaidPlan && expires != null -> stringResource(Res.string.plan_chip_pro_days, daysLeft(expires))
++        trialEnd != null -> stringResource(Res.string.gpro_chip_trial, daysLeft(trialEnd))
++        else -> stringResource(Res.string.plan_chip_free)
 +    }
 +}
++
++private fun daysLeft(until: Long): Int =
++    ((until - System.currentTimeMillis() + DAY_MILLIS - 1) / DAY_MILLIS).toInt().coerceAtLeast(0)
++
++/** Short name of a Pro feature, as shown on the Pro screen and in reminders. */
++@Composable
++fun featureName(feature: ProFeature): String = stringResource(
++    when (feature) {
++        ProFeature.AUTO_BACKUP -> Res.string.gpro_f_auto_backup
++        ProFeature.APP_LOCK -> Res.string.gpro_f_app_lock
++        ProFeature.VAULT -> Res.string.gpro_f_vault
++        ProFeature.BIG_FILES -> Res.string.gpro_f_big_files
++        ProFeature.FAST_UPLOAD -> Res.string.gpro_f_fast_upload
++        ProFeature.CLEANUP -> Res.string.gpro_f_cleanup
++        ProFeature.DUPLICATES -> Res.string.gpro_f_duplicates
++        ProFeature.SCANNER -> Res.string.gpro_f_scanner
++        ProFeature.MUSIC -> Res.string.gpro_f_music
++        ProFeature.THEMES -> Res.string.gpro_f_themes
++        ProFeature.BULK_ACTIONS -> Res.string.gpro_f_bulk
++    }
++)
 +
 +private const val DAY_MILLIS = 86_400_000L
 +
@@ -17612,15 +18486,16 @@ index 322276a..58aa2d6 100644
              Spacer(Modifier.width(16.dp))
              it()
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-index 3e7f4de..ba346fb 100644
+index 3e7f4de..de6c932 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-@@ -1,5 +1,35 @@
+@@ -1,5 +1,36 @@
  package com.drdisagree.teledrive.presentation.settings
  
 +import androidx.lifecycle.compose.collectAsStateWithLifecycle
 +import com.drdisagree.teledrive.presentation.pro.PlanBanner
 +import com.drdisagree.teledrive.presentation.pro.ProBadge
++import com.drdisagree.teledrive.presentation.pro.ProFeature
 +import com.drdisagree.teledrive.presentation.pro.ProRepository
 +import com.drdisagree.teledrive.presentation.components.ChoiceDialog
 +import com.drdisagree.teledrive.domain.model.AppLanguage
@@ -17651,7 +18526,7 @@ index 3e7f4de..ba346fb 100644
  import androidx.compose.foundation.background
  import androidx.compose.foundation.clickable
  import androidx.compose.foundation.layout.Box
-@@ -48,8 +78,28 @@ import org.jetbrains.compose.resources.stringResource
+@@ -48,8 +79,28 @@ import org.jetbrains.compose.resources.stringResource
  @Composable
  fun SettingsScreen(
      onBack: (() -> Unit)?,
@@ -17681,15 +18556,17 @@ index 3e7f4de..ba346fb 100644
      val scrollState = rememberScrollState()
      val lifted by rememberToolbarLift(scrollState)
  
-@@ -82,22 +132,58 @@ fun SettingsScreen(
+@@ -82,22 +133,60 @@ fun SettingsScreen(
                      .verticalScroll(scrollState)
              ) {
                  Spacer(Modifier.height(padding.calculateTopPadding() + 8.dp))
-+                PlanBanner(
-+                    status = proStatus,
-+                    onClick = onOpenPro,
-+                    modifier = Modifier.padding(horizontal = 16.dp)
-+                )
++                if (proStatus.subscriptionOn) {
++                    PlanBanner(
++                        status = proStatus,
++                        onClick = onOpenPro,
++                        modifier = Modifier.padding(horizontal = 16.dp)
++                    )
++                }
                  val capabilities = LocalPlatformCapabilities.current
                  val hiddenSections = buildSet {
                      if (!capabilities.supportsAutoBackup) add(SettingsSectionType.BACKUP)
@@ -17713,7 +18590,7 @@ index 3e7f4de..ba346fb 100644
 +                            add {
 +                                SectionRow(
 +                                    section = section,
-+                                    pro = section == SettingsSectionType.BACKUP && !proStatus.isPro,
++                                    pro = section == SettingsSectionType.BACKUP && proStatus.locked(ProFeature.AUTO_BACKUP),
 +                                    onClick = { onOpenSection(section) }
 +                                )
 +                            }
@@ -17724,7 +18601,7 @@ index 3e7f4de..ba346fb 100644
 +                                    icon = Icons.Filled.ContentCopy,
 +                                    title = stringResource(Res.string.dupes_title),
 +                                    subtitle = stringResource(Res.string.dupes_subtitle),
-+                                    pro = !proStatus.isPro,
++                                    pro = proStatus.locked(ProFeature.DUPLICATES),
 +                                    onClick = onOpenDuplicates
 +                                )
 +                            }
@@ -17748,7 +18625,7 @@ index 3e7f4de..ba346fb 100644
                  Spacer(
                      Modifier.height(
                          24.dp + padding.calculateBottomPadding() + LocalBottomBarInset.current
-@@ -110,7 +196,24 @@ fun SettingsScreen(
+@@ -110,7 +199,24 @@ fun SettingsScreen(
  }
  
  @Composable
@@ -17774,7 +18651,7 @@ index 3e7f4de..ba346fb 100644
      Row(
          modifier = Modifier
              .fillMaxWidth()
-@@ -128,7 +231,7 @@ private fun SectionRow(section: SettingsSectionType, onClick: () -> Unit) {
+@@ -128,7 +234,7 @@ private fun SectionRow(section: SettingsSectionType, onClick: () -> Unit) {
              contentAlignment = Alignment.Center
          ) {
              Icon(
@@ -17783,7 +18660,7 @@ index 3e7f4de..ba346fb 100644
                  contentDescription = null,
                  modifier = Modifier.size(22.dp),
                  tint = MaterialTheme.colorScheme.onPrimaryContainer
-@@ -136,13 +239,17 @@ private fun SectionRow(section: SettingsSectionType, onClick: () -> Unit) {
+@@ -136,13 +242,17 @@ private fun SectionRow(section: SettingsSectionType, onClick: () -> Unit) {
          }
          Spacer(Modifier.width(16.dp))
          Column(modifier = Modifier.weight(1f)) {
@@ -17803,7 +18680,7 @@ index 3e7f4de..ba346fb 100644
          Icon(
              imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
              contentDescription = null,
-@@ -151,19 +258,17 @@ private fun SectionRow(section: SettingsSectionType, onClick: () -> Unit) {
+@@ -151,19 +261,17 @@ private fun SectionRow(section: SettingsSectionType, onClick: () -> Unit) {
      }
  }
  
@@ -17831,13 +18708,14 @@ index 3e7f4de..ba346fb 100644
  
  private val GROUP_GAP = 16.dp
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
-index 3b4d0b7..09efdcf 100644
+index 3b4d0b7..2379f97 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
-@@ -1,5 +1,11 @@
+@@ -1,5 +1,12 @@
  package com.drdisagree.teledrive.presentation.settings
  
 +import com.drdisagree.teledrive.presentation.pro.LocalProGate
++import com.drdisagree.teledrive.presentation.pro.ProFeature
 +import com.drdisagree.teledrive.presentation.pro.ProGate
 +import com.drdisagree.teledrive.resources.pro_locked_summary
 +import com.drdisagree.teledrive.resources.pro_themes_locked
@@ -17846,7 +18724,15 @@ index 3b4d0b7..09efdcf 100644
  import androidx.compose.foundation.layout.Box
  import androidx.compose.foundation.layout.Column
  import androidx.compose.foundation.layout.PaddingValues
-@@ -79,15 +85,9 @@ import com.drdisagree.teledrive.resources.common_back
+@@ -70,6 +77,7 @@ import com.drdisagree.teledrive.presentation.platform.LocalPlatformCapabilities
+ import com.drdisagree.teledrive.presentation.platform.LocalStandardFolders
+ import com.drdisagree.teledrive.presentation.platform.PickResult
+ import com.drdisagree.teledrive.resources.Res
++import com.drdisagree.teledrive.resources.gpro_fast_locked
+ import com.drdisagree.teledrive.resources.backup_folder_remove_message
+ import com.drdisagree.teledrive.resources.backup_folder_subtitle
+ import com.drdisagree.teledrive.resources.backup_interval_labels
+@@ -79,15 +87,9 @@ import com.drdisagree.teledrive.resources.common_back
  import com.drdisagree.teledrive.resources.common_clear
  import com.drdisagree.teledrive.resources.common_free_space
  import com.drdisagree.teledrive.resources.common_storage_channels
@@ -17863,7 +18749,7 @@ index 3b4d0b7..09efdcf 100644
  import com.drdisagree.teledrive.resources.launcher_icon_labels
  import com.drdisagree.teledrive.resources.lock_timeout_labels
  import com.drdisagree.teledrive.resources.rebuild_indexed_files
-@@ -446,6 +446,7 @@ private fun BackupSection(
+@@ -446,6 +448,7 @@ private fun BackupSection(
      onOpenExclusions: () -> Unit
  ) {
      val prefs = state.preferences
@@ -17871,27 +18757,29 @@ index 3b4d0b7..09efdcf 100644
      val capabilities = LocalPlatformCapabilities.current
      var folderToRemove by remember { mutableStateOf<String?>(null) }
      val folderUnreadableMessage = UiText.Resource(Res.string.settings_folder_unreadable)
-@@ -506,8 +507,9 @@ private fun BackupSection(
+@@ -506,8 +509,9 @@ private fun BackupSection(
              SettingsSwitchRow(
                  title = stringResource(Res.string.settings_automatic_backup),
                  checked = prefs.autoBackupEnabled,
-+                pro = !proGate.isPro,
++                pro = proGate.locked(ProFeature.AUTO_BACKUP),
                  onChange = { value ->
 -                    viewModel.update { it.copy(autoBackupEnabled = value) }
-+                    proOnly(proGate, value) { viewModel.update { it.copy(autoBackupEnabled = value) } }
++                    proOnly(proGate, ProFeature.AUTO_BACKUP, value) { viewModel.update { it.copy(autoBackupEnabled = value) } }
                  }
              )
          }
-@@ -529,7 +531,7 @@ private fun BackupSection(
+@@ -528,8 +532,9 @@ private fun BackupSection(
+                     }
                  ),
                  checked = prefs.instantBackupEnabled,
++                pro = proGate.locked(ProFeature.AUTO_BACKUP),
                  onChange = { value ->
 -                    viewModel.update { it.copy(instantBackupEnabled = value) }
-+                    proOnly(proGate, value) { viewModel.update { it.copy(instantBackupEnabled = value) } }
++                    proOnly(proGate, ProFeature.AUTO_BACKUP, value) { viewModel.update { it.copy(instantBackupEnabled = value) } }
                  }
              )
          }
-@@ -670,6 +672,7 @@ private fun StorageSection(
+@@ -670,6 +675,7 @@ private fun StorageSection(
      onClearCache: () -> Unit
  ) {
      val prefs = state.preferences
@@ -17899,37 +18787,37 @@ index 3b4d0b7..09efdcf 100644
      val reclaimable by viewModel.reclaimableBytes.collectAsStateWithLifecycle()
      var showTrashDialog by remember { mutableStateOf(false) }
      var confirmFreeUpSpace by remember { mutableStateOf(false) }
-@@ -757,8 +760,9 @@ private fun StorageSection(
+@@ -757,8 +763,9 @@ private fun StorageSection(
                  title = stringResource(Res.string.settings_delete_after_upload),
                  subtitle = stringResource(Res.string.settings_delete_after_upload_summary),
                  checked = prefs.deleteAfterUpload,
-+                pro = !proGate.isPro,
++                pro = proGate.locked(ProFeature.CLEANUP),
                  onChange = { value ->
 -                    viewModel.update { it.copy(deleteAfterUpload = value) }
-+                    proOnly(proGate, value) { viewModel.update { it.copy(deleteAfterUpload = value) } }
++                    proOnly(proGate, ProFeature.CLEANUP, value) { viewModel.update { it.copy(deleteAfterUpload = value) } }
                  }
              )
          }
-@@ -767,6 +771,7 @@ private fun StorageSection(
+@@ -767,6 +774,7 @@ private fun StorageSection(
          add {
              SettingsClickRow(
                  title = stringResource(Res.string.common_free_space),
-+                pro = !proGate.isPro,
++                pro = proGate.locked(ProFeature.CLEANUP),
                  subtitle = if (reclaimable > 0) {
                      stringResource(
                          Res.string.settings_free_up_subtitle,
-@@ -776,7 +781,9 @@ private fun StorageSection(
+@@ -776,7 +784,9 @@ private fun StorageSection(
                      stringResource(Res.string.settings_free_up_none)
                  },
                  onClick = {
 -                    if (reclaimable > 0) {
-+                    if (!proGate.isPro) {
++                    if (proGate.locked(ProFeature.CLEANUP)) {
 +                        proGate.openPro()
 +                    } else if (reclaimable > 0) {
                          confirmFreeUpSpace = true
                      } else {
                          viewModel.reportNothingToFree()
-@@ -826,6 +833,7 @@ private fun StorageSection(
+@@ -826,6 +836,7 @@ private fun StorageSection(
  private fun SecuritySection(state: SettingsUiState, viewModel: SettingsViewModel) {
      val encryptionOffMessage = UiText.Resource(Res.string.settings_encryption_stays_off)
      val prefs = state.preferences
@@ -17937,33 +18825,33 @@ index 3b4d0b7..09efdcf 100644
      val deviceOwnerGate = LocalDeviceOwnerGate.current
      val keyBackupWorking by viewModel.keyBackupWorking.collectAsStateWithLifecycle()
      val lockPromptTitle = stringResource(Res.string.settings_turn_off_app_lock)
-@@ -896,8 +904,11 @@ private fun SecuritySection(state: SettingsUiState, viewModel: SettingsViewModel
+@@ -896,8 +907,11 @@ private fun SecuritySection(state: SettingsUiState, viewModel: SettingsViewModel
                  title = stringResource(Res.string.settings_app_lock),
                  subtitle = stringResource(Res.string.settings_require_fingerprint_screen_lock),
                  checked = prefs.appLockEnabled,
-+                pro = !proGate.isPro,
++                pro = proGate.locked(ProFeature.APP_LOCK),
                  onChange = { value ->
 -                    if (value) {
-+                    if (value && !proGate.isPro) {
++                    if (value && proGate.locked(ProFeature.APP_LOCK)) {
 +                        proGate.openPro()
 +                    } else if (value) {
                          viewModel.update { it.copy(appLockEnabled = true) }
                      } else {
                          deviceOwnerGate.require(
-@@ -942,8 +953,11 @@ private fun SecuritySection(state: SettingsUiState, viewModel: SettingsViewModel
+@@ -942,8 +956,11 @@ private fun SecuritySection(state: SettingsUiState, viewModel: SettingsViewModel
                  title = stringResource(Res.string.settings_encrypt_uploads),
                  subtitle = stringResource(Res.string.settings_files_sealed_leaving_device),
                  checked = prefs.encryptFiles,
-+                pro = !proGate.isPro,
++                pro = proGate.locked(ProFeature.VAULT),
                  onChange = { value ->
 -                    if (value) {
-+                    if (value && !proGate.isPro) {
++                    if (value && proGate.locked(ProFeature.VAULT)) {
 +                        proGate.openPro()
 +                    } else if (value) {
                          if (prefs.keyBackupCreated) {
                              viewModel.enableEncryption()
                          } else {
-@@ -1039,6 +1053,7 @@ private fun KeyBackupWarning(onSetPassphrase: () -> Unit) {
+@@ -1039,6 +1056,7 @@ private fun KeyBackupWarning(onSetPassphrase: () -> Unit) {
  @Composable
  private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewModel) {
      val prefs = state.preferences
@@ -17971,7 +18859,7 @@ index 3b4d0b7..09efdcf 100644
      val capabilities = LocalPlatformCapabilities.current
      var showThemeDialog by remember { mutableStateOf(false) }
      var showLanguageDialog by remember { mutableStateOf(false) }
-@@ -1095,14 +1110,8 @@ private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMod
+@@ -1095,14 +1113,8 @@ private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMod
              SettingsClickRow(
                  title = stringResource(Res.string.settings_language),
                  subtitle = when (prefs.language) {
@@ -17987,18 +18875,18 @@ index 3b4d0b7..09efdcf 100644
                  },
                  onClick = { showLanguageDialog = true }
              )
-@@ -1115,19 +1124,27 @@ private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMod
+@@ -1115,19 +1127,27 @@ private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMod
                      options = iconOptions,
                      labels = iconLabels,
                      selected = prefs.launcherIcon,
 -                    onSelect = { choice -> viewModel.update { it.copy(launcherIcon = choice) } }
-+                    onSelect = { choice -> proGate.guard { viewModel.update { it.copy(launcherIcon = choice) } } }
++                    onSelect = { choice -> proGate.guard(ProFeature.THEMES) { viewModel.update { it.copy(launcherIcon = choice) } } }
                  )
              }
          }
      }
      SettingsGroup(stringResource(Res.string.settings_theme_color)) {
-+        add(visible = !proGate.isPro) {
++        add(visible = proGate.locked(ProFeature.THEMES)) {
 +            SettingsClickRow(
 +                title = stringResource(Res.string.pro_themes_locked),
 +                subtitle = stringResource(Res.string.pro_locked_summary),
@@ -18013,11 +18901,11 @@ index 3b4d0b7..09efdcf 100644
                  selected = themeColor,
                  style = if (themeColor == ThemeColor.AUTO) ThemeStyle.VIBRANT else prefs.themeStyle,
 -                onSelect = { choice -> viewModel.update { it.copy(themeColor = choice) } }
-+                onSelect = { choice -> proGate.guard { viewModel.update { it.copy(themeColor = choice) } } }
++                onSelect = { choice -> proGate.guard(ProFeature.THEMES) { viewModel.update { it.copy(themeColor = choice) } } }
              )
          }
          add {
-@@ -1279,6 +1296,7 @@ private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMod
+@@ -1279,6 +1299,7 @@ private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMod
  @Composable
  private fun PlaybackSection(state: SettingsUiState, viewModel: SettingsViewModel) {
      val prefs = state.preferences
@@ -18025,14 +18913,13 @@ index 3b4d0b7..09efdcf 100644
      SettingsGroup {
          add {
              SettingsSwitchRow(
-@@ -1294,8 +1312,20 @@ private fun PlaybackSection(state: SettingsUiState, viewModel: SettingsViewModel
+@@ -1294,8 +1315,20 @@ private fun PlaybackSection(state: SettingsUiState, viewModel: SettingsViewModel
              SettingsSwitchRow(
                  title = stringResource(Res.string.settings_background_playback),
                  checked = prefs.backgroundPlayback,
-+                pro = !proGate.isPro,
-                 onChange = { value ->
--                    viewModel.update { it.copy(backgroundPlayback = value) }
-+                    proOnly(proGate, value) { viewModel.update { it.copy(backgroundPlayback = value) } }
++                pro = proGate.locked(ProFeature.MUSIC),
++                onChange = { value ->
++                    proOnly(proGate, ProFeature.MUSIC, value) { viewModel.update { it.copy(backgroundPlayback = value) } }
 +                }
 +            )
 +        }
@@ -18041,13 +18928,14 @@ index 3b4d0b7..09efdcf 100644
 +                title = stringResource(Res.string.settings_auto_play_next),
 +                subtitle = stringResource(Res.string.settings_auto_play_next_summary),
 +                checked = prefs.autoPlayNext,
-+                pro = !proGate.isPro,
-+                onChange = { value ->
-+                    proOnly(proGate, value) { viewModel.update { it.copy(autoPlayNext = value) } }
++                pro = proGate.locked(ProFeature.MUSIC),
+                 onChange = { value ->
+-                    viewModel.update { it.copy(backgroundPlayback = value) }
++                    proOnly(proGate, ProFeature.MUSIC, value) { viewModel.update { it.copy(autoPlayNext = value) } }
                  }
              )
          }
-@@ -1305,6 +1335,7 @@ private fun PlaybackSection(state: SettingsUiState, viewModel: SettingsViewModel
+@@ -1305,6 +1338,7 @@ private fun PlaybackSection(state: SettingsUiState, viewModel: SettingsViewModel
  @Composable
  private fun NotificationsSection(state: SettingsUiState, viewModel: SettingsViewModel) {
      val prefs = state.preferences
@@ -18055,7 +18943,7 @@ index 3b4d0b7..09efdcf 100644
      SettingsGroup {
          add {
              SettingsSwitchRow(
-@@ -1334,6 +1365,7 @@ private fun AdvancedSection(
+@@ -1334,6 +1368,7 @@ private fun AdvancedSection(
      onOpenProxy: () -> Unit
  ) {
      val prefs = state.preferences
@@ -18063,14 +18951,31 @@ index 3b4d0b7..09efdcf 100644
      SettingsGroup(stringResource(Res.string.settings_group_network)) {
          add {
              SettingsClickRow(
-@@ -1443,3 +1475,8 @@ private fun ChannelCriteria() {
+@@ -1354,7 +1389,15 @@ private fun AdvancedSection(
+         }
+     }
+     SettingsGroup(stringResource(Res.string.settings_group_transfers)) {
+-        add {
++        add(visible = proGate.locked(ProFeature.FAST_UPLOAD)) {
++            SettingsClickRow(
++                title = stringResource(Res.string.settings_parallel_transfers),
++                subtitle = stringResource(Res.string.gpro_fast_locked),
++                pro = true,
++                onClick = proGate.openPro
++            )
++        }
++        add(visible = !proGate.locked(ProFeature.FAST_UPLOAD)) {
+             SettingsSliderRow(
+                 title = stringResource(Res.string.settings_parallel_transfers),
+                 value = prefs.transferConcurrency,
+@@ -1443,3 +1486,8 @@ private fun ChannelCriteria() {
          color = MaterialTheme.colorScheme.onSurfaceVariant
      )
  }
 +
 +/** Turning a Pro switch on needs Pro; turning it off is always allowed. */
-+private inline fun proOnly(gate: ProGate, value: Boolean, action: () -> Unit) {
-+    if (!value || gate.isPro) action() else gate.openPro()
++private inline fun proOnly(gate: ProGate, feature: ProFeature, value: Boolean, action: () -> Unit) {
++    if (!value || !gate.locked(feature)) action() else gate.openPro()
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
 index b6aa9f1..efd3cb6 100644
