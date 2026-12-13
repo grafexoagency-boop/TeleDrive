@@ -1,70 +1,3 @@
-diff --git a/.github/workflows/gochao.yml b/.github/workflows/gochao.yml
-new file mode 100644
-index 0000000..c2e5852
---- /dev/null
-+++ b/.github/workflows/gochao.yml
-@@ -0,0 +1,61 @@
-+name: Gochao APK
-+on:
-+  workflow_dispatch:
-+  push:
-+    branches: [master]
-+    paths: ['gochao.patch', '.github/workflows/gochao.yml']
-+permissions:
-+  contents: write
-+concurrency:
-+  group: gochao-apk
-+  cancel-in-progress: true
-+jobs:
-+  apk:
-+    runs-on: ubuntu-latest
-+    steps:
-+      - uses: actions/checkout@v4
-+      - uses: actions/setup-java@v4
-+        with:
-+          distribution: temurin
-+          java-version: 21
-+      - uses: gradle/actions/setup-gradle@v4
-+      - name: Gochao পরিবর্তন বসানো
-+        run: git apply --whitespace=nowarn gochao.patch
-+      - name: টেলিগ্রাম কী বসানো
-+        env:
-+          ID: ${{ secrets.TG_API_ID }}
-+          HASH: ${{ secrets.TG_API_HASH }}
-+          FBKEY: ${{ secrets.FB_API_KEY }}
-+          FBPROJ: ${{ secrets.FB_PROJECT_ID }}
-+        run: |
-+          test -n "$FBKEY" && test -n "$FBPROJ" || { echo "FB_API_KEY ও FB_PROJECT_ID secret যোগ করুন"; exit 1; }
-+          test -n "$ID" && test -n "$HASH" || { echo "TG_API_ID ও TG_API_HASH secret যোগ করুন"; exit 1; }
-+          f=ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/onboarding/BrandConfig.kt
-+          sed -i "s/__API_ID__/$ID/; s/__API_HASH__/$HASH/; s/__FB_API_KEY__/$FBKEY/; s/__FB_PROJECT_ID__/$FBPROJ/" "$f"
-+      - name: স্থায়ী সাইন (আপডেট সরাসরি বসবে)
-+        env:
-+          SIGNPASS: ${{ secrets.GOCHAO_SIGN_PASS }}
-+        run: |
-+          test -n "$SIGNPASS" || { echo "GOCHAO_SIGN_PASS secret যোগ করুন"; exit 1; }
-+          base64 -d gochao-signing.p12.b64 > "$RUNNER_TEMP/gochao.p12"
-+          echo "KEYSTORE_FILE=$RUNNER_TEMP/gochao.p12" >> "$GITHUB_ENV"
-+          echo "KEYSTORE_PASSWORD=$SIGNPASS" >> "$GITHUB_ENV"
-+          echo "KEY_PASSWORD=$SIGNPASS" >> "$GITHUB_ENV"
-+          echo "KEY_ALIAS=gochao" >> "$GITHUB_ENV"
-+      - name: APK বানানো
-+        run: ./gradlew :android:assembleDebug -PsplitAbis=false
-+      - uses: actions/upload-artifact@v4
-+        with:
-+          name: gochao-apk
-+          path: android/build/outputs/apk/debug/*.apk
-+          if-no-files-found: error
-+      - name: ফোনে সরাসরি নামানোর লিংক (Release)
-+        run: cp android/build/outputs/apk/debug/*.apk Gochao-Cloud.apk
-+      - uses: softprops/action-gh-release@v2
-+        with:
-+          tag_name: apk
-+          name: Gochao Cloud APK (সর্বশেষ)
-+          body: "সর্বশেষ বিল্ড: ${{ github.sha }}। ফোনে Gochao-Cloud.apk চাপুন, নামলে ইনস্টল করুন।"
-+          files: Gochao-Cloud.apk
-+          make_latest: true
-+          overwrite_files: true
 diff --git a/NOTICE b/NOTICE
 new file mode 100644
 index 0000000..7908aab
@@ -13036,14 +12969,6 @@ index 8c66f4a..d11d87f 100644
 +    <string name="tray_running_title">Megh Drive is still running</string>
      <string name="tray_running_message">Backups and transfers keep going in the background. Use the tray icon to open or quit.</string>
  </resources>
-diff --git a/gochao-signing.p12.b64 b/gochao-signing.p12.b64
-new file mode 100644
-index 0000000..0b82ba0
---- /dev/null
-+++ b/gochao-signing.p12.b64
-@@ -0,0 +1 @@
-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
-\ No newline at end of file
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/common/NotificationDestinations.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/common/NotificationDestinations.kt
 index 1effd2e..54c57df 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/common/NotificationDestinations.kt
