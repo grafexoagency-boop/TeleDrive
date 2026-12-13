@@ -33842,10 +33842,10 @@ index 0000000..57302ab
 +}
 diff --git a/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/ThemeBarRender.kt b/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/ThemeBarRender.kt
 new file mode 100644
-index 0000000..bc727f5
+index 0000000..92b8656
 --- /dev/null
 +++ b/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/ThemeBarRender.kt
-@@ -0,0 +1,260 @@
+@@ -0,0 +1,287 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.foundation.background
@@ -34015,6 +34015,33 @@ index 0000000..bc727f5
 +        }
 +        render("bar-mono-home", ThemeColor.MONO, h = 420) {
 +            Box(Modifier.fillMaxSize()) { GBottomBar(nav, 0, {}, Modifier.align(Alignment.BottomCenter)) }
++        }
++    }
++
++    @Test fun proPayProofGrid() {
++        val themes = listOf<Pair<String, ThemeColor?>>(
++            "megh" to null, "mono" to ThemeColor.MONO,
++            "blue" to ThemeColor.BLUE, "yellow" to ThemeColor.YELLOW
++        )
++        for ((name, theme) in themes) for (dark in listOf(false, true)) {
++            render("proof-$name-${if (dark) "dark" else "light"}", theme, dark = dark, h = 1900) {
++                Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
++                    Spacer(Modifier.height(14.dp))
++                    GProPlans(gPlans(mapOf("month" to 79L, "half" to 369L, "year" to 599L)), "year") {}
++                    Spacer(Modifier.height(14.dp))
++                    GPaySummary("19 months plan", "৳599", "Pro until 13 Jun 2028")
++                    Spacer(Modifier.height(12.dp))
++                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
++                        GPayMethodCard("bkash", true, Modifier.weight(1f)) {}
++                        GPayMethodCard("nagad", false, Modifier.weight(1f)) {}
++                    }
++                    Spacer(Modifier.height(12.dp))
++                    GCopyField("bKash number", "01843-143226", false, G.accent) {}
++                    Spacer(Modifier.height(12.dp))
++                    GPayInput("Your number", "01712345678", "01XXXXXXXXX", false, G.accent,
++                        androidx.compose.ui.text.input.KeyboardType.Phone) {}
++                }
++            }
 +        }
 +    }
 +
@@ -37649,10 +37676,10 @@ index 40427e3..46f4667 100644
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 new file mode 100644
-index 0000000..44ab6b6
+index 0000000..1f826c4
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
-@@ -0,0 +1,856 @@
+@@ -0,0 +1,859 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.animateContentSize
@@ -37851,8 +37878,11 @@ index 0000000..44ab6b6
 +            val s = MaterialTheme.colorScheme
 +            return when (LocalMeghThemeKind.current) {
 +                MeghThemeKind.MEGH -> listOf(Color(0xFF1C2238), Color(0xFF2B2350))
-+                MeghThemeKind.MONO -> listOf(s.primary, s.primary)
-+                MeghThemeKind.ACCENT -> listOf(s.primary, s.tertiary)
++                MeghThemeKind.MONO -> listOf(Color(0xFF111111), Color(0xFF262626))
++                MeghThemeKind.ACCENT -> listOf(
++                    lerp(s.primary, Color.Black, 0.25f),
++                    lerp(s.tertiary, Color.Black, 0.25f)
++                )
 +            }
 +        }
 +    @get:Composable val goldSoftColors: List<Color>
@@ -39432,10 +39462,10 @@ index 0000000..725afb6
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPay.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPay.kt
 new file mode 100644
-index 0000000..5317a8c
+index 0000000..779d982
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPay.kt
-@@ -0,0 +1,392 @@
+@@ -0,0 +1,398 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import com.drdisagree.teledrive.resources.Res
@@ -39579,27 +39609,29 @@ index 0000000..5317a8c
 +            .background(Brush.linearGradient(G.payHeroColors))
 +            .padding(18.dp)
 +    ) {
++      GOnCard {
 +        Column {
 +            Row(verticalAlignment = Alignment.CenterVertically) {
 +                GIconTile(GIcons.Crown, G.GoldText, size = 40.dp, shape = RoundedCornerShape(12.dp), iconSize = 20.dp, background = G.goldGradient, iconColor = G.GoldText)
 +                Spacer(Modifier.width(12.dp))
 +                Column(Modifier.weight(1f)) {
-+                    GText("Megh Drive PRO", 13.sp, FontWeight.SemiBold, color = G.onAccent.copy(alpha = .85f))
-+                    GText(planTitle, 19.sp, FontWeight.Bold, color = G.onAccent)
++                    GText("Megh Drive PRO", 13.sp, FontWeight.SemiBold, color = Color.White.copy(alpha = .85f))
++                    GText(planTitle, 19.sp, FontWeight.Bold, color = Color.White)
 +                }
-+                GText(price, 26.sp, FontWeight.ExtraBold, color = G.onAccent)
++                GText(price, 26.sp, FontWeight.ExtraBold, color = Color.White)
 +            }
 +            if (untilText != null) {
 +                Spacer(Modifier.height(12.dp))
-+                Box(Modifier.fillMaxWidth().height(1.dp).background(G.onAccent.copy(alpha = .18f)))
++                Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = .18f)))
 +                Spacer(Modifier.height(10.dp))
 +                Row(verticalAlignment = Alignment.CenterVertically) {
 +                    Icon(GIcons.Check, null, tint = G.Green, modifier = Modifier.size(16.dp))
 +                    Spacer(Modifier.width(6.dp))
-+                    GText(untilText, 13.sp, color = G.onAccent.copy(alpha = .85f))
++                    GText(untilText, 13.sp, color = Color.White.copy(alpha = .85f))
 +                }
 +            }
 +        }
++      }
 +    }
 +}
 +
@@ -39620,6 +39652,7 @@ index 0000000..5317a8c
 +            .gClickable(role = Role.RadioButton, onClick = onClick)
 +            .padding(14.dp)
 +    ) {
++      GOnCard {
 +        Row(verticalAlignment = Alignment.CenterVertically) {
 +            GPayLogo(method, 40.dp)
 +            Spacer(Modifier.weight(1f))
@@ -39628,6 +39661,7 @@ index 0000000..5317a8c
 +        Spacer(Modifier.height(10.dp))
 +        GPayWordmark(method)
 +        GText(if (method == "binance") "Pay · USDT" else "Send Money", 12.sp, color = G.muted)
++      }
 +    }
 +}
 +
@@ -39673,6 +39707,7 @@ index 0000000..5317a8c
 +            .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
 +        verticalAlignment = Alignment.CenterVertically
 +    ) {
++      GOnCard {
 +        Column(Modifier.weight(1f)) {
 +            GText(label, 12.sp, color = G.muted)
 +            GText(value, 19.sp, FontWeight.Bold, maxLines = 1)
@@ -39695,6 +39730,7 @@ index 0000000..5317a8c
 +            Spacer(Modifier.width(6.dp))
 +            GText(if (copied) "Copied" else "Copy", 13.sp, FontWeight.SemiBold, color = if (copied) G.Mint else accent)
 +        }
++      }
 +    }
 +}
 +
