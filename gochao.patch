@@ -34932,10 +34932,10 @@ index 0000000..5f2d888
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLockUi.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLockUi.kt
 new file mode 100644
-index 0000000..d15a314
+index 0000000..4988924
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLockUi.kt
-@@ -0,0 +1,825 @@
+@@ -0,0 +1,826 @@
 +package com.drdisagree.teledrive.presentation.applock
 +
 +import androidx.compose.animation.AnimatedContent
@@ -34954,6 +34954,7 @@ index 0000000..d15a314
 +import androidx.compose.foundation.layout.Row
 +import androidx.compose.foundation.layout.Spacer
 +import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.imePadding
 +import androidx.compose.foundation.layout.fillMaxWidth
 +import androidx.compose.foundation.layout.height
 +import androidx.compose.foundation.layout.offset
@@ -35110,7 +35111,7 @@ index 0000000..d15a314
 +    subtitle: String = if (kind == GochaoLock.Kind.PIN) "Enter your Megh Drive PIN" else "Enter your Megh Drive password",
 +    forgotLabel: String = if (kind == GochaoLock.Kind.PIN) "Forgot PIN?" else "Forgot password?"
 +) {
-+    Box(Modifier.fillMaxSize().background(G.bg).safeDrawingPadding()) {
++    Box(Modifier.fillMaxSize().background(G.bg).safeDrawingPadding().imePadding()) {
 +        Column(
 +            Modifier.fillMaxSize().padding(horizontal = 28.dp),
 +            horizontalAlignment = Alignment.CenterHorizontally
@@ -35381,7 +35382,7 @@ index 0000000..d15a314
 +    onOpenTelegram: (() -> Unit)? = null
 +) {
 +    Column(
-+        Modifier.fillMaxSize().background(G.bg).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp)
++        Modifier.fillMaxSize().background(G.bg).safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp)
 +    ) {
 +        Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
 +            GText("Back", 16.sp, FontWeight.SemiBold, color = G.TgBlue,
@@ -35606,7 +35607,7 @@ index 0000000..d15a314
 +) {
 +    val isPin = kind == GochaoLock.Kind.PIN
 +    Column(
-+        Modifier.fillMaxSize().background(G.bg).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp)
++        Modifier.fillMaxSize().background(G.bg).safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp)
 +    ) {
 +        Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
 +            if (step != SetupStep.RECOVERY) GText("Cancel", 16.sp, FontWeight.SemiBold, color = G.TgBlue,
@@ -46607,10 +46608,10 @@ index 0000000..48e2c89
 +val LocalProGate = staticCompositionLocalOf { ProGate(ProStatus(), openPro = {}) }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProScreen.kt
 new file mode 100644
-index 0000000..82c83fd
+index 0000000..8f3a84f
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProScreen.kt
-@@ -0,0 +1,656 @@
+@@ -0,0 +1,658 @@
 +package com.drdisagree.teledrive.presentation.pro
 +
 +import com.drdisagree.teledrive.presentation.gochao.GMyPlanCard
@@ -46664,6 +46665,7 @@ index 0000000..82c83fd
 +import androidx.compose.foundation.layout.Row
 +import androidx.compose.foundation.layout.Spacer
 +import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.imePadding
 +import androidx.compose.foundation.layout.fillMaxWidth
 +import androidx.compose.foundation.layout.height
 +import androidx.compose.foundation.layout.padding
@@ -46820,6 +46822,7 @@ index 0000000..82c83fd
 +            modifier = Modifier
 +                .fillMaxSize()
 +                .padding(padding)
++                .imePadding()
 +                .verticalScroll(scrollState)
 +                .padding(horizontal = 20.dp, vertical = 4.dp),
 +            verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -47720,7 +47723,7 @@ index 0000000..743de29
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/proxy/ProxyScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/proxy/ProxyScreen.kt
-index 2bf6108..f029583 100644
+index 2bf6108..690e446 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/proxy/ProxyScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/proxy/ProxyScreen.kt
 @@ -1,5 +1,7 @@
@@ -47731,7 +47734,15 @@ index 2bf6108..f029583 100644
  import com.drdisagree.teledrive.presentation.components.glass.GlassDropdownMenu
  import androidx.compose.animation.AnimatedContent
  import androidx.compose.animation.animateColorAsState
-@@ -362,6 +364,7 @@ private fun RoutingCard(
+@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
+ import androidx.compose.foundation.layout.WindowInsets
+ import androidx.compose.foundation.layout.WindowInsetsSides
+ import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.imePadding
+ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.height
+ import androidx.compose.foundation.layout.navigationBars
+@@ -362,6 +365,7 @@ private fun RoutingCard(
              .fillMaxWidth()
              .padding(horizontal = 16.dp)
              .clip(shape)
@@ -47739,6 +47750,44 @@ index 2bf6108..f029583 100644
              .toggleable(value = enabled, role = Role.Switch, onValueChange = onChange)
      ) {
          Row(
+@@ -593,7 +597,7 @@ private fun ProxyEditorSheet(
+                 val addScroll = rememberScrollState()
+                 Column(
+                     modifier = Modifier
+-                        .verticalScroll(addScroll)
++                        .imePadding().verticalScroll(addScroll)
+                         .padding(horizontal = 24.dp)
+                         .padding(bottom = sheetBottomPadding() + 24.dp)
+                 ) {
+@@ -749,7 +753,7 @@ private fun ImportLinkSheet(onImport: (String) -> Unit, onDismiss: () -> Unit) {
+                 val editScroll = rememberScrollState()
+                 Column(
+                     modifier = Modifier
+-                        .verticalScroll(editScroll)
++                        .imePadding().verticalScroll(editScroll)
+                         .padding(horizontal = 24.dp)
+                         .padding(bottom = sheetBottomPadding() + 24.dp)
+                 ) {
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/search/SearchScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/search/SearchScreen.kt
+index c003c46..ed8c4e2 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/search/SearchScreen.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/search/SearchScreen.kt
+@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.PaddingValues
+ import androidx.compose.foundation.layout.Row
+ import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.imePadding
+ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.lazy.LazyColumn
+@@ -299,6 +300,7 @@ fun SearchScreen(
+                             state = listState,
+                             modifier = Modifier
+                                 .fillMaxSize()
++                                .imePadding()
+                                 .keyboardCollection(
+                                     keyboard,
+                                     state.folders.size + state.results.size,
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/AboutSection.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/AboutSection.kt
 index eff21c1..aa4d5d1 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/AboutSection.kt
