@@ -40975,10 +40975,10 @@ index 0000000..6bbd3c1
 +val LocalTextCopier = staticCompositionLocalOf { TextCopier { } }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProBackend.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProBackend.kt
 new file mode 100644
-index 0000000..a3bf11f
+index 0000000..852ab07
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProBackend.kt
-@@ -0,0 +1,440 @@
+@@ -0,0 +1,492 @@
 +package com.drdisagree.teledrive.presentation.pro
 +
 +import androidx.datastore.core.DataStore
@@ -41015,7 +41015,18 @@ index 0000000..a3bf11f
 +    // Binance Pay: shown in the app only when the owner set a Pay ID in the panel.
 +    val binancePayId: String = "",
 +    val usdPrices: Map<String, Double> = emptyMap()
-+)
++) {
++    companion object {
++        /** Shown instantly before/without network; replaced by the panel config on refresh. */
++        val DEFAULT = PayConfig(
++            bkash = "",
++            nagad = "",
++            prices = mapOf("month" to 79L, "half" to 369L, "year" to 599L),
++            binancePayId = "",
++            usdPrices = mapOf("month" to 1.0, "half" to 4.0, "year" to 6.0)
++        )
++    }
++}
 +
 +/** [expiresAt] is null for a lifetime plan. */
 +data class Subscription(
@@ -41066,10 +41077,39 @@ index 0000000..a3bf11f
 +    private val projectPath get() = "projects/${BrandConfig.firebaseProjectId}/databases/(default)/documents"
 +    private val docsUrl get() = "https://firestore.googleapis.com/v1/$projectPath"
 +
++    /**
++     * Last panel config saved on this phone, or [PayConfig.DEFAULT] on first
++     * run — the Pro screen renders plans/prices from this instantly while
++     * [config] refreshes in the background.
++     */
++    suspend fun cachedConfig(): PayConfig {
++        val raw = runCatching { dataStore.data.first()[PAY_CONFIG_CACHE] }.getOrNull()
++            ?: return PayConfig.DEFAULT
++        return runCatching {
++            val obj = json.parseToJsonElement(raw) as JsonObject
++            fun str(name: String) = (obj[name] as? JsonPrimitive)?.contentOrNull.orEmpty()
++            fun prices(name: String): Map<String, Long> =
++                (obj[name] as? JsonObject)?.entries?.mapNotNull { (k, v) ->
++                    (v as? JsonPrimitive)?.contentOrNull?.toLongOrNull()?.let { k to it }
++                }?.toMap().orEmpty()
++            fun usd(name: String): Map<String, Double> =
++                (obj[name] as? JsonObject)?.entries?.mapNotNull { (k, v) ->
++                    (v as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull()?.let { k to it }
++                }?.toMap().orEmpty()
++            PayConfig(
++                bkash = str("bkash"),
++                nagad = str("nagad"),
++                prices = prices("prices").ifEmpty { PayConfig.DEFAULT.prices },
++                binancePayId = str("binancePayId"),
++                usdPrices = usd("usdPrices").ifEmpty { PayConfig.DEFAULT.usdPrices }
++            )
++        }.getOrDefault(PayConfig.DEFAULT)
++    }
++
 +    suspend fun config(): PayConfig? {
 +        val doc = get("config/pay") ?: return null
 +        val prices = doc.fieldsOf("prices")
-+        return PayConfig(
++        val config = PayConfig(
 +            bkash = doc.string("bkash").orEmpty(),
 +            nagad = doc.string("nagad").orEmpty(),
 +            prices = listOf("month", "half", "year").mapNotNull { id ->
@@ -41080,6 +41120,17 @@ index 0000000..a3bf11f
 +                .mapNotNull { (id, field) -> doc.decimal(field)?.takeIf { it > 0 }?.let { id to it } }
 +                .toMap()
 +        )
++        runCatching {
++            val encoded = buildJsonObject {
++                put("bkash", config.bkash)
++                put("nagad", config.nagad)
++                put("binancePayId", config.binancePayId)
++                putJsonObject("prices") { config.prices.forEach { (k, v) -> put(k, v) } }
++                putJsonObject("usdPrices") { config.usdPrices.forEach { (k, v) -> put(k, v) } }
++            }.toString()
++            dataStore.edit { it[PAY_CONFIG_CACHE] = encoded }
++        }
++        return config
 +    }
 +
 +    /** Null when the document can't be read; [RemoteAppConfig] defaults when it doesn't exist. */
@@ -41410,6 +41461,7 @@ index 0000000..a3bf11f
 +
 +    private companion object {
 +        const val TIMEOUT_MS = 20_000
++        val PAY_CONFIG_CACHE = stringPreferencesKey("gochao_pay_config_cache")
 +        val REFRESH_TOKEN = stringPreferencesKey("gochao_refresh_token")
 +    }
 +}
@@ -41936,10 +41988,10 @@ index 0000000..f4825cb
 +val LocalProGate = staticCompositionLocalOf { ProGate(ProStatus(), openPro = {}) }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProScreen.kt
 new file mode 100644
-index 0000000..e21cfa6
+index 0000000..999b486
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProScreen.kt
-@@ -0,0 +1,603 @@
+@@ -0,0 +1,653 @@
 +package com.drdisagree.teledrive.presentation.pro
 +
 +import com.drdisagree.teledrive.presentation.gochao.GMyPlanCard
@@ -42069,10 +42121,16 @@ index 0000000..e21cfa6
 +    val prefs by settingsRepository.preferences.collectAsStateWithLifecycle(com.drdisagree.teledrive.domain.model.UserPreferences())
 +    val scope = androidx.compose.runtime.rememberCoroutineScope()
 +    // USD/Binance only exists when the owner set a Pay ID + USD prices in the panel.
-+    val usdAvailable = state.config?.let { it.binancePayId.isNotBlank() && it.usdPrices.isNotEmpty() } == true
++    // Cached/default config renders instantly; the panel refresh swaps in silently.
++    val config = state.config ?: PayConfig.DEFAULT
++    val usdAvailable = config.binancePayId.isNotBlank() && config.usdPrices.isNotEmpty()
 +    val currencyUsd = prefs.payCurrencyUsd && usdAvailable
-+    var paying by remember { mutableStateOf(false) }
-+    var plan by remember { mutableStateOf("year") }
++    // Saveable so rotation / process recreation mid-payment stays on the payment step.
++    var paying by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
++    var plan by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("year") }
++    // Currency snapshot taken when payment opens: a late config refresh must not
++    // flip BDT<->USD under the user and make the payment methods vanish.
++    var payUsd by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
 +    var lastSubmit by remember { mutableStateOf<Triple<String, String, String>?>(null) }
 +    var success by remember { mutableStateOf<Triple<String, String, String>?>(null) }
 +    var successTrx by remember { mutableStateOf("") }
@@ -42089,6 +42147,32 @@ index 0000000..e21cfa6
 +    // newly shown view at the top instead of keeping the previous scroll offset.
 +    val scrollState = rememberScrollState()
 +    LaunchedEffect(paying, success) { scrollState.scrollTo(0) }
++
++    // System Back steps within the flow (payment -> plans, success -> plans);
++    // only on the plans step does Back leave the Pro screen to the previous page.
++    com.drdisagree.teledrive.presentation.common.AppBackHandler(enabled = paying || success != null) {
++        if (success != null) success = null else paying = false
++    }
++
++    // Lifetime-free status arriving late must not leave a payment step open.
++    LaunchedEffect(proStatus.freeForever) { if (proStatus.freeForever) paying = false }
++
++    // Keep the selected plan priced in the shown currency (panel prices can be
++    // partial); otherwise Get Pro would open a payment with no amount/methods.
++    LaunchedEffect(state.config, currencyUsd, paying) {
++        val config = state.config ?: return@LaunchedEffect
++        if (paying) return@LaunchedEffect
++        val priced = if (currencyUsd) config.usdPrices.keys else config.prices.keys
++        if (plan !in priced) {
++            plan = listOf("year", "half", "month").firstOrNull { it in priced } ?: plan
++        }
++    }
++
++    fun openPayment(planId: String) {
++        plan = planId
++        payUsd = currencyUsd
++        paying = true
++    }
 +
 +    Scaffold(
 +        containerColor = G.bg,
@@ -42131,31 +42215,31 @@ index 0000000..e21cfa6
 +                    status = proStatus,
 +                    method = state.payments.firstOrNull { it.status == "approved" }?.method,
 +                    onRenew = if (proStatus.freeForever) null else {
-+                        { plan = proStatus.plan ?: proStatus.lastPlan ?: "year"; paying = true }
++                        {
++                            // Renew goes straight to payment only when prices are
++                            // loaded; otherwise land on plan selection (which shows
++                            // loading) instead of a payment page with no options.
++                            val config = state.config
++                            val wanted = proStatus.plan ?: proStatus.lastPlan ?: "year"
++                            val priced = config?.let {
++                                if (currencyUsd) it.usdPrices.keys else it.prices.keys
++                            }.orEmpty()
++                            if (config != null && priced.isNotEmpty()) {
++                                openPayment(
++                                    if (wanted in priced) wanted
++                                    else listOf("year", "half", "month").first { it in priced }
++                                )
++                            } else {
++                                plan = wanted
++                                paying = false
++                            }
++                        }
 +                    }
 +                )
 +            }
 +            if (!paying && success == null && state.hasPending) ProSummaryCard(state = state, onClick = null)
 +
 +            when {
-+                // Lifetime-free users never see plans, prices or payment.
-+                proStatus.freeForever -> Unit
-+
-+                state.loading && state.config == null -> Row(
-+                    Modifier.fillMaxWidth(),
-+                    horizontalArrangement = Arrangement.Center
-+                ) { CircularProgressIndicator() }
-+
-+                state.config == null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-+                    Text(
-+                        stringResource(Res.string.pay_load_failed),
-+                        color = MaterialTheme.colorScheme.error
-+                    )
-+                    OutlinedButton(onClick = viewModel::refresh) {
-+                        Text(stringResource(Res.string.common_retry))
-+                    }
-+                }
-+
 +                success != null -> GPaySuccess(
 +                    planTitle = planName(success!!.first),
 +                    amount = success!!.second,
@@ -42164,10 +42248,13 @@ index 0000000..e21cfa6
 +                    onDone = { success = null }
 +                )
 +
++                // Lifetime-free users never see plans, prices or payment.
++                proStatus.freeForever -> Unit
++
 +                paying -> PaySection(
-+                    config = state.config!!,
++                    config = config,
 +                    plan = plan,
-+                    currencyUsd = currencyUsd,
++                    currencyUsd = payUsd,
 +                    status = proStatus,
 +                    submitting = state.submitting,
 +                    failed = state.submitFailed,
@@ -42185,13 +42272,13 @@ index 0000000..e21cfa6
 +                else -> PlanSection(
 +                    extend = proStatus.hasPaidPlan,
 +                    status = proStatus,
-+                    config = state.config!!,
++                    config = config,
 +                    plan = plan,
 +                    currencyUsd = currencyUsd,
 +                    usdAvailable = usdAvailable,
 +                    onCurrency = { usd -> scope.launch { settingsRepository.update { it.copy(payCurrencyUsd = usd) } } },
 +                    onPick = { plan = it },
-+                    onContinue = { paying = true }
++                    onContinue = { openPayment(plan) }
 +                )
 +            }
 +
@@ -42382,7 +42469,17 @@ index 0000000..e21cfa6
 +    initialMethod: String = "bkash",
 +    onSubmit: (plan: String, method: String, sender: String, trxId: String) -> Unit
 +) {
-+    var method by remember(currencyUsd) { mutableStateOf(if (currencyUsd) "binance" else initialMethod) }
++    // Binance is usable only with a Pay ID and a USD price for this plan. If the
++    // USD path is not usable, fall back to bKash/Nagad so payment options always
++    // appear instead of an empty method row.
++    val binanceUsable = config.binancePayId.isNotBlank() && config.usdPrices[plan] != null
++    val showBinanceOnly = currencyUsd && binanceUsable
++    var method by remember {
++        mutableStateOf(if (showBinanceOnly) "binance" else initialMethod)
++    }
++    LaunchedEffect(binanceUsable) {
++        if (method == "binance" && !binanceUsable) method = "bkash"
++    }
 +    var sender by remember { mutableStateOf("") }
 +    var trx by remember { mutableStateOf("") }
 +    var copied by remember { mutableStateOf("") }
@@ -42415,12 +42512,10 @@ index 0000000..e21cfa6
 +
 +    GText("Pay with", 15.sp, FontWeight.SemiBold, color = G.muted, modifier = Modifier.gEnter(2))
 +    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.gEnter(2)) {
-+        if (currencyUsd) {
++        if (showBinanceOnly) {
 +            // USD: Binance Pay only.
-+            if (config.binancePayId.isNotBlank() && usd != null) {
-+                GPayMethodCard("binance", binance, Modifier.weight(1f)) { method = "binance"; copied = "" }
-+                Spacer(Modifier.weight(1f))
-+            }
++            GPayMethodCard("binance", binance, Modifier.weight(1f)) { method = "binance"; copied = "" }
++            Spacer(Modifier.weight(1f))
 +        } else {
 +            // BDT: bKash / Nagad only.
 +            GPayMethodCard("bkash", method == "bkash", Modifier.weight(1f)) { method = "bkash"; copied = "" }
@@ -42433,7 +42528,14 @@ index 0000000..e21cfa6
 +        Spacer(Modifier.height(12.dp))
 +        GPayStep(1, if (binance) "Open Binance app → Pay" else "Open " + GPayBrand.name(method) + " → Send Money", accent)
 +        GPayStep(2, if (binance) "Send to this Binance Pay ID" else "Send to this number", accent) {
-+            GCopyField(
++            if (number.isBlank()) {
++                // Cached/default config before the panel refresh lands.
++                Row(verticalAlignment = Alignment.CenterVertically) {
++                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
++                    Spacer(Modifier.width(8.dp))
++                    GText("Loading payment number…", 14.sp, color = G.muted)
++                }
++            } else GCopyField(
 +                if (binance) "Binance Pay ID" else GPayBrand.name(method) + " personal number",
 +                number, copied == "number", accent
 +            ) { copier.copy(number); copied = "number" }
@@ -42472,7 +42574,7 @@ index 0000000..e21cfa6
 +    else if (failed) GText(stringResource(Res.string.pay_error_failed), 14.sp, color = MaterialTheme.colorScheme.error)
 +
 +    Column(Modifier.gEnter(4)) {
-+        GPaySubmit("Submit · $priceText", method, submitting) {
++        GPaySubmit("Submit · $priceText", method, submitting || number.isBlank()) {
 +            if (senderOk && trxOk) onSubmit(plan, method, sender.trim(), trx) else showError = true
 +        }
 +        Spacer(Modifier.height(10.dp))
@@ -42785,10 +42887,10 @@ index 0000000..8851fc2
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProViewModel.kt
 new file mode 100644
-index 0000000..3125aed
+index 0000000..2f8a7c1
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProViewModel.kt
-@@ -0,0 +1,92 @@
+@@ -0,0 +1,102 @@
 +package com.drdisagree.teledrive.presentation.pro
 +
 +import androidx.lifecycle.ViewModel
@@ -42827,6 +42929,12 @@ index 0000000..3125aed
 +    val state: StateFlow<ProUiState> = _state.asStateFlow()
 +
 +    init {
++        // Instant plans/prices from the on-phone cache (or built-in defaults),
++        // then refresh from the panel in the background — no blocking spinner.
++        viewModelScope.launch {
++            val cached = backend.cachedConfig()
++            _state.update { if (it.config == null) it.copy(config = cached) else it }
++        }
 +        refresh()
 +    }
 +
@@ -42843,7 +42951,8 @@ index 0000000..3125aed
 +                _state.update {
 +                    it.copy(
 +                        loading = false,
-+                        config = config,
++                        // A failed/slow config read keeps the cached prices on screen.
++                        config = config ?: it.config,
 +                        subscription = subscription,
 +                        payments = payments
 +                    )
@@ -42857,7 +42966,10 @@ index 0000000..3125aed
 +    }
 +
 +    fun submit(plan: String, method: String, sender: String, trxId: String) {
-+        val amount = _state.value.config?.prices?.get(plan) ?: return
++        // Binance payments carry the USD amount; a missing BDT price must not
++        // silently swallow the submit.
++        val amount = _state.value.config?.prices?.get(plan)
++            ?: if (method == "binance") 0L else return
 +        viewModelScope.launch {
 +            _state.update { it.copy(submitting = true, submitFailed = false, duplicateTrx = false) }
 +            try {
