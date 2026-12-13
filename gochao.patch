@@ -30593,7 +30593,7 @@ index 69f9ac53cc50c1e303a486642046f55f13a95ede..e56c754684d8b7bc2a237b54eb971813
  </resources>
 diff --git a/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/RenderGochaoScreens.kt b/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/RenderGochaoScreens.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..a70dfac22439054c58c49c405606f45afcb74c38
+index 0000000000000000000000000000000000000000..6144784589f23fa7050e0e9da8f8538d78bc6f75
 --- /dev/null
 +++ b/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/RenderGochaoScreens.kt
 @@ -0,0 +1,949 @@
@@ -31515,7 +31515,7 @@ index 0000000000000000000000000000000000000000..a70dfac22439054c58c49c405606f45a
 +    @Test
 +    fun qaPlanCards() = tall("megh-qa-plan-cards", 3600) {
 +        val day = 86_400_000L; val now = System.currentTimeMillis()
-+        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
++        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
 +            GProfilePlanCard(photo = null, name = "Megh Drive", username = null, connected = false,
 +                cloudConnected = false,
 +                status = com.drdisagree.teledrive.presentation.pro.ProStatus(subscriptionOn = true, trialUntil = now + 7 * day),
@@ -35020,16 +35020,14 @@ index 0000000000000000000000000000000000000000..105299c1fcd4b5abfb155e37d708a802
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoLogo.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoLogo.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..dee749acc2da12fe271b903aee65a83ba802856a
+index 0000000000000000000000000000000000000000..29d6296dd438898e7f0c38a6396e56eabbb38231
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoLogo.kt
-@@ -0,0 +1,200 @@
+@@ -0,0 +1,201 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
-+import androidx.compose.animation.core.Animatable
 +import androidx.compose.animation.core.CubicBezierEasing
-+import androidx.compose.animation.core.LinearEasing
-+import androidx.compose.animation.core.tween
++import androidx.compose.runtime.withFrameMillis
 +import androidx.compose.foundation.Canvas
 +import androidx.compose.foundation.background
 +import androidx.compose.foundation.layout.Box
@@ -35158,13 +35156,13 @@ index 0000000000000000000000000000000000000000..dee749acc2da12fe271b903aee65a83b
 + * mark; the whole screen fades out at ~2.5 s. No tap-to-skip: the full
 + * animation plays, then the app enters automatically. The system splash
 + * icon is blank (white), so this is the only logo shown — never a static
-+ * logo followed by the animation. If the device animator scale is 0
-+ * (developer options animations off / "Remove animations"), the finished
-+ * logo shows briefly instead and then the app enters.
++ * logo followed by the animation. The timeline is driven manually from
++ * frame timestamps, so it always plays in full even when the device
++ * animator duration scale is 0 (developer options animations off).
 + */
 +@Composable
 +fun MeghSplash(onDone: () -> Unit) {
-+    val t = remember { Animatable(0f) }
++    var t by remember { mutableStateOf(0f) }
 +    var finished by remember { mutableStateOf(false) }
 +
 +    fun finish() {
@@ -35174,23 +35172,26 @@ index 0000000000000000000000000000000000000000..dee749acc2da12fe271b903aee65a83b
 +        }
 +    }
 +
-+    // Developer options / "Remove animations" (animator scale 0): no drawing
-+    // animation — the finished logo shows briefly, then the app enters.
-+    val reduced = GMotion.reduced
++    // Manual frame-clock timeline: Compose tween animations are scaled by
++    // the system animator duration scale, so at scale 0 they would finish
++    // instantly. Frame timestamps are real time, so the full animation
++    // always plays, whatever the developer-options setting.
 +    LaunchedEffect(Unit) {
-+        if (reduced) {
-+            t.snapTo(1f)
-+            kotlinx.coroutines.delay(900)
-+        } else {
-+            t.animateTo(1f, tween(SPLASH_MS.toInt(), easing = LinearEasing))
++        var startMs = -1L
++        while (true) {
++            val frameMs = withFrameMillis { it }
++            if (startMs < 0L) startMs = frameMs
++            val elapsed = (frameMs - startMs).toFloat()
++            t = (elapsed / SPLASH_MS).coerceIn(0f, 1f)
++            if (elapsed >= SPLASH_MS) break
 +        }
 +        finish()
 +    }
 +
-+    val cloudP = if (reduced) 1f else slice(t.value, 150f, 1200f)
-+    val mP = if (reduced) 1f else slice(t.value, 950f, 1650f)
-+    val textP = if (reduced) 1f else slice(t.value, 1450f, 2050f)
-+    val fade = if (reduced) 1f else 1f - slice(t.value, 2150f, 2500f)
++    val cloudP = slice(t, 150f, 1200f)
++    val mP = slice(t, 950f, 1650f)
++    val textP = slice(t, 1450f, 2050f)
++    val fade = 1f - slice(t, 2150f, 2500f)
 +
 +    Box(
 +        Modifier
@@ -35836,10 +35837,10 @@ index 0000000000000000000000000000000000000000..9fea435c845649f4fef1dc2379cdd3a4
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPlan.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPlan.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..91d54fbe1e5305ae3dfaffd58ae84b21670f580f
+index 0000000000000000000000000000000000000000..0e65060404a6f47fc55317ff1c6161c23bba0f51
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPlan.kt
-@@ -0,0 +1,342 @@
+@@ -0,0 +1,341 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.foundation.background
@@ -36062,7 +36063,6 @@ index 0000000000000000000000000000000000000000..91d54fbe1e5305ae3dfaffd58ae84b21
 +                    when {
 +                        status.freeForever && cloudConnected -> GProChip("PRO · Lifetime")
 +                        status.hasPaidPlan && cloudConnected -> GProChip("PRO")
-+                        status.planExpired && cloudConnected -> GChip("Expired", G.Danger.copy(alpha = 0.14f), G.Danger)
 +                        else -> GChip("Free plan", Color(0xFF2B3440), Color.White)
 +                    }
 +                }
@@ -36184,10 +36184,10 @@ index 0000000000000000000000000000000000000000..91d54fbe1e5305ae3dfaffd58ae84b21
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPro.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPro.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..05d7bc8c69ba6d362b65e445ab8cb9a384727b19
+index 0000000000000000000000000000000000000000..4c8ead76e3b658700792424264906e32809ca9cf
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPro.kt
-@@ -0,0 +1,290 @@
+@@ -0,0 +1,298 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.foundation.background
@@ -36390,7 +36390,8 @@ index 0000000000000000000000000000000000000000..05d7bc8c69ba6d362b65e445ab8cb9a3
 + */
 +fun proBoxes(keys: Set<String>, freeTrashDays: Int = 7): List<GProBox> = buildList {
 +    if ("auto_backup" in keys) add(GProBox(GIcons.Sync, G.TgBlue, "Auto backup", "Photos, videos & WhatsApp", "Auto backup"))
-+    if ("app_lock" in keys || "vault" in keys) add(GProBox(GIcons.Lock, G.Violet, "App lock & Vault", "PIN + AES-256 encryption", "Lock & Vault"))
++    if ("app_lock" in keys) add(GProBox(GIcons.Lock, G.Violet, "App lock", "PIN + fingerprint", "App lock"))
++    if ("vault" in keys) add(GProBox(GIcons.Lock, G.Violet, "Private Vault", "AES-256 encryption", "Vault"))
 +    if ("big_files" in keys) add(GProBox(GIcons.Upload, G.CardBlue, "Any file size", "Even over 2 GB, auto-split", "Any size"))
 +    if ("fast_upload" in keys) add(GProBox(GIcons.Zap, G.Amber, "Fast upload", "Many files at once", "Fast upload"))
 +    if ("cleanup" in keys) add(GProBox(GIcons.Spark, G.Mint, "Smart cleanup", "Free space after backup", "Cleanup"))
@@ -36441,8 +36442,15 @@ index 0000000000000000000000000000000000000000..05d7bc8c69ba6d362b65e445ab8cb9a3
 +    if ("recycle_bin" in keys) add(GCompareRow("Recycle Bin", "$freeTrashDays days", "30 days"))
 +    if ("fast_upload" in keys) add(GCompareRow("Uploads at once", "1", "Many"))
 +    if ("auto_backup" in keys) add(GCompareRow("Auto backup", "", "✓"))
-+    if ("app_lock" in keys || "vault" in keys) add(GCompareRow("App lock & Vault", "", "✓"))
++    if ("app_lock" in keys) add(GCompareRow("App lock", "", "✓"))
++    if ("vault" in keys) add(GCompareRow("Private Vault", "", "✓"))
 +    if ("scanner" in keys) add(GCompareRow("Document scanner", "", "✓"))
++    if ("cleanup" in keys) add(GCompareRow("Smart cleanup", "", "✓"))
++    if ("duplicates" in keys) add(GCompareRow("Duplicate finder", "", "✓"))
++    if ("music" in keys) add(GCompareRow("Background music", "", "✓"))
++    if ("themes" in keys) add(GCompareRow("Themes", "", "✓"))
++    if ("share_links" in keys) add(GCompareRow("Share links", "", "✓"))
++    if ("bulk_actions" in keys) add(GCompareRow("Bulk actions", "", "✓"))
 +}
 +
 +@Composable
