@@ -95,7 +95,7 @@ index 0f21f30..ff9c1e1 100644
 +-keep class com.google.mlkit.common.** { *; }
 +-keep class * implements android.os.Parcelable { public static final ** CREATOR; }
 diff --git a/android/src/main/AndroidManifest.xml b/android/src/main/AndroidManifest.xml
-index a78c520..42b10c0 100644
+index a78c520..f2d9c4c 100644
 --- a/android/src/main/AndroidManifest.xml
 +++ b/android/src/main/AndroidManifest.xml
 @@ -3,6 +3,7 @@
@@ -121,7 +121,7 @@ index a78c520..42b10c0 100644
                  android:resource="@xml/file_paths" />
          </provider>
  
-+        <!-- Gochao instant push. Firebase is initialised in code from build keys. -->
++        <!-- Megh Drive instant push. Firebase is initialised in code from build keys. -->
 +        <meta-data
 +            android:name="firebase_messaging_auto_init_enabled"
 +            android:value="false" />
@@ -377,7 +377,7 @@ index b634380..0571aca 100644
          ForegroundReconnector(
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/crash/GochaoCrash.kt b/android/src/main/java/com/drdisagree/teledrive/core/crash/GochaoCrash.kt
 new file mode 100644
-index 0000000..e81d819
+index 0000000..c524fb0
 --- /dev/null
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/crash/GochaoCrash.kt
 @@ -0,0 +1,90 @@
@@ -397,7 +397,7 @@ index 0000000..e81d819
 +
 +/**
 + * Silent crash reports for the owner's admin panel. A crash is written to a small local file
-+ * (nothing is shown to the user); on the next launch it is sent once to the Gochao push Worker,
++ * (nothing is shown to the user); on the next launch it is sent once to the Megh Drive push Worker,
 + * which stores it in Firestore. Only the build, phone model, Android version, a one-way hash of
 + * the Telegram id, the stack trace and the time are sent.
 + */
@@ -472,7 +472,7 @@ index 0000000..e81d819
 +    }
 +}
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/files/MediaStoreDownloadWriter.kt b/android/src/main/java/com/drdisagree/teledrive/core/files/MediaStoreDownloadWriter.kt
-index 5821a2f..639d4e8 100644
+index 5821a2f..229cb05 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/files/MediaStoreDownloadWriter.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/files/MediaStoreDownloadWriter.kt
 @@ -193,7 +193,7 @@ class MediaStoreDownloadWriter(
@@ -480,7 +480,7 @@ index 5821a2f..639d4e8 100644
      private companion object {
          const val TAG = "DownloadWriter"
 -        const val FOLDER_NAME = "TeleDrive"
-+        const val FOLDER_NAME = "Gochao Cloud"
++        const val FOLDER_NAME = "Megh Drive"
          val RELATIVE_PATH = "${Environment.DIRECTORY_DOWNLOADS}/$FOLDER_NAME"
      }
  }
@@ -534,7 +534,7 @@ index 7da5bb6..4d0b731 100644
          fun pathsOf(vararg folders: StandardBackupFolder): Set<String> =
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/push/GochaoNotifier.kt b/android/src/main/java/com/drdisagree/teledrive/core/push/GochaoNotifier.kt
 new file mode 100644
-index 0000000..5ec6877
+index 0000000..0ec0254
 --- /dev/null
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/push/GochaoNotifier.kt
 @@ -0,0 +1,118 @@
@@ -559,7 +559,7 @@ index 0000000..5ec6877
 +import java.security.MessageDigest
 +
 +/**
-+ * Gochao system notifications (payment result, owner notice, update, plan expiry). Every event
++ * Megh Drive system notifications (payment result, owner notice, update, plan expiry). Every event
 + * has a stable id shared with the push server, so an event shows only once whether it arrives by
 + * instant push or by the periodic check.
 + */
@@ -571,8 +571,8 @@ index 0000000..5ec6877
 +
 +    fun ensureChannel(context: Context) {
 +        NotificationManagerCompat.from(context).createNotificationChannel(
-+            NotificationChannel(CHANNEL, "Gochao", NotificationManager.IMPORTANCE_HIGH).apply {
-+                description = "Payments, your Pro plan, messages from Gochao and app updates"
++            NotificationChannel(CHANNEL, "Megh Drive", NotificationManager.IMPORTANCE_HIGH).apply {
++                description = "Payments, your Pro plan, messages from Megh Drive and app updates"
 +            }
 +        )
 +    }
@@ -658,7 +658,7 @@ index 0000000..5ec6877
 +}
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/push/GochaoPush.kt b/android/src/main/java/com/drdisagree/teledrive/core/push/GochaoPush.kt
 new file mode 100644
-index 0000000..6e27342
+index 0000000..9c9ec60
 --- /dev/null
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/push/GochaoPush.kt
 @@ -0,0 +1,211 @@
@@ -786,17 +786,17 @@ index 0000000..6e27342
 +        val events = mutableListOf<Event>()
 +
 +        if (status.notice.isNotBlank()) {
-+            events += Event(GochaoNotifier.noticeId(status.notice), "notice", "Message from Gochao", status.notice.trim(), "home")
++            events += Event(GochaoNotifier.noticeId(status.notice), "notice", "Message from Megh Drive", status.notice.trim(), "home")
 +        }
 +        if (tid != null) {
 +            val payments = runCatching { pro.myPayments() }.getOrDefault(emptyList())
 +            payments.forEach { p ->
 +                when (p.status) {
 +                    "approved" -> events += Event(
-+                        "approved_${p.trxId}", "approved", "Gochao Pro is active",
++                        "approved_${p.trxId}", "approved", "Megh Drive Pro is active",
 +                        if (status.hasPaidPlan && status.expiresAt != null)
-+                            "Your Gochao Pro (${gPlanName(status.plan ?: p.plan)}) is active until ${gDate(status.expiresAt!!)}."
-+                        else "Your payment was approved. Gochao Pro is now active.",
++                            "Your Megh Drive Pro (${gPlanName(status.plan ?: p.plan)}) is active until ${gDate(status.expiresAt!!)}."
++                        else "Your payment was approved. Megh Drive Pro is now active.",
 +                        "pro"
 +                    )
 +                    "rejected" -> events += Event(
@@ -835,7 +835,7 @@ index 0000000..6e27342
 +        val tag = withContext(Dispatchers.IO) { updater?.newerReleaseTag() }
 +        if (tag != null) {
 +            events += Event("update_$tag", "update", "Update available",
-+                "A new version of Gochao Cloud is ready. Tap to update.", "update")
++                "A new version of Megh Drive is ready. Tap to update.", "update")
 +        }
 +
 +        // First run on this phone: remember what already exists instead of notifying old events.
@@ -874,7 +874,7 @@ index 0000000..6e27342
 +    override fun onNewToken(token: String) = Unit
 +}
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/telegram/TdLibTelegramClient.kt b/android/src/main/java/com/drdisagree/teledrive/core/telegram/TdLibTelegramClient.kt
-index 86eb36e..f280d9e 100644
+index 86eb36e..7e88843 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/telegram/TdLibTelegramClient.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/telegram/TdLibTelegramClient.kt
 @@ -384,6 +384,58 @@ class TdLibTelegramClient(
@@ -1021,10 +1021,11 @@ index 86eb36e..f280d9e 100644
      override suspend fun chatExists(chatId: Long): Boolean? = try {
          awaitAuthorized()
          val chat = send<TdApi.Chat>(TdApi.GetChat(chatId))
-@@ -646,13 +776,14 @@ class TdLibTelegramClient(
+@@ -646,13 +776,15 @@ class TdLibTelegramClient(
      private fun driveTitle(label: String): String {
          val trimmed = label.trim()
              .removePrefix(STORAGE_CHAT_TITLE)
++            .removePrefix(GOCHAO_CHAT_TITLE)
 +            .removePrefix(LEGACY_CHAT_TITLE)
              .trim()
              .take(MAX_LABEL_LENGTH)
@@ -1037,7 +1038,7 @@ index 86eb36e..f280d9e 100644
  
      private suspend fun awaitAuthorized() {
          if (_authState.value == TelegramAuthState.Ready) return
-@@ -672,8 +803,10 @@ class TdLibTelegramClient(
+@@ -672,8 +804,10 @@ class TdLibTelegramClient(
          val knownIds = known.map { it.chatId }.toSet()
  
          val candidates = LinkedHashSet<Long>()
@@ -1050,7 +1051,7 @@ index 86eb36e..f280d9e 100644
          for (chatList in listOf(TdApi.ChatListMain(), TdApi.ChatListArchive())) {
              loadEveryChat(chatList)
              runCatching { send(TdApi.GetChats(chatList, CHAT_LIST_LIMIT)) }
-@@ -690,7 +823,21 @@ class TdLibTelegramClient(
+@@ -690,7 +824,21 @@ class TdLibTelegramClient(
      }
  
      private suspend fun validateCandidates(candidates: Set<Long>): List<StorageChannel> =
@@ -1073,7 +1074,7 @@ index 86eb36e..f280d9e 100644
              runCatching {
                  val chat = send<TdApi.Chat>(TdApi.GetChat(chatId))
                  val type = chat.type as? TdApi.ChatTypeSupergroup ?: return@runCatching null
-@@ -706,7 +853,6 @@ class TdLibTelegramClient(
+@@ -706,7 +854,6 @@ class TdLibTelegramClient(
                      documentCount = documentCount(chatId)
                  )
              }.getOrNull()
@@ -1081,7 +1082,7 @@ index 86eb36e..f280d9e 100644
  
      /** User files only: the folder state and key backup documents are not counted. */
      private suspend fun documentCount(chatId: Long): Int = runCatching {
-@@ -734,7 +880,7 @@ class TdLibTelegramClient(
+@@ -734,7 +881,7 @@ class TdLibTelegramClient(
          val type = chat.type as? TdApi.ChatTypeSupergroup ?: return@runCatching false
          if (!type.isChannel) return@runCatching false
          val fullInfo = send(TdApi.GetSupergroupFullInfo(type.supergroupId))
@@ -1090,7 +1091,7 @@ index 86eb36e..f280d9e 100644
          if (!isDriveTitle(chat.title)) return@runCatching false
          if (!isOwnPrivateChannel(type.supergroupId)) return@runCatching false
          writeMarker(chatId, fullInfo.description)
-@@ -749,7 +895,7 @@ class TdLibTelegramClient(
+@@ -749,7 +896,7 @@ class TdLibTelegramClient(
      }.getOrDefault(false)
  
      private suspend fun writeMarker(chatId: Long, description: String) {
@@ -1099,7 +1100,7 @@ index 86eb36e..f280d9e 100644
          val updated = if (description.isBlank()) {
              STORAGE_CHAT_MARKER
          } else {
-@@ -767,12 +913,14 @@ class TdLibTelegramClient(
+@@ -767,12 +914,14 @@ class TdLibTelegramClient(
      private suspend fun findStorageChat(): Long? {
          val candidates = LinkedHashSet<Long>()
  
@@ -1120,7 +1121,7 @@ index 86eb36e..f280d9e 100644
  
          matchStorageChat(candidates)?.let { return it }
  
-@@ -795,7 +943,7 @@ class TdLibTelegramClient(
+@@ -795,7 +944,7 @@ class TdLibTelegramClient(
              runCatching {
                  val chat = send(TdApi.GetChat(chatId))
                  val type = chat.type as? TdApi.ChatTypeSupergroup ?: return@runCatching null
@@ -1129,7 +1130,7 @@ index 86eb36e..f280d9e 100644
                      null
                  } else {
                      chatId to type.supergroupId
-@@ -820,7 +968,7 @@ class TdLibTelegramClient(
+@@ -820,7 +969,7 @@ class TdLibTelegramClient(
  
      private suspend fun hasStorageMarker(supergroupId: Long): Boolean = runCatching {
          send(TdApi.GetSupergroupFullInfo(supergroupId)).description
@@ -1138,7 +1139,7 @@ index 86eb36e..f280d9e 100644
      }.onFailure { SafeLog.d(TAG, "Channel description unavailable: ${it.message}") }
          .getOrDefault(false)
  
-@@ -845,7 +993,7 @@ class TdLibTelegramClient(
+@@ -845,7 +994,7 @@ class TdLibTelegramClient(
          for (chatId in chatIds) {
              val adopted = runCatching {
                  val chat = send(TdApi.GetChat(chatId))
@@ -1147,20 +1148,21 @@ index 86eb36e..f280d9e 100644
                  val type = chat.type as? TdApi.ChatTypeSupergroup ?: return@runCatching null
                  if (!type.isChannel) return@runCatching null
                  if (!isOwnPrivateChannel(type.supergroupId)) return@runCatching null
-@@ -1415,10 +1563,17 @@ class TdLibTelegramClient(
+@@ -1415,10 +1564,18 @@ class TdLibTelegramClient(
          private const val PHOTO_UPDATE_WAIT_MS = 15_000L
          private const val PHOTO_UPDATE_POLL_MS = 500L
          private const val MAX_LABEL_LENGTH = 48
 -        private const val STORAGE_CHAT_TITLE = "TeleDrive"
-+        private const val STORAGE_CHAT_TITLE = "Gochao Cloud"
++        private const val STORAGE_CHAT_TITLE = "Megh Drive"
 +        /** Channels made by earlier builds keep working. */
++        private const val GOCHAO_CHAT_TITLE = "Gochao Cloud"
 +        private const val LEGACY_CHAT_TITLE = "TeleDrive"
-+        private val DRIVE_TITLES = listOf(STORAGE_CHAT_TITLE, LEGACY_CHAT_TITLE)
++        private val DRIVE_TITLES = listOf(STORAGE_CHAT_TITLE, GOCHAO_CHAT_TITLE, LEGACY_CHAT_TITLE)
          private const val CLOSE_WAIT_LIMIT_MS = 5_000L
          private const val PREVIEW_PRIORITY = 1
 -        const val STORAGE_CHAT_MARKER = "#teledrive-storage"
-+        private const val SHARE_CHAT_TITLE = "Gochao Shared Files"
-+        private const val SHARE_CHAT_MARKER = "#gochao-share · Files shared from Gochao Cloud"
++        private const val SHARE_CHAT_TITLE = "Megh Drive Shared Files"
++        private const val SHARE_CHAT_MARKER = "#meghdrive-share · Files shared from Megh Drive"
 +        const val STORAGE_CHAT_MARKER = "#gochao-storage"
 +        private const val LEGACY_CHAT_MARKER = "#teledrive-storage"
 +        private val STORAGE_MARKERS = listOf(STORAGE_CHAT_MARKER, LEGACY_CHAT_MARKER)
@@ -1192,7 +1194,7 @@ index c2e8acf..e745f63 100644
              title = context.getString(R.string.notification_backup_complete),
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/update/GochaoUpdater.kt b/android/src/main/java/com/drdisagree/teledrive/core/update/GochaoUpdater.kt
 new file mode 100644
-index 0000000..3a021e0
+index 0000000..e88c931
 --- /dev/null
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/update/GochaoUpdater.kt
 @@ -0,0 +1,261 @@
@@ -1226,7 +1228,7 @@ index 0000000..3a021e0
 +import java.util.TimeZone
 +
 +/**
-+ * Gochao's own updater: reads the public "apk" release on GitHub, downloads the APK that fits this
++ * Megh Drive's own updater: reads the public "apk" release on GitHub, downloads the APK that fits this
 + * phone into the cache with progress, then hands it to Android's installer. The release is signed
 + * with the same permanent key, so it installs over the current app and keeps the user's data.
 + */
@@ -1327,7 +1329,7 @@ index 0000000..3a021e0
 +
 +    private fun launchInstaller(version: String) {
 +        if (!context.packageManager.canRequestPackageInstalls()) {
-+            // First time only: Android asks the user to allow installs from Gochao.
++            // First time only: Android asks the user to allow installs from Megh Drive.
 +            _state.value = UpdaterState.NeedsPermission(version)
 +            val settings = Intent(
 +                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
@@ -1458,14 +1460,14 @@ index 0000000..3a021e0
 +    }
 +}
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateCheckWorker.kt b/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateCheckWorker.kt
-index ab3cfc0..10abfbd 100644
+index ab3cfc0..e0340ea 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateCheckWorker.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateCheckWorker.kt
 @@ -21,6 +21,8 @@ class UpdateCheckWorker(
  ) : CoroutineWorker(appContext, params) {
  
      override suspend fun doWork(): Result {
-+        // Gochao: update notifications come from GochaoCheckWorker / push (one source, no duplicates).
++        // Megh Drive: update notifications come from GochaoCheckWorker / push (one source, no duplicates).
 +        if (true) return Result.success()
          val prefs = settingsRepository.preferences.first()
          if (!prefs.onboardingComplete || !prefs.updateCheckEnabled) return Result.success()
@@ -1489,7 +1491,7 @@ index a0d53bb..14955ba 100644
 +    single<AppUpdater> { GochaoUpdater(androidContext()) }
  }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/MainActivity.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/MainActivity.kt
-index a408c0f..3c22436 100644
+index a408c0f..d1a5c99 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/MainActivity.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/MainActivity.kt
 @@ -148,8 +148,34 @@ class MainActivity : FragmentActivity() {
@@ -1518,7 +1520,7 @@ index a408c0f..3c22436 100644
 +
      override fun onCreate(savedInstanceState: Bundle?) {
          super.onCreate(savedInstanceState)
-+        // Respect the system "Remove animations" setting for Gochao's own animations.
++        // Respect the system "Remove animations" setting for Megh Drive's own animations.
 +        com.drdisagree.teledrive.presentation.gochao.GMotion.reduced = runCatching {
 +            android.provider.Settings.Global.getFloat(
 +                contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f
@@ -1528,7 +1530,7 @@ index a408c0f..3c22436 100644
              statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
              navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/applock/BiometricGate.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/applock/BiometricGate.kt
-index 81cfedf..4c2d39c 100644
+index 81cfedf..1eee3df 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/applock/BiometricGate.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/applock/BiometricGate.kt
 @@ -50,3 +50,43 @@ fun requireDeviceOwner(
@@ -1536,7 +1538,7 @@ index 81cfedf..4c2d39c 100644
      )
  }
 +
-+/** Biometric-only prompt for the Gochao app lock (no DEVICE_CREDENTIAL; the fallback is the Gochao PIN). */
++/** Biometric-only prompt for the Megh Drive app lock (no DEVICE_CREDENTIAL; the fallback is the Megh Drive PIN). */
 +class AndroidBiometricUnlocker(
 +    private val activity: () -> FragmentActivity?
 +) : com.drdisagree.teledrive.presentation.platform.BiometricUnlocker {
@@ -2092,14 +2094,14 @@ index 3d826d3..d859de9 100644
  
          is PreviewContent.Pdf -> PdfPreview(path = content.path)
 diff --git a/android/src/main/res/values-es/strings.xml b/android/src/main/res/values-es/strings.xml
-index c3d1cd8..11ce557 100644
+index c3d1cd8..f068708 100644
 --- a/android/src/main/res/values-es/strings.xml
 +++ b/android/src/main/res/values-es/strings.xml
 @@ -1,6 +1,6 @@
  <resources>
      <!-- App-wide -->
 -    <string name="app_name">TeleDrive</string>
-+    <string name="app_name">Gochao Cloud</string>
++    <string name="app_name">Megh Drive</string>
  
      <!-- Shared labels and dialogs -->
      <string name="common_actions">Más acciones</string>
@@ -2108,19 +2110,19 @@ index c3d1cd8..11ce557 100644
      <string name="transfer_error_unexpected">La transferencia se detuvo por un error inesperado. Inténtalo de nuevo.</string>
      <string name="transfer_error_destination_full">No hay espacio libre suficiente donde se guardan las descargas. Se necesitan %1$s.</string>
 -    <string name="transfer_error_cache_full">No hay espacio libre suficiente para los archivos temporales de TeleDrive. Se necesitan %1$s.</string>
-+    <string name="transfer_error_cache_full">No hay espacio libre suficiente para los archivos temporales de Gochao Cloud. Se necesitan %1$s.</string>
++    <string name="transfer_error_cache_full">No hay espacio libre suficiente para los archivos temporales de Megh Drive. Se necesitan %1$s.</string>
      <string name="transfer_error_upload_ended">La subida terminó de forma inesperada</string>
      <string name="transfer_error_upload_stalled">La subida dejó de responder</string>
      <string name="transfer_error_upload_damaged">La subida no coincide con el archivo original. Vuelve a intentarlo para subirlo de nuevo.</string>
 diff --git a/android/src/main/res/values-id/strings.xml b/android/src/main/res/values-id/strings.xml
-index 4382818..3586b1f 100644
+index 4382818..7f1b4eb 100644
 --- a/android/src/main/res/values-id/strings.xml
 +++ b/android/src/main/res/values-id/strings.xml
 @@ -1,6 +1,6 @@
  <resources>
      <!-- App-wide -->
 -    <string name="app_name">TeleDrive</string>
-+    <string name="app_name">Gochao Cloud</string>
++    <string name="app_name">Megh Drive</string>
  
      <!-- Shared labels and dialogs -->
      <string name="common_actions">Tindakan lainnya</string>
@@ -2129,19 +2131,19 @@ index 4382818..3586b1f 100644
      <string name="transfer_error_unexpected">Transfer berhenti karena kesalahan tak terduga. Coba lagi.</string>
      <string name="transfer_error_destination_full">Tidak ada cukup ruang kosong di lokasi penyimpanan unduhan. Membutuhkan %1$s.</string>
 -    <string name="transfer_error_cache_full">Tidak ada cukup ruang kosong untuk file sementara TeleDrive. Membutuhkan %1$s.</string>
-+    <string name="transfer_error_cache_full">Tidak ada cukup ruang kosong untuk file sementara Gochao Cloud. Membutuhkan %1$s.</string>
++    <string name="transfer_error_cache_full">Tidak ada cukup ruang kosong untuk file sementara Megh Drive. Membutuhkan %1$s.</string>
      <string name="transfer_error_upload_ended">Proses unggah berhenti secara tak terduga</string>
      <string name="transfer_error_upload_stalled">Proses unggah berhenti merespons</string>
      <string name="transfer_error_upload_damaged">Unggahan tidak cocok dengan file aslinya. Coba unggah lagi.</string>
 diff --git a/android/src/main/res/values-it/strings.xml b/android/src/main/res/values-it/strings.xml
-index 140ad25..8d8c718 100644
+index 140ad25..58f2a53 100644
 --- a/android/src/main/res/values-it/strings.xml
 +++ b/android/src/main/res/values-it/strings.xml
 @@ -1,6 +1,6 @@
  <resources>
      <!-- App-wide -->
 -    <string name="app_name">TeleDrive</string>
-+    <string name="app_name">Gochao Cloud</string>
++    <string name="app_name">Megh Drive</string>
  
      <!-- Shared labels and dialogs -->
      <string name="common_actions">Altre azioni</string>
@@ -2150,19 +2152,19 @@ index 140ad25..8d8c718 100644
      <string name="transfer_error_unexpected">Il trasferimento si è interrotto per un errore imprevisto. Riprova.</string>
      <string name="transfer_error_destination_full">Spazio libero insufficiente nella destinazione dei download. Sono necessari %1$s .</string>
 -    <string name="transfer_error_cache_full">Spazio libero insufficiente per i file temporanei di TeleDrive. Sono necessari %1$s .</string>
-+    <string name="transfer_error_cache_full">Spazio libero insufficiente per i file temporanei di Gochao Cloud. Sono necessari %1$s .</string>
++    <string name="transfer_error_cache_full">Spazio libero insufficiente per i file temporanei di Megh Drive. Sono necessari %1$s .</string>
      <string name="transfer_error_upload_ended">Caricamento terminato in modo imprevisto</string>
      <string name="transfer_error_upload_stalled">Il caricamento ha smesso di rispondere</string>
      <string name="transfer_error_upload_damaged">Il caricamento non corrisponde al file originale. Riprova per caricarlo di nuovo.</string>
 diff --git a/android/src/main/res/values-pt-rBR/strings.xml b/android/src/main/res/values-pt-rBR/strings.xml
-index 531d3ab..b2c1acd 100644
+index 531d3ab..8f6e070 100644
 --- a/android/src/main/res/values-pt-rBR/strings.xml
 +++ b/android/src/main/res/values-pt-rBR/strings.xml
 @@ -1,6 +1,6 @@
  <resources>
      <!-- App-wide -->
 -    <string name="app_name">TeleDrive</string>
-+    <string name="app_name">Gochao Cloud</string>
++    <string name="app_name">Megh Drive</string>
  
      <!-- Shared labels and dialogs -->
      <string name="common_actions">Mais ações</string>
@@ -2171,19 +2173,19 @@ index 531d3ab..b2c1acd 100644
      <string name="transfer_error_unexpected">A transferência parou por causa de um erro inesperado. Tente de novo.</string>
      <string name="transfer_error_destination_full">Não há espaço livre suficiente onde os downloads são salvos. São necessários %1$s.</string>
 -    <string name="transfer_error_cache_full">Não há espaço livre suficiente para os arquivos temporários do TeleDrive. São necessários %1$s.</string>
-+    <string name="transfer_error_cache_full">Não há espaço livre suficiente para os arquivos temporários do Gochao Cloud. São necessários %1$s.</string>
++    <string name="transfer_error_cache_full">Não há espaço livre suficiente para os arquivos temporários do Megh Drive. São necessários %1$s.</string>
      <string name="transfer_error_upload_ended">O envio foi interrompido inesperadamente</string>
      <string name="transfer_error_upload_stalled">O envio parou de responder</string>
      <string name="transfer_error_upload_damaged">O envio não corresponde ao arquivo original. Tente enviá-lo novamente.</string>
 diff --git a/android/src/main/res/values-ru/strings.xml b/android/src/main/res/values-ru/strings.xml
-index 2635466..736f691 100644
+index 2635466..7ecb020 100644
 --- a/android/src/main/res/values-ru/strings.xml
 +++ b/android/src/main/res/values-ru/strings.xml
 @@ -1,6 +1,6 @@
  <resources>
      <!-- App-wide -->
 -    <string name="app_name">TeleDrive</string>
-+    <string name="app_name">Gochao Cloud</string>
++    <string name="app_name">Megh Drive</string>
  
      <!-- Shared labels and dialogs -->
      <string name="common_actions">Действия</string>
@@ -2192,19 +2194,19 @@ index 2635466..736f691 100644
      <string name="transfer_error_unexpected">Передача остановилась из-за непредвиденной ошибки. Попробуйте снова.</string>
      <string name="transfer_error_destination_full">Недостаточно свободного места в папке загрузок. Нужно %1$s.</string>
 -    <string name="transfer_error_cache_full">Недостаточно свободного места для временных файлов TeleDrive. Нужно %1$s.</string>
-+    <string name="transfer_error_cache_full">Недостаточно свободного места для временных файлов Gochao Cloud. Нужно %1$s.</string>
++    <string name="transfer_error_cache_full">Недостаточно свободного места для временных файлов Megh Drive. Нужно %1$s.</string>
      <string name="transfer_error_upload_ended">Загрузка неожиданно завершилась</string>
      <string name="transfer_error_upload_stalled">Загрузка перестала отвечать</string>
      <string name="transfer_error_upload_damaged">Загруженный файл не совпадает с оригиналом. Повторите загрузку.</string>
 diff --git a/android/src/main/res/values-zh-rCN/strings.xml b/android/src/main/res/values-zh-rCN/strings.xml
-index 9283c5b..c0ef623 100644
+index 9283c5b..a299f79 100644
 --- a/android/src/main/res/values-zh-rCN/strings.xml
 +++ b/android/src/main/res/values-zh-rCN/strings.xml
 @@ -1,6 +1,6 @@
  <resources>
      <!-- App-wide -->
 -    <string name="app_name">TeleDrive</string>
-+    <string name="app_name">Gochao Cloud</string>
++    <string name="app_name">Megh Drive</string>
  
      <!-- Shared labels and dialogs -->
      <string name="common_actions">更多操作</string>
@@ -2213,19 +2215,19 @@ index 9283c5b..c0ef623 100644
      <string name="transfer_error_unexpected">传输因意外错误中断，请重试。</string>
      <string name="transfer_error_destination_full">下载保存位置的可用空间不足，还需要 %1$s。</string>
 -    <string name="transfer_error_cache_full">TeleDrive 临时文件的可用空间不足，需要 %1$s。</string>
-+    <string name="transfer_error_cache_full">Gochao Cloud 临时文件的可用空间不足，需要 %1$s。</string>
++    <string name="transfer_error_cache_full">Megh Drive 临时文件的可用空间不足，需要 %1$s。</string>
      <string name="transfer_error_upload_ended">上传意外中断</string>
      <string name="transfer_error_upload_stalled">上传无响应</string>
      <string name="transfer_error_upload_damaged">上传的文件与原文件不一致，请重新上传。</string>
 diff --git a/android/src/main/res/values/strings.xml b/android/src/main/res/values/strings.xml
-index 934a616..91a8c82 100644
+index 934a616..bc0f055 100644
 --- a/android/src/main/res/values/strings.xml
 +++ b/android/src/main/res/values/strings.xml
 @@ -1,6 +1,6 @@
  <resources>
      <!-- App-wide -->
 -    <string name="app_name">TeleDrive</string>
-+    <string name="app_name">Gochao Cloud</string>
++    <string name="app_name">Megh Drive</string>
  
      <!-- Shared labels and dialogs -->
      <string name="common_actions">More actions</string>
@@ -2234,12 +2236,12 @@ index 934a616..91a8c82 100644
      <string name="transfer_error_unexpected">The transfer stopped because of an unexpected error. Try again.</string>
      <string name="transfer_error_destination_full">Not enough free space where downloads are saved. Needs %1$s.</string>
 -    <string name="transfer_error_cache_full">Not enough free space for TeleDrive\'s temporary files. Needs %1$s.</string>
-+    <string name="transfer_error_cache_full">Not enough free space for Gochao Cloud\'s temporary files. Needs %1$s.</string>
++    <string name="transfer_error_cache_full">Not enough free space for Megh Drive\'s temporary files. Needs %1$s.</string>
      <string name="transfer_error_upload_ended">Upload ended unexpectedly</string>
      <string name="transfer_error_upload_stalled">Upload stopped responding</string>
      <string name="transfer_error_upload_damaged">The upload didn\'t match the original file. Retry to upload it again.</string>
 diff --git a/desktop/src/main/composeResources/values-es/strings.xml b/desktop/src/main/composeResources/values-es/strings.xml
-index c3f0974..22aa555 100644
+index c3f0974..a22498e 100644
 --- a/desktop/src/main/composeResources/values-es/strings.xml
 +++ b/desktop/src/main/composeResources/values-es/strings.xml
 @@ -1,7 +1,7 @@
@@ -2247,8 +2249,8 @@ index c3f0974..22aa555 100644
      <!-- App-wide -->
 -    <string name="app_name">TeleDrive</string>
 -    <string name="app_already_running">TeleDrive ya se está ejecutando.</string>
-+    <string name="app_name">Gochao Cloud</string>
-+    <string name="app_already_running">Gochao Cloud ya se está ejecutando.</string>
++    <string name="app_name">Megh Drive</string>
++    <string name="app_already_running">Megh Drive ya se está ejecutando.</string>
  
      <!-- Navigation -->
      <string name="nav_files">Archivos</string>
@@ -2258,16 +2260,16 @@ index c3f0974..22aa555 100644
      <string name="transfer_error_destination_full">No hay espacio libre suficiente donde se guardan las descargas. Se necesitan %1$s.</string>
 -    <string name="transfer_error_cache_full">No hay espacio libre suficiente para los archivos temporales de TeleDrive. Se necesitan %1$s.</string>
 -    <string name="tray_open">Abrir TeleDrive</string>
-+    <string name="transfer_error_cache_full">No hay espacio libre suficiente para los archivos temporales de Gochao Cloud. Se necesitan %1$s.</string>
-+    <string name="tray_open">Abrir Gochao Cloud</string>
++    <string name="transfer_error_cache_full">No hay espacio libre suficiente para los archivos temporales de Megh Drive. Se necesitan %1$s.</string>
++    <string name="tray_open">Abrir Megh Drive</string>
      <string name="tray_back_up_now">Hacer copia ahora</string>
      <string name="tray_quit">Salir</string>
 -    <string name="tray_running_title">TeleDrive sigue en ejecución</string>
-+    <string name="tray_running_title">Gochao Cloud sigue en ejecución</string>
++    <string name="tray_running_title">Megh Drive sigue en ejecución</string>
      <string name="tray_running_message">Las copias y transferencias siguen en segundo plano. Usa el icono de la bandeja para abrir o salir.</string>
  </resources>
 diff --git a/desktop/src/main/composeResources/values-id/strings.xml b/desktop/src/main/composeResources/values-id/strings.xml
-index 1408be1..8e787e7 100644
+index 1408be1..6cfcf72 100644
 --- a/desktop/src/main/composeResources/values-id/strings.xml
 +++ b/desktop/src/main/composeResources/values-id/strings.xml
 @@ -1,7 +1,7 @@
@@ -2275,8 +2277,8 @@ index 1408be1..8e787e7 100644
      <!-- App-wide -->
 -    <string name="app_name">TeleDrive</string>
 -    <string name="app_already_running">TeleDrive sudah berjalan.</string>
-+    <string name="app_name">Gochao Cloud</string>
-+    <string name="app_already_running">Gochao Cloud sudah berjalan.</string>
++    <string name="app_name">Megh Drive</string>
++    <string name="app_already_running">Megh Drive sudah berjalan.</string>
  
      <!-- Navigation -->
      <string name="nav_files">File</string>
@@ -2286,16 +2288,16 @@ index 1408be1..8e787e7 100644
      <string name="transfer_error_destination_full">Tidak ada cukup ruang kosong di lokasi penyimpanan unduhan. Membutuhkan %1$s.</string>
 -    <string name="transfer_error_cache_full">Tidak ada cukup ruang kosong untuk file sementara TeleDrive. Membutuhkan %1$s.</string>
 -    <string name="tray_open">Buka TeleDrive</string>
-+    <string name="transfer_error_cache_full">Tidak ada cukup ruang kosong untuk file sementara Gochao Cloud. Membutuhkan %1$s.</string>
-+    <string name="tray_open">Buka Gochao Cloud</string>
++    <string name="transfer_error_cache_full">Tidak ada cukup ruang kosong untuk file sementara Megh Drive. Membutuhkan %1$s.</string>
++    <string name="tray_open">Buka Megh Drive</string>
      <string name="tray_back_up_now">Cadangkan sekarang</string>
      <string name="tray_quit">Keluar</string>
 -    <string name="tray_running_title">TeleDrive masih berjalan</string>
-+    <string name="tray_running_title">Gochao Cloud masih berjalan</string>
++    <string name="tray_running_title">Megh Drive masih berjalan</string>
      <string name="tray_running_message">Pencadangan dan transfer tetap berjalan di latar belakang. Gunakan ikon tray untuk membuka atau keluar.</string>
  </resources>
 diff --git a/desktop/src/main/composeResources/values-it/strings.xml b/desktop/src/main/composeResources/values-it/strings.xml
-index 5673eef..a7f6022 100644
+index 5673eef..8be5d41 100644
 --- a/desktop/src/main/composeResources/values-it/strings.xml
 +++ b/desktop/src/main/composeResources/values-it/strings.xml
 @@ -1,7 +1,7 @@
@@ -2303,8 +2305,8 @@ index 5673eef..a7f6022 100644
      <!-- App-wide -->
 -    <string name="app_name">TeleDrive</string>
 -    <string name="app_already_running">TeleDrive è già in esecuzione.</string>
-+    <string name="app_name">Gochao Cloud</string>
-+    <string name="app_already_running">Gochao Cloud è già in esecuzione.</string>
++    <string name="app_name">Megh Drive</string>
++    <string name="app_already_running">Megh Drive è già in esecuzione.</string>
  
      <!-- Navigation -->
      <string name="nav_files">​​File</string>
@@ -2314,16 +2316,16 @@ index 5673eef..a7f6022 100644
      <string name="transfer_error_destination_full">Spazio insufficiente nella destinazione dei download. Sono necessari %1$s .</string>
 -    <string name="transfer_error_cache_full">Spazio libero insufficiente per i file temporanei di TeleDrive. Sono necessari %1$s.</string>
 -    <string name="tray_open">Apri TeleDrive</string>
-+    <string name="transfer_error_cache_full">Spazio libero insufficiente per i file temporanei di Gochao Cloud. Sono necessari %1$s.</string>
-+    <string name="tray_open">Apri Gochao Cloud</string>
++    <string name="transfer_error_cache_full">Spazio libero insufficiente per i file temporanei di Megh Drive. Sono necessari %1$s.</string>
++    <string name="tray_open">Apri Megh Drive</string>
      <string name="tray_back_up_now">Esegui backup ora</string>
      <string name="tray_quit">Esci</string>
 -    <string name="tray_running_title">TeleDrive è ancora in esecuzione</string>
-+    <string name="tray_running_title">Gochao Cloud è ancora in esecuzione</string>
++    <string name="tray_running_title">Megh Drive è ancora in esecuzione</string>
      <string name="tray_running_message">Backup e trasferimenti continuano in background. Usa l\'icona nell\'area di notifica per aprire o uscire.</string>
  </resources>
 diff --git a/desktop/src/main/composeResources/values-pt-rBR/strings.xml b/desktop/src/main/composeResources/values-pt-rBR/strings.xml
-index a9c8162..b3b53f4 100644
+index a9c8162..60be25f 100644
 --- a/desktop/src/main/composeResources/values-pt-rBR/strings.xml
 +++ b/desktop/src/main/composeResources/values-pt-rBR/strings.xml
 @@ -1,7 +1,7 @@
@@ -2331,8 +2333,8 @@ index a9c8162..b3b53f4 100644
      <!-- App-wide -->
 -    <string name="app_name">TeleDrive</string>
 -    <string name="app_already_running">O TeleDrive já está em execução.</string>
-+    <string name="app_name">Gochao Cloud</string>
-+    <string name="app_already_running">O Gochao Cloud já está em execução.</string>
++    <string name="app_name">Megh Drive</string>
++    <string name="app_already_running">O Megh Drive já está em execução.</string>
  
      <!-- Navigation -->
      <string name="nav_files">Arquivos</string>
@@ -2342,16 +2344,16 @@ index a9c8162..b3b53f4 100644
      <string name="transfer_error_destination_full">Não há espaço livre suficiente onde os downloads são salvos. São necessários %1$s.</string>
 -    <string name="transfer_error_cache_full">Não há espaço livre suficiente para os arquivos temporários do TeleDrive. São necessários %1$s.</string>
 -    <string name="tray_open">Abrir o TeleDrive</string>
-+    <string name="transfer_error_cache_full">Não há espaço livre suficiente para os arquivos temporários do Gochao Cloud. São necessários %1$s.</string>
-+    <string name="tray_open">Abrir o Gochao Cloud</string>
++    <string name="transfer_error_cache_full">Não há espaço livre suficiente para os arquivos temporários do Megh Drive. São necessários %1$s.</string>
++    <string name="tray_open">Abrir o Megh Drive</string>
      <string name="tray_back_up_now">Fazer backup agora</string>
      <string name="tray_quit">Sair</string>
 -    <string name="tray_running_title">O TeleDrive continua em execução</string>
-+    <string name="tray_running_title">O Gochao Cloud continua em execução</string>
++    <string name="tray_running_title">O Megh Drive continua em execução</string>
      <string name="tray_running_message">Backups e transferências continuam em segundo plano. Use o ícone na bandeja para abrir ou sair.</string>
  </resources>
 diff --git a/desktop/src/main/composeResources/values-ru/strings.xml b/desktop/src/main/composeResources/values-ru/strings.xml
-index be8e208..7acadf6 100644
+index be8e208..fa201ab 100644
 --- a/desktop/src/main/composeResources/values-ru/strings.xml
 +++ b/desktop/src/main/composeResources/values-ru/strings.xml
 @@ -1,7 +1,7 @@
@@ -2359,8 +2361,8 @@ index be8e208..7acadf6 100644
      <!-- App-wide -->
 -    <string name="app_name">TeleDrive</string>
 -    <string name="app_already_running">TeleDrive уже запущен.</string>
-+    <string name="app_name">Gochao Cloud</string>
-+    <string name="app_already_running">Gochao Cloud уже запущен.</string>
++    <string name="app_name">Megh Drive</string>
++    <string name="app_already_running">Megh Drive уже запущен.</string>
  
      <!-- Navigation -->
      <string name="nav_files">Файлы</string>
@@ -2370,16 +2372,16 @@ index be8e208..7acadf6 100644
      <string name="transfer_error_destination_full">Недостаточно свободного места в папке загрузок. Нужно %1$s.</string>
 -    <string name="transfer_error_cache_full">Недостаточно свободного места для временных файлов TeleDrive. Нужно %1$s.</string>
 -    <string name="tray_open">Открыть TeleDrive</string>
-+    <string name="transfer_error_cache_full">Недостаточно свободного места для временных файлов Gochao Cloud. Нужно %1$s.</string>
-+    <string name="tray_open">Открыть Gochao Cloud</string>
++    <string name="transfer_error_cache_full">Недостаточно свободного места для временных файлов Megh Drive. Нужно %1$s.</string>
++    <string name="tray_open">Открыть Megh Drive</string>
      <string name="tray_back_up_now">Создать резервную копию</string>
      <string name="tray_quit">Выйти</string>
 -    <string name="tray_running_title">TeleDrive продолжает работать</string>
-+    <string name="tray_running_title">Gochao Cloud продолжает работать</string>
++    <string name="tray_running_title">Megh Drive продолжает работать</string>
      <string name="tray_running_message">Резервное копирование и передачи продолжаются в фоне. Откройте или закройте приложение через значок в трее.</string>
  </resources>
 diff --git a/desktop/src/main/composeResources/values-zh-rCN/strings.xml b/desktop/src/main/composeResources/values-zh-rCN/strings.xml
-index d7f17b6..ab2e025 100644
+index d7f17b6..2ed996e 100644
 --- a/desktop/src/main/composeResources/values-zh-rCN/strings.xml
 +++ b/desktop/src/main/composeResources/values-zh-rCN/strings.xml
 @@ -1,7 +1,7 @@
@@ -2387,8 +2389,8 @@ index d7f17b6..ab2e025 100644
      <!-- App-wide -->
 -    <string name="app_name">TeleDrive</string>
 -    <string name="app_already_running">TeleDrive 已在运行。</string>
-+    <string name="app_name">Gochao Cloud</string>
-+    <string name="app_already_running">Gochao Cloud 已在运行。</string>
++    <string name="app_name">Megh Drive</string>
++    <string name="app_already_running">Megh Drive 已在运行。</string>
  
      <!-- Navigation -->
      <string name="nav_files">文件</string>
@@ -2398,16 +2400,16 @@ index d7f17b6..ab2e025 100644
      <string name="transfer_error_destination_full">下载保存位置的可用空间不足，还需要 %1$s。</string>
 -    <string name="transfer_error_cache_full">TeleDrive 临时文件的可用空间不足，需要 %1$s。</string>
 -    <string name="tray_open">打开 TeleDrive</string>
-+    <string name="transfer_error_cache_full">Gochao Cloud 临时文件的可用空间不足，需要 %1$s。</string>
-+    <string name="tray_open">打开 Gochao Cloud</string>
++    <string name="transfer_error_cache_full">Megh Drive 临时文件的可用空间不足，需要 %1$s。</string>
++    <string name="tray_open">打开 Megh Drive</string>
      <string name="tray_back_up_now">立即备份</string>
      <string name="tray_quit">退出</string>
 -    <string name="tray_running_title">TeleDrive 仍在运行</string>
-+    <string name="tray_running_title">Gochao Cloud 仍在运行</string>
++    <string name="tray_running_title">Megh Drive 仍在运行</string>
      <string name="tray_running_message">备份和传输会在后台继续。使用托盘图标打开或退出。</string>
  </resources>
 diff --git a/desktop/src/main/composeResources/values/strings.xml b/desktop/src/main/composeResources/values/strings.xml
-index 8c66f4a..571c078 100644
+index 8c66f4a..d11d87f 100644
 --- a/desktop/src/main/composeResources/values/strings.xml
 +++ b/desktop/src/main/composeResources/values/strings.xml
 @@ -1,7 +1,7 @@
@@ -2415,8 +2417,8 @@ index 8c66f4a..571c078 100644
      <!-- App-wide -->
 -    <string name="app_name">TeleDrive</string>
 -    <string name="app_already_running">TeleDrive is already running.</string>
-+    <string name="app_name">Gochao Cloud</string>
-+    <string name="app_already_running">Gochao Cloud is already running.</string>
++    <string name="app_name">Megh Drive</string>
++    <string name="app_already_running">Megh Drive is already running.</string>
  
      <!-- Navigation -->
      <string name="nav_files">Files</string>
@@ -2426,12 +2428,12 @@ index 8c66f4a..571c078 100644
      <string name="transfer_error_destination_full">Not enough free space where downloads are saved. Needs %1$s.</string>
 -    <string name="transfer_error_cache_full">Not enough free space for TeleDrive's temporary files. Needs %1$s.</string>
 -    <string name="tray_open">Open TeleDrive</string>
-+    <string name="transfer_error_cache_full">Not enough free space for Gochao Cloud's temporary files. Needs %1$s.</string>
-+    <string name="tray_open">Open Gochao Cloud</string>
++    <string name="transfer_error_cache_full">Not enough free space for Megh Drive's temporary files. Needs %1$s.</string>
++    <string name="tray_open">Open Megh Drive</string>
      <string name="tray_back_up_now">Back up now</string>
      <string name="tray_quit">Quit</string>
 -    <string name="tray_running_title">TeleDrive is still running</string>
-+    <string name="tray_running_title">Gochao Cloud is still running</string>
++    <string name="tray_running_title">Megh Drive is still running</string>
      <string name="tray_running_message">Backups and transfers keep going in the background. Use the tray icon to open or quit.</string>
  </resources>
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/common/NotificationDestinations.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/common/NotificationDestinations.kt
@@ -2446,7 +2448,7 @@ index 1effd2e..54c57df 100644
 +    const val HOME = "home"
  }
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/telegram/TelegramClient.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/telegram/TelegramClient.kt
-index ac2e77a..5eaa465 100644
+index ac2e77a..0e018ce 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/telegram/TelegramClient.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/telegram/TelegramClient.kt
 @@ -73,6 +73,9 @@ interface TelegramClient {
@@ -2465,7 +2467,7 @@ index ac2e77a..5eaa465 100644
      suspend fun closeChat(chatId: Long)
 +
 +    /**
-+     * Gochao share links: returns a public channel owned by the user (created with a random
++     * Megh Drive share links: returns a public channel owned by the user (created with a random
 +     * username on first use) where shared copies are posted. [knownChatId] is reused if still valid.
 +     */
 +    /** Sends a plain text message to the user's own "Saved Messages" chat. */
@@ -2517,7 +2519,7 @@ index 0000000..89ab6e0
 +    val lastActiveDate: Int
 +)
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/update/AppLinks.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/update/AppLinks.kt
-index 7ec6c86..147eb51 100644
+index 7ec6c86..1f750d8 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/update/AppLinks.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/update/AppLinks.kt
 @@ -1,9 +1,20 @@
@@ -2533,7 +2535,7 @@ index 7ec6c86..147eb51 100644
 -    const val ISSUES = "https://github.com/Mahmud0808/TeleDrive/issues"
 -    const val TELEGRAM = "https://t.me/DrDsProjects"
 -    const val DONATE = "https://www.buymeacoffee.com/DrDisagree"
-+    const val APP_NAME = "Gochao Cloud"
++    const val APP_NAME = "Megh Drive"
 +    const val MADE_BY = "Grafexo Global App Development"
 +    const val GROUP = "Grafexo Group of Company Ltd"
 +    const val AGENCY = "Grafexo Agency"
@@ -2575,7 +2577,7 @@ index ebc53af..453da13 100644
      val PREFERRED_AUDIO_LANGUAGE = stringPreferencesKey("preferred_audio_language")
      val PREFERRED_SUBTITLE_LANGUAGE = stringPreferencesKey("preferred_subtitle_language")
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/repository/SettingsRepositoryImpl.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/repository/SettingsRepositoryImpl.kt
-index 8e27773..d476e1a 100644
+index 8e27773..156c1e6 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/repository/SettingsRepositoryImpl.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/repository/SettingsRepositoryImpl.kt
 @@ -8,6 +8,7 @@ import kotlin.io.encoding.Base64
@@ -2611,7 +2613,7 @@ index 8e27773..d476e1a 100644
 +                AppTheme.LIGHT
 +            },
 +            uiTextScale = this[PreferenceKeys.UI_TEXT_SCALE] ?: defaults.uiTextScale,
-+            // Gochao is English-only: always English regardless of saved value or phone language.
++            // Megh Drive is English-only: always English regardless of saved value or phone language.
 +            language = AppLanguage.ENGLISH,
              launcherIcon = enumOrDefault(this[PreferenceKeys.LAUNCHER_ICON], defaults.launcherIcon),
              themeColor = this[PreferenceKeys.THEME_COLOR]
@@ -2687,7 +2689,7 @@ index 1ddd411..4aa2478 100644
      }
  }
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/DriveChannel.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/DriveChannel.kt
-index 4fb31f2..ba3a41b 100644
+index 4fb31f2..0911cb8 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/DriveChannel.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/DriveChannel.kt
 @@ -17,7 +17,7 @@ data class DriveChannel(
@@ -2695,16 +2697,17 @@ index 4fb31f2..ba3a41b 100644
      /** The part the user chose, empty for a drive that was never named. */
      val label: String
 -        get() = title.removePrefix(DRIVE_PREFIX).trim()
-+        get() = title.removePrefix(DRIVE_PREFIX).removePrefix(LEGACY_PREFIX).trim()
++        get() = title.removePrefix(DRIVE_PREFIX).removePrefix(GOCHAO_PREFIX).removePrefix(LEGACY_PREFIX).trim()
  
      val activeBackupFolders: Set<String>
          get() = backupFolders - pausedBackupFolders
-@@ -26,6 +26,7 @@ data class DriveChannel(
+@@ -26,6 +26,8 @@ data class DriveChannel(
          get() = label.ifEmpty { DRIVE_PREFIX }
  
      companion object {
 -        const val DRIVE_PREFIX = "TeleDrive"
-+        const val DRIVE_PREFIX = "Gochao Cloud"
++        const val DRIVE_PREFIX = "Megh Drive"
++        const val GOCHAO_PREFIX = "Gochao Cloud"
 +        const val LEGACY_PREFIX = "TeleDrive"
      }
  }
@@ -2757,14 +2760,14 @@ index 51f65c1..26f0521 100644
      val preferredAudioLanguage: String = "",
      val preferredSubtitleLanguage: String = "",
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/repository/FileRepository.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/repository/FileRepository.kt
-index d2bef74..ea7a4b6 100644
+index d2bef74..5c64d8d 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/repository/FileRepository.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/repository/FileRepository.kt
 @@ -62,6 +62,9 @@ interface FileRepository {
  
      fun observeFavoriteFolders(): Flow<List<DriveFolder>>
  
-+    /** Gochao: starred (favourite) files, newest name order. */
++    /** Megh Drive: starred (favourite) files, newest name order. */
 +    fun observeFavoriteFiles(): Flow<List<DriveFile>>
 +
      fun observeAvailableOfflineFolders(): Flow<List<DriveFolder>>
@@ -12221,7 +12224,7 @@ HcmV?d00001
 
 diff --git a/ui/src/commonMain/composeResources/values-bn/strings.xml b/ui/src/commonMain/composeResources/values-bn/strings.xml
 new file mode 100644
-index 0000000..7b10530
+index 0000000..e76187b
 --- /dev/null
 +++ b/ui/src/commonMain/composeResources/values-bn/strings.xml
 @@ -0,0 +1,435 @@
@@ -12342,7 +12345,7 @@ index 0000000..7b10530
 +    <string name="onboarding_allow_all_files">সব ফাইলের অনুমতি দিন</string>
 +    <string name="onboarding_allow_media">মিডিয়ার অনুমতি দিন</string>
 +    <string name="onboarding_storage_access">স্টোরেজের অনুমতি</string>
-+    <string name="onboarding_teledrive_needs_media_files">ফাইল ব্যাকআপ করতে আর অগ্রগতি দেখাতে Gochao Cloud-এর ছবি, ফাইল ও নোটিফিকেশনের অনুমতি লাগবে।</string>
++    <string name="onboarding_teledrive_needs_media_files">ফাইল ব্যাকআপ করতে আর অগ্রগতি দেখাতে Megh Drive-এর ছবি, ফাইল ও নোটিফিকেশনের অনুমতি লাগবে।</string>
 +    <string name="onboarding_drive_ready">আপনার ড্রাইভ তৈরি</string>
 +    <string name="onboarding_drive_created_desc">আপনার অ্যাকাউন্টে একটা প্রাইভেট চ্যানেল তৈরি হয়েছে। ব্যাকআপ সেখানে যাবে, শুধু আপনি দেখতে পারবেন।</string>
 +    <string name="onboarding_looking_for_drives">আপনার ড্রাইভ খোঁজা হচ্ছে</string>
@@ -12385,7 +12388,7 @@ index 0000000..7b10530
 +        <item quantity="one">%1$dটি ফাইল</item>
 +        <item quantity="other">%1$dটি ফাইল</item>
 +    </plurals>
-+    <string name="pro_title">Gochao Pro</string>
++    <string name="pro_title">Megh Drive Pro</string>
 +    <string name="pro_badge_free">FREE</string>
 +    <string name="pro_badge_pro">PRO</string>
 +    <string name="pro_active">Pro চালু আছে</string>
@@ -12434,9 +12437,9 @@ index 0000000..7b10530
 +    <string name="plan_chip_free">ফ্রি প্ল্যান</string>
 +    <string name="plan_chip_pro_until">PRO · %1$s পর্যন্ত</string>
 +    <string name="plan_chip_pro_life">PRO · আজীবন</string>
-+    <string name="plan_banner_free_title">Gochao Pro নিন</string>
++    <string name="plan_banner_free_title">Megh Drive Pro নিন</string>
 +    <string name="plan_banner_free_sub">অটো ব্যাকআপ, অ্যাপ লক, থিম, ডুপ্লিকেট ফাইন্ডার সহ সব সুবিধা</string>
-+    <string name="plan_banner_pro_title">Gochao Pro চালু আছে</string>
++    <string name="plan_banner_pro_title">Megh Drive Pro চালু আছে</string>
 +    <string name="pro_locked_summary">Pro ফিচার · চালু করতে চাপুন</string>
 +    <string name="dupes_title">ডুপ্লিকেট ফাইন্ডার</string>
 +    <string name="dupes_summary">%1$dটি বাড়তি কপি · %2$s</string>
@@ -12470,9 +12473,9 @@ index 0000000..7b10530
 +    <string name="gupd_available">আপডেট আছে</string>
 +    <string name="gupd_downloading">আপডেট নামছে…</string>
 +    <string name="gupd_ready">আপডেট নামানো শেষ</string>
-+    <string name="gupd_permission">Gochao কে আপডেট ইনস্টলের অনুমতি দিন</string>
++    <string name="gupd_permission">Megh Drive কে আপডেট ইনস্টলের অনুমতি দিন</string>
 +    <string name="gupd_permission_action">অনুমতি দিন ও ইনস্টল করুন</string>
-+    <string name="gupd_permission_help">Gochao এর জন্য "এই সোর্স থেকে অনুমতি দিন" চালু করুন, তারপর ফিরে এসে আবার ইনস্টল চাপুন।</string>
++    <string name="gupd_permission_help">Megh Drive এর জন্য "এই সোর্স থেকে অনুমতি দিন" চালু করুন, তারপর ফিরে এসে আবার ইনস্টল চাপুন।</string>
 +    <string name="gupd_failed">আপডেট নামানো যায়নি</string>
 +    <string name="gupd_install">ইনস্টল</string>
 +    <string name="gupd_update">আপডেট</string>
@@ -12484,7 +12487,7 @@ index 0000000..7b10530
 +    <string name="gupd_up_to_date">আপনার অ্যাপ সর্বশেষ ভার্সনে আছে (%1$s)</string>
 +    <string name="gupd_current">বর্তমান ভার্সন %1$s</string>
 +    <string name="gpro_fast_locked">ফ্রি প্ল্যানে একবারে একটি ফাইল আপলোড হয় · Pro-তে একসাথে অনেকগুলো</string>
-+    <string name="gpro_promo_title">Gochao Pro-তে আরও সুবিধা</string>
++    <string name="gpro_promo_title">Megh Drive Pro-তে আরও সুবিধা</string>
 +    <string name="gpro_promo_close">বন্ধ করুন</string>
 +    <string name="gpro_promo_action">প্ল্যান দেখুন</string>
 +    <string name="gpro_chip_trial">PRO ট্রায়াল · %1$d দিন</string>
@@ -12499,7 +12502,7 @@ index 0000000..7b10530
 +    <string name="gpro_f_music">ব্যাকগ্রাউন্ডে গান ও পরেরটা অটো-প্লে</string>
 +    <string name="gpro_f_themes">প্রিমিয়াম থিম ও অ্যাপ আইকন</string>
 +    <string name="gpro_f_bulk">একসাথে অনেক ফাইল মুভ / কপি</string>
-+    <string name="gpro_free_forever_note">আপনার জন্য Gochao Pro আজীবন ফ্রি। উপভোগ করুন!</string>
++    <string name="gpro_free_forever_note">আপনার জন্য Megh Drive Pro আজীবন ফ্রি। উপভোগ করুন!</string>
 +    <string name="gpro_trial_note">ফ্রি ট্রায়াল চলছে (%1$s)। শেষ হওয়ার পরও Pro রাখতে একটি প্ল্যান বেছে নিন।</string>
 +    <string name="gpro_free_limit">ফ্রি প্ল্যান: প্রতি ফাইল সর্বোচ্চ %1$d MB</string>
 +    <string name="gpro_always_free">স্টোরেজের কোনো সীমা নেই, আর নিজের ফাইল দেখা বা ডাউনলোড করা সবসময় ফ্রি।</string>
@@ -12508,10 +12511,10 @@ index 0000000..7b10530
 +    <string name="gbackup_whatsapp_images">WhatsApp ছবি</string>
 +    <string name="gbackup_whatsapp_video">WhatsApp ভিডিও</string>
 +    <string name="gupd_force_title">নতুন আপডেট এসেছে</string>
-+    <string name="gupd_force_body">Gochao চালাতে আপডেট করুন। "আপডেট" চাপলে নিজে থেকেই নামবে আর ইনস্টলের পেজ খুলবে। লগইন আর ফাইল সব আগের মতো থাকবে।</string>
++    <string name="gupd_force_body">Megh Drive চালাতে আপডেট করুন। "আপডেট" চাপলে নিজে থেকেই নামবে আর ইনস্টলের পেজ খুলবে। লগইন আর ফাইল সব আগের মতো থাকবে।</string>
 +    <string name="pay_error_duplicate">এই Transaction ID আগে ব্যবহার করা হয়েছে</string>
 +    <string name="gmaint_title">রক্ষণাবেক্ষণ চলছে</string>
-+    <string name="gmaint_body">Gochao Cloud এখন উন্নত করা হচ্ছে। একটু পরে আবার চেষ্টা করুন। আপনার ফাইল সব নিরাপদ আছে।</string>
++    <string name="gmaint_body">Megh Drive এখন উন্নত করা হচ্ছে। একটু পরে আবার চেষ্টা করুন। আপনার ফাইল সব নিরাপদ আছে।</string>
 +    <string name="about_made_by">তৈরি করেছে %1$s</string>
 +    <string name="about_section_company">প্রতিষ্ঠান</string>
 +    <string name="about_section_founders">প্রতিষ্ঠাতা</string>
@@ -12532,7 +12535,7 @@ index 0000000..7b10530
 +    <string name="gphone_night">শুভ রাত্রি</string>
 +    <string name="gphone_unavailable">এই ডিভাইসে ফোনের স্টোরেজ দেখা যায় না।</string>
 +    <string name="gphone_access_title">ফাইল দেখার অনুমতি দিন</string>
-+    <string name="gphone_access_body">কোন ফাইল কতটা জায়গা নিচ্ছে দেখাতে Gochao-কে ফোনের ফাইল পড়ার অনুমতি দিন। কোনো ফাইল ফোনের বাইরে যায় না।</string>
++    <string name="gphone_access_body">কোন ফাইল কতটা জায়গা নিচ্ছে দেখাতে Megh Drive-কে ফোনের ফাইল পড়ার অনুমতি দিন। কোনো ফাইল ফোনের বাইরে যায় না।</string>
 +    <string name="gphone_access_button">অনুমতি দিন</string>
 +    <string name="gphone_storage_title">ফোনের স্টোরেজ</string>
 +    <string name="gphone_of_total">%1$s-এর মধ্যে</string>
@@ -12614,7 +12617,7 @@ index 0000000..7b10530
 +    <string name="onboarding_api_hash_short">API hash খুব ছোট মনে হচ্ছে</string>
 +    <string name="onboarding_api_id_number">API ID শুধু সংখ্যা হবে</string>
 +    <string name="onboarding_choose_api_dev_tools">&quot;API development tools&quot; বেছে নিয়ে একটি অ্যাপ বানান। যেকোনো নাম চলবে।</string>
-+    <string name="onboarding_copy_api_keys">api_id আর api_hash কপি করে Gochao Cloud-এ দিন।</string>
++    <string name="onboarding_copy_api_keys">api_id আর api_hash কপি করে Megh Drive-এ দিন।</string>
 +    <string name="onboarding_get_api_keys">API key নিন</string>
 +    <string name="onboarding_one_time_setup_keys">একবারের সেটআপ। আপনার key এই ফোনেই এনক্রিপ্ট করে রাখা হয়।</string>
 +    <string name="onboarding_open_dev_page">Telegram-এর ডেভেলপার পেজ খুলে সাইন ইন করুন</string>
@@ -12657,7 +12660,7 @@ index 0000000..7b10530
 +    <string name="onboarding_channel_files_in_channel">এই চ্যানেলে %1$dটি ফাইল</string>
 +    <string name="onboarding_choose_drive">ড্রাইভ বেছে নিন</string>
 +    <string name="onboarding_no_drive_yet">ড্রাইভ তৈরি করা গেল না</string>
-+    <string name="onboarding_pick_drive_desc">আপনার অ্যাকাউন্টে আগে থেকেই Gochao Cloud চ্যানেল আছে। এই ফোনে কোনটা খুলবেন বেছে নিন; পরে Settings থেকে বদলাতে পারবেন।</string>
++    <string name="onboarding_pick_drive_desc">আপনার অ্যাকাউন্টে আগে থেকেই Megh Drive চ্যানেল আছে। এই ফোনে কোনটা খুলবেন বেছে নিন; পরে Settings থেকে বদলাতে পারবেন।</string>
 +    <string name="onboarding_single_drive_desc">ফাইল এই গোপন চ্যানেলে ব্যাকআপ হবে। পরে Settings থেকে আরও ড্রাইভ যোগ করতে পারবেন।</string>
 +</resources>
 diff --git a/ui/src/commonMain/composeResources/values-es/strings.xml b/ui/src/commonMain/composeResources/values-es/strings.xml
@@ -19154,14 +19157,14 @@ index 499825c..0000000
 -    </string-array>
 -</resources>
 diff --git a/ui/src/commonMain/composeResources/values/strings.xml b/ui/src/commonMain/composeResources/values/strings.xml
-index 69f9ac5..ca98e40 100644
+index 69f9ac5..e56c754 100644
 --- a/ui/src/commonMain/composeResources/values/strings.xml
 +++ b/ui/src/commonMain/composeResources/values/strings.xml
 @@ -1,6 +1,6 @@
  <resources>
      <!-- App-wide -->
 -    <string name="app_name">TeleDrive</string>
-+    <string name="app_name">Gochao Cloud</string>
++    <string name="app_name">Megh Drive</string>
      <string name="app_backed_up">Backed up</string>
      <string name="app_drive_recreated">Your drive was deleted in Telegram, so a new empty one was created</string>
      <string name="app_no_results">No results</string>
@@ -19180,8 +19183,8 @@ index 69f9ac5..ca98e40 100644
      <string name="lock_no_screen_lock">Screen lock is not available on this device. Unlocking.</string>
 -    <string name="lock_prompt_title">Unlock TeleDrive</string>
 -    <string name="lock_screen_title">TeleDrive is locked</string>
-+    <string name="lock_prompt_title">Unlock Gochao Cloud</string>
-+    <string name="lock_screen_title">Gochao Cloud is locked</string>
++    <string name="lock_prompt_title">Unlock Megh Drive</string>
++    <string name="lock_screen_title">Megh Drive is locked</string>
      <string name="lock_too_many_attempts">Too many attempts. Try again later.</string>
      <string name="lock_unlock">Unlock</string>
      <string name="session_broken_action">Sign in again</string>
@@ -19190,7 +19193,7 @@ index 69f9ac5..ca98e40 100644
      <string name="onboarding_api_id_number">API ID must be a number</string>
      <string name="onboarding_choose_api_dev_tools">Choose &quot;API development tools&quot; and create an app. Any name works.</string>
 -    <string name="onboarding_copy_api_keys">Copy the api_id and api_hash into TeleDrive.</string>
-+    <string name="onboarding_copy_api_keys">Copy the api_id and api_hash into Gochao Cloud.</string>
++    <string name="onboarding_copy_api_keys">Copy the api_id and api_hash into Megh Drive.</string>
      <string name="onboarding_get_api_keys">Get your API keys</string>
      <string name="onboarding_my_telegram_org">my.telegram.org</string>
      <string name="onboarding_one_time_setup_keys">One-time setup. Your keys stay on this device, encrypted.</string>
@@ -19199,7 +19202,7 @@ index 69f9ac5..ca98e40 100644
      <string name="onboarding_files_access_covers_documents">All-files access covers documents, downloads and SD card folders. Without it those folders cannot be backed up.</string>
      <string name="onboarding_storage_access">Storage access</string>
 -    <string name="onboarding_teledrive_needs_media_files">TeleDrive needs your media and your files to back them up, and notifications to show transfer progress.</string>
-+    <string name="onboarding_teledrive_needs_media_files">Gochao Cloud needs your media and your files to back them up, and notifications to show transfer progress.</string>
++    <string name="onboarding_teledrive_needs_media_files">Megh Drive needs your media and your files to back them up, and notifications to show transfer progress.</string>
  
      <!-- Onboarding: drive setup -->
      <string name="onboarding_channel_files_in_channel">%1$d files in this channel</string>
@@ -19208,7 +19211,7 @@ index 69f9ac5..ca98e40 100644
      <string name="onboarding_looking_for_drives">Looking for your drives</string>
      <string name="onboarding_no_drive_yet">No drive could be created</string>
 -    <string name="onboarding_pick_drive_desc">Your account already has TeleDrive channels. Pick the one to open on this device; you can switch or add more in Settings.</string>
-+    <string name="onboarding_pick_drive_desc">Your account already has Gochao Cloud channels. Pick the one to open on this device; you can switch or add more in Settings.</string>
++    <string name="onboarding_pick_drive_desc">Your account already has Megh Drive channels. Pick the one to open on this device; you can switch or add more in Settings.</string>
      <string name="onboarding_single_drive_desc">Files back up to this private channel on your account. You can add more drives later in Settings.</string>
  
      <!-- Onboarding: backup setup -->
@@ -19217,7 +19220,7 @@ index 69f9ac5..ca98e40 100644
      <!-- Drives and channels -->
      <string name="channels_channel_container">channel-container</string>
 -    <string name="channels_create_one_teledrive_store">Create one and TeleDrive will store your files in that private channel.</string>
-+    <string name="channels_create_one_teledrive_store">Create one and Gochao Cloud will store your files in that private channel.</string>
++    <string name="channels_create_one_teledrive_store">Create one and Megh Drive will store your files in that private channel.</string>
      <string name="channels_creates_private_channel_account">Creates a private channel on your account. The name helps you tell your drives apart.</string>
      <string name="channels_creating_drive">Creating drive</string>
      <string name="channels_delete_confirm_hint">Type %1$s to confirm</string>
@@ -19231,7 +19234,7 @@ index 69f9ac5..ca98e40 100644
 -    <string name="settings_restores_file_list">Restores the file list from your storage channel</string>
 -    <string name="settings_shown_channels_private_owned">Shown channels are private, owned by you, and named TeleDrive.</string>
 +    <string name="settings_restores_file_list">Rescan your Telegram cloud and rebuild the file list — use after reinstalling or on a new phone</string>
-+    <string name="settings_shown_channels_private_owned">Shown channels are private, owned by you, and named Gochao Cloud.</string>
++    <string name="settings_shown_channels_private_owned">Shown channels are private, owned by you, and named Megh Drive.</string>
      <string name="settings_state_connected">Connected</string>
      <string name="settings_state_connecting">Connecting</string>
      <string name="settings_state_syncing">Syncing</string>
@@ -19255,7 +19258,7 @@ index 69f9ac5..ca98e40 100644
      <string name="settings_clear_cache_title">Clear cache?</string>
      <string name="settings_download_location">Download location</string>
 -    <string name="settings_download_location_default">Downloads/TeleDrive</string>
-+    <string name="settings_download_location_default">Downloads/Gochao Cloud</string>
++    <string name="settings_download_location_default">Downloads/Megh Drive</string>
      <string name="settings_download_location_reset">Reset download location</string>
      <string name="settings_free_up_subtitle">%1$s of backed-up files stored locally</string>
      <string name="settings_free_up_none">No backed-up files are taking local space</string>
@@ -19264,7 +19267,7 @@ index 69f9ac5..ca98e40 100644
      <string name="settings_free_up_space_title">Free up %1$s?</string>
      <string name="settings_keep_folder_structure">Keep folder structure</string>
 -    <string name="settings_keep_folder_structure_summary">Recreates your TeleDrive folders when downloading. When off, files are saved directly in the TeleDrive folder.</string>
-+    <string name="settings_keep_folder_structure_summary">Recreates your Gochao Cloud folders when downloading. When off, files are saved directly in the Gochao Cloud folder.</string>
++    <string name="settings_keep_folder_structure_summary">Recreates your Megh Drive folders when downloading. When off, files are saved directly in the Megh Drive folder.</string>
      <string name="settings_delete_after_upload">Delete local copy after backup</string>
      <string name="settings_delete_after_upload_summary">Removes the file from this device once it is stored in the channel and its hash still matches. Files available offline are never removed.</string>
      <string name="settings_gallery_previews_regenerated_browse">Gallery previews will be regenerated as you browse. Your files are not affected.</string>
@@ -19273,7 +19276,7 @@ index 69f9ac5..ca98e40 100644
      <string name="settings_pure_black_summary">Use a black background in dark mode.</string>
      <string name="settings_app_icon_note_android">Some launchers remove the home screen shortcut when the icon changes.</string>
 -    <string name="settings_app_icon_note_desktop">Changes the window and taskbar icon while TeleDrive is running.</string>
-+    <string name="settings_app_icon_note_desktop">Changes the window and taskbar icon while Gochao Cloud is running.</string>
++    <string name="settings_app_icon_note_desktop">Changes the window and taskbar icon while Megh Drive is running.</string>
      <string name="language_system">System default</string>
      <string name="language_english">English</string>
      <string name="language_russian">Русский</string>
@@ -19313,10 +19316,10 @@ index 69f9ac5..ca98e40 100644
      <string name="permission_all_files_rationale">Needed to back up documents, downloads and SD card folders</string>
      <string name="permission_all_files_title">All files access</string>
 -    <string name="permission_battery_rationale">Keeps uploads and syncing going after you close TeleDrive</string>
-+    <string name="permission_battery_rationale">Keeps uploads and syncing going after you close Gochao Cloud</string>
++    <string name="permission_battery_rationale">Keeps uploads and syncing going after you close Megh Drive</string>
      <string name="permission_battery_title">Unrestricted battery use</string>
 -    <string name="permission_missing_message">TeleDrive cannot read your %1$s without permission.</string>
-+    <string name="permission_missing_message">Gochao Cloud cannot read your %1$s without permission.</string>
++    <string name="permission_missing_message">Megh Drive cannot read your %1$s without permission.</string>
      <string name="permission_not_allowed">Not allowed \u00b7 %1$s</string>
      <string name="permission_notifications_rationale">Shows transfer and backup progress</string>
      <string name="permission_notifications_title">Notifications</string>
@@ -19343,7 +19346,7 @@ index 69f9ac5..ca98e40 100644
 +    <string name="language_bangla">বাংলা</string>
 +    <string name="home_hero_title">Safely stored in Telegram</string>
 +    <string name="home_hero_action">Browse all files</string>
-+    <string name="pro_title">Gochao Pro</string>
++    <string name="pro_title">Megh Drive Pro</string>
 +    <string name="pro_badge_free">FREE</string>
 +    <string name="pro_badge_pro">PRO</string>
 +    <string name="pro_active">Pro is active</string>
@@ -19392,9 +19395,9 @@ index 69f9ac5..ca98e40 100644
 +    <string name="plan_chip_free">Free plan</string>
 +    <string name="plan_chip_pro_until">PRO · until %1$s</string>
 +    <string name="plan_chip_pro_life">PRO · Lifetime</string>
-+    <string name="plan_banner_free_title">Upgrade to Gochao Pro</string>
++    <string name="plan_banner_free_title">Upgrade to Megh Drive Pro</string>
 +    <string name="plan_banner_free_sub">Auto backup, app lock, themes, duplicate finder and more</string>
-+    <string name="plan_banner_pro_title">Gochao Pro is active</string>
++    <string name="plan_banner_pro_title">Megh Drive Pro is active</string>
 +    <string name="pro_locked_summary">Pro feature · tap to unlock</string>
 +    <string name="dupes_title">Duplicate finder</string>
 +    <string name="dupes_summary">%1$d extra copies · %2$s</string>
@@ -19428,9 +19431,9 @@ index 69f9ac5..ca98e40 100644
 +    <string name="gupd_available">Update available</string>
 +    <string name="gupd_downloading">Downloading update…</string>
 +    <string name="gupd_ready">Update downloaded</string>
-+    <string name="gupd_permission">Allow Gochao to install updates</string>
++    <string name="gupd_permission">Allow Megh Drive to install updates</string>
 +    <string name="gupd_permission_action">Allow, then install</string>
-+    <string name="gupd_permission_help">Turn on "Allow from this source" for Gochao, come back, and tap Install again.</string>
++    <string name="gupd_permission_help">Turn on "Allow from this source" for Megh Drive, come back, and tap Install again.</string>
 +    <string name="gupd_failed">Update download failed</string>
 +    <string name="gupd_install">Install</string>
 +    <string name="gupd_update">Update</string>
@@ -19442,7 +19445,7 @@ index 69f9ac5..ca98e40 100644
 +    <string name="gupd_up_to_date">You have the latest version (%1$s)</string>
 +    <string name="gupd_current">Current version %1$s</string>
 +    <string name="gpro_fast_locked">Free plan uploads one file at a time · Pro uploads several at once</string>
-+    <string name="gpro_promo_title">Get more with Gochao Pro</string>
++    <string name="gpro_promo_title">Get more with Megh Drive Pro</string>
 +    <string name="gpro_promo_close">Close</string>
 +    <string name="gpro_promo_action">See plans</string>
 +    <string name="gpro_chip_trial">PRO trial · %1$d days</string>
@@ -19459,7 +19462,7 @@ index 69f9ac5..ca98e40 100644
 +    <string name="gpro_f_bulk">Bulk move / copy of many files</string>
 +    <string name="gpro_f_share_links">Share links for any file</string>
 +    <string name="gpro_f_recycle">30-day Recycle Bin</string>
-+    <string name="gpro_free_forever_note">You have Gochao Pro free for life. Enjoy!</string>
++    <string name="gpro_free_forever_note">You have Megh Drive Pro free for life. Enjoy!</string>
 +    <string name="gpro_trial_note">Free trial is running (%1$s). Pick a plan to keep Pro after it ends.</string>
 +    <string name="gpro_free_limit">Free plan: up to %1$d MB per file</string>
 +    <string name="gpro_always_free">Storage has no limit, and viewing or downloading your files is always free.</string>
@@ -19468,10 +19471,10 @@ index 69f9ac5..ca98e40 100644
 +    <string name="gbackup_whatsapp_images">WhatsApp photos</string>
 +    <string name="gbackup_whatsapp_video">WhatsApp videos</string>
 +    <string name="gupd_force_title">New update available</string>
-+    <string name="gupd_force_body">Please update to keep using Gochao. Tap Update: it downloads by itself and the installer opens. Your login and files stay as they are.</string>
++    <string name="gupd_force_body">Please update to keep using Megh Drive. Tap Update: it downloads by itself and the installer opens. Your login and files stay as they are.</string>
 +    <string name="pay_error_duplicate">This Transaction ID has already been used</string>
 +    <string name="gmaint_title">Under maintenance</string>
-+    <string name="gmaint_body">Gochao Cloud is being improved right now. Please try again a little later. Your files are safe.</string>
++    <string name="gmaint_body">Megh Drive is being improved right now. Please try again a little later. Your files are safe.</string>
 +    <string name="about_made_by">Made by %1$s</string>
 +    <string name="about_section_company">Company</string>
 +    <string name="about_section_founders">Founders</string>
@@ -19491,7 +19494,7 @@ index 69f9ac5..ca98e40 100644
 +    <string name="gphone_night">Good night</string>
 +    <string name="gphone_unavailable">Phone storage can\'t be read on this device.</string>
 +    <string name="gphone_access_title">Allow file access</string>
-+    <string name="gphone_access_body">Gochao needs permission to read your phone\'s files to show what is taking space. Nothing leaves your phone.</string>
++    <string name="gphone_access_body">Megh Drive needs permission to read your phone\'s files to show what is taking space. Nothing leaves your phone.</string>
 +    <string name="gphone_access_button">Allow</string>
 +    <string name="gphone_storage_title">Phone storage</string>
 +    <string name="gphone_of_total">of %1$s</string>
@@ -19570,7 +19573,7 @@ index 69f9ac5..ca98e40 100644
  </resources>
 diff --git a/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/RenderGochaoScreens.kt b/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/RenderGochaoScreens.kt
 new file mode 100644
-index 0000000..4ca68c8
+index 0000000..ffbd370
 --- /dev/null
 +++ b/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/RenderGochaoScreens.kt
 @@ -0,0 +1,919 @@
@@ -19619,7 +19622,7 @@ index 0000000..4ca68c8
 +import java.util.Locale
 +
 +/**
-+ * Renders the Gochao screens with mockup data so they can be compared side by side with the
++ * Renders the Megh Drive screens with mockup data so they can be compared side by side with the
 + * approved PNGs. Run: gradle :ui:desktopTest --tests '*RenderGochaoScreens*'
 + * Output dir: system property / env GOCHAO_RENDER_DIR (default build/gochao-render).
 + */
@@ -19851,11 +19854,11 @@ index 0000000..4ca68c8
 +        val now = System.currentTimeMillis()
 +        NotificationsContent(
 +            items = listOf(
-+                GNotif("1", "approved", "Gochao Pro is active", "Your Gochao Pro (1 year) is active until 13 Dec 2027.", now - 5 * 60_000, read = false, screen = "pro"),
++                GNotif("1", "approved", "Megh Drive Pro is active", "Your Megh Drive Pro (1 year) is active until 13 Dec 2027.", now - 5 * 60_000, read = false, screen = "pro"),
 +                GNotif("2", "backup", "Backup complete", "120 of 120 files backed up", now - 2 * 3600_000, read = false),
-+                GNotif("3", "notice", "Message from Gochao", "Welcome! Everything is free this month.", now - 26 * 3600_000, read = true),
++                GNotif("3", "notice", "Message from Megh Drive", "Welcome! Everything is free this month.", now - 26 * 3600_000, read = true),
 +                GNotif("4", "share", "Share link created", "\"Wedding-final.mp4\" can now be opened with its link.", now - 3 * 24 * 3600_000, read = true),
-+                GNotif("5", "update", "Update available", "A new version of Gochao Cloud is ready. Tap to update.", now - 6 * 24 * 3600_000, read = true, screen = "update")
++                GNotif("5", "update", "Update available", "A new version of Megh Drive is ready. Tap to update.", now - 6 * 24 * 3600_000, read = true, screen = "update")
 +            ),
 +            onBack = {}, onClear = {}, onTap = {}
 +        )
@@ -19867,7 +19870,7 @@ index 0000000..4ca68c8
 +        DevicesContent(
 +            sessions = listOf(
 +                com.drdisagree.teledrive.core.telegram.TelegramSessionInfo(
-+                    1, true, "Samsung SM-A155F", "Android", "14", "Gochao Cloud", "1.0", false,
++                    1, true, "Samsung SM-A155F", "Android", "14", "Megh Drive", "1.0", false,
 +                    "103.124.5.21", "Dhaka, Bangladesh", now - 86400 * 30, now
 +                ),
 +                com.drdisagree.teledrive.core.telegram.TelegramSessionInfo(
@@ -19937,7 +19940,7 @@ index 0000000..4ca68c8
 +    @Test
 +    fun r8LockScreen() = tall("gochao-r8-lock-screen", 2532) {
 +        com.drdisagree.teledrive.presentation.applock.GLockContent(
-+            title = "Gochao Cloud is locked", kind = com.drdisagree.teledrive.presentation.applock.GochaoLock.Kind.PIN,
++            title = "Megh Drive is locked", kind = com.drdisagree.teledrive.presentation.applock.GochaoLock.Kind.PIN,
 +            pinLength = 4, entry = "12", error = null, enabled = true, showBiometric = true
 +        )
 +    }
@@ -19945,7 +19948,7 @@ index 0000000..4ca68c8
 +    @Test
 +    fun r8LockWrong() = tall("gochao-r8-lock-wrong", 2532) {
 +        com.drdisagree.teledrive.presentation.applock.GLockContent(
-+            title = "Gochao Cloud is locked", kind = com.drdisagree.teledrive.presentation.applock.GochaoLock.Kind.PIN,
++            title = "Megh Drive is locked", kind = com.drdisagree.teledrive.presentation.applock.GochaoLock.Kind.PIN,
 +            pinLength = 6, entry = "", error = "Wrong PIN · 3 tries left", enabled = true, showBiometric = true
 +        )
 +    }
@@ -20367,7 +20370,7 @@ index 0000000..4ca68c8
 +                )
 +                com.drdisagree.teledrive.presentation.settings.SettingsClickRow(
 +                    icon = Icons.Filled.Shield, title = "Permissions",
-+                    subtitle = "What Gochao is allowed to use on this phone", onClick = {}
++                    subtitle = "What Megh Drive is allowed to use on this phone", onClick = {}
 +                )
 +            }
 +            Spacer(Modifier.height(22.dp))
@@ -20445,7 +20448,7 @@ index 0000000..4ca68c8
 +        GWelcomeAuto(
 +            steps = listOf(
 +                GWelcomeStep("Allow notifications so you know when backup finishes"),
-+                GWelcomeStep("Allow photos & videos so Gochao can back them up"),
++                GWelcomeStep("Allow photos & videos so Megh Drive can back them up"),
 +                GWelcomeStep("One more step in Android settings: allow access to all files, then come back", opensSettings = true),
 +                GWelcomeStep("Last step in Android settings: allow background backup, then come back", opensSettings = true)
 +            ),
@@ -20467,7 +20470,7 @@ index 0000000..4ca68c8
 +        GSetupDriveContent(
 +            channels = listOf(
 +                com.drdisagree.teledrive.domain.model.DriveChannel(
-+                    chatId = 1, title = "Gochao Cloud", fileCount = 614, remoteFileCount = 614,
++                    chatId = 1, title = "Megh Drive", fileCount = 614, remoteFileCount = 614,
 +                    storedBytes = 0, backupFolders = emptySet(), photoPath = null,
 +                    isActive = true, isIndexed = true, lastOpenedAt = 0L
 +                )
@@ -20507,7 +20510,7 @@ index 18abc8f..6666986 100644
      val themeStyle: ThemeStyle = ThemeStyle.VIBRANT,
      val pureBlack: Boolean = false,
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/TeleDriveApp.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/TeleDriveApp.kt
-index e90ad9e..3196581 100644
+index e90ad9e..bd7e769 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/TeleDriveApp.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/TeleDriveApp.kt
 @@ -1,5 +1,8 @@
@@ -20609,7 +20612,7 @@ index e90ad9e..3196581 100644
      }
  
 -    val startDestination: Route = if (onboardingComplete) Route.Home else Route.Onboarding
-+    // Gochao opens straight to the phone's files; Telegram is connected from the Cloud tab.
++    // Megh Drive opens straight to the phone's files; Telegram is connected from the Cloud tab.
 +    val startDestination: Route = Route.Home
  
      LaunchedEffect(Unit) {
@@ -20635,7 +20638,7 @@ index e90ad9e..3196581 100644
          val target = notificationDestination ?: return@LaunchedEffect
 -        if (!onboardingComplete) return@LaunchedEffect
 +        if (!onboardingComplete) {
-+            // Gochao: files shared from another app before Telegram is connected — show the
++            // Megh Drive: files shared from another app before Telegram is connected — show the
 +            // Cloud tab's connect screen; the share sheet opens right after sign-in.
 +            if (target == NotificationDestinations.FILES && pendingShare.uris.value.isNotEmpty()) {
 +                val ready = withTimeoutOrNull(NAV_READY_TIMEOUT_MS.milliseconds) {
@@ -20741,7 +20744,7 @@ index e90ad9e..3196581 100644
 +            )
 +            if (!checker.isGranted(com.drdisagree.teledrive.core.permissions.AppPermission.MEDIA_IMAGES) || !checker.isGranted(com.drdisagree.teledrive.core.permissions.AppPermission.MEDIA_VIDEO)) add(
 +                com.drdisagree.teledrive.presentation.gochao.GWelcomeStep(
-+                    "Allow photos & videos so Gochao can back them up"
++                    "Allow photos & videos so Megh Drive can back them up"
 +                ) to { done -> requester.request(listOf(com.drdisagree.teledrive.core.permissions.AppPermission.MEDIA_IMAGES, com.drdisagree.teledrive.core.permissions.AppPermission.MEDIA_VIDEO)) { done() } }
 +            )
 +            if (!checker.hasAllFilesAccess()) add(
@@ -20766,7 +20769,7 @@ index e90ad9e..3196581 100644
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLock.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLock.kt
 new file mode 100644
-index 0000000..f06f55b
+index 0000000..5f2d888
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLock.kt
 @@ -0,0 +1,262 @@
@@ -20795,7 +20798,7 @@ index 0000000..f06f55b
 +import javax.crypto.spec.PBEKeySpec
 +
 +/**
-+ * Gochao's own app lock: a PIN (4–6 digits) or password, kept only as a salted PBKDF2 hash on this
++ * Megh Drive's own app lock: a PIN (4–6 digits) or password, kept only as a salted PBKDF2 hash on this
 + * phone. It is independent of the phone's screen lock. Forgotten? A 6-digit reset code goes to the
 + * user's Telegram Saved Messages, or the encryption recovery code can be used.
 + *
@@ -20900,7 +20903,7 @@ index 0000000..f06f55b
 +        val code = (0 until 6).joinToString("") { random.nextInt(10).toString() }
 +        return try {
 +            telegramClient.sendToSavedMessages(
-+                "Gochao Cloud reset code: $code\nIt expires in 10 minutes. If you didn't ask for this, ignore this message."
++                "Megh Drive reset code: $code\nIt expires in 10 minutes. If you didn't ask for this, ignore this message."
 +            )
 +            val salt = ByteArray(16).also(random::nextBytes)
 +            dataStore.edit {
@@ -20911,7 +20914,7 @@ index 0000000..f06f55b
 +            }
 +            null
 +        } catch (e: Exception) {
-+            "Couldn't reach Telegram. Connect to the internet and make sure your Telegram account is connected in Gochao."
++            "Couldn't reach Telegram. Connect to the internet and make sure your Telegram account is connected in Megh Drive."
 +        }
 +    }
 +
@@ -20982,9 +20985,9 @@ index 0000000..f06f55b
 +    /** Sends (or re-sends) the recovery code to Saved Messages. */
 +    suspend fun sendRecoveryToTelegram(code: String): Boolean = runCatching {
 +        telegramClient.sendToSavedMessages(
-+            "Gochao Cloud vault recovery code:\n$code\n\n" +
++            "Megh Drive vault recovery code:\n$code\n\n" +
 +                    "Keep this message. You need this code to open your encrypted files on a new phone " +
-+                    "or to reset your Gochao PIN. Never share it with anyone."
++                    "or to reset your Megh Drive PIN. Never share it with anyone."
 +        )
 +    }.isSuccess
 +
@@ -21034,7 +21037,7 @@ index 0000000..f06f55b
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLockUi.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLockUi.kt
 new file mode 100644
-index 0000000..3b82a18
+index 0000000..d15a314
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLockUi.kt
 @@ -0,0 +1,825 @@
@@ -21120,11 +21123,11 @@ index 0000000..3b82a18
 +import org.koin.compose.koinInject
 +
 +// ============================================================================================
-+//  Lock screen (unlock with Gochao PIN/password or fingerprint, with "Forgot?" flow)
++//  Lock screen (unlock with Megh Drive PIN/password or fingerprint, with "Forgot?" flow)
 +// ============================================================================================
 +
 +/**
-+ * Full-screen Gochao lock. [title] e.g. "Gochao Cloud is locked" or "Vault". [onCancel] shows a
++ * Full-screen Megh Drive lock. [title] e.g. "Megh Drive is locked" or "Vault". [onCancel] shows a
 + * back/cancel button (used when confirming the PIN from Settings or the vault).
 + */
 +@Composable
@@ -21151,7 +21154,7 @@ index 0000000..3b82a18
 +        while (lockedOut && s.lockoutUntil > System.currentTimeMillis()) { delay(500); now = System.currentTimeMillis() }
 +        now = System.currentTimeMillis()
 +    }
-+    val askBio = { biometric.prompt("Unlock Gochao Cloud", onSuccess = onUnlocked, onFailed = { msg -> msg?.let { error = it } }) }
++    val askBio = { biometric.prompt("Unlock Megh Drive", onSuccess = onUnlocked, onFailed = { msg -> msg?.let { error = it } }) }
 +    LaunchedEffect(Unit) { if (bioOn && autoBiometric) askBio() }
 +
 +    if (forgot) {
@@ -21209,7 +21212,7 @@ index 0000000..3b82a18
 +    onBiometric: () -> Unit = {},
 +    onForgot: () -> Unit = {},
 +    onCancel: (() -> Unit)? = null,
-+    subtitle: String = if (kind == GochaoLock.Kind.PIN) "Enter your Gochao PIN" else "Enter your Gochao password",
++    subtitle: String = if (kind == GochaoLock.Kind.PIN) "Enter your Megh Drive PIN" else "Enter your Megh Drive password",
 +    forgotLabel: String = if (kind == GochaoLock.Kind.PIN) "Forgot PIN?" else "Forgot password?"
 +) {
 +    Box(Modifier.fillMaxSize().background(G.bg).safeDrawingPadding()) {
@@ -21405,7 +21408,7 @@ index 0000000..3b82a18
 +            Column(Modifier.weight(1f)) {
 +                GText("Saved Messages", 15.sp, FontWeight.SemiBold)
 +                Spacer(Modifier.height(3.dp))
-+                GText("Gochao Cloud code: ••••••", 13.sp, color = G.muted, maxLines = 1)
++                GText("Megh Drive code: ••••••", 13.sp, color = G.muted, maxLines = 1)
 +            }
 +            GText("now", 12.sp, color = G.muted)
 +        }
@@ -21515,8 +21518,8 @@ index 0000000..3b82a18
 +                        Spacer(Modifier.height(18.dp))
 +                        GSavedMessagesCard(
 +                            title = if (tg) "We sent a code to your Telegram" else "Your recovery code is in Telegram",
-+                            line = if (tg) "Look in Telegram → Saved Messages for “Gochao Cloud reset code”."
-+                            else "Find your recovery code in Telegram → Saved Messages (“Gochao Cloud vault recovery code”).",
++                            line = if (tg) "Look in Telegram → Saved Messages for “Megh Drive reset code”."
++                            else "Find your recovery code in Telegram → Saved Messages (“Megh Drive vault recovery code”).",
 +                            onOpenTelegram = onOpenTelegram
 +                        )
 +                        Spacer(Modifier.height(18.dp))
@@ -21722,7 +21725,7 @@ index 0000000..3b82a18
 +                GText(if (step == SetupStep.ENTER) title else "Confirm your ${if (isPin) "PIN" else "password"}", 24.sp, FontWeight.Bold)
 +                Spacer(Modifier.height(8.dp))
 +                GText(
-+                    if (step == SetupStep.ENTER) "This lock is only for Gochao Cloud — it's separate from your phone's screen lock."
++                    if (step == SetupStep.ENTER) "This lock is only for Megh Drive — it's separate from your phone's screen lock."
 +                    else "Type it again to make sure.",
 +                    15.sp, color = G.muted, lineHeight = 21.sp
 +                )
@@ -21755,7 +21758,7 @@ index 0000000..3b82a18
 +                Spacer(Modifier.height(22.dp))
 +                GText("Unlock with fingerprint?", 24.sp, FontWeight.Bold, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
 +                Spacer(Modifier.height(8.dp))
-+                GText("Use your fingerprint or face to open Gochao faster. Your ${if (isPin) "PIN" else "password"} always works too.",
++                GText("Use your fingerprint or face to open Megh Drive faster. Your ${if (isPin) "PIN" else "password"} always works too.",
 +                    15.sp, color = G.muted, align = TextAlign.Center, lineHeight = 21.sp, modifier = Modifier.fillMaxWidth())
 +                Spacer(Modifier.height(24.dp))
 +                GCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
@@ -21864,7 +21867,7 @@ index 0000000..3b82a18
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/LockScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/LockScreen.kt
-index 9b7b709..3fa3c69 100644
+index 9b7b709..b305831 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/LockScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/LockScreen.kt
 @@ -20,6 +20,7 @@ import androidx.compose.material3.Surface
@@ -21883,10 +21886,10 @@ index 9b7b709..3fa3c69 100644
 +    val lockState by gochaoLock.state.collectAsState(initial = null)
 +    val current = lockState ?: return
 +    if (current.hasCredential) {
-+        GochaoLockScreen(title = "Gochao Cloud is locked", onUnlocked = onUnlocked)
++        GochaoLockScreen(title = "Megh Drive is locked", onUnlocked = onUnlocked)
 +        return
 +    }
-+    // Users who turned on app lock before Gochao had its own PIN keep the phone screen lock until they set one.
++    // Users who turned on app lock before Megh Drive had its own PIN keep the phone screen lock until they set one.
 +    LegacyLockScreen(onUnlocked)
 +}
 +
@@ -22042,7 +22045,7 @@ index 0000000..b84017b
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Formatters.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Formatters.kt
-index 1fac333..7212b17 100644
+index 1fac333..153701b 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Formatters.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Formatters.kt
 @@ -12,10 +12,12 @@ import kotlin.math.roundToInt
@@ -22050,7 +22053,7 @@ index 1fac333..7212b17 100644
  
      fun bytes(value: Long): String {
 +        // Decimal (1000-based), like the phone's own Files/Settings apps,
-+        // so sizes match what the user sees outside Gochao.
++        // so sizes match what the user sees outside Megh Drive.
          if (value <= 0) return "0 B"
          val units = arrayOf("B", "KB", "MB", "GB", "TB")
 -        val exponent = (ln(value.toDouble()) / ln(1024.0)).toInt().coerceIn(0, units.size - 1)
@@ -22889,7 +22892,7 @@ index 9ab57f5..54ee65a 100644
                  add(
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 new file mode 100644
-index 0000000..870e23c
+index 0000000..1d2bb0a
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 @@ -0,0 +1,521 @@
@@ -22955,7 +22958,7 @@ index 0000000..870e23c
 +import androidx.compose.ui.unit.sp
 +
 +/**
-+ * Gochao design system: the exact colours, sizes and icons of the approved v3 mockups
++ * Megh Drive design system: the exact colours, sizes and icons of the approved v3 mockups
 + * (ui-mockup/v3.html). Sizes are in dp = mockup CSS px.
 + */
 +object G {
@@ -23639,7 +23642,7 @@ index 0000000..eb54df7
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoInbox.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoInbox.kt
 new file mode 100644
-index 0000000..4e0d05f
+index 0000000..105299c
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoInbox.kt
 @@ -0,0 +1,223 @@
@@ -23829,7 +23832,7 @@ index 0000000..4e0d05f
 +                GText("No notifications yet", 18.sp, FontWeight.Bold)
 +                Spacer(Modifier.height(6.dp))
 +                GText(
-+                    "Payment results, plan reminders, backup updates\nand messages from Gochao will appear here.",
++                    "Payment results, plan reminders, backup updates\nand messages from Megh Drive will appear here.",
 +                    14.sp, color = G.muted, align = TextAlign.Center
 +                )
 +            }
@@ -23868,7 +23871,7 @@ index 0000000..4e0d05f
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoMotion.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoMotion.kt
 new file mode 100644
-index 0000000..028e05f
+index 0000000..cf8b598
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoMotion.kt
 @@ -0,0 +1,209 @@
@@ -23913,7 +23916,7 @@ index 0000000..028e05f
 +import kotlinx.coroutines.launch
 +
 +/**
-+ * Gochao motion: short (200–400 ms), light animations. [reduced] is set by the Android activity from
++ * Megh Drive motion: short (200–400 ms), light animations. [reduced] is set by the Android activity from
 + * the system "Remove animations" / animator-scale setting; when true everything shows its final state.
 + */
 +object GMotion {
@@ -24083,7 +24086,7 @@ index 0000000..028e05f
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPay.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPay.kt
 new file mode 100644
-index 0000000..0b1f457
+index 0000000..9fea435
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPay.kt
 @@ -0,0 +1,389 @@
@@ -24235,7 +24238,7 @@ index 0000000..0b1f457
 +                GIconTile(GIcons.Crown, G.GoldText, size = 40.dp, shape = RoundedCornerShape(12.dp), iconSize = 20.dp, background = G.goldGradient, iconColor = G.GoldText)
 +                Spacer(Modifier.width(12.dp))
 +                Column(Modifier.weight(1f)) {
-+                    GText("Gochao PRO", 13.sp, FontWeight.SemiBold, color = G.GoldA)
++                    GText("Megh Drive PRO", 13.sp, FontWeight.SemiBold, color = G.GoldA)
 +                    GText(planTitle, 19.sp, FontWeight.Bold, color = Color.White)
 +                }
 +                GText(price, 26.sp, FontWeight.ExtraBold, color = Color.White)
@@ -24809,7 +24812,7 @@ index 0000000..3a4013d
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPro.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPro.kt
 new file mode 100644
-index 0000000..ce8c7ff
+index 0000000..05d7bc8
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPro.kt
 @@ -0,0 +1,290 @@
@@ -24862,7 +24865,7 @@ index 0000000..ce8c7ff
 +        GIconTile(GIcons.Crown, G.GoldText, size = 64.dp, shape = RoundedCornerShape(20.dp), iconSize = 32.dp, background = G.goldGradient, iconColor = G.GoldText)
 +        Spacer(Modifier.height(12.dp))
 +        Row(verticalAlignment = Alignment.CenterVertically) {
-+            GText("Gochao ", 28.sp, FontWeight.Bold)
++            GText("Megh Drive ", 28.sp, FontWeight.Bold)
 +            GText("PRO", 28.sp, FontWeight.Bold, color = G.GoldStar)
 +        }
 +        GText(tr("আরও দ্রুত, আরও নিরাপদ, ঝামেলাহীন", "Faster, safer, hassle-free"), 15.sp, color = G.muted, align = TextAlign.Center)
@@ -25243,7 +25246,7 @@ index 0000000..20e7e5f
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt
 new file mode 100644
-index 0000000..958524a
+index 0000000..c7f3f11
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt
 @@ -0,0 +1,643 @@
@@ -25295,7 +25298,7 @@ index 0000000..958524a
 +import java.util.Locale
 +
 +/** Bangla unless the app language is English. */
-+/** Gochao is English-only. */
++/** Megh Drive is English-only. */
 +fun isBangla(): Boolean = false
 +
 +fun tr(bn: String, en: String): String = if (isBangla()) bn else en
@@ -25708,7 +25711,7 @@ index 0000000..958524a
 +    GScreen(bottomInset) {
 +        GHeader(
 +            greeting = greeting,
-+            title = "Gochao Cloud",
++            title = "Megh Drive",
 +            leading = { GAppBadge() },
 +            trailing = { GRoundButton(GIcons.Search, contentDescription = tr("খুঁজুন", "Search"), onClick = onSearch) }
 +        )
@@ -25892,7 +25895,7 @@ index 0000000..958524a
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoSetup.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoSetup.kt
 new file mode 100644
-index 0000000..f065b2d
+index 0000000..020a07a
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoSetup.kt
 @@ -0,0 +1,249 @@
@@ -25977,7 +25980,7 @@ index 0000000..f065b2d
 +    GSetupPage(
 +        icon = GIcons.Image,
 +        title = "Storage access",
-+        description = "Gochao needs to see your photos and files so it can back them up to your Telegram cloud.",
++        description = "Megh Drive needs to see your photos and files so it can back them up to your Telegram cloud.",
 +        dot = 0
 +    ) {
 +        if (working) {
@@ -26478,7 +26481,7 @@ index 0000000..3a62a63
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt
 new file mode 100644
-index 0000000..28e0c08
+index 0000000..3a10a04
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt
 @@ -0,0 +1,155 @@
@@ -26600,7 +26603,7 @@ index 0000000..28e0c08
 +            Icon(GIcons.Cloud, null, tint = Color.White, modifier = Modifier.size(46.dp))
 +        }
 +        Spacer(Modifier.height(24.dp))
-+        GText("Welcome to Gochao Cloud", 27.sp, FontWeight.ExtraBold, align = TextAlign.Center, lineHeight = 33.sp)
++        GText("Welcome to Megh Drive", 27.sp, FontWeight.ExtraBold, align = TextAlign.Center, lineHeight = 33.sp)
 +        Spacer(Modifier.height(10.dp))
 +        GText(
 +            "Your photos and files, safe in your own Telegram.",
@@ -26987,7 +26990,7 @@ index 0000000..159950e
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
-index ab17ce8..89fe18f 100644
+index ab17ce8..ab63af5 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
 @@ -1,5 +1,38 @@
@@ -27458,7 +27461,7 @@ index ab17ce8..89fe18f 100644
              val visible = when (collection) {
                  CollectionType.ARCHIVED -> showArchived
                  CollectionType.HIDDEN -> showHidden
-+                CollectionType.FAVORITES -> false // Gochao: shown in the Starred shortcut card
++                CollectionType.FAVORITES -> false // Megh Drive: shown in the Starred shortcut card
                  else -> true
              }
 -            add(visible = visible) {
@@ -27894,7 +27897,7 @@ index 9584472..2a31732 100644
  
      private val activeDrive: Flow<DriveChannel?> = activeChannel.observe()
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/AppNavHost.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/AppNavHost.kt
-index ee6c34d..8853239 100644
+index ee6c34d..b7be893 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/AppNavHost.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/AppNavHost.kt
 @@ -1,10 +1,27 @@
@@ -28189,7 +28192,7 @@ index ee6c34d..8853239 100644
 -private fun tabEnterFor(vertical: Boolean, forward: Boolean) =
 -    if (vertical) NavigationTransitions.tabEnterVertical(forward)
 -    else NavigationTransitions.tabEnter(forward)
-+// Gochao: bottom-tab switches crossfade (subtle scale) instead of sliding a full screen.
++// Megh Drive: bottom-tab switches crossfade (subtle scale) instead of sliding a full screen.
 +@Suppress("UNUSED_PARAMETER")
 +private fun tabEnterFor(vertical: Boolean, forward: Boolean) = NavigationTransitions.tabCrossfadeEnter()
  
@@ -29722,7 +29725,7 @@ index 0000000..c334101
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/BiometricUnlocker.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/BiometricUnlocker.kt
 new file mode 100644
-index 0000000..2c73ef8
+index 0000000..8d691b6
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/BiometricUnlocker.kt
 @@ -0,0 +1,21 @@
@@ -29731,8 +29734,8 @@ index 0000000..2c73ef8
 +import androidx.compose.runtime.staticCompositionLocalOf
 +
 +/**
-+ * Fingerprint / face unlock for the Gochao app lock. Uses only biometrics (no phone PIN fallback):
-+ * the fallback is always the Gochao PIN/password.
++ * Fingerprint / face unlock for the Megh Drive app lock. Uses only biometrics (no phone PIN fallback):
++ * the fallback is always the Megh Drive PIN/password.
 + */
 +interface BiometricUnlocker {
 +    /** True when the phone has a fingerprint or face enrolled. */
@@ -29769,7 +29772,7 @@ index 0000000..6b488c1
 +val LocalDocumentScanner = staticCompositionLocalOf<DocumentScanner?> { null }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/PhoneStorage.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/PhoneStorage.kt
 new file mode 100644
-index 0000000..c5a8289
+index 0000000..0223e6f
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/PhoneStorage.kt
 @@ -0,0 +1,49 @@
@@ -29777,7 +29780,7 @@ index 0000000..c5a8289
 +
 +import androidx.compose.runtime.staticCompositionLocalOf
 +
-+/** Kinds of files Gochao groups the phone's storage into. */
++/** Kinds of files Megh Drive groups the phone's storage into. */
 +enum class PhoneCategory { IMAGES, VIDEOS, AUDIO, DOCUMENTS, WHATSAPP, APKS, DOWNLOADS, OTHER }
 +
 +data class PhoneCategoryStat(val category: PhoneCategory, val bytes: Long, val count: Int)
@@ -30340,7 +30343,7 @@ index 0000000..94002c9
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProRepository.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProRepository.kt
 new file mode 100644
-index 0000000..895ab61
+index 0000000..f4825cb
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProRepository.kt
 @@ -0,0 +1,470 @@
@@ -30442,7 +30445,7 @@ index 0000000..895ab61
 +) {
 +    internal val backend = ProBackend(dataStore)
 +
-+    /** Gochao notification switches (Settings → Notifications). All on by default. */
++    /** Megh Drive notification switches (Settings → Notifications). All on by default. */
 +    val notifyFlags: kotlinx.coroutines.flow.Flow<GochaoNotifyFlags> = dataStore.data.map { p ->
 +        GochaoNotifyFlags(
 +            payments = p[NOTIFY_PAYMENTS] ?: true,
@@ -30816,7 +30819,7 @@ index 0000000..895ab61
 +val LocalProGate = staticCompositionLocalOf { ProGate(ProStatus(), openPro = {}) }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProScreen.kt
 new file mode 100644
-index 0000000..93f6348
+index 0000000..e21cfa6
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProScreen.kt
 @@ -0,0 +1,603 @@
@@ -31188,7 +31191,7 @@ index 0000000..93f6348
 +        }
 +        Spacer(Modifier.height(14.dp))
 +        Row(verticalAlignment = Alignment.CenterVertically) {
-+            Text("Gochao ", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
++            Text("Megh Drive ", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
 +            Text("PRO", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = ProGoldDeep)
 +        }
 +        Text(
@@ -31763,7 +31766,7 @@ index 0000000..3125aed
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ShareLinks.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ShareLinks.kt
 new file mode 100644
-index 0000000..62fa80b
+index 0000000..743de29
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ShareLinks.kt
 @@ -0,0 +1,100 @@
@@ -31784,7 +31787,7 @@ index 0000000..62fa80b
 +import kotlinx.serialization.json.Json
 +
 +/**
-+ * Gochao share links. A shared file is copied (no re-upload, Telegram reuses the stored file) into a
++ * Megh Drive share links. A shared file is copied (no re-upload, Telegram reuses the stored file) into a
 + * public channel the user owns, and the public t.me link of that copy is the share link. Anyone
 + * with the link can open it; Telegram shows a preview in the browser and the full file in the
 + * Telegram app. Revoking deletes the copy, so the link stops working. The private storage channel
@@ -31829,7 +31832,7 @@ index 0000000..62fa80b
 +                remoteFileId = file.remoteFileId!!,
 +                fileName = file.name,
 +                mimeType = file.mimeType,
-+                caption = file.name + "\nShared with Gochao Cloud"
++                caption = file.name + "\nShared with Megh Drive"
 +            )
 +            val url = telegramClient.publicMessageLink(chatId, copy.messageId)
 +            save { it + Link(file.id, chatId, copy.messageId, url, System.currentTimeMillis()) }
@@ -32421,7 +32424,7 @@ index 322276a..4a9e85e 100644
              value = value.toFloat(),
              onValueChange = { onChange(it.toInt()) },
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-index 3e7f4de..d74a86b 100644
+index 3e7f4de..c70557f 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 @@ -1,169 +1,688 @@
@@ -32761,7 +32764,7 @@ index 3e7f4de..d74a86b 100644
 +                    Divider()
 +                    LinkItem(
 +                        SettingsSectionType.PERMISSIONS.icon, CTeal, stringResource(SettingsSectionType.PERMISSIONS.titleRes),
-+                        subtitle = "What Gochao is allowed to use on this phone",
++                        subtitle = "What Megh Drive is allowed to use on this phone",
 +                        onClick = { onOpenSection(SettingsSectionType.PERMISSIONS) }
 +                    )
                  }
@@ -32824,7 +32827,7 @@ index 3e7f4de..d74a86b 100644
 +                Divider()
 +                LinkItem(
 +                    SettingsSectionType.NOTIFICATIONS.icon, COrange, stringResource(SettingsSectionType.NOTIFICATIONS.titleRes),
-+                        subtitle = "Choose which messages Gochao sends you",
++                        subtitle = "Choose which messages Megh Drive sends you",
 +                    onClick = { onOpenSection(SettingsSectionType.NOTIFICATIONS) }
 +                )
 +                Divider()
@@ -32840,7 +32843,7 @@ index 3e7f4de..d74a86b 100644
 +            Group(stringResource(Res.string.gset_grp_help)) {
 +                LinkItem(
 +                    Icons.Filled.SupportAgent, CBlue, stringResource(Res.string.gset_help_contact),
-+                        subtitle = "About Gochao and how to reach us",
++                        subtitle = "About Megh Drive and how to reach us",
 +                    onClick = { onOpenSection(SettingsSectionType.ABOUT) }
 +                )
 +                Divider()
@@ -33216,7 +33219,7 @@ index 3e7f4de..d74a86b 100644
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
-index 3b4d0b7..a3a6bb3 100644
+index 3b4d0b7..4f174a2 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
 @@ -1,9 +1,31 @@
@@ -33545,7 +33548,7 @@ index 3b4d0b7..a3a6bb3 100644
                  title = stringResource(Res.string.settings_app_lock),
 -                subtitle = stringResource(Res.string.settings_require_fingerprint_screen_lock),
 +                subtitle = if (prefs.appLockEnabled && !lockState.hasCredential) "Using your phone's screen lock"
-+                else "Gochao PIN or password, with fingerprint",
++                else "Megh Drive PIN or password, with fingerprint",
                  checked = prefs.appLockEnabled,
 +                pro = proGate.locked(ProFeature.APP_LOCK),
                  onChange = { value ->
@@ -33566,8 +33569,8 @@ index 3b4d0b7..a3a6bb3 100644
          }
 +        add(visible = capabilities.supportsAppLock && prefs.appLockEnabled && !lockState.hasCredential) {
 +            SettingsClickRow(
-+                title = "Set a Gochao PIN",
-+                subtitle = "Use a PIN or password just for Gochao instead of the phone lock",
++                title = "Set a Megh Drive PIN",
++                subtitle = "Use a PIN or password just for Megh Drive instead of the phone lock",
 +                onClick = { lockFlow = GLockFlow.SETUP }
 +            )
 +        }
@@ -33660,7 +33663,7 @@ index 3b4d0b7..a3a6bb3 100644
              )
          }
      }
-+// Gochao is English-only: no language picker.
++// Megh Drive is English-only: no language picker.
      if (iconOptions != null) {
          SettingsGroup(stringResource(Res.string.settings_app_icon)) {
              add {
@@ -33734,7 +33737,7 @@ index 3b4d0b7..a3a6bb3 100644
 +    val proStatus by proRepo.status.collectAsState()
 +    val scope = rememberCoroutineScope()
 +    fun set(kind: String, v: Boolean) { scope.launch { proRepo.setNotify(kind, v) } }
-+    SettingsGroup("Gochao") {
++    SettingsGroup("Megh Drive") {
 +        add {
 +            SettingsSwitchRow(title = "Payments", checked = flags.payments, onChange = { set("payments", it) })
 +        }
@@ -33742,7 +33745,7 @@ index 3b4d0b7..a3a6bb3 100644
 +            SettingsSwitchRow(title = "Plan expiry reminders", checked = flags.plan, onChange = { set("plan", it) })
 +        }
 +        add {
-+            SettingsSwitchRow(title = "Messages from Gochao", checked = flags.notices, onChange = { set("notices", it) })
++            SettingsSwitchRow(title = "Messages from Megh Drive", checked = flags.notices, onChange = { set("notices", it) })
 +        }
 +        add {
 +            SettingsSwitchRow(title = "App updates", checked = flags.updates, onChange = { set("updates", it) })
@@ -33909,7 +33912,7 @@ index 7891800..61521eb 100644
      }
  
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
-index b6aa9f1..4de7f6f 100644
+index b6aa9f1..2a4726f 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
 @@ -4,6 +4,10 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -33935,7 +33938,7 @@ index b6aa9f1..4de7f6f 100644
 -            style = themeStyle.paletteStyle
 -        )
 -    val colorScheme = if (darkTheme && pureBlack) baseScheme.toPureBlack() else baseScheme
-+    // Gochao: our own brand look unless the user picks an accent colour.
++    // Megh Drive: our own brand look unless the user picks an accent colour.
 +    val useBrand = themeColor == null || themeColor == ThemeColor.AUTO
 +    val seed = if (useBrand) BrandBlue else themeColor!!.seedColor
 +    val baseScheme = rememberDynamicColorScheme(
@@ -34005,7 +34008,7 @@ index b6aa9f1..4de7f6f 100644
 +    }
  }
 +
-+/** Telegram-like blue used as the Gochao accent. */
++/** Telegram-like blue used as the Megh Drive accent. */
 +val BrandBlue = Color(0xFF1E96E0)
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Type.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Type.kt
 index 90c65cc..a6e3677 100644
