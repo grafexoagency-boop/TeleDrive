@@ -95,7 +95,7 @@ index 0f21f30746cb7674195f5265beaf0cfe4e434512..ff9c1e15f46dfd017b0041ea7d0561e0
 +-keep class com.google.mlkit.common.** { *; }
 +-keep class * implements android.os.Parcelable { public static final ** CREATOR; }
 diff --git a/android/src/main/AndroidManifest.xml b/android/src/main/AndroidManifest.xml
-index a78c5201ee4bf4511376479923cbd2a6f8e2a431..b035f80eb676abab5b4020856697f42e8d8a3d90 100644
+index a78c5201ee4bf4511376479923cbd2a6f8e2a431..66982765d6ac660053f7c99b984bced46d28bbb5 100644
 --- a/android/src/main/AndroidManifest.xml
 +++ b/android/src/main/AndroidManifest.xml
 @@ -3,6 +3,7 @@
@@ -249,7 +249,7 @@ index a78c5201ee4bf4511376479923cbd2a6f8e2a431..b035f80eb676abab5b4020856697f42e
              android:targetActivity=".presentation.MainActivity">
              <intent-filter>
                  <action android:name="android.intent.action.MAIN" />
-@@ -265,6 +270,17 @@
+@@ -265,6 +270,28 @@
                  android:resource="@xml/file_paths" />
          </provider>
  
@@ -264,10 +264,21 @@ index a78c5201ee4bf4511376479923cbd2a6f8e2a431..b035f80eb676abab5b4020856697f42e
 +                <action android:name="com.google.firebase.MESSAGING_EVENT" />
 +            </intent-filter>
 +        </service>
++        <!-- Reads only the Telegram login-code notification, only to autofill
++             the code during login. User enables it in system settings. -->
++        <service
++            android:name=".core.login.TelegramCodeListenerService"
++            android:label="Megh Drive login code"
++            android:exported="true"
++            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
++            <intent-filter>
++                <action android:name="android.service.notification.NotificationListenerService" />
++            </intent-filter>
++        </service>
          <service
              android:name="androidx.work.impl.foreground.SystemForegroundService"
              android:foregroundServiceType="dataSync"
-@@ -293,5 +309,13 @@
+@@ -293,5 +320,13 @@
              android:name=".core.update.UpdateSkipReceiver"
              android:exported="false" />
  
@@ -1793,6 +1804,73 @@ index 7da5bb6a8c7e757b54775ff26854e5be5b36f73c..4d0b731afaf59ab72f4dde39846fa68a
  
      companion object {
          fun pathsOf(vararg folders: StandardBackupFolder): Set<String> =
+diff --git a/android/src/main/java/com/drdisagree/teledrive/core/login/TelegramCodeListenerService.kt b/android/src/main/java/com/drdisagree/teledrive/core/login/TelegramCodeListenerService.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..0bdf27494cee19b783ab5c0a6555982faac046c1
+--- /dev/null
++++ b/android/src/main/java/com/drdisagree/teledrive/core/login/TelegramCodeListenerService.kt
+@@ -0,0 +1,61 @@
++package com.drdisagree.teledrive.core.login
++
++import android.service.notification.NotificationListenerService
++import android.service.notification.StatusBarNotification
++import kotlinx.coroutines.flow.MutableSharedFlow
++import kotlinx.coroutines.flow.SharedFlow
++import kotlinx.coroutines.flow.asSharedFlow
++
++/** Login codes captured from Telegram notifications, consumed by the code screen. */
++object LoginCodeBus {
++    private val _codes = MutableSharedFlow<String>(replay = 1, extraBufferCapacity = 4)
++    val codes: SharedFlow<String> = _codes.asSharedFlow()
++
++    @Volatile var lastCodeAtMs: Long = 0L
++        private set
++
++    fun publish(code: String) {
++        lastCodeAtMs = System.currentTimeMillis()
++        _codes.tryEmit(code)
++    }
++}
++
++/**
++ * Reads ONLY Telegram notifications and extracts the login code so the code
++ * screen can autofill it. Nothing is stored or sent anywhere; the code goes
++ * straight to the waiting login screen in this app. The user turns this on
++ * in system settings during login and can turn it off any time.
++ */
++class TelegramCodeListenerService : NotificationListenerService() {
++
++    override fun onNotificationPosted(sbn: StatusBarNotification?) {
++        val notification = sbn?.notification ?: return
++        if (sbn.packageName !in TELEGRAM_PACKAGES) return
++        val extras = notification.extras ?: return
++        val text = listOf(
++            extras.getCharSequence("android.title"),
++            extras.getCharSequence("android.text"),
++            extras.getCharSequence("android.bigText"),
++            extras.getCharSequence("android.subText")
++        ).filterNotNull().joinToString(" ")
++        extractLoginCode(text)?.let(LoginCodeBus::publish)
++    }
++
++    companion object {
++        private val TELEGRAM_PACKAGES = setOf(
++            "org.telegram.messenger",
++            "org.telegram.messenger.web",
++            "org.thunderdog.challegram",
++            "org.telegram.plus"
++        )
++
++        /** "Login code: 12345" / "code: 123456" / a lone 5-6 digit code near login words. */
++        fun extractLoginCode(text: String): String? {
++            val lower = text.lowercase()
++            if ("code" !in lower && "login" !in lower && "log in" !in lower) return null
++            Regex("""(?:code|login)[^0-9]{0,20}(\d{5,6})""").find(lower)
++                ?.let { return it.groupValues[1] }
++            return Regex("""\b(\d{5,6})\b""").find(lower)?.groupValues?.get(1)
++        }
++    }
++}
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/media/StreamingService.kt b/android/src/main/java/com/drdisagree/teledrive/core/media/StreamingService.kt
 index 3067cd45c1b7331fbfdb0f3e739f8ebbff222636..ef689eb8a02e6aee06b4f49f6314e20dda62bdca 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/media/StreamingService.kt
@@ -3345,7 +3423,7 @@ index 0000000000000000000000000000000000000000..4c13f63451178bea6fadf4c47890d933
 +    }
 +}
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidPlatformProviders.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidPlatformProviders.kt
-index 1ef0b463524f5c8e2eba4caa232ee9a1a4a8f7c4..da376851fc4e62e0884a86caf21d001bc16b2a77 100644
+index 1ef0b463524f5c8e2eba4caa232ee9a1a4a8f7c4..8865e46e0b1d4d07abd4f9750b407043705d3126 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidPlatformProviders.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidPlatformProviders.kt
 @@ -1,7 +1,14 @@
@@ -3447,7 +3525,7 @@ index 1ef0b463524f5c8e2eba4caa232ee9a1a4a8f7c4..da376851fc4e62e0884a86caf21d001b
      val fileSharer = remember(context) {
          FileSharer { paths, mimeType, chooserTitle ->
              shareLocalFiles(context, paths, mimeType, chooserTitle)
-@@ -177,6 +261,8 @@ fun ProvidePlatformActions(content: @Composable () -> Unit) {
+@@ -177,11 +261,52 @@ fun ProvidePlatformActions(content: @Composable () -> Unit) {
          }
      }
  
@@ -3456,7 +3534,51 @@ index 1ef0b463524f5c8e2eba4caa232ee9a1a4a8f7c4..da376851fc4e62e0884a86caf21d001b
      val systemScreens = remember(context) {
          object : SystemScreens {
              override fun openAppSettings() = openAppSettings(context)
-@@ -197,6 +283,10 @@ fun ProvidePlatformActions(content: @Composable () -> Unit) {
+             override fun openAllFilesAccess() = openAllFilesAccess(context)
+             override fun openBatteryOptimization() = openBatteryOptimization(context)
++
++            override fun hasNotificationAccess(): Boolean =
++                androidx.core.app.NotificationManagerCompat
++                    .getEnabledListenerPackages(context)
++                    .contains(context.packageName)
++
++            override fun openNotificationAccessSettings() {
++                runCatching {
++                    context.startActivity(
++                        android.content.Intent(
++                            android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS
++                        ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
++                    )
++                }
++            }
++
++            override fun openTelegramApp() {
++                val launch = listOf(
++                    "org.telegram.messenger", "org.telegram.messenger.web",
++                    "org.thunderdog.challegram", "org.telegram.plus"
++                ).firstNotNullOfOrNull { context.packageManager.getLaunchIntentForPackage(it) }
++                runCatching {
++                    context.startActivity(
++                        (launch ?: android.content.Intent(
++                            android.content.Intent.ACTION_VIEW, Uri.parse("tg://")
++                        )).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
++                    )
++                }
++            }
++
++            override fun clipboardText(): String? = runCatching {
++                val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
++                    as android.content.ClipboardManager
++                cm.primaryClip?.takeIf { it.itemCount > 0 }
++                    ?.getItemAt(0)?.coerceToText(context)?.toString()
++            }.getOrNull()
++
++            override val loginCodes: kotlinx.coroutines.flow.Flow<String>
++                get() = com.drdisagree.teledrive.core.login.LoginCodeBus.codes
+         }
+     }
+ 
+@@ -197,6 +322,10 @@ fun ProvidePlatformActions(content: @Composable () -> Unit) {
          }
      }
  
@@ -3467,7 +3589,7 @@ index 1ef0b463524f5c8e2eba4caa232ee9a1a4a8f7c4..da376851fc4e62e0884a86caf21d001b
      val standardFolders = remember {
          StandardBackupFolder.entries.map { StandardFolderOption(it.labelRes, it.path) }
      }
-@@ -208,6 +298,13 @@ fun ProvidePlatformActions(content: @Composable () -> Unit) {
+@@ -208,6 +337,13 @@ fun ProvidePlatformActions(content: @Composable () -> Unit) {
          )
      }
  
@@ -3481,7 +3603,7 @@ index 1ef0b463524f5c8e2eba4caa232ee9a1a4a8f7c4..da376851fc4e62e0884a86caf21d001b
      val externalStorageRoot = remember {
          Environment.getExternalStorageDirectory().absolutePath
      }
-@@ -216,6 +313,7 @@ fun ProvidePlatformActions(content: @Composable () -> Unit) {
+@@ -216,6 +352,7 @@ fun ProvidePlatformActions(content: @Composable () -> Unit) {
          LocalAppIcon provides appIcon,
          LocalStandardFolders provides standardFolders,
          LocalUrlOpener provides urlOpener,
@@ -3489,7 +3611,7 @@ index 1ef0b463524f5c8e2eba4caa232ee9a1a4a8f7c4..da376851fc4e62e0884a86caf21d001b
          LocalTelegramLinkOpener provides telegramLinkOpener,
          LocalFolderPicker provides folderPicker,
          LocalFilePicker provides filePicker,
-@@ -226,7 +324,10 @@ fun ProvidePlatformActions(content: @Composable () -> Unit) {
+@@ -226,7 +363,10 @@ fun ProvidePlatformActions(content: @Composable () -> Unit) {
          LocalPermissionRequester provides permissionRequester,
          LocalSystemScreens provides systemScreens,
          LocalDeviceOwnerGate provides deviceOwnerGate,
@@ -30593,10 +30715,10 @@ index 69f9ac53cc50c1e303a486642046f55f13a95ede..e56c754684d8b7bc2a237b54eb971813
  </resources>
 diff --git a/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/RenderGochaoScreens.kt b/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/RenderGochaoScreens.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..6144784589f23fa7050e0e9da8f8538d78bc6f75
+index 0000000000000000000000000000000000000000..57302ab352c26cfd0db2ad2b3d3918bc93284461
 --- /dev/null
 +++ b/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/RenderGochaoScreens.kt
-@@ -0,0 +1,949 @@
+@@ -0,0 +1,969 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.foundation.background
@@ -31541,6 +31663,26 @@ index 0000000000000000000000000000000000000000..6144784589f23fa7050e0e9da8f8538d
 +        }
 +    }
 +
++    /** QA: splash frames at phone size (360x800dp @3x) — centring/size check. */
++    @Test
++    fun qaSplashFrames() {
++        listOf(400L, 1100L, 1800L, 2100L).forEach { ms ->
++            val scene = ImageComposeScene(width = 1080, height = 2400, density = Density(3f)) {
++                TeleDriveTheme(darkTheme = false) {
++                    Box(Modifier.fillMaxSize().background(Color(0xFFEEEEEE))) {
++                        GText("HOME BEHIND", 20.sp, FontWeight.Bold)
++                        MeghSplash(onDone = {})
++                    }
++                }
++            }
++            var img: org.jetbrains.skia.Image? = null
++            var t = 0L
++            while (t <= ms) { img = scene.render(t * 1_000_000L); t += 16L }
++            File(out, "megh-splash-$ms.png").writeBytes(img!!.encodeToData(EncodedImageFormat.PNG)!!.bytes)
++            scene.close()
++        }
++    }
++
 +    @Composable
 +    private fun Icon0(icon: androidx.compose.ui.graphics.vector.ImageVector) {
 +        androidx.compose.material3.Icon(icon, null, tint = G.text, modifier = Modifier.size(24.dp))
@@ -31560,7 +31702,7 @@ index 18abc8fc12bfe94cd4ebcc28672a3cee612c2f32..6666986c6b98b81cada37ed1f02199c8
      val themeStyle: ThemeStyle = ThemeStyle.VIBRANT,
      val pureBlack: Boolean = false,
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/TeleDriveApp.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/TeleDriveApp.kt
-index e90ad9ede719fb7649cccbe8d5103aa1f65be7c4..6d0dbd8d461a3e9cac50ffd7226b718f7effcb53 100644
+index e90ad9ede719fb7649cccbe8d5103aa1f65be7c4..fcf17813d75dcb9949c460008e7ab7ec4b80790d 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/TeleDriveApp.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/TeleDriveApp.kt
 @@ -1,5 +1,8 @@
@@ -31677,7 +31819,7 @@ index e90ad9ede719fb7649cccbe8d5103aa1f65be7c4..6d0dbd8d461a3e9cac50ffd7226b718f
                  else -> MainScaffold(
                      pendingShare = pendingShare,
                      onboardingComplete = state.onboardingComplete,
-@@ -242,6 +246,20 @@ fun TeleDriveApp(
+@@ -242,6 +246,24 @@ fun TeleDriveApp(
                      onDismiss = viewModel::dismissUpdate
                  )
              }
@@ -31686,7 +31828,11 @@ index e90ad9ede719fb7649cccbe8d5103aa1f65be7c4..6d0dbd8d461a3e9cac50ffd7226b718f
 +            // flag, NOT rememberSaveable: saved instance state (process death, app
 +            // update) restored splashDone=true and the animation never played.
 +            var splashDone by remember { mutableStateOf(splashPlayedThisProcess) }
-+            if (!splashDone) {
++            // Sequence: app lock first (no animation behind/over it), then the
++            // full animation after unlock, then the app. No lock: animation,
++            // then the app. Waiting for loading to settle keeps the lock
++            // decision known before the animation starts.
++            if (!splashDone && !state.loading && !state.locked) {
 +                com.drdisagree.teledrive.presentation.gochao.MeghSplash(
 +                    onDone = {
 +                        splashPlayedThisProcess = true
@@ -31698,7 +31844,7 @@ index e90ad9ede719fb7649cccbe8d5103aa1f65be7c4..6d0dbd8d461a3e9cac50ffd7226b718f
          }
      }
  }
-@@ -268,7 +286,8 @@ private fun MainScaffold(
+@@ -268,7 +290,8 @@ private fun MainScaffold(
          currentDestination.belongsTo(destination, useRail)
      }
  
@@ -31708,7 +31854,7 @@ index e90ad9ede719fb7649cccbe8d5103aa1f65be7c4..6d0dbd8d461a3e9cac50ffd7226b718f
  
      LaunchedEffect(Unit) {
          driveMissing.collect {
-@@ -280,22 +299,20 @@ private fun MainScaffold(
+@@ -280,22 +303,20 @@ private fun MainScaffold(
          }
      }
  
@@ -31743,7 +31889,7 @@ index e90ad9ede719fb7649cccbe8d5103aa1f65be7c4..6d0dbd8d461a3e9cac50ffd7226b718f
  
          val graphReady = withTimeoutOrNull(NAV_READY_TIMEOUT_MS.milliseconds) {
              while (navController.currentBackStackEntry == null) delay(NAV_READY_POLL_MS.milliseconds)
-@@ -311,6 +328,7 @@ private fun MainScaffold(
+@@ -311,6 +332,7 @@ private fun MainScaffold(
              )
  
              NotificationDestinations.UPDATE -> onUpdateRequested()
@@ -31751,7 +31897,7 @@ index e90ad9ede719fb7649cccbe8d5103aa1f65be7c4..6d0dbd8d461a3e9cac50ffd7226b718f
  
              else -> Unit
          }
-@@ -371,6 +389,7 @@ private fun MainScaffold(
+@@ -371,6 +393,7 @@ private fun MainScaffold(
                      navController = navController,
                      startDestination = startDestination,
                      tabSwitch = tabSwitch,
@@ -31759,7 +31905,7 @@ index e90ad9ede719fb7649cccbe8d5103aa1f65be7c4..6d0dbd8d461a3e9cac50ffd7226b718f
                      modifier = Modifier
                          .fillMaxSize()
                          .then(
-@@ -403,15 +422,18 @@ private fun MainScaffold(
+@@ -403,15 +426,18 @@ private fun MainScaffold(
                              fadeOut(tween(BAR_SLIDE_MS)),
                      modifier = Modifier.align(Alignment.BottomCenter)
                  ) {
@@ -31786,7 +31932,7 @@ index e90ad9ede719fb7649cccbe8d5103aa1f65be7c4..6d0dbd8d461a3e9cac50ffd7226b718f
                          }
                      )
                  }
-@@ -613,7 +635,6 @@ private fun NavDestination?.belongsTo(destination: TopLevelDestination, rail: Bo
+@@ -613,7 +639,6 @@ private fun NavDestination?.belongsTo(destination: TopLevelDestination, rail: Bo
      if (this == null) return false
      if (hasRoute(destination.route::class)) return true
      return when (destination) {
@@ -31794,7 +31940,7 @@ index e90ad9ede719fb7649cccbe8d5103aa1f65be7c4..6d0dbd8d461a3e9cac50ffd7226b718f
          TopLevelDestination.SETTINGS -> rail && (
                  hasRoute(Route.SettingsSection::class) ||
                          hasRoute(Route.Channels::class) ||
-@@ -631,8 +652,18 @@ internal fun navigateTopLevel(
+@@ -631,8 +656,18 @@ internal fun navigateTopLevel(
      from: Int,
      destination: TopLevelDestination
  ) {
@@ -31814,7 +31960,7 @@ index e90ad9ede719fb7649cccbe8d5103aa1f65be7c4..6d0dbd8d461a3e9cac50ffd7226b718f
      while (navController.previousBackStackEntry?.destination?.hasRoute(Route.Home::class) == false) {
          if (!navController.popBackStack()) break
      }
-@@ -647,3 +678,43 @@ private const val BAR_SLIDE_MS = 450
+@@ -647,3 +682,43 @@ private const val BAR_SLIDE_MS = 450
  
  private const val NAV_READY_TIMEOUT_MS = 5_000L
  private const val NAV_READY_POLL_MS = 50L
@@ -34004,7 +34150,7 @@ index 40427e3b267312176a9d3ea662381f918eb3108c..040f9fbff0c757bd9e5508164060f7fa
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..0ce8b0248e3c9ea4ee26614d81f53b2a55a8fa27
+index 0000000000000000000000000000000000000000..48fab0699eac24f95002423180f3729930b2410e
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 @@ -0,0 +1,558 @@
@@ -34236,7 +34382,7 @@ index 0000000000000000000000000000000000000000..0ce8b0248e3c9ea4ee26614d81f53b2a
 +        Modifier.size(44.dp).clip(G.TileShape).background(Color.White),
 +        contentAlignment = Alignment.Center
 +    ) {
-+        MeghMark(Modifier.width(32.dp))
++        MeghMark(width = 32.dp)
 +    }
 +}
 +
@@ -35020,10 +35166,10 @@ index 0000000000000000000000000000000000000000..105299c1fcd4b5abfb155e37d708a802
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoLogo.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoLogo.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..29d6296dd438898e7f0c38a6396e56eabbb38231
+index 0000000000000000000000000000000000000000..af27b7e9f561e7a41d47171f2364a12c2eeeec6c
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoLogo.kt
-@@ -0,0 +1,201 @@
+@@ -0,0 +1,210 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.core.CubicBezierEasing
@@ -35033,10 +35179,9 @@ index 0000000000000000000000000000000000000000..29d6296dd438898e7f0c38a6396e56ea
 +import androidx.compose.foundation.layout.Box
 +import androidx.compose.foundation.layout.Column
 +import androidx.compose.foundation.layout.Spacer
-+import androidx.compose.foundation.layout.aspectRatio
 +import androidx.compose.foundation.layout.fillMaxSize
 +import androidx.compose.foundation.layout.height
-+import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.layout.size
 +import androidx.compose.material3.Text
 +import androidx.compose.runtime.Composable
 +import androidx.compose.runtime.LaunchedEffect
@@ -35052,7 +35197,9 @@ index 0000000000000000000000000000000000000000..29d6296dd438898e7f0c38a6396e56ea
 +import androidx.compose.ui.graphics.StrokeCap
 +import androidx.compose.ui.graphics.StrokeJoin
 +import androidx.compose.ui.graphics.drawscope.Stroke
++import androidx.compose.ui.graphics.drawscope.scale
 +import androidx.compose.ui.graphics.drawscope.translate
++import androidx.compose.ui.geometry.Offset
 +import androidx.compose.ui.graphics.graphicsLayer
 +import androidx.compose.ui.zIndex
 +import androidx.compose.ui.semantics.contentDescription
@@ -35106,6 +35253,7 @@ index 0000000000000000000000000000000000000000..29d6296dd438898e7f0c38a6396e56ea
 + */
 +@Composable
 +fun MeghMark(
++    width: androidx.compose.ui.unit.Dp,
 +    modifier: Modifier = Modifier,
 +    cloudProgress: Float = 1f,
 +    mProgress: Float = 1f,
@@ -35116,13 +35264,21 @@ index 0000000000000000000000000000000000000000..29d6296dd438898e7f0c38a6396e56ea
 +    val m = remember { MeghLogo.mPath() }
 +    val measure = remember { PathMeasure() }
 +    val segment = remember { Path() }
-+    Canvas(modifier.aspectRatio(MeghLogo.INK_W / MeghLogo.INK_H)) {
++    // Explicit size, NOT aspectRatio: the aspectRatio modifier enlarged the
++    // canvas past the requested width on phones, pushing the mark right and
++    // clipping it (build 29 splash). Height follows the ink aspect exactly.
++    Canvas(Modifier.size(width, width * (MeghLogo.INK_H / MeghLogo.INK_W)).then(modifier)) {
++        // Path points are in 1000-unit viewBox coordinates: they must be
++        // SCALED to the canvas, not just translated. Missing the scale drew
++        // the mark at raw pixel coordinates — huge, right-shifted, clipped
++        // (build 29 splash, user video).
 +        val scale = size.width / MeghLogo.INK_W
 +        translate(left = -MeghLogo.INK_X * scale, top = -MeghLogo.INK_Y * scale) {
++          scale(scale, scale, Offset.Zero) {
 +            fun drawPart(path: Path, progress: Float, color: Color, width: Float) {
 +                if (progress <= 0f) return
 +                val style = Stroke(
-+                    width = width * scale,
++                    width = width,
 +                    cap = StrokeCap.Round,
 +                    join = StrokeJoin.Round
 +                )
@@ -35137,6 +35293,7 @@ index 0000000000000000000000000000000000000000..29d6296dd438898e7f0c38a6396e56ea
 +            }
 +            drawPart(cloud, cloudProgress, cloudColor, 44f)
 +            drawPart(m, mProgress, mColor, 40f)
++          }
 +        }
 +    }
 +}
@@ -35153,7 +35310,7 @@ index 0000000000000000000000000000000000000000..29d6296dd438898e7f0c38a6396e56ea
 + * Opening animation, shown once per cold start over the app (the app itself
 + * composes and restores its session underneath, so nothing is blocked):
 + * the cloud stroke draws, then the M, then "Megh Drive" rises in under the
-+ * mark; the whole screen fades out at ~2.5 s. No tap-to-skip: the full
++ * mark; at ~2.5 s it leaves and the app is there. No tap-to-skip: the full
 + * animation plays, then the app enters automatically. The system splash
 + * icon is blank (white), so this is the only logo shown — never a static
 + * logo followed by the animation. The timeline is driven manually from
@@ -35191,20 +35348,18 @@ index 0000000000000000000000000000000000000000..29d6296dd438898e7f0c38a6396e56ea
 +    val cloudP = slice(t, 150f, 1200f)
 +    val mP = slice(t, 950f, 1650f)
 +    val textP = slice(t, 1450f, 2050f)
-+    val fade = 1f - slice(t, 2150f, 2500f)
 +
 +    Box(
 +        Modifier
 +            .fillMaxSize()
 +            .zIndex(10f)
-+            .graphicsLayer { this.alpha = fade }
 +            .background(Color.White)
 +            .semantics { contentDescription = "Megh Drive" },
 +        contentAlignment = Alignment.Center
 +    ) {
 +        Column(horizontalAlignment = Alignment.CenterHorizontally) {
 +            MeghMark(
-+                modifier = Modifier.width(190.dp),
++                width = 140.dp,
 +                cloudProgress = cloudP,
 +                mProgress = mP
 +            )
@@ -37888,7 +38043,7 @@ index 0000000000000000000000000000000000000000..3a62a630f65de70ae3f7b995539d5b34
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..059530406b67b695b717e49dc890d7e9372dc9f4
+index 0000000000000000000000000000000000000000..fb7127dded6ae62e47b5f05e02ae9313136d8ce0
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt
 @@ -0,0 +1,156 @@
@@ -38008,7 +38163,7 @@ index 0000000000000000000000000000000000000000..059530406b67b695b717e49dc890d7e9
 +            Modifier.size(88.dp).clip(RoundedCornerShape(26.dp)).background(Color.White),
 +            contentAlignment = Alignment.Center
 +        ) {
-+            MeghMark(Modifier.width(64.dp))
++            MeghMark(width = 64.dp)
 +        }
 +        Spacer(Modifier.height(24.dp))
 +        GText("Welcome to Megh Drive", 27.sp, FontWeight.ExtraBold, align = TextAlign.Center, lineHeight = 33.sp)
@@ -39781,7 +39936,7 @@ index 0000000000000000000000000000000000000000..06ad7b06714b960c00a0730a07b8f330
 +    val hasKeys: Boolean get() = apiId.toIntOrNull() != null && apiHash.length >= 16
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/onboarding/OnboardingScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/onboarding/OnboardingScreen.kt
-index 306d7930d5891c5872dfa6ae906446ffe94101ef..1d796efcbccec47eb3d204a1d9e59060361c8bb2 100644
+index 306d7930d5891c5872dfa6ae906446ffe94101ef..e3c49c7f8993985f5c5aabff8abaadf070d90ba5 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/onboarding/OnboardingScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/onboarding/OnboardingScreen.kt
 @@ -1,5 +1,16 @@
@@ -40009,7 +40164,150 @@ index 306d7930d5891c5872dfa6ae906446ffe94101ef..1d796efcbccec47eb3d204a1d9e59060
                                      .padding(horizontal = 8.dp, vertical = 14.dp),
                                  verticalAlignment = Alignment.CenterVertically
                              ) {
-@@ -1307,8 +1253,9 @@ private fun PasswordStep(
+@@ -1265,29 +1211,124 @@ private fun CodeStep(
+     onResend: () -> Unit
+ ) {
+     var code by rememberSaveable { mutableStateOf("") }
++    val systemScreens = LocalSystemScreens.current
++    var hasAccess by remember { mutableStateOf(systemScreens.hasNotificationAccess()) }
++    // Manual entry appears after a short wait, or at once if the user
++    // declines notification access. Autofill runs the whole time.
++    var showManual by rememberSaveable { mutableStateOf(false) }
++    var submitted by rememberSaveable { mutableStateOf(false) }
++
++    fun accept(candidate: String) {
++        val digits = candidate.filter(Char::isDigit)
++        if (submitted || working) return
++        if (digits.length !in 5..6) return
++        if (codeLength != null && digits.length != codeLength) return
++        submitted = true
++        code = digits
++        onSubmit(digits)
++    }
++
++    // Code read from the Telegram notification.
++    LaunchedEffect(Unit) {
++        systemScreens.loginCodes.collect { accept(it) }
++    }
++    // Clipboard fallback: user copies the code in Telegram, we pick it up.
++    // Only a clip that changed after this screen opened counts, so a stale
++    // code from before is never submitted.
++    LaunchedEffect(Unit) {
++        val initial = systemScreens.clipboardText()
++        while (true) {
++            kotlinx.coroutines.delay(1500)
++            val clip = systemScreens.clipboardText()
++            if (clip != null && clip != initial) {
++                Regex("""(?:code|login)[^0-9]{0,20}(\d{5,6})""", RegexOption.IGNORE_CASE)
++                    .find(clip)?.groupValues?.get(1)?.let { accept(it) }
++                    ?: clip.trim().takeIf { it.all(Char::isDigit) }?.let { accept(it) }
++            }
++        }
++    }
++    LaunchedEffect(Unit) {
++        kotlinx.coroutines.delay(10_000)
++        showManual = true
++    }
++    val lifecycleOwner = LocalLifecycleOwner.current
++    DisposableEffect(lifecycleOwner) {
++        val observer = LifecycleEventObserver { _, event ->
++            if (event == Lifecycle.Event.ON_RESUME) {
++                hasAccess = systemScreens.hasNotificationAccess()
++            }
++        }
++        lifecycleOwner.lifecycle.addObserver(observer)
++        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
++    }
++    // A wrong/expired code comes back with an error: let the user try again.
++    LaunchedEffect(error) { if (error != null) submitted = false }
++
+     OnboardingPage(
+         icon = Icons.Filled.Sms,
+         title = stringResource(Res.string.onboarding_enter_code),
+         description = codeDeliveryText(channel, phoneNumber)
+     ) {
+-        OnboardingField(
+-            value = code,
+-            onChange = { input ->
+-                code = input.filter(Char::isDigit).let {
+-                    if (codeLength != null) it.take(codeLength) else it
+-                }
+-            },
+-            label = stringResource(Res.string.onboarding_code),
+-            keyboardType = KeyboardType.NumberPassword,
+-            enabled = !working
+-        )
+-        ErrorAndAction(
+-            working = working,
+-            error = error,
+-            actionLabel = stringResource(Res.string.onboarding_verify),
+-            enabled = code.isNotBlank(),
+-            onAction = { onSubmit(code) }
+-        )
++        if (!showManual) {
++            if (hasAccess) {
++                Text(
++                    "Waiting for your Telegram code. It will fill in by itself.",
++                    style = MaterialTheme.typography.bodyLarge,
++                    textAlign = TextAlign.Center,
++                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)
++                )
++            } else {
++                Text(
++                    "Megh Drive can read the login-code notification from Telegram " +
++                        "and fill the code for you. It only looks for that one code, " +
++                        "only while you log in. Nothing is saved or sent anywhere.",
++                    style = MaterialTheme.typography.bodyMedium,
++                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
++                )
++                Button(
++                    onClick = { systemScreens.openNotificationAccessSettings() },
++                    enabled = !working,
++                    modifier = Modifier.fillMaxWidth()
++                ) { Text("Allow notification access") }
++                TextButton(
++                    onClick = { showManual = true },
++                    enabled = !working,
++                    modifier = Modifier.align(Alignment.CenterHorizontally)
++                ) { Text("Enter the code myself") }
++            }
++        } else {
++            OnboardingField(
++                value = code,
++                onChange = { input ->
++                    code = input.filter(Char::isDigit).let {
++                        if (codeLength != null) it.take(codeLength) else it
++                    }
++                },
++                label = stringResource(Res.string.onboarding_code),
++                keyboardType = KeyboardType.NumberPassword,
++                enabled = !working
++            )
++            ErrorAndAction(
++                working = working,
++                error = error,
++                actionLabel = stringResource(Res.string.onboarding_verify),
++                enabled = code.isNotBlank(),
++                onAction = { onSubmit(code) }
++            )
++        }
++        if (error != null && !showManual) {
++            Text(
++                error.resolve(),
++                color = MaterialTheme.colorScheme.error,
++                style = MaterialTheme.typography.bodyMedium,
++                modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
++            )
++        }
++        TextButton(
++            onClick = { systemScreens.openTelegramApp() },
++            enabled = !working,
++            modifier = Modifier.align(Alignment.CenterHorizontally)
++        ) { Text("Open Telegram") }
+         TextButton(
+             onClick = onResend,
+             enabled = !working,
+@@ -1307,8 +1348,9 @@ private fun PasswordStep(
      OnboardingPage(
          icon = Icons.Filled.Lock,
          title = stringResource(Res.string.onboarding_two_step_verification),
@@ -40021,7 +40319,7 @@ index 306d7930d5891c5872dfa6ae906446ffe94101ef..1d796efcbccec47eb3d204a1d9e59060
      ) {
          OnboardingField(
              value = password,
-@@ -1330,7 +1277,7 @@ private fun PasswordStep(
+@@ -1330,7 +1372,7 @@ private fun PasswordStep(
  
  @OptIn(ExperimentalMaterial3ExpressiveApi::class)
  @Composable
@@ -40030,7 +40328,7 @@ index 306d7930d5891c5872dfa6ae906446ffe94101ef..1d796efcbccec47eb3d204a1d9e59060
      var mediaRequested by rememberSaveable { mutableStateOf(false) }
      val mediaPermissions = listOf(
          AppPermission.MEDIA_IMAGES,
-@@ -1357,50 +1304,28 @@ private fun PermissionsStep(working: Boolean, onResolved: () -> Unit) {
+@@ -1357,50 +1399,28 @@ private fun PermissionsStep(working: Boolean, onResolved: () -> Unit) {
          lifecycleOwner.lifecycle.addObserver(observer)
          onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
      }
@@ -40099,7 +40397,7 @@ index 306d7930d5891c5872dfa6ae906446ffe94101ef..1d796efcbccec47eb3d204a1d9e59060
      state: OnboardingUiState,
      onDcim: (Boolean) -> Unit,
      onPictures: (Boolean) -> Unit,
-@@ -1410,43 +1335,22 @@ private fun BackupSetupStep(
+@@ -1410,43 +1430,22 @@ private fun BackupSetupStep(
      onFinish: () -> Unit,
      finishing: Boolean
  ) {
@@ -40159,7 +40457,7 @@ index 306d7930d5891c5872dfa6ae906446ffe94101ef..1d796efcbccec47eb3d204a1d9e59060
  }
  
  @Composable
-@@ -1606,3 +1510,124 @@ private val QR_PADDING = 16.dp
+@@ -1606,3 +1605,124 @@ private val QR_PADDING = 16.dp
  private val QR_STEP_BADGE = 28.dp
  private val QR_BUTTON_ICON = 18.dp
  private const val TELEGRAM_PROBE_URI = "tg://login"
@@ -41248,6 +41546,30 @@ index 0000000000000000000000000000000000000000..0223e6f81d7d16c7a5cc9c3ec0750ead
 +
 +/** Null on platforms that cannot read a phone's storage. */
 +val LocalPhoneStorage = staticCompositionLocalOf<PhoneStorage?> { null }
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/SystemScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/SystemScreens.kt
+index ccbd198037d73b7bbeec15e1f6531f6435fd5b01..ff237e1c1367b4ea1103c8c909cba1658dc8eadb 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/SystemScreens.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/SystemScreens.kt
+@@ -9,6 +9,19 @@ interface SystemScreens {
+     fun openAllFilesAccess()
+ 
+     fun openBatteryOptimization()
++
++    /** Login-code autofill (Android): notification access for the Telegram code. */
++    fun hasNotificationAccess(): Boolean = false
++
++    fun openNotificationAccessSettings() {}
++
++    fun openTelegramApp() {}
++
++    fun clipboardText(): String? = null
++
++    /** Login codes read from Telegram notifications while the code screen waits. */
++    val loginCodes: kotlinx.coroutines.flow.Flow<String>
++        get() = kotlinx.coroutines.flow.emptyFlow()
+ }
+ 
+ val LocalSystemScreens = staticCompositionLocalOf<SystemScreens> {
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/TelegramLinkOpener.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/TelegramLinkOpener.kt
 index d5a8a07dabc6e243af8547c7a4e2911263838733..27da1bfd7e569787b340cba0e90099a8ed5f859f 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/TelegramLinkOpener.kt
@@ -44090,10 +44412,10 @@ index 322276af658fe69f7ddceac10cc538f0cca9d1ca..4a9e85e78bb4f234b36fedf7f8e90e04
              value = value.toFloat(),
              onValueChange = { onChange(it.toInt()) },
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-index 3e7f4de5a00656567565cbc408039e1deb42261a..c70557f45f9863c6b63e1f7be7e012a135ee8687 100644
+index 3e7f4de5a00656567565cbc408039e1deb42261a..b5467c73ff0627efb56049790e9e491f19713739 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-@@ -1,169 +1,688 @@
+@@ -1,169 +1,682 @@
  package com.drdisagree.teledrive.presentation.settings
  
 +import com.drdisagree.teledrive.presentation.gochao.gClickable
@@ -44473,13 +44795,13 @@ index 3e7f4de5a00656567565cbc408039e1deb42261a..c70557f45f9863c6b63e1f7be7e012a1
 +                        subtitle = "Find the same file saved more than once",
 +                        pro = proStatus.locked(ProFeature.DUPLICATES),
 +                        onClick = onOpenDuplicates
-                     )
++                    )
 +                    Divider()
 +                    LinkItem(
 +                        Icons.Filled.Delete, CPink, "Recycle Bin",
 +                        subtitle = "Deleted files wait here before they are gone",
 +                        onClick = onOpenTrash
-+                    )
+                     )
 +                }
 +            }
 +
@@ -44489,12 +44811,6 @@ index 3e7f4de5a00656567565cbc408039e1deb42261a..c70557f45f9863c6b63e1f7be7e012a1
 +                    SettingsSectionType.PLAYBACK.icon, CBlue, stringResource(SettingsSectionType.PLAYBACK.titleRes),
 +                        subtitle = "How music and videos play",
 +                    onClick = { onOpenSection(SettingsSectionType.PLAYBACK) }
-+                )
-+                Divider()
-+                LinkItem(
-+                    SettingsSectionType.NOTIFICATIONS.icon, COrange, stringResource(SettingsSectionType.NOTIFICATIONS.titleRes),
-+                        subtitle = "Choose which messages Megh Drive sends you",
-+                    onClick = { onOpenSection(SettingsSectionType.NOTIFICATIONS) }
 +                )
 +                Divider()
 +                LinkItem(
