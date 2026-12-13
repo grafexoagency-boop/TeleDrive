@@ -18979,7 +18979,7 @@ index 499825c..0000000
 -    </string-array>
 -</resources>
 diff --git a/ui/src/commonMain/composeResources/values/strings.xml b/ui/src/commonMain/composeResources/values/strings.xml
-index 69f9ac5..2f0aefb 100644
+index 69f9ac5..ca98e40 100644
 --- a/ui/src/commonMain/composeResources/values/strings.xml
 +++ b/ui/src/commonMain/composeResources/values/strings.xml
 @@ -1,6 +1,6 @@
@@ -19066,6 +19066,15 @@ index 69f9ac5..2f0aefb 100644
      <string name="settings_telegram_account">Telegram account</string>
  
      <!-- Settings: backup -->
+@@ -672,7 +672,7 @@
+     <string name="settings_group_rules">Rules</string>
+     <string name="settings_group_network">Network</string>
+     <string name="settings_group_transfers">Transfers</string>
+-    <string name="settings_group_debugging">Debugging</string>
++    <string name="settings_group_debugging">Problem solving</string>
+     <string name="settings_backup_interval">Backup interval</string>
+     <string name="settings_folder_unreadable">That folder cannot be read directly</string>
+     <string name="settings_no_folders_selected">No folders selected, so folder backup does nothing. Manual uploads from Files are unaffected.</string>
 @@ -694,7 +694,7 @@
      <string name="settings_clear_cache_action">Clear cache</string>
      <string name="settings_clear_cache_title">Clear cache?</string>
@@ -19093,7 +19102,38 @@ index 69f9ac5..2f0aefb 100644
      <string name="language_system">System default</string>
      <string name="language_english">English</string>
      <string name="language_russian">Русский</string>
-@@ -887,9 +887,9 @@
+@@ -796,18 +796,21 @@
+     <string name="settings_failures">Failures</string>
+ 
+     <!-- Settings: advanced -->
+-    <string name="settings_debug_logging">Debug logging</string>
+-    <string name="settings_share_debug_log">Share log</string>
+-    <string name="settings_share_debug_log_subtitle">Send the debug log to attach to a bug report</string>
++    <string name="settings_debug_logging">Debug log (for support)</string>
++    <string name="settings_share_debug_log">Share debug log</string>
++    <string name="settings_share_debug_log_subtitle">Send this file to us only if we ask for it to fix a problem</string>
+     <string name="settings_debug_log_empty">Nothing logged yet. Reproduce the problem, then share the log.</string>
+     <string name="settings_link_previews">Link previews</string>
+     <string name="settings_link_previews_subtitle">Telegram fetches the title and image for saved links</string>
+-    <string name="settings_parallel_transfers">Parallel transfers</string>
+-    <string name="settings_proxy">Proxy</string>
+-    <string name="settings_proxy_subtitle">Reach Telegram where it is blocked</string>
+-    <string name="settings_retry_attempts">Retry attempts</string>
+-    <string name="settings_transfers_wi_fi_only">Transfer on Wi-Fi only</string>
+-    <string name="settings_transfers_wi_fi_only_summary">Applies to uploads and downloads you start yourself</string>
++    <string name="settings_parallel_transfers">Files at the same time</string>
++    <string name="settings_proxy">Proxy (advanced network)</string>
++    <string name="settings_proxy_subtitle">Only if Telegram is blocked on your network — most people never need this</string>
++    <string name="settings_retry_attempts">Retry failed transfers</string>
++    <string name="settings_parallel_transfers_subtitle">How many uploads/downloads run together — more is faster but uses more data</string>
++    <string name="settings_retry_attempts_subtitle">If an upload or download fails, try again this many times by itself</string>
++    <string name="settings_debug_logging_subtitle">Records app activity to help fix problems — leave off unless we ask</string>
++    <string name="settings_transfers_wi_fi_only">Uploads &amp; downloads on Wi-Fi only</string>
++    <string name="settings_transfers_wi_fi_only_summary">Save mobile data: files you send or download yourself wait for Wi-Fi</string>
+ 
+     <!-- Exclusions -->
+     <string name="exclusions_change_file">Change file</string>
+@@ -887,9 +890,9 @@
      <!-- Permissions -->
      <string name="permission_all_files_rationale">Needed to back up documents, downloads and SD card folders</string>
      <string name="permission_all_files_title">All files access</string>
@@ -19105,7 +19145,7 @@ index 69f9ac5..2f0aefb 100644
      <string name="permission_not_allowed">Not allowed \u00b7 %1$s</string>
      <string name="permission_notifications_rationale">Shows transfer and backup progress</string>
      <string name="permission_notifications_title">Notifications</string>
-@@ -1025,14 +1025,8 @@
+@@ -1025,14 +1028,8 @@
          <item>Follow system</item>
      </string-array>
      <string-array name="language_labels">
@@ -19121,7 +19161,7 @@ index 69f9ac5..2f0aefb 100644
      </string-array>
      <string-array name="launcher_icon_labels">
          <item>Classic</item>
-@@ -1073,4 +1067,231 @@
+@@ -1073,4 +1070,231 @@
          <item>Rainbow</item>
          <item>Fruit salad</item>
      </string-array>
@@ -23695,10 +23735,10 @@ index 0000000..0b1f457
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPlan.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPlan.kt
 new file mode 100644
-index 0000000..2adeb31
+index 0000000..3a4013d
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPlan.kt
-@@ -0,0 +1,310 @@
+@@ -0,0 +1,325 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.foundation.background
@@ -23856,7 +23896,8 @@ index 0000000..2adeb31
 +    status: ProStatus?,
 +    showPlan: Boolean,
 +    onClick: () -> Unit,
-+    onRenew: (() -> Unit)? = null
++    onRenew: (() -> Unit)? = null,
++    onPlanClick: (() -> Unit)? = null
 +) {
 +    val now = System.currentTimeMillis()
 +    val shape = RoundedCornerShape(26.dp)
@@ -23876,10 +23917,15 @@ index 0000000..2adeb31
 +                Brush.linearGradient(listOf(G.TgBlue.copy(alpha = .45f), G.Violet.copy(alpha = .18f), G.GoldB.copy(alpha = .45f))),
 +                shape
 +            )
-+            .gClickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
 +    ) {
 +        Column(Modifier.padding(18.dp)) {
-+            Row(verticalAlignment = Alignment.CenterVertically) {
++            // Avatar/name row opens the profile sheet; the plan inset below opens Pro/plans.
++            Row(
++                verticalAlignment = Alignment.CenterVertically,
++                modifier = Modifier.fillMaxWidth()
++                    .clip(RoundedCornerShape(16.dp))
++                    .gClickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
++            ) {
 +                Box {
 +                    GPhotoAvatar(photo, gInitials(name), 62.dp)
 +                    Box(
@@ -23931,6 +23977,11 @@ index 0000000..2adeb31
 +                            )
 +                        )
 +                        .border(1.dp, G.GoldB.copy(alpha = if (dark) .28f else .35f), RoundedCornerShape(18.dp))
++                        .let {
++                            if (onPlanClick != null) it.gClickable(
++                                role = androidx.compose.ui.semantics.Role.Button, onClick = onPlanClick
++                            ) else it
++                        }
 +                        .padding(horizontal = 14.dp, vertical = 12.dp),
 +                    verticalAlignment = Alignment.CenterVertically
 +                ) {
@@ -24003,6 +24054,10 @@ index 0000000..2adeb31
 +                                }
 +                            }
 +                        }
++                    }
++                    if (onPlanClick != null) {
++                        Spacer(Modifier.width(6.dp))
++                        Icon(GIcons.ChevronRight, null, tint = G.muted, modifier = Modifier.size(20.dp))
 +                    }
 +                }
 +            }
@@ -30789,7 +30844,7 @@ index 2cbd67b..c454e17 100644
          verticalAlignment = Alignment.CenterVertically
      ) {
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsComponents.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsComponents.kt
-index 322276a..da6f880 100644
+index 322276a..4a9e85e 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsComponents.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsComponents.kt
 @@ -1,6 +1,15 @@
@@ -30962,7 +31017,17 @@ index 322276a..da6f880 100644
  }
  
  @Composable
-@@ -158,6 +204,7 @@ fun SettingsSliderRow(
+@@ -147,7 +193,8 @@ fun SettingsSliderRow(
+     value: Int,
+     range: IntRange,
+     onChange: (Int) -> Unit,
+-    valueLabel: (Int) -> String = { it.toString() }
++    valueLabel: (Int) -> String = { it.toString() },
++    subtitle: String? = null
+ ) {
+     Column(
+         modifier = Modifier
+@@ -158,6 +205,7 @@ fun SettingsSliderRow(
              Text(
                  title,
                  style = MaterialTheme.typography.bodyLarge,
@@ -30970,11 +31035,23 @@ index 322276a..da6f880 100644
                  modifier = Modifier.weight(1f)
              )
              Text(
+@@ -166,6 +214,11 @@ fun SettingsSliderRow(
+                 color = MaterialTheme.colorScheme.onSurfaceVariant
+             )
+         }
++        if (subtitle != null) Text(
++            subtitle,
++            style = MaterialTheme.typography.bodySmall,
++            color = MaterialTheme.colorScheme.onSurfaceVariant
++        )
+         Slider(
+             value = value.toFloat(),
+             onValueChange = { onChange(it.toInt()) },
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-index 3e7f4de..6e6cafb 100644
+index 3e7f4de..d74a86b 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-@@ -1,169 +1,729 @@
+@@ -1,169 +1,688 @@
  package com.drdisagree.teledrive.presentation.settings
  
 +import com.drdisagree.teledrive.presentation.gochao.gClickable
@@ -31230,8 +31307,25 @@ index 3e7f4de..6e6cafb 100644
 -                                    contentDescription = stringResource(Res.string.common_back)
 -                                )
 -                            }
-+                onRenew = if (proStatus.freeForever) null else onOpenPro
-+            )
+-                        }
+-                    }
+-                }
++                onRenew = if (proStatus.freeForever) null else onOpenPro,
++                onPlanClick = onOpenPro
+             )
+-        }
+-    ) { padding ->
+-        Box {
+-            Column(
+-                modifier = Modifier
+-                    .fillMaxSize()
+-                    .verticalScroll(scrollState)
+-            ) {
+-                Spacer(Modifier.height(padding.calculateTopPadding() + 8.dp))
+-                val capabilities = LocalPlatformCapabilities.current
+-                val hiddenSections = buildSet {
+-                    if (!capabilities.supportsAutoBackup) add(SettingsSectionType.BACKUP)
+-                    if (!capabilities.requiresPermissions) add(SettingsSectionType.PERMISSIONS)
 +
 +            // ব্যাকআপ
 +            if (cloudConnected && capabilities.supportsAutoBackup) {
@@ -31250,13 +31344,6 @@ index 3e7f4de..6e6cafb 100644
 +                        subtitle = "Choose which folders get backed up",
 +                        value = stringResource(Res.string.gset_folders_count, backupFolders.size),
 +                        onClick = { onOpenSection(SettingsSectionType.BACKUP) }
-+                    )
-+                    Divider()
-+                    SwitchItem(
-+                        Icons.Filled.Wifi, COrange, stringResource(Res.string.gset_wifi_only),
-+                        subtitle = "Save mobile data — backup only on Wi-Fi",
-+                        checked = prefs.backupWifiOnly,
-+                        onChange = { v -> viewModel.update { it.copy(backupWifiOnly = v) } }
 +                    )
 +                }
 +            }
@@ -31304,7 +31391,16 @@ index 3e7f4de..6e6cafb 100644
 +                        subtitle = "What Gochao is allowed to use on this phone",
 +                        onClick = { onOpenSection(SettingsSectionType.PERMISSIONS) }
 +                    )
-+                }
+                 }
+-                SECTION_GROUPS
+-                    .map { group -> group.filterNot { it in hiddenSections } }
+-                    .filter { it.isNotEmpty() }
+-                    .forEachIndexed { index, group ->
+-                        if (index > 0) Spacer(Modifier.height(GROUP_GAP))
+-                        SettingsGroup {
+-                            group.forEach { section ->
+-                                add { SectionRow(section = section, onClick = { onOpenSection(section) }) }
+-                            }
 +            }
 +
 +            // দেখতে কেমন
@@ -31319,16 +31415,11 @@ index 3e7f4de..6e6cafb 100644
 +                            AppTheme.SYSTEM -> Res.string.gtheme_system
                          }
 -                    }
+-                Spacer(
+-                    Modifier.height(
+-                        24.dp + padding.calculateBottomPadding() + LocalBottomBarInset.current
 +                    ),
 +                    onClick = { onOpenSection(SettingsSectionType.APPEARANCE) }
-+                )
-+                Divider()
-+                SwitchItem(
-+                    Icons.Filled.MusicNote, COrange, stringResource(Res.string.gset_music),
-+                        subtitle = "Keep music playing when you leave the app",
-+                    checked = prefs.backgroundPlayback,
-+                    pro = proStatus.locked(ProFeature.MUSIC),
-+                    onChange = { v -> proSwitch(ProFeature.MUSIC, v) { viewModel.update { it.copy(backgroundPlayback = v) } } }
 +                )
 +            }
 +
@@ -31336,68 +31427,18 @@ index 3e7f4de..6e6cafb 100644
 +            if (cloudConnected) {
 +                Group(stringResource(Res.string.gset_grp_storage)) {
 +                    LinkItem(
-+                        Icons.Filled.CleaningServices, CTeal, stringResource(Res.string.gset_cleanup),
-+                        subtitle = "Free up phone space safely",
-+                        pro = proStatus.locked(ProFeature.CLEANUP),
-+                        onClick = { onOpenSection(SettingsSectionType.STORAGE) }
-+                    )
-+                    Divider()
-+                    LinkItem(
 +                        Icons.Filled.ContentCopy, CViolet, stringResource(Res.string.gset_duplicates),
 +                        subtitle = "Find the same file saved more than once",
 +                        pro = proStatus.locked(ProFeature.DUPLICATES),
 +                        onClick = onOpenDuplicates
-+                    )
+                     )
 +                    Divider()
 +                    LinkItem(
 +                        Icons.Filled.Delete, CPink, "Recycle Bin",
 +                        subtitle = "Deleted files wait here before they are gone",
 +                        onClick = onOpenTrash
 +                    )
-+                    Divider()
-+                    val cache = state.cacheStats
-+                    LinkItem(
-+                        Icons.Filled.DeleteSweep, CPink, stringResource(Res.string.gset_clear_cache),
-+                        subtitle = "Remove temporary preview files from this phone",
-+                        value = Formatters.bytes(cache.thumbnailBytes + cache.previewBytes + cache.streamBytes),
-+                        onClick = { confirmClearCache = true }
-+                    )
-                 }
--            )
--        }
--    ) { padding ->
--        Box {
--            Column(
--                modifier = Modifier
--                    .fillMaxSize()
--                    .verticalScroll(scrollState)
--            ) {
--                Spacer(Modifier.height(padding.calculateTopPadding() + 8.dp))
--                val capabilities = LocalPlatformCapabilities.current
--                val hiddenSections = buildSet {
--                    if (!capabilities.supportsAutoBackup) add(SettingsSectionType.BACKUP)
--                    if (!capabilities.requiresPermissions) add(SettingsSectionType.PERMISSIONS)
-+            }
-+
-+            // সাবস্ক্রিপশন (only once the owner turns plans on, or for free-forever users)
-+            if (showPlans) {
-+                Group(stringResource(Res.string.gset_grp_sub)) {
-+                    LinkItem(
-+                        Icons.Filled.WorkspacePremium, COrange, stringResource(Res.string.gset_my_plan),
-+                        subtitle = "Your Pro plan and when it ends",
-+                        value = planLabel(proStatus),
-+                        onClick = onOpenPro
-+                    )
-                 }
--                SECTION_GROUPS
--                    .map { group -> group.filterNot { it in hiddenSections } }
--                    .filter { it.isNotEmpty() }
--                    .forEachIndexed { index, group ->
--                        if (index > 0) Spacer(Modifier.height(GROUP_GAP))
--                        SettingsGroup {
--                            group.forEach { section ->
--                                add { SectionRow(section = section, onClick = { onOpenSection(section) }) }
--                            }
++                }
 +            }
 +
 +            // অন্যান্য: keeps every older detail page reachable
@@ -31418,8 +31459,9 @@ index 3e7f4de..6e6cafb 100644
 +                    SettingsSectionType.ADVANCED.icon, CSlate, stringResource(SettingsSectionType.ADVANCED.titleRes),
 +                        subtitle = "Extra options for power users",
 +                    onClick = { onOpenSection(SettingsSectionType.ADVANCED) }
-+                )
-+            }
+                 )
+             }
+-            VerticalScrollbar(scrollState, PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding()))
 +
 +            // সাহায্য
 +            Group(stringResource(Res.string.gset_grp_help)) {
@@ -31447,15 +31489,10 @@ index 3e7f4de..6e6cafb 100644
 +                            is UpdaterState.Ready, is UpdaterState.NeedsPermission -> updater.install()
 +                            UpdaterState.Checking, is UpdaterState.Downloading -> Unit
 +                            else -> updater.check(manual = true)
-                         }
-                     }
--                Spacer(
--                    Modifier.height(
--                        24.dp + padding.calculateBottomPadding() + LocalBottomBarInset.current
--                    )
-                 )
-             }
--            VerticalScrollbar(scrollState, PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding()))
++                        }
++                    }
++                )
++            }
 +
 +            if (cloudConnected) {
 +                Spacer(Modifier.height(20.dp))
@@ -31593,7 +31630,7 @@ index 3e7f4de..6e6cafb 100644
 +                fontWeight = FontWeight.SemiBold,
 +                maxLines = 1,
 +                overflow = TextOverflow.Ellipsis
-             )
++            )
 +            Row(verticalAlignment = Alignment.CenterVertically) {
 +                Box(
 +                    Modifier
@@ -31615,10 +31652,7 @@ index 3e7f4de..6e6cafb 100644
 +        if (badge != null) {
 +            Spacer(Modifier.width(8.dp))
 +            badge()
-         }
--        Spacer(Modifier.width(16.dp))
--        Column(modifier = Modifier.weight(1f)) {
--            Text(stringResource(section.titleRes), style = MaterialTheme.typography.bodyLarge)
++        }
 +    }
 +}
 +
@@ -31696,17 +31730,14 @@ index 3e7f4de..6e6cafb 100644
 +        IconTile(icon, tint)
 +        Spacer(Modifier.width(14.dp))
 +        Column(Modifier.weight(1f)) {
-             Text(
--                text = stringResource(section.subtitleRes),
--                style = MaterialTheme.typography.bodySmall,
--                color = MaterialTheme.colorScheme.onSurfaceVariant
++            Text(
 +                title,
 +                style = MaterialTheme.typography.bodyLarge,
 +                fontWeight = FontWeight.SemiBold,
 +                color = MaterialTheme.colorScheme.onSurface,
 +                maxLines = 1,
 +                overflow = TextOverflow.Ellipsis
-+            )
+             )
 +            if (subtitle != null) {
 +                Text(
 +                    subtitle,
@@ -31716,13 +31747,19 @@ index 3e7f4de..6e6cafb 100644
 +                    overflow = TextOverflow.Ellipsis
 +                )
 +            }
-+        }
+         }
+-        Spacer(Modifier.width(16.dp))
+-        Column(modifier = Modifier.weight(1f)) {
+-            Text(stringResource(section.titleRes), style = MaterialTheme.typography.bodyLarge)
 +        if (pro) {
 +            ProBadge()
 +            Spacer(Modifier.width(6.dp))
 +        }
 +        if (value != null) {
-+            Text(
+             Text(
+-                text = stringResource(section.subtitleRes),
+-                style = MaterialTheme.typography.bodySmall,
+-                color = MaterialTheme.colorScheme.onSurfaceVariant
 +                value,
 +                style = MaterialTheme.typography.bodyMedium,
 +                color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -31806,7 +31843,7 @@ index 3e7f4de..6e6cafb 100644
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
-index 3b4d0b7..3bab7e7 100644
+index 3b4d0b7..ad32d44 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
 @@ -1,9 +1,31 @@
@@ -31886,7 +31923,31 @@ index 3b4d0b7..3bab7e7 100644
  import com.drdisagree.teledrive.resources.launcher_icon_labels
  import com.drdisagree.teledrive.resources.lock_timeout_labels
  import com.drdisagree.teledrive.resources.rebuild_indexed_files
-@@ -383,6 +406,7 @@ private fun AccountSection(
+@@ -132,6 +155,7 @@ import com.drdisagree.teledrive.resources.settings_clear_thumbnails_title
+ import com.drdisagree.teledrive.resources.settings_compact_layout
+ import com.drdisagree.teledrive.resources.settings_confirm_removing_lock
+ import com.drdisagree.teledrive.resources.settings_debug_logging
++import com.drdisagree.teledrive.resources.settings_debug_logging_subtitle
+ import com.drdisagree.teledrive.resources.settings_delete_after_upload
+ import com.drdisagree.teledrive.resources.settings_delete_after_upload_summary
+ import com.drdisagree.teledrive.resources.settings_download_location
+@@ -173,6 +197,7 @@ import com.drdisagree.teledrive.resources.settings_no_folders_selected
+ import com.drdisagree.teledrive.resources.settings_no_recovery_passphrase
+ import com.drdisagree.teledrive.resources.settings_only_charging
+ import com.drdisagree.teledrive.resources.settings_parallel_transfers
++import com.drdisagree.teledrive.resources.settings_parallel_transfers_subtitle
+ import com.drdisagree.teledrive.resources.settings_play_videos_load_instead
+ import com.drdisagree.teledrive.resources.settings_protects_cached_previews_device
+ import com.drdisagree.teledrive.resources.settings_proxy
+@@ -191,6 +216,7 @@ import com.drdisagree.teledrive.resources.settings_pure_black_summary
+ import com.drdisagree.teledrive.resources.settings_restore_encryption_key
+ import com.drdisagree.teledrive.resources.settings_restores_file_list
+ import com.drdisagree.teledrive.resources.settings_retry_attempts
++import com.drdisagree.teledrive.resources.settings_retry_attempts_subtitle
+ import com.drdisagree.teledrive.resources.settings_set
+ import com.drdisagree.teledrive.resources.settings_set_passphrase
+ import com.drdisagree.teledrive.resources.settings_share_debug_log
+@@ -383,6 +409,7 @@ private fun AccountSection(
      SettingsGroup {
          add {
              SettingsClickRow(
@@ -31894,7 +31955,7 @@ index 3b4d0b7..3bab7e7 100644
                  title = state.user?.let {
                      listOf(it.firstName, it.lastName).filter(String::isNotBlank)
                          .joinToString(" ")
-@@ -405,6 +429,7 @@ private fun AccountSection(
+@@ -405,6 +432,7 @@ private fun AccountSection(
          }
          add {
              SettingsClickRow(
@@ -31902,7 +31963,7 @@ index 3b4d0b7..3bab7e7 100644
                  title = stringResource(Res.string.settings_rebuild_index_telegram),
                  subtitle = when {
                      state.syncing && indexedSoFar > 0 -> pluralStringResource(
-@@ -423,6 +448,7 @@ private fun AccountSection(
+@@ -423,6 +451,7 @@ private fun AccountSection(
          }
          add {
              SettingsClickRow(
@@ -31910,7 +31971,7 @@ index 3b4d0b7..3bab7e7 100644
                  title = stringResource(Res.string.common_storage_channels),
                  subtitle = stringResource(Res.string.settings_switch_drives_create_another),
                  onClick = onPickChannel
-@@ -430,6 +456,7 @@ private fun AccountSection(
+@@ -430,6 +459,7 @@ private fun AccountSection(
          }
          add {
              SettingsClickRow(
@@ -31918,7 +31979,7 @@ index 3b4d0b7..3bab7e7 100644
                  title = stringResource(Res.string.settings_log),
                  subtitle = stringResource(Res.string.settings_removes_session_stored_api),
                  titleColor = MaterialTheme.colorScheme.error,
-@@ -446,6 +473,7 @@ private fun BackupSection(
+@@ -446,6 +476,7 @@ private fun BackupSection(
      onOpenExclusions: () -> Unit
  ) {
      val prefs = state.preferences
@@ -31926,7 +31987,7 @@ index 3b4d0b7..3bab7e7 100644
      val capabilities = LocalPlatformCapabilities.current
      var folderToRemove by remember { mutableStateOf<String?>(null) }
      val folderUnreadableMessage = UiText.Resource(Res.string.settings_folder_unreadable)
-@@ -506,8 +534,9 @@ private fun BackupSection(
+@@ -506,8 +537,9 @@ private fun BackupSection(
              SettingsSwitchRow(
                  title = stringResource(Res.string.settings_automatic_backup),
                  checked = prefs.autoBackupEnabled,
@@ -31937,7 +31998,7 @@ index 3b4d0b7..3bab7e7 100644
                  }
              )
          }
-@@ -528,8 +557,9 @@ private fun BackupSection(
+@@ -528,8 +560,9 @@ private fun BackupSection(
                      }
                  ),
                  checked = prefs.instantBackupEnabled,
@@ -31948,7 +32009,7 @@ index 3b4d0b7..3bab7e7 100644
                  }
              )
          }
-@@ -670,6 +700,7 @@ private fun StorageSection(
+@@ -670,6 +703,7 @@ private fun StorageSection(
      onClearCache: () -> Unit
  ) {
      val prefs = state.preferences
@@ -31956,7 +32017,7 @@ index 3b4d0b7..3bab7e7 100644
      val reclaimable by viewModel.reclaimableBytes.collectAsStateWithLifecycle()
      var showTrashDialog by remember { mutableStateOf(false) }
      var confirmFreeUpSpace by remember { mutableStateOf(false) }
-@@ -712,7 +743,9 @@ private fun StorageSection(
+@@ -712,7 +746,9 @@ private fun StorageSection(
              selected = prefs.trashAutoClearDays,
              onSelect = { days ->
                  showTrashDialog = false
@@ -31967,7 +32028,7 @@ index 3b4d0b7..3bab7e7 100644
              },
              onDismiss = { showTrashDialog = false }
          )
-@@ -757,8 +790,9 @@ private fun StorageSection(
+@@ -757,8 +793,9 @@ private fun StorageSection(
                  title = stringResource(Res.string.settings_delete_after_upload),
                  subtitle = stringResource(Res.string.settings_delete_after_upload_summary),
                  checked = prefs.deleteAfterUpload,
@@ -31978,7 +32039,7 @@ index 3b4d0b7..3bab7e7 100644
                  }
              )
          }
-@@ -767,6 +801,7 @@ private fun StorageSection(
+@@ -767,6 +804,7 @@ private fun StorageSection(
          add {
              SettingsClickRow(
                  title = stringResource(Res.string.common_free_space),
@@ -31986,7 +32047,7 @@ index 3b4d0b7..3bab7e7 100644
                  subtitle = if (reclaimable > 0) {
                      stringResource(
                          Res.string.settings_free_up_subtitle,
-@@ -776,7 +811,9 @@ private fun StorageSection(
+@@ -776,7 +814,9 @@ private fun StorageSection(
                      stringResource(Res.string.settings_free_up_none)
                  },
                  onClick = {
@@ -31997,7 +32058,7 @@ index 3b4d0b7..3bab7e7 100644
                          confirmFreeUpSpace = true
                      } else {
                          viewModel.reportNothingToFree()
-@@ -816,6 +853,7 @@ private fun StorageSection(
+@@ -816,6 +856,7 @@ private fun StorageSection(
              SettingsClickRow(
                  title = stringResource(Res.string.settings_auto_clear_trash),
                  subtitle = trashDaysLabel(prefs.trashAutoClearDays),
@@ -32005,7 +32066,7 @@ index 3b4d0b7..3bab7e7 100644
                  onClick = { showTrashDialog = true }
              )
          }
-@@ -826,6 +864,14 @@ private fun StorageSection(
+@@ -826,6 +867,14 @@ private fun StorageSection(
  private fun SecuritySection(state: SettingsUiState, viewModel: SettingsViewModel) {
      val encryptionOffMessage = UiText.Resource(Res.string.settings_encryption_stays_off)
      val prefs = state.preferences
@@ -32020,7 +32081,7 @@ index 3b4d0b7..3bab7e7 100644
      val deviceOwnerGate = LocalDeviceOwnerGate.current
      val keyBackupWorking by viewModel.keyBackupWorking.collectAsStateWithLifecycle()
      val lockPromptTitle = stringResource(Res.string.settings_turn_off_app_lock)
-@@ -841,6 +887,7 @@ private fun SecuritySection(state: SettingsUiState, viewModel: SettingsViewModel
+@@ -841,6 +890,7 @@ private fun SecuritySection(state: SettingsUiState, viewModel: SettingsViewModel
              working = keyBackupWorking,
              onConfirm = { passphrase, hint ->
                  showKeyBackupDialog = false
@@ -32028,7 +32089,7 @@ index 3b4d0b7..3bab7e7 100644
                  viewModel.backUpEncryptionKey(passphrase, hint, enablingEncryption)
                  enablingEncryption = false
              },
-@@ -889,16 +936,61 @@ private fun SecuritySection(state: SettingsUiState, viewModel: SettingsViewModel
+@@ -889,16 +939,61 @@ private fun SecuritySection(state: SettingsUiState, viewModel: SettingsViewModel
          )
      }
  
@@ -32093,7 +32154,7 @@ index 3b4d0b7..3bab7e7 100644
                      } else {
                          deviceOwnerGate.require(
                              title = lockPromptTitle,
-@@ -913,6 +1005,28 @@ private fun SecuritySection(state: SettingsUiState, viewModel: SettingsViewModel
+@@ -913,6 +1008,28 @@ private fun SecuritySection(state: SettingsUiState, viewModel: SettingsViewModel
                  }
              )
          }
@@ -32122,7 +32183,7 @@ index 3b4d0b7..3bab7e7 100644
          add(visible = capabilities.supportsAppLock && prefs.appLockEnabled) {
              SettingsClickRow(
                  title = stringResource(Res.string.settings_auto_lock),
-@@ -942,13 +1056,16 @@ private fun SecuritySection(state: SettingsUiState, viewModel: SettingsViewModel
+@@ -942,13 +1059,16 @@ private fun SecuritySection(state: SettingsUiState, viewModel: SettingsViewModel
                  title = stringResource(Res.string.settings_encrypt_uploads),
                  subtitle = stringResource(Res.string.settings_files_sealed_leaving_device),
                  checked = prefs.encryptFiles,
@@ -32142,7 +32203,7 @@ index 3b4d0b7..3bab7e7 100644
                          }
                      } else {
                          viewModel.disableEncryption()
-@@ -1039,6 +1156,7 @@ private fun KeyBackupWarning(onSetPassphrase: () -> Unit) {
+@@ -1039,6 +1159,7 @@ private fun KeyBackupWarning(onSetPassphrase: () -> Unit) {
  @Composable
  private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewModel) {
      val prefs = state.preferences
@@ -32150,7 +32211,7 @@ index 3b4d0b7..3bab7e7 100644
      val capabilities = LocalPlatformCapabilities.current
      var showThemeDialog by remember { mutableStateOf(false) }
      var showLanguageDialog by remember { mutableStateOf(false) }
-@@ -1090,24 +1208,32 @@ private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMod
+@@ -1090,24 +1211,32 @@ private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMod
          )
      }
  
@@ -32197,7 +32258,7 @@ index 3b4d0b7..3bab7e7 100644
      if (iconOptions != null) {
          SettingsGroup(stringResource(Res.string.settings_app_icon)) {
              add {
-@@ -1115,19 +1241,27 @@ private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMod
+@@ -1115,19 +1244,27 @@ private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMod
                      options = iconOptions,
                      labels = iconLabels,
                      selected = prefs.launcherIcon,
@@ -32227,7 +32288,7 @@ index 3b4d0b7..3bab7e7 100644
              )
          }
          add {
-@@ -1279,6 +1413,7 @@ private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMod
+@@ -1279,6 +1416,7 @@ private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMod
  @Composable
  private fun PlaybackSection(state: SettingsUiState, viewModel: SettingsViewModel) {
      val prefs = state.preferences
@@ -32235,7 +32296,7 @@ index 3b4d0b7..3bab7e7 100644
      SettingsGroup {
          add {
              SettingsSwitchRow(
-@@ -1294,8 +1429,20 @@ private fun PlaybackSection(state: SettingsUiState, viewModel: SettingsViewModel
+@@ -1294,8 +1432,20 @@ private fun PlaybackSection(state: SettingsUiState, viewModel: SettingsViewModel
              SettingsSwitchRow(
                  title = stringResource(Res.string.settings_background_playback),
                  checked = prefs.backgroundPlayback,
@@ -32257,7 +32318,7 @@ index 3b4d0b7..3bab7e7 100644
                  }
              )
          }
-@@ -1305,6 +1452,26 @@ private fun PlaybackSection(state: SettingsUiState, viewModel: SettingsViewModel
+@@ -1305,6 +1455,26 @@ private fun PlaybackSection(state: SettingsUiState, viewModel: SettingsViewModel
  @Composable
  private fun NotificationsSection(state: SettingsUiState, viewModel: SettingsViewModel) {
      val prefs = state.preferences
@@ -32284,7 +32345,7 @@ index 3b4d0b7..3bab7e7 100644
      SettingsGroup {
          add {
              SettingsSwitchRow(
-@@ -1334,6 +1501,7 @@ private fun AdvancedSection(
+@@ -1334,6 +1504,7 @@ private fun AdvancedSection(
      onOpenProxy: () -> Unit
  ) {
      val prefs = state.preferences
@@ -32292,7 +32353,7 @@ index 3b4d0b7..3bab7e7 100644
      SettingsGroup(stringResource(Res.string.settings_group_network)) {
          add {
              SettingsClickRow(
-@@ -1354,7 +1522,15 @@ private fun AdvancedSection(
+@@ -1354,9 +1525,18 @@ private fun AdvancedSection(
          }
      }
      SettingsGroup(stringResource(Res.string.settings_group_transfers)) {
@@ -32308,8 +32369,27 @@ index 3b4d0b7..3bab7e7 100644
 +        add(visible = !proGate.locked(ProFeature.FAST_UPLOAD)) {
              SettingsSliderRow(
                  title = stringResource(Res.string.settings_parallel_transfers),
++                subtitle = stringResource(Res.string.settings_parallel_transfers_subtitle),
                  value = prefs.transferConcurrency,
-@@ -1409,6 +1585,8 @@ private fun sizeLimitLabel(mb: Int): String =
+                 range = 1..6,
+                 onChange = { value ->
+@@ -1367,6 +1547,7 @@ private fun AdvancedSection(
+         add {
+             SettingsSliderRow(
+                 title = stringResource(Res.string.settings_retry_attempts),
++                subtitle = stringResource(Res.string.settings_retry_attempts_subtitle),
+                 value = prefs.transferRetryCount,
+                 range = 0..10,
+                 onChange = { value ->
+@@ -1379,6 +1560,7 @@ private fun AdvancedSection(
+         add {
+             SettingsSwitchRow(
+                 title = stringResource(Res.string.settings_debug_logging),
++                subtitle = stringResource(Res.string.settings_debug_logging_subtitle),
+                 checked = prefs.debugLogging,
+                 onChange = { value -> viewModel.update { it.copy(debugLogging = value) } }
+             )
+@@ -1409,6 +1591,8 @@ private fun sizeLimitLabel(mb: Int): String =
  
  private val lockTimeoutOptions = listOf(0, 1, 5, 10, 15, 30)
  
@@ -32318,7 +32398,7 @@ index 3b4d0b7..3bab7e7 100644
  @Composable
  private fun lockTimeoutLabel(minutes: Int): String =
      labelFor(Res.array.lock_timeout_labels, lockTimeoutOptions, minutes) { "$it min" }
-@@ -1443,3 +1621,78 @@ private fun ChannelCriteria() {
+@@ -1443,3 +1627,78 @@ private fun ChannelCriteria() {
          color = MaterialTheme.colorScheme.onSurfaceVariant
      )
  }
