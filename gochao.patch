@@ -33842,10 +33842,10 @@ index 0000000..57302ab
 +}
 diff --git a/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/ThemeBarRender.kt b/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/ThemeBarRender.kt
 new file mode 100644
-index 0000000..29a456c
+index 0000000..bc727f5
 --- /dev/null
 +++ b/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/ThemeBarRender.kt
-@@ -0,0 +1,196 @@
+@@ -0,0 +1,260 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.foundation.background
@@ -33869,6 +33869,7 @@ index 0000000..29a456c
 +import androidx.compose.ui.unit.dp
 +import androidx.compose.ui.unit.sp
 +import com.drdisagree.teledrive.domain.model.ThemeColor
++import com.drdisagree.teledrive.presentation.pro.ProStatus
 +import com.drdisagree.teledrive.presentation.theme.TeleDriveTheme
 +import org.jetbrains.skia.EncodedImageFormat
 +import org.junit.Test
@@ -33955,6 +33956,68 @@ index 0000000..29a456c
 +        }
 +    }
 +
++    @Test fun monoMorePro() {
++        val now = System.currentTimeMillis()
++        render("theme-more-mono", ThemeColor.MONO) {
++            Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
++                Spacer(Modifier.height(18.dp))
++                GText("More", 26.sp, FontWeight.Bold)
++                Spacer(Modifier.height(14.dp))
++                GProfilePlanCard(
++                    photo = null, name = "Ritom Saha", username = null,
++                    connected = true, cloudConnected = true,
++                    status = ProStatus(
++                        plan = "year", startedAt = now - 30L * 86_400_000,
++                        expiresAt = now + 548L * 86_400_000, known = true, subscriptionOn = true
++                    ),
++                    showPlan = true, onClick = {}
++                )
++                Spacer(Modifier.height(16.dp))
++                GCard(padding = androidx.compose.foundation.layout.PaddingValues(vertical = 4.dp)) {
++                    GShortcutRow(GIcons.Sync, G.Green, "Auto backup", "New photos upload by themselves") {}
++                    androidx.compose.material3.HorizontalDivider(Modifier.padding(start = 72.dp), color = G.border)
++                    GShortcutRow(GIcons.Lock, G.Violet, "App lock", "PIN or fingerprint") {}
++                    androidx.compose.material3.HorizontalDivider(Modifier.padding(start = 72.dp), color = G.border)
++                    GShortcutRow(GIcons.Palette, G.Pink, "Theme", "Black & white") {}
++                }
++            }
++            Box(Modifier.fillMaxSize()) { GBottomBar(nav, 4, {}, Modifier.align(Alignment.BottomCenter)) }
++        }
++        render("theme-pro-mono", ThemeColor.MONO) {
++            Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
++                Spacer(Modifier.height(18.dp))
++                GProHeader {}
++                Spacer(Modifier.height(14.dp))
++                GProBenefits(listOf(
++                    GBenefit(GIcons.Trash, "Recycle Bin for 30 days"),
++                    GBenefit(GIcons.Sync, "Auto backup"),
++                    GBenefit(GIcons.Lock, "App lock and vault")
++                ))
++                Spacer(Modifier.height(14.dp))
++                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { GCurrencyToggle(false) {} }
++                Spacer(Modifier.height(14.dp))
++                GProPlans(gPlans(mapOf("month" to 79L, "half" to 369L, "year" to 599L)), "year") {}
++                Spacer(Modifier.height(16.dp))
++                GProCta("Get Pro", true) {}
++            }
++            Box(Modifier.fillMaxSize()) { GBottomBar(nav, 0, {}, Modifier.align(Alignment.BottomCenter)) }
++        }
++        render("theme-pro-megh-dark", null, dark = true) {
++            Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
++                Spacer(Modifier.height(18.dp))
++                GProHeader {}
++                Spacer(Modifier.height(14.dp))
++                GProPlans(gPlans(mapOf("month" to 79L, "half" to 369L, "year" to 599L)), "year") {}
++                Spacer(Modifier.height(16.dp))
++                GProCta("Get Pro", true) {}
++            }
++            Box(Modifier.fillMaxSize()) { GBottomBar(nav, 0, {}, Modifier.align(Alignment.BottomCenter)) }
++        }
++        render("bar-mono-home", ThemeColor.MONO, h = 420) {
++            Box(Modifier.fillMaxSize()) { GBottomBar(nav, 0, {}, Modifier.align(Alignment.BottomCenter)) }
++        }
++    }
++
 +    @Test fun barStates() {
 +        render("bar-megh-home", null, h = 420) {
 +            Box(Modifier.fillMaxSize()) { GBottomBar(nav, 0, {}, Modifier.align(Alignment.BottomCenter)) }
@@ -34016,8 +34079,9 @@ index 0000000..29a456c
 +                    pairs = listOf(
 +                        "bg/text" to ratio(s.background, s.onBackground),
 +                        "card/text" to ratio(s.surfaceContainerLowest, s.onSurface),
-+                        "card/muted" to ratio(s.surfaceContainerLowest, s.onSurfaceVariant),
-+                        "bg/muted" to ratio(s.background, s.onSurfaceVariant),
++                        // G.muted: light inside boxes, grey on the background.
++                        "card/muted" to ratio(s.surfaceContainerLowest, androidx.compose.ui.graphics.Color(0xFFC9D2E4)),
++                        "bg/muted" to ratio(s.background, if (dark) s.onSurfaceVariant else androidx.compose.ui.graphics.Color(0xFF5F6572)),
 +                        "primary/onPrimary" to ratio(s.primary, s.onPrimary),
 +                        "primaryContainer/on" to ratio(s.primaryContainer, s.onPrimaryContainer),
 +                        "secondaryContainer/on" to ratio(s.secondaryContainer, s.onSecondaryContainer),
@@ -36225,7 +36289,7 @@ index b91a97f..196bb9f 100644
                  onLongClickLabel = stringResource(Res.string.common_select),
                  onClick = onClick,
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/GroupedList.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/GroupedList.kt
-index 08875c4..f5e556c 100644
+index 08875c4..f3d1070 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/GroupedList.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/GroupedList.kt
 @@ -8,6 +8,9 @@ import androidx.compose.animation.expandVertically
@@ -36238,7 +36302,7 @@ index 08875c4..f5e556c 100644
  import androidx.compose.foundation.layout.Column
  import androidx.compose.foundation.layout.Spacer
  import androidx.compose.foundation.layout.fillMaxWidth
-@@ -22,6 +25,7 @@ import androidx.compose.runtime.derivedStateOf
+@@ -22,9 +25,11 @@ import androidx.compose.runtime.derivedStateOf
  import androidx.compose.runtime.getValue
  import androidx.compose.runtime.remember
  import androidx.compose.ui.Modifier
@@ -36246,7 +36310,11 @@ index 08875c4..f5e556c 100644
  import androidx.compose.ui.graphics.Shape
  import androidx.compose.ui.unit.Dp
  import androidx.compose.ui.unit.dp
-@@ -43,6 +47,12 @@ fun GroupedList(
++import com.drdisagree.teledrive.presentation.gochao.GOnCard
+ 
+ @Composable
+ fun GroupedList(
+@@ -43,7 +48,14 @@ fun GroupedList(
          modifier = modifier
              .fillMaxWidth()
              .padding(horizontal = horizontalPadding)
@@ -36257,9 +36325,11 @@ index 08875c4..f5e556c 100644
 +            )
 +            .padding(vertical = 4.dp)
      ) {
++      GOnCard {
          items.forEachIndexed { index, item ->
              val position = visibleIndices.indexOf(index)
-@@ -58,14 +68,15 @@ fun GroupedList(
+             val shape by animateShapeCorners(
+@@ -58,17 +70,19 @@ fun GroupedList(
                          fadeOut()
              ) {
                  Column {
@@ -36282,6 +36352,10 @@ index 08875c4..f5e556c 100644
                  }
              }
          }
++      }
+     }
+ }
+ 
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/glass/GlassScaffold.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/glass/GlassScaffold.kt
 index 03109a3..0205ee8 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/glass/GlassScaffold.kt
@@ -36693,7 +36767,7 @@ index 0000000..b792d2b
 +        .toList()
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
-index 82d6044..f5aaafc 100644
+index 82d6044..f1c1c71 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
 @@ -1,5 +1,10 @@
@@ -36835,6 +36909,15 @@ index 82d6044..f5aaafc 100644
                          }
                      }
                  }
+@@ -1191,7 +1252,7 @@ private fun CrumbLabel(
+         text = text,
+         style = MaterialTheme.typography.labelLarge,
+         color = if (current) {
+-            MaterialTheme.colorScheme.onSurface
++            MaterialTheme.colorScheme.onBackground
+         } else {
+             MaterialTheme.colorScheme.primary
+         },
 @@ -1200,7 +1261,7 @@ private fun CrumbLabel(
          modifier = modifier
              .clip(MaterialTheme.shapes.small)
@@ -36980,10 +37063,10 @@ index 8809874..f9c5832 100644
          Box(
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
 new file mode 100644
-index 0000000..f4ca9c1
+index 0000000..aca73f4
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
-@@ -0,0 +1,384 @@
+@@ -0,0 +1,443 @@
 +package com.drdisagree.teledrive.presentation.gallery
 +
 +import androidx.compose.foundation.background
@@ -37047,6 +37130,8 @@ index 0000000..f4ca9c1
 +import com.drdisagree.teledrive.presentation.platform.PhoneFile
 +import com.drdisagree.teledrive.presentation.preview.PreviewSequence
 +import java.io.File
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.withContext
 +
 +/** Where the gallery is looking: this phone, or the Telegram cloud drive. */
 +private enum class GallerySource { PHONE, CLOUD }
@@ -37088,6 +37173,20 @@ index 0000000..f4ca9c1
 +) {
 +    var source by rememberSaveable { mutableStateOf(GallerySource.PHONE) }
 +    var filter by rememberSaveable { mutableStateOf(GalleryFilter.ALL) }
++    // Preload the phone gallery in the background so switching to it (or
++    // reopening the tab) shows files instantly instead of a blank grid.
++    val phoneStorage = LocalPhoneStorage.current
++    LaunchedEffect(phoneStorage) {
++        val storage = phoneStorage ?: return@LaunchedEffect
++        if (PhoneGalleryCache.byCategory.isNotEmpty() || !storage.hasAccess()) return@LaunchedEffect
++        val loaded = withContext(Dispatchers.IO) {
++            runCatching {
++                GalleryFilter.ALL.phoneCategories()
++                    .associateWith { storage.files(it, limit = 400) }
++            }.getOrNull()
++        }
++        if (loaded != null) PhoneGalleryCache.byCategory.putAll(loaded)
++    }
 +
 +    Column(
 +        Modifier
@@ -37146,14 +37245,14 @@ index 0000000..f4ca9c1
 +                    .weight(1f)
 +                    .height(44.dp)
 +                    .clip(CircleShape)
-+                    .then(if (active) Modifier.background(G.accentGradient) else Modifier)
++                    .then(if (active) Modifier.background(G.activePillBrush) else Modifier)
 +                    .gClickable(role = Role.Tab) { onSelect(value) },
 +                contentAlignment = Alignment.Center
 +            ) {
 +                GText(
 +                    label, 15.sp,
 +                    if (active) FontWeight.Bold else FontWeight.Medium,
-+                    color = if (active) G.onAccent else G.muted,
++                    color = if (active) G.activePillFg else if (!G.isDark) androidx.compose.ui.graphics.Color(0xFFD8DEEA) else G.muted,
 +                    maxLines = 1
 +                )
 +            }
@@ -37218,11 +37317,49 @@ index 0000000..f4ca9c1
 +    }
 +}
 +
++/** Process-wide phone-gallery cache: reopening Gallery shows files at once. */
++private object PhoneGalleryCache {
++    val byCategory = mutableMapOf<PhoneCategory, List<PhoneFile>>()
++    fun cached(filter: GalleryFilter): List<PhoneFile>? {
++        val cats = filter.phoneCategories()
++        if (!cats.all { byCategory.containsKey(it) }) return null
++        return cats.flatMap { byCategory[it].orEmpty() }
++            .distinctBy { it.path }
++            .sortedByDescending { it.modifiedAt }
++    }
++}
++
++/** Skeleton grid shown immediately while the phone gallery loads. */
++@Composable
++private fun PhoneGallerySkeleton() {
++    Box(Modifier.fillMaxSize()) {
++        LazyVerticalGrid(
++            columns = GridCells.Fixed(3),
++            modifier = Modifier.fillMaxSize(),
++            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 16.dp),
++            horizontalArrangement = Arrangement.spacedBy(8.dp),
++            verticalArrangement = Arrangement.spacedBy(8.dp),
++            userScrollEnabled = false
++        ) {
++            items(18) {
++                Box(
++                    Modifier.aspectRatio(1f).clip(RoundedCornerShape(16.dp))
++                        .background(G.chip.copy(alpha = 0.55f))
++                )
++            }
++        }
++        CircularProgressIndicator(
++            color = G.accent,
++            modifier = Modifier.align(Alignment.Center).size(36.dp)
++        )
++    }
++}
++
 +/** Phone gallery grid: MediaStore files for the chosen filter, newest first. */
 +@Composable
 +private fun PhoneGalleryGrid(filter: GalleryFilter) {
 +    val storage = LocalPhoneStorage.current
-+    var files by remember(filter) { mutableStateOf<List<PhoneFile>?>(null) }
++    var files by remember(filter) { mutableStateOf(PhoneGalleryCache.cached(filter)) }
 +    var hasAccess by remember { mutableStateOf(storage?.hasAccess() == true) }
 +    // Re-check after returning from the system permission screen.
 +    var resumeTick by remember { mutableIntStateOf(0) }
@@ -37245,12 +37382,19 @@ index 0000000..f4ca9c1
 +            files = emptyList()
 +            return@LaunchedEffect
 +        }
-+        files = runCatching {
-+            filter.phoneCategories()
-+                .flatMap { storage.files(it, limit = 400) }
-+                .distinctBy { it.path }
-+                .sortedByDescending { it.modifiedAt }
-+        }.getOrDefault(emptyList())
++        // MediaStore queries run off the main thread; cached files stay on
++        // screen while fresh ones load, so the gallery is never blank.
++        val fresh = withContext(Dispatchers.IO) {
++            runCatching {
++                filter.phoneCategories().associateWith { storage.files(it, limit = 400) }
++            }.getOrNull()
++        }
++        if (fresh != null) {
++            PhoneGalleryCache.byCategory.putAll(fresh)
++            files = PhoneGalleryCache.cached(filter) ?: emptyList()
++        } else if (files == null) {
++            files = emptyList()
++        }
 +    }
 +
 +    val list = files
@@ -37267,9 +37411,7 @@ index 0000000..f4ca9c1
 +            Spacer(Modifier.height(20.dp))
 +            GButton("Allow access", onClick = storage::requestAccess)
 +        }
-+        list == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-+            CircularProgressIndicator(color = G.accent)
-+        }
++        list == null -> PhoneGallerySkeleton()
 +        list.isEmpty() -> EmptyPane(
 +            when (filter) {
 +                GalleryFilter.ALL -> "No photos, videos, music or documents on this phone yet."
@@ -37335,13 +37477,13 @@ index 0000000..f4ca9c1
 +                Icon(
 +                    if (isAudio) GIcons.Music else GIcons.Doc,
 +                    null,
-+                    tint = G.accent,
++                    tint = if (!G.isDark) Color.White else G.accent,
 +                    modifier = Modifier.size(30.dp)
 +                )
 +                Spacer(Modifier.height(8.dp))
-+                GText(file.name, 12.sp, FontWeight.Medium, maxLines = 2)
++                GText(file.name, 12.sp, FontWeight.Medium, color = if (!G.isDark) Color.White else G.text, maxLines = 2)
 +                Spacer(Modifier.height(2.dp))
-+                GText(Formatters.bytes(file.bytes), 11.sp, color = G.muted, maxLines = 1)
++                GText(Formatters.bytes(file.bytes), 11.sp, color = if (!G.isDark) Color(0xFFD8DEEA) else G.muted, maxLines = 1)
 +            }
 +        }
 +        if (isVideo) {
@@ -37507,10 +37649,10 @@ index 40427e3..46f4667 100644
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 new file mode 100644
-index 0000000..758c99a
+index 0000000..44ab6b6
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
-@@ -0,0 +1,759 @@
+@@ -0,0 +1,856 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.animateContentSize
@@ -37545,7 +37687,10 @@ index 0000000..758c99a
 +import androidx.compose.material3.MaterialTheme
 +import androidx.compose.material3.Text
 +import androidx.compose.runtime.Composable
++import androidx.compose.runtime.CompositionLocalProvider
 +import androidx.compose.runtime.Immutable
++import androidx.compose.runtime.compositionLocalOf
++import androidx.compose.material3.LocalContentColor
 +import androidx.compose.ui.Alignment
 +import androidx.compose.ui.Modifier
 +import androidx.compose.ui.draw.clip
@@ -37608,13 +37753,25 @@ index 0000000..758c99a
 +        when (LocalMeghThemeKind.current) {
 +            MeghThemeKind.MEGH -> megh
 +            MeghThemeKind.MONO -> mono
-+            MeghThemeKind.ACCENT -> accent
++            // Inside a coloured box the accent itself would vanish: white.
++            MeghThemeKind.ACCENT ->
++                if (!isDark && LocalGInCard.current) Color.White else accent
 +        }
 +
 +    // Mono shades: ink = black (white in dark), grey = secondary text grey.
-+    @get:Composable private val monoInk: Color get() = MaterialTheme.colorScheme.onSurface
++    // In inverted mono these flip with context: white inside black boxes,
++    // black on the white background, so coloured text/icons never vanish.
++    @get:Composable private val monoInk: Color
++        get() = if (isMonoLight && !LocalGInCard.current) Color(0xFF111111)
++            else MaterialTheme.colorScheme.onSurface
 +    @get:Composable private val grey: Color get() = MaterialTheme.colorScheme.onSurfaceVariant
-+    @get:Composable private val mid: Color get() = MaterialTheme.colorScheme.secondary
++    @get:Composable private val mid: Color
++        get() = if (isMonoLight && !LocalGInCard.current) Color(0xFF5F5F5F)
++            else MaterialTheme.colorScheme.secondary
++
++    /** Black & white in light mode: white background, black boxes, white inside. */
++    @get:Composable val isMonoLight: Boolean
++        get() = LocalMeghThemeKind.current == MeghThemeKind.MONO && !isDark
 +
 +    @get:Composable val TgBlue: Color get() = pick(RawTgBlue, monoInk, MaterialTheme.colorScheme.primary)
 +    @get:Composable val Violet: Color get() = pick(RawViolet, mid, MaterialTheme.colorScheme.tertiary)
@@ -37627,18 +37784,21 @@ index 0000000..758c99a
 +    @get:Composable val Amber: Color get() = pick(RawAmber, grey, MaterialTheme.colorScheme.secondary)
 +    @get:Composable val Ochre: Color get() = pick(RawOchre, monoInk, MaterialTheme.colorScheme.secondary)
 +    @get:Composable val Danger: Color get() = pick(RawDanger, monoInk, MaterialTheme.colorScheme.error)
-+    @get:Composable val GoldA: Color get() = pick(RawGoldA, monoInk, MaterialTheme.colorScheme.primary)
-+    @get:Composable val GoldB: Color get() = pick(RawGoldB, monoInk, MaterialTheme.colorScheme.secondary)
-+    @get:Composable val GoldText: Color get() = pick(RawGoldText, MaterialTheme.colorScheme.onPrimary, MaterialTheme.colorScheme.onPrimary)
-+    @get:Composable val GoldStar: Color get() = pick(RawGoldStar, monoInk, MaterialTheme.colorScheme.primary)
-+    @get:Composable val GoldSoft: Color get() = pick(RawGoldSoft, MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.primaryContainer)
-+    @get:Composable val Ink: Color get() = MaterialTheme.colorScheme.onSurface
-+    @get:Composable val NavIdle: Color get() = MaterialTheme.colorScheme.onSurfaceVariant
++    @get:Composable val GoldA: Color get() = if (LocalMeghThemeKind.current == MeghThemeKind.ACCENT) RawGoldA else pick(RawGoldA, if (isMonoLight) Color.White else monoInk, RawGoldA)
++    @get:Composable val GoldB: Color get() = if (LocalMeghThemeKind.current == MeghThemeKind.ACCENT) RawGoldB else pick(RawGoldB, if (isMonoLight) Color.White else monoInk, RawGoldB)
++    @get:Composable val GoldText: Color get() = if (LocalMeghThemeKind.current == MeghThemeKind.ACCENT) RawGoldText else pick(RawGoldText, if (isMonoLight) Color(0xFF111111) else MaterialTheme.colorScheme.onPrimary, RawGoldText)
++    @get:Composable val GoldStar: Color get() = if (LocalMeghThemeKind.current == MeghThemeKind.ACCENT) RawGoldStar else pick(RawGoldStar, monoInk, RawGoldStar)
++    @get:Composable val GoldSoft: Color get() = pick(Color(0xFF3D2E05), MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.surfaceContainerHigh)
++    @get:Composable val Ink: Color get() = text
++    @get:Composable val NavIdle: Color
++        get() = if (!isDark) Color(0xFFBDBDBD) else MaterialTheme.colorScheme.onSurfaceVariant
 +
 +    @get:Composable val brandGradient: Brush
-+        get() = Brush.linearGradient(listOf(TgBlue, Violet))
++        get() = if (isMonoLight) Brush.linearGradient(listOf(Color(0xFF111111), Color(0xFF333333)))
++            else Brush.linearGradient(listOf(TgBlue, Violet))
 +    @get:Composable val cloudGradient: Brush
-+        get() = Brush.linearGradient(listOf(CardBlue, CardViolet), start = Offset(0f, 0f), end = Offset(900f, 760f))
++        get() = if (isMonoLight) Brush.linearGradient(listOf(Color(0xFF111111), Color(0xFF262626)), start = Offset(0f, 0f), end = Offset(900f, 760f))
++            else Brush.linearGradient(listOf(CardBlue, CardViolet), start = Offset(0f, 0f), end = Offset(900f, 760f))
 +    @get:Composable val goldGradient: Brush
 +        get() = Brush.linearGradient(listOf(GoldA, GoldB))
 +
@@ -37648,11 +37808,11 @@ index 0000000..758c99a
 +            val s = MaterialTheme.colorScheme
 +            return when (LocalMeghThemeKind.current) {
 +                MeghThemeKind.MEGH -> if (isDark) listOf(Color(0xFF0E2A44), Color(0xFF1B1B40))
-+                    else listOf(Color(0xFFE8F6FE), Color(0xFFEFF0FF))
-+                MeghThemeKind.MONO -> listOf(s.surfaceContainerLowest, s.surfaceContainerHigh)
++                    else listOf(Color(0xFF14365E), Color(0xFF2A2A6E))
++                MeghThemeKind.MONO -> if (isDark) listOf(s.surfaceContainerLowest, s.surfaceContainerHigh) else listOf(Color(0xFF111111), Color(0xFF262626))
 +                MeghThemeKind.ACCENT -> listOf(
-+                    lerp(s.primaryContainer, s.surfaceContainerLowest, 0.25f),
-+                    lerp(s.tertiaryContainer, s.surfaceContainerLowest, 0.25f)
++                    s.surfaceContainerLowest,
++                    lerp(s.tertiaryContainer, s.surfaceContainerLowest, 0.35f)
 +                )
 +            }
 +        }
@@ -37661,11 +37821,11 @@ index 0000000..758c99a
 +            val s = MaterialTheme.colorScheme
 +            return when (LocalMeghThemeKind.current) {
 +                MeghThemeKind.MEGH -> if (isDark) listOf(Color(0xFF211C47), Color(0xFF33182B))
-+                    else listOf(Color(0xFFF1EFFF), Color(0xFFFFF0F4))
-+                MeghThemeKind.MONO -> listOf(s.surfaceContainerLowest, s.surfaceContainerHigh)
++                    else listOf(Color(0xFF2A2A6E), Color(0xFF4A1E3C))
++                MeghThemeKind.MONO -> if (isDark) listOf(s.surfaceContainerLowest, s.surfaceContainerHigh) else listOf(Color(0xFF111111), Color(0xFF262626))
 +                MeghThemeKind.ACCENT -> listOf(
-+                    lerp(s.tertiaryContainer, s.surfaceContainerLowest, 0.25f),
-+                    lerp(s.secondaryContainer, s.surfaceContainerLowest, 0.25f)
++                    lerp(s.tertiaryContainer, s.surfaceContainerLowest, 0.35f),
++                    lerp(s.secondaryContainer, s.surfaceContainerLowest, 0.35f)
 +                )
 +            }
 +        }
@@ -37676,12 +37836,12 @@ index 0000000..758c99a
 +            val s = MaterialTheme.colorScheme
 +            return when (LocalMeghThemeKind.current) {
 +                MeghThemeKind.MEGH -> if (isDark) listOf(Color(0xFF14263F), Color(0xFF241B45), Color(0xFF2E1B38))
-+                    else listOf(Color.White, Color(0xFFEFF6FE), Color(0xFFF3EFFF))
-+                MeghThemeKind.MONO -> listOf(s.surfaceContainerLowest, s.surfaceContainerHigh, s.surfaceContainerHighest)
++                    else listOf(Color(0xFF1B2A4A), Color(0xFF1E3A66), Color(0xFF33255E))
++                MeghThemeKind.MONO -> if (isDark) listOf(s.surfaceContainerLowest, s.surfaceContainerHigh, s.surfaceContainerHighest) else listOf(Color(0xFF111111), Color(0xFF1C1C1C), Color(0xFF262626))
 +                MeghThemeKind.ACCENT -> listOf(
-+                    lerp(s.primaryContainer, s.surfaceContainerLowest, 0.3f),
-+                    lerp(s.tertiaryContainer, s.surfaceContainerLowest, 0.2f),
-+                    lerp(s.secondaryContainer, s.surfaceContainerLowest, 0.2f)
++                    s.surfaceContainerLowest,
++                    lerp(s.tertiaryContainer, s.surfaceContainerLowest, 0.3f),
++                    lerp(s.secondaryContainer, s.surfaceContainerLowest, 0.3f)
 +                )
 +            }
 +        }
@@ -37699,9 +37859,9 @@ index 0000000..758c99a
 +        get() {
 +            val s = MaterialTheme.colorScheme
 +            return when (LocalMeghThemeKind.current) {
-+                MeghThemeKind.MEGH -> listOf(Color(0xFFFFF6E0), Color(0xFFFFFBF0))
-+                MeghThemeKind.MONO -> listOf(s.surfaceContainerHigh, s.surfaceContainerLowest)
-+                MeghThemeKind.ACCENT -> listOf(s.primaryContainer, lerp(s.primaryContainer, s.surfaceContainerLowest, 0.5f))
++                MeghThemeKind.MEGH -> listOf(Color(0xFF4A3603), Color(0xFF3D2E05))
++                MeghThemeKind.MONO -> if (isDark) listOf(s.surfaceContainerHigh, s.surfaceContainerLowest) else listOf(Color(0xFF2A2A2A), Color(0xFF1C1C1C))
++                MeghThemeKind.ACCENT -> listOf(s.surfaceContainerHigh, s.surfaceContainerLowest)
 +            }
 +        }
 +
@@ -37714,9 +37874,23 @@ index 0000000..758c99a
 +    @get:Composable val card: Color get() = MaterialTheme.colorScheme.surfaceContainerLowest
 +    @get:Composable val border: Color get() = MaterialTheme.colorScheme.outlineVariant
 +    @get:Composable val chip: Color get() = MaterialTheme.colorScheme.surfaceContainerHigh
-+    @get:Composable val text: Color get() = MaterialTheme.colorScheme.onSurface
-+    @get:Composable val muted: Color get() = MaterialTheme.colorScheme.onSurfaceVariant
-+    @get:Composable val chipIcon: Color get() = MaterialTheme.colorScheme.onSurfaceVariant
++    // Shared rule, every theme: background white (light) / black (dark),
++    // theme colour on the boxes. Text is white inside boxes (GOnCard) and
++    // dark on the white background.
++    @get:Composable val text: Color
++        get() = when {
++            LocalGInCard.current -> Color.White
++            !isDark -> MaterialTheme.colorScheme.onBackground
++            else -> MaterialTheme.colorScheme.onSurface
++        }
++    @get:Composable val muted: Color
++        get() = when {
++            LocalGInCard.current -> Color(0xFFC9D2E4)
++            !isDark -> Color(0xFF5F6572)
++            else -> MaterialTheme.colorScheme.onSurfaceVariant
++        }
++    @get:Composable val chipIcon: Color
++        get() = if (!isDark) Color(0xFFE8E8E8) else MaterialTheme.colorScheme.onSurfaceVariant
 +    @get:Composable val isDark: Boolean get() = MaterialTheme.colorScheme.background.luminance() < 0.5f
 +
 +    /** The current theme's accent (Megh blue by default, black in Black & white, else the picked colour). */
@@ -37737,6 +37911,25 @@ index 0000000..758c99a
 +                )
 +            }
 +        }
++
++    /** Active pill inside the coloured bar/track: white pill in light mode. */
++    @get:Composable val activePillBrush: Brush
++        get() = if (!isDark) Brush.linearGradient(listOf(Color.White, Color.White)) else accentGradient
++    @get:Composable val activePillFg: Color
++        get() = if (!isDark) MaterialTheme.colorScheme.onPrimaryContainer else onAccent
++}
++
++/** True while composing inside a card/box (black in inverted Black & white). */
++val LocalGInCard = compositionLocalOf { false }
++
++/** Marks content as inside a box so themed text flips correctly. */
++@Composable
++fun GOnCard(content: @Composable () -> Unit) {
++    CompositionLocalProvider(
++        LocalGInCard provides true,
++        LocalContentColor provides G.text,
++        content = content
++    )
 +}
 +
 +/** Text in the app font at an exact mockup size. */
@@ -37789,9 +37982,10 @@ index 0000000..758c99a
 +            .background(background)
 +            .border(borderWidth, borderColor, shape)
 +            .then(if (onClick != null) Modifier.gClickable(role = Role.Button, onClick = onClick) else Modifier)
-+            .padding(padding),
-+        content = content
-+    )
++            .padding(padding)
++    ) {
++        GOnCard { content() }
++    }
 +}
 +
 +/** 44dp rounded tile with a tinted background and coloured icon. */
@@ -37806,14 +38000,37 @@ index 0000000..758c99a
 +    background: Brush? = null,
 +    iconColor: Color = color
 +) {
++    // Light mode, every theme: tiles are coloured boxes with white icons on
++    // the white background, translucent-white boxes inside coloured cards.
++    // Mono gradient tiles flip to white with a black icon.
++    val mono = G.isMonoLight
++    val light = !G.isDark
++    val inCard = LocalGInCard.current
 +    Box(
 +        modifier = Modifier
 +            .size(size)
 +            .clip(shape)
-+            .then(if (background != null) Modifier.background(background) else Modifier.background(color.copy(alpha = alpha))),
++            .then(
++                when {
++                    mono && background != null -> Modifier.background(Color.White).border(1.dp, Color(0xFF2E2E2E), shape)
++                    mono && background == null -> Modifier.background(if (inCard) Color(0xFF2A2A2A) else Color(0xFF111111))
++                    light && background == null && inCard -> Modifier.background(Color.White.copy(alpha = 0.16f))
++                    light && background == null -> Modifier.background(color)
++                    background != null -> Modifier.background(background)
++                    else -> Modifier.background(color.copy(alpha = alpha))
++                }
++            ),
 +        contentAlignment = Alignment.Center
 +    ) {
-+        Icon(icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(iconSize))
++        Icon(
++            icon, contentDescription = null,
++            tint = when {
++                mono && background != null -> Color(0xFF111111)
++                light && background == null -> Color.White
++                else -> iconColor
++            },
++            modifier = Modifier.size(iconSize)
++        )
 +    }
 +}
 +
@@ -37870,12 +38087,14 @@ index 0000000..758c99a
 +@Composable
 +fun GAvatar(initials: String, size: Dp = 44.dp) {
 +    if (initials.isBlank()) { GPlaceholderAvatar(size); return }
++    val flip = !G.isDark && LocalGInCard.current
 +    Box(
-+        Modifier.size(size).clip(CircleShape).background(G.accentGradient)
-+            .border(2.dp, G.accentGradient, CircleShape),
++        Modifier.size(size).clip(CircleShape)
++            .background(if (flip) Brush.linearGradient(listOf(Color.White, Color.White)) else G.accentGradient)
++            .border(2.dp, if (flip) Brush.linearGradient(listOf(Color.White, Color.White)) else G.accentGradient, CircleShape),
 +        contentAlignment = Alignment.Center
 +    ) {
-+        GText(initials, (size.value * 0.36f).sp, FontWeight.Bold, color = G.onAccent)
++        GText(initials, (size.value * 0.36f).sp, FontWeight.Bold, color = if (flip) G.activePillFg else G.onAccent)
 +    }
 +}
 +
@@ -37886,22 +38105,25 @@ index 0000000..758c99a
 + */
 +@Composable
 +fun GPlaceholderAvatar(size: Dp = 44.dp) {
++    val flip = !G.isDark && LocalGInCard.current
++    val silhouette = if (flip) G.activePillFg else Color.White
 +    Box(
-+        Modifier.size(size).clip(CircleShape).background(G.accentGradient)
-+            .border(2.dp, G.accentGradient, CircleShape)
++        Modifier.size(size).clip(CircleShape)
++            .background(if (flip) Brush.linearGradient(listOf(Color.White, Color.White)) else G.accentGradient)
++            .border(2.dp, if (flip) Brush.linearGradient(listOf(Color.White, Color.White)) else G.accentGradient, CircleShape)
 +    ) {
 +        Canvas(Modifier.fillMaxSize()) {
 +            val w = this.size.width
 +            val h = this.size.height
 +            // Head
 +            drawCircle(
-+                color = Color.White.copy(alpha = 0.95f),
++                color = silhouette.copy(alpha = 0.95f),
 +                radius = w * 0.185f,
 +                center = Offset(w * 0.5f, h * 0.40f)
 +            )
 +            // Shoulders: a wide half-ellipse rising from the bottom edge.
 +            drawOval(
-+                color = Color.White.copy(alpha = 0.95f),
++                color = silhouette.copy(alpha = 0.95f),
 +                topLeft = Offset(w * 0.16f, h * 0.64f),
 +                size = Size(w * 0.68f, h * 0.62f)
 +            )
@@ -38062,14 +38284,14 @@ index 0000000..758c99a
 +}
 +
 +/**
-+ * Floating bottom bar, exactly the reference layout: a white rounded bar
-+ * floating above the bottom edge, the active side tab is a large filled
-+ * pill with icon + label, inactive side tabs are grey icons only, and the
-+ * centre Gallery button is a raised round button with its label under it
-+ * inside the bar. The active pill gets a wider share of the row than the
-+ * icon-only tabs, so nothing overlaps or clips at any width.
-+ * Colours are themed: Megh = blue/violet gradient pill, Black & white =
-+ * black pill + black centre button with grey icons, accents recolour both.
++ * Floating bottom bar, balanced like the reference: a rounded bar floating
++ * above the bottom edge, the active side tab is a filled pill with icon +
++ * label, inactive side tabs are grey icons only, and the centre Gallery
++ * button is a round button only slightly raised above the bar line, in
++ * proportion with the other tabs, label visible under it inside the bar.
++ * Colours are themed: Megh = white bar, blue/violet pill; Black & white =
++ * black bar, white active pill + white centre button, light-grey icons;
++ * accents recolour both.
 + */
 +@Composable
 +fun GBottomBar(
@@ -38079,27 +38301,29 @@ index 0000000..758c99a
 +    modifier: Modifier = Modifier
 +) {
 +    val centre = if (items.size % 2 == 1) items.size / 2 else -1
++    val light = !G.isDark
++    val barBg = G.card
 +    Box(
 +        modifier
 +            .fillMaxWidth()
 +            .windowInsetsPadding(WindowInsets.navigationBars)
 +            .padding(horizontal = 16.dp)
-+            .padding(top = 20.dp, bottom = 10.dp)
++            .padding(top = 14.dp, bottom = 10.dp)
 +    ) {
-+        // Bar surface behind the tabs, so the raised centre button sits
-+        // cleanly over the bar edge instead of the border crossing it.
++        // Bar surface behind the tabs, so the slightly raised centre button
++        // sits cleanly over the bar edge instead of the border crossing it.
 +        Box(
 +            Modifier
 +                .fillMaxWidth()
-+                .height(70.dp)
++                .height(66.dp)
 +                .shadow(16.dp, CircleShape, clip = false, ambientColor = Color(0x26141E3C), spotColor = Color(0x26141E3C))
-+                .background(G.card, CircleShape)
++                .background(barBg, CircleShape)
 +                .border(1.dp, G.border, CircleShape)
 +        )
 +        Row(
 +            Modifier
 +                .fillMaxWidth()
-+                .height(70.dp)
++                .height(66.dp)
 +                .padding(horizontal = 8.dp),
 +            verticalAlignment = Alignment.CenterVertically
 +        ) {
@@ -38107,7 +38331,7 @@ index 0000000..758c99a
 +                val active = i == selected
 +                // Active pill is wider; centre slot fits the round button.
 +                val slotWeight = when {
-+                    i == centre -> 1.25f
++                    i == centre -> 1.15f
 +                    active -> 1.9f
 +                    else -> 0.95f
 +                }
@@ -38118,56 +38342,71 @@ index 0000000..758c99a
 +                    if (i == centre) {
 +                        Column(
 +                            horizontalAlignment = Alignment.CenterHorizontally,
-+                            modifier = Modifier.offset(y = (-15).dp)
++                            modifier = Modifier.offset(y = (-7).dp)
 +                        ) {
 +                            Box(
 +                                Modifier
-+                                    .size(54.dp)
++                                    .size(44.dp)
 +                                    .shadow(
-+                                        12.dp, CircleShape, clip = false,
-+                                        ambientColor = G.accent.copy(alpha = 0.4f),
-+                                        spotColor = G.accent.copy(alpha = 0.4f)
++                                        10.dp, CircleShape, clip = false,
++                                        ambientColor = G.accent.copy(alpha = 0.35f),
++                                        spotColor = G.accent.copy(alpha = 0.35f)
 +                                    )
 +                                    .clip(CircleShape)
-+                                    .background(G.accentGradient)
-+                                    .border(4.dp, G.card, CircleShape)
++                                    .background(
++                                        when {
++                                            // Mono bar is black: active centre flips white.
++                                            active && G.isMonoLight ->
++                                                Brush.linearGradient(listOf(Color.White, Color.White))
++                                            active -> G.accentGradient
++                                            else -> Brush.linearGradient(listOf(G.bg, G.bg))
++                                        }
++                                    )
++                                    .border(3.dp, barBg, CircleShape)
 +                                    .gClickable(role = Role.Tab) { onSelect(i) },
 +                                contentAlignment = Alignment.Center
 +                            ) {
-+                                GTabIcon(icon, label, G.onAccent, 26.dp)
++                                GTabIcon(icon, label, when { active && G.isMonoLight -> Color(0xFF111111); active -> G.onAccent; light -> Color(0xFF8A8A8A); else -> G.muted }, 22.dp)
 +                            }
-+                            Spacer(Modifier.height(2.dp))
++                            Spacer(Modifier.height(1.dp))
 +                            GText(
 +                                label, 11.sp,
 +                                if (active) FontWeight.Bold else FontWeight.Medium,
-+                                color = if (active) G.text else G.muted,
-+                                maxLines = 1, lineHeight = 15.sp
++                                color = when {
++                                    light && active -> Color.White
++                                    light -> Color(0xFFBDBDBD)
++                                    active -> G.text
++                                    else -> G.muted
++                                },
++                                maxLines = 1, lineHeight = 14.sp
 +                            )
 +                        }
 +                    } else if (active) {
 +                        Row(
 +                            Modifier
-+                                .height(48.dp)
++                                .fillMaxWidth()
++                                .padding(horizontal = 2.dp)
++                                .height(44.dp)
 +                                .clip(CircleShape)
-+                                .background(G.accentGradient)
++                                .background(G.activePillBrush)
 +                                .gClickable(role = Role.Tab) { onSelect(i) }
-+                                .padding(horizontal = 18.dp),
++                                .padding(horizontal = 10.dp),
 +                            verticalAlignment = Alignment.CenterVertically,
 +                            horizontalArrangement = Arrangement.Center
 +                        ) {
-+                            GTabIcon(icon, label, G.onAccent, 22.dp)
-+                            Spacer(Modifier.width(7.dp))
-+                            GText(label, 14.sp, FontWeight.Bold, color = G.onAccent, maxLines = 1)
++                            GTabIcon(icon, label, G.activePillFg, 20.dp)
++                            Spacer(Modifier.width(6.dp))
++                            GText(label, 13.sp, FontWeight.Bold, color = G.activePillFg, maxLines = 1)
 +                        }
 +                    } else {
 +                        Box(
 +                            Modifier
-+                                .size(48.dp)
++                                .size(44.dp)
 +                                .clip(CircleShape)
 +                                .gClickable(role = Role.Tab) { onSelect(i) },
 +                            contentAlignment = Alignment.Center
 +                        ) {
-+                            GTabIcon(icon, label, G.muted, 24.dp)
++                            GTabIcon(icon, label, if (light) Color(0xFFBDBDBD) else G.muted, 23.dp)
 +                        }
 +                    }
 +                }
@@ -38176,7 +38415,7 @@ index 0000000..758c99a
 +    }
 +}
 +
-+val GBottomBarHeight: Dp = 98.dp
++val GBottomBarHeight: Dp = 90.dp
 +
 +/** Lucide-style stroke icons, same paths as the mockup's SVG symbols. */
 +object GIcons {
@@ -39193,10 +39432,10 @@ index 0000000..725afb6
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPay.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPay.kt
 new file mode 100644
-index 0000000..a8f5bc4
+index 0000000..5317a8c
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPay.kt
-@@ -0,0 +1,390 @@
+@@ -0,0 +1,392 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import com.drdisagree.teledrive.resources.Res
@@ -39488,6 +39727,7 @@ index 0000000..a8f5bc4
 +                .padding(horizontal = 14.dp),
 +            contentAlignment = Alignment.CenterStart
 +        ) {
++          GOnCard {
 +            if (value.isEmpty()) GText(hint, 16.sp, color = G.muted.copy(alpha = .6f))
 +            BasicTextField(
 +                value = value,
@@ -39498,6 +39738,7 @@ index 0000000..a8f5bc4
 +                cursorBrush = SolidColor(accent),
 +                modifier = Modifier.fillMaxWidth()
 +            )
++          }
 +        }
 +    }
 +}
@@ -39589,7 +39830,7 @@ index 0000000..a8f5bc4
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPlan.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPlan.kt
 new file mode 100644
-index 0000000..d15d94c
+index 0000000..4f32072
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPlan.kt
 @@ -0,0 +1,397 @@
@@ -39824,7 +40065,7 @@ index 0000000..d15d94c
 +                shape
 +            )
 +    ) {
-+        Column(Modifier.padding(18.dp)) {
++        GOnCard { Column(Modifier.padding(18.dp)) {
 +            // Avatar/name row opens the profile sheet; the plan inset below opens Pro/plans.
 +            Row(
 +                verticalAlignment = Alignment.CenterVertically,
@@ -39866,7 +40107,7 @@ index 0000000..d15d94c
 +                    when {
 +                        status.freeForever && cloudConnected -> GProChip("PRO · Lifetime")
 +                        status.hasPaidPlan && cloudConnected -> GProChip("PRO")
-+                        else -> GChip("Free plan", G.Ink, G.bg)
++                        else -> GChip("Free plan", G.text, G.card)
 +                    }
 +                }
 +            }
@@ -39987,12 +40228,12 @@ index 0000000..d15d94c
 +                    }
 +                }
 +            }
-+        }
++        } }
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPro.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPro.kt
 new file mode 100644
-index 0000000..d899f1f
+index 0000000..8542a11
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPro.kt
 @@ -0,0 +1,299 @@
@@ -40071,7 +40312,7 @@ index 0000000..d899f1f
 +        plans.forEach { p ->
 +            val isSel = p.id == selected
 +            val popular = p.id == "year"
-+            Box(Modifier.fillMaxWidth().padding(top = if (popular) 6.dp else 0.dp)) {
++            Box(Modifier.fillMaxWidth().padding(top = if (popular) 29.dp else 0.dp)) {
 +                GCard(
 +                    Modifier.fillMaxWidth(),
 +                    padding = PaddingValues(horizontal = 16.dp, vertical = 13.dp),
@@ -40098,7 +40339,7 @@ index 0000000..d899f1f
 +                    Box(
 +                        Modifier
 +                            .padding(start = 16.dp)
-+                            .offset(y = (-12).dp)
++                            .offset(y = (-27).dp)
 +                            .clip(CircleShape)
 +                            .background(G.goldGradient)
 +                            .padding(horizontal = 10.dp, vertical = 3.dp)
@@ -40144,7 +40385,7 @@ index 0000000..d899f1f
 +/** Small segmented currency switch: ৳ BDT | $ USD. */
 +@Composable
 +fun GCurrencyToggle(usd: Boolean, onPick: (Boolean) -> Unit) {
-+    Row(
++    GOnCard { Row(
 +        Modifier.clip(CircleShape).background(G.card).border(1.dp, G.border, CircleShape).padding(3.dp),
 +        verticalAlignment = Alignment.CenterVertically
 +    ) {
@@ -40159,7 +40400,7 @@ index 0000000..d899f1f
 +                GText(label, 14.sp, FontWeight.SemiBold, color = if (sel) G.GoldText else G.muted)
 +            }
 +        }
-+    }
++    } }
 +}
 +
 +fun usdText(v: Double): String = if (v == v.toLong().toDouble()) v.toLong().toString() else v.toString()
@@ -40435,7 +40676,7 @@ index 0000000..20e7e5f
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt
 new file mode 100644
-index 0000000..66db21c
+index 0000000..6cc7b42
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt
 @@ -0,0 +1,644 @@
@@ -40667,7 +40908,7 @@ index 0000000..66db21c
 +            .border(1.dp, Brush.linearGradient(listOf(accent.copy(alpha = .35f), accent.copy(alpha = .08f))), shape)
 +            .gClickable(role = Role.Button, onClick = onClick)
 +    ) {
-+        Column(Modifier.fillMaxHeight().padding(15.dp), content = content)
++        GOnCard { Column(Modifier.fillMaxHeight().padding(15.dp), content = content) }
 +    }
 +}
 +
@@ -40675,7 +40916,7 @@ index 0000000..66db21c
 +private fun GMiniFooter(content: @Composable RowScope.() -> Unit) {
 +    Row(
 +        Modifier.fillMaxWidth().clip(CircleShape)
-+            .background(if (G.isDark) Color.White.copy(alpha = .07f) else Color.White.copy(alpha = .65f))
++            .background(Color.White.copy(alpha = .14f))
 +            .padding(horizontal = 10.dp, vertical = 6.dp),
 +        verticalAlignment = Alignment.CenterVertically,
 +        content = content
@@ -40754,7 +40995,7 @@ index 0000000..66db21c
 +        Row(verticalAlignment = Alignment.CenterVertically) {
 +            GIconTile(
 +                GIcons.Phone, Color.White, size = 38.dp, shape = RoundedCornerShape(13.dp),
-+                iconSize = 20.dp, background = Brush.linearGradient(listOf(G.Violet, G.Pink)),
++                iconSize = 20.dp, background = G.accentGradient,
 +                iconColor = G.onAccent
 +            )
 +            Spacer(Modifier.weight(1f))
@@ -41563,10 +41804,10 @@ index 0000000..7430704
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoShortcuts.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoShortcuts.kt
 new file mode 100644
-index 0000000..3a62a63
+index 0000000..14fdf40
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoShortcuts.kt
-@@ -0,0 +1,129 @@
+@@ -0,0 +1,130 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.foundation.background
@@ -41615,9 +41856,10 @@ index 0000000..3a62a63
 +            .padding(horizontal = 16.dp),
 +        verticalAlignment = Alignment.CenterVertically
 +    ) {
-+        Icon(GIcons.Search, contentDescription = null, tint = G.muted, modifier = Modifier.size(20.dp))
++        val fg = if (!G.isDark) androidx.compose.ui.graphics.Color(0xFFD8DEEA) else G.muted
++        Icon(GIcons.Search, contentDescription = null, tint = fg, modifier = Modifier.size(20.dp))
 +        Spacer(Modifier.width(10.dp))
-+        GText(placeholder, size = 15.sp, color = G.muted, maxLines = 1)
++        GText(placeholder, size = 15.sp, color = fg, maxLines = 1)
 +    }
 +}
 +
@@ -41978,10 +42220,10 @@ index 0000000..a45bb60
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeProCards.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeProCards.kt
 new file mode 100644
-index 0000000..f6021c0
+index 0000000..af3ca08
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeProCards.kt
-@@ -0,0 +1,225 @@
+@@ -0,0 +1,229 @@
 +package com.drdisagree.teledrive.presentation.home
 +
 +import com.drdisagree.teledrive.presentation.gochao.gClickable
@@ -42133,12 +42375,16 @@ index 0000000..f6021c0
 +            .padding(16.dp),
 +        verticalArrangement = Arrangement.spacedBy(10.dp)
 +    ) {
-+        Row(verticalAlignment = Alignment.CenterVertically) {
-+            Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
-+            Spacer(Modifier.weight(1f))
-+            if (locked) ProBadge()
++        com.drdisagree.teledrive.presentation.gochao.GOnCard {
++            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
++                Row(verticalAlignment = Alignment.CenterVertically) {
++                    Icon(icon, null, tint = G.text)
++                    Spacer(Modifier.weight(1f))
++                    if (locked) ProBadge()
++                }
++                Text(label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
++            }
 +        }
-+        Text(label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
 +    }
 +}
 +
@@ -48430,7 +48676,7 @@ index 322276a..dc5b421 100644
              value = value.toFloat(),
              onValueChange = { onChange(it.toInt()) },
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-index 3e7f4de..ad240f6 100644
+index 3e7f4de..6dae043 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 @@ -1,169 +1,675 @@
@@ -49042,7 +49288,7 @@ index 3e7f4de..ad240f6 100644
 +            letterSpacing = 1.6.sp
 +        ),
 +        fontWeight = FontWeight.Bold,
-+        color = MaterialTheme.colorScheme.onSurfaceVariant,
++        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.62f),
 +        modifier = Modifier.padding(start = 6.dp, top = 24.dp, bottom = 9.dp)
 +    )
 +    Column(
@@ -50264,7 +50510,7 @@ index 709774d..8a91317 100644
      }
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
-index b6aa9f1..1da3b98 100644
+index b6aa9f1..27a2545 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
 @@ -1,9 +1,16 @@
@@ -50284,7 +50530,7 @@ index b6aa9f1..1da3b98 100644
  import com.drdisagree.teledrive.domain.model.ThemeColor
  import com.drdisagree.teledrive.domain.model.ThemeStyle
  import com.materialkolor.rememberDynamicColorScheme
-@@ -17,22 +24,189 @@ fun TeleDriveTheme(
+@@ -17,22 +24,204 @@ fun TeleDriveTheme(
      pureBlack: Boolean = false,
      content: @Composable () -> Unit
  ) {
@@ -50345,47 +50591,53 @@ index b6aa9f1..1da3b98 100644
 +    }
 +}
 +
-+/** The Megh default: exactly the colour combination the app shipped with. */
++/**
++ * The Megh default combination, on the shared rule: background is always
++ * white in light mode and black in dark mode; the theme colour lives on
++ * the boxes/cards/buttons/icons/text on top (navy boxes, white inside).
++ */
 +private fun brandScheme(baseScheme: ColorScheme, darkTheme: Boolean): ColorScheme {
 +    val accented = baseScheme.copy(
 +        primary = if (darkTheme) Color(0xFF4DBDF5) else BrandBlue,
-+        onPrimary = if (darkTheme) Color(0xFF00213A) else Color.White
++        onPrimary = if (darkTheme) Color(0xFF00213A) else Color.White,
++        primaryContainer = if (darkTheme) Color(0xFF123A5C) else Color.White,
++        onPrimaryContainer = if (darkTheme) Color(0xFFD6EEFF) else Color(0xFF1B2A4A)
      )
 +    return if (darkTheme) {
 +        accented.copy(
-+            background = Color(0xFF0A0D16),
++            background = Color.Black,
 +            onBackground = Color(0xFFF2F4FA),
-+            surface = Color(0xFF0A0D16),
++            surface = Color(0xFF0D1424),
 +            onSurface = Color(0xFFF2F4FA),
 +            onSurfaceVariant = Color(0xFF8A93A8),
-+            surfaceContainerLowest = Color(0xFF080A12),
-+            surfaceContainerLow = Color(0xFF111522),
-+            surfaceContainer = Color(0xFF131826),
-+            surfaceContainerHigh = Color(0xFF1A2032),
-+            surfaceContainerHighest = Color(0xFF222A3D),
-+            outlineVariant = Color(0xFF222A3D)
++            surfaceContainerLowest = Color(0xFF101A30),
++            surfaceContainerLow = Color(0xFF131E36),
++            surfaceContainer = Color(0xFF16233F),
++            surfaceContainerHigh = Color(0xFF1D2C4E),
++            surfaceContainerHighest = Color(0xFF25365E),
++            outlineVariant = Color(0xFF25365E)
 +        )
 +    } else {
 +        accented.copy(
-+            background = Color(0xFFF5F7FB),
++            background = Color.White,
 +            onBackground = Color(0xFF121726),
-+            surface = Color(0xFFF5F7FB),
-+            onSurface = Color(0xFF121726),
-+            onSurfaceVariant = Color(0xFF6B7488),
-+            surfaceContainerLowest = Color.White,
-+            surfaceContainerLow = Color.White,
-+            surfaceContainer = Color.White,
-+            surfaceContainerHigh = Color(0xFFEEF1F7),
-+            surfaceContainerHighest = Color(0xFFE9EDF4),
-+            outlineVariant = Color(0xFFE3E7EF)
++            surface = Color(0xFF1B2A4A),
++            onSurface = Color.White,
++            onSurfaceVariant = Color(0xFFA9B6D0),
++            surfaceContainerLowest = Color(0xFF1B2A4A),
++            surfaceContainerLow = Color(0xFF1E3054),
++            surfaceContainer = Color(0xFF22365E),
++            surfaceContainerHigh = Color(0xFF2A4070),
++            surfaceContainerHighest = Color(0xFF33497A),
++            outlineVariant = Color(0xFF33497A)
 +        )
 +    }
  }
 +
 +/**
-+ * Black & white (reference look): warm off-white background, white cards, black
-+ * text, grey secondary icons/text, black active pill and buttons. In dark mode it
-+ * inverts to black background, near-black cards and white primary.
++ * Black & white, inverted per the owner: WHITE background, BLACK boxes/cards,
++ * white icons and text inside the boxes, black text on the background.
++ * In dark mode it stays black background, near-black cards, white text.
 + */
 +private fun monoScheme(baseScheme: ColorScheme, darkTheme: Boolean): ColorScheme =
 +    if (darkTheme) {
@@ -50402,9 +50654,9 @@ index b6aa9f1..1da3b98 100644
 +            onTertiary = Color.Black,
 +            tertiaryContainer = Color(0xFF333333),
 +            onTertiaryContainer = Color.White,
-+            background = Color(0xFF0A0A0A),
++            background = Color.Black,
 +            onBackground = Color.White,
-+            surface = Color(0xFF0A0A0A),
++            surface = Color(0xFF111111),
 +            onSurface = Color.White,
 +            surfaceVariant = Color(0xFF242424),
 +            onSurfaceVariant = Color(0xFFA8A8A8),
@@ -50420,61 +50672,70 @@ index b6aa9f1..1da3b98 100644
 +        baseScheme.copy(
 +            primary = Color(0xFF111111),
 +            onPrimary = Color.White,
-+            primaryContainer = Color(0xFF111111),
-+            onPrimaryContainer = Color.White,
-+            secondary = Color(0xFF5F5F5F),
-+            onSecondary = Color.White,
-+            secondaryContainer = Color(0xFFE9E6DE),
-+            onSecondaryContainer = Color(0xFF111111),
-+            tertiary = Color(0xFF757575),
-+            onTertiary = Color.White,
-+            tertiaryContainer = Color(0xFFE3E0D6),
-+            onTertiaryContainer = Color(0xFF111111),
-+            background = Color(0xFFF2F0EB),
++            primaryContainer = Color.White,
++            onPrimaryContainer = Color(0xFF111111),
++            secondary = Color(0xFFBDBDBD),
++            onSecondary = Color(0xFF111111),
++            secondaryContainer = Color(0xFF2A2A2A),
++            onSecondaryContainer = Color.White,
++            tertiary = Color(0xFF9E9E9E),
++            onTertiary = Color(0xFF111111),
++            tertiaryContainer = Color(0xFF333333),
++            onTertiaryContainer = Color.White,
++            background = Color.White,
 +            onBackground = Color(0xFF111111),
-+            surface = Color(0xFFF2F0EB),
-+            onSurface = Color(0xFF111111),
-+            surfaceVariant = Color(0xFFE9E6DE),
-+            onSurfaceVariant = Color(0xFF6E6E6E),
-+            surfaceContainerLowest = Color.White,
-+            surfaceContainerLow = Color.White,
-+            surfaceContainer = Color.White,
-+            surfaceContainerHigh = Color(0xFFECE9E1),
-+            surfaceContainerHighest = Color(0xFFE3E0D6),
-+            outline = Color(0xFF9A968C),
-+            outlineVariant = Color(0xFFE2DED2)
++            surface = Color(0xFF111111),
++            onSurface = Color.White,
++            surfaceVariant = Color(0xFF262626),
++            onSurfaceVariant = Color(0xFFA8A8A8),
++            surfaceContainerLowest = Color(0xFF111111),
++            surfaceContainerLow = Color(0xFF161616),
++            surfaceContainer = Color(0xFF1C1C1C),
++            surfaceContainerHigh = Color(0xFF262626),
++            surfaceContainerHighest = Color(0xFF333333),
++            outline = Color(0xFF8A8A8A),
++            outlineVariant = Color(0xFF2E2E2E)
 +        )
 +    }
 +
 +/**
-+ * An accent colour theme: the generated scheme already carries the colour through
-+ * primary/secondary/tertiary and their containers; only the page background and
-+ * cards are softened towards white (light) or kept as generated (dark) so the
-+ * accent tints the whole app without hurting readability.
++ * An accent colour theme, on the shared rule: background always white in
++ * light mode / black in dark mode; the picked colour fills the
++ * boxes/cards/buttons, with white text and icons inside the boxes.
 + */
 +private fun accentScheme(baseScheme: ColorScheme, darkTheme: Boolean): ColorScheme =
 +    if (darkTheme) {
 +        baseScheme.copy(
-+            background = lerp(baseScheme.primaryContainer, Color.Black, 0.62f),
-+            surface = lerp(baseScheme.primaryContainer, Color.Black, 0.62f),
-+            surfaceContainerLowest = lerp(baseScheme.surfaceContainerLowest, baseScheme.primaryContainer, 0.35f),
-+            surfaceContainerLow = lerp(baseScheme.surfaceContainerLow, baseScheme.primaryContainer, 0.35f),
-+            surfaceContainer = lerp(baseScheme.surfaceContainer, baseScheme.primaryContainer, 0.3f),
-+            surfaceContainerHigh = lerp(baseScheme.surfaceContainerHigh, baseScheme.primaryContainer, 0.25f),
-+            surfaceContainerHighest = lerp(baseScheme.surfaceContainerHighest, baseScheme.primaryContainer, 0.2f),
++            background = Color.Black,
++            surface = lerp(baseScheme.primaryContainer, Color.Black, 0.45f),
++            surfaceContainerLowest = lerp(baseScheme.primaryContainer, Color.Black, 0.38f),
++            surfaceContainerLow = lerp(baseScheme.primaryContainer, Color.Black, 0.32f),
++            surfaceContainer = lerp(baseScheme.primaryContainer, Color.Black, 0.26f),
++            surfaceContainerHigh = lerp(baseScheme.primaryContainer, Color.Black, 0.18f),
++            surfaceContainerHighest = lerp(baseScheme.primaryContainer, Color.Black, 0.10f),
 +            outlineVariant = lerp(baseScheme.outlineVariant, baseScheme.primary, 0.25f)
 +        )
 +    } else {
++        val box = lerp(baseScheme.primary, Color.Black, 0.20f)
 +        baseScheme.copy(
-+            background = lerp(baseScheme.primaryContainer, Color.White, 0.68f),
-+            surface = lerp(baseScheme.primaryContainer, Color.White, 0.68f),
-+            surfaceContainerLowest = lerp(baseScheme.primaryContainer, Color.White, 0.52f),
-+            surfaceContainerLow = lerp(baseScheme.primaryContainer, Color.White, 0.58f),
-+            surfaceContainer = lerp(baseScheme.primaryContainer, Color.White, 0.46f),
-+            surfaceContainerHigh = lerp(baseScheme.primaryContainer, Color.White, 0.34f),
-+            surfaceContainerHighest = lerp(baseScheme.primaryContainer, Color.White, 0.2f),
-+            surfaceVariant = lerp(baseScheme.secondaryContainer, Color.White, 0.4f),
-+            outlineVariant = lerp(baseScheme.outlineVariant, baseScheme.primary, 0.3f)
++            background = Color.White,
++            onBackground = Color(0xFF141414),
++            surface = box,
++            onSurface = Color.White,
++            onSurfaceVariant = Color(0xFFB5B5B5),
++            surfaceContainerLowest = box,
++            surfaceContainerLow = lerp(box, Color.White, 0.06f),
++            surfaceContainer = lerp(box, Color.White, 0.12f),
++            surfaceContainerHigh = lerp(box, Color.Black, 0.22f),
++            surfaceContainerHighest = lerp(box, Color.White, 0.20f),
++            surfaceVariant = lerp(box, Color.Black, 0.15f),
++            primaryContainer = Color.White,
++            onPrimaryContainer = lerp(baseScheme.primary, Color.Black, 0.35f),
++            secondaryContainer = lerp(baseScheme.secondary, Color.Black, 0.25f),
++            onSecondaryContainer = Color.White,
++            tertiaryContainer = lerp(baseScheme.tertiary, Color.Black, 0.25f),
++            onTertiaryContainer = Color.White,
++            outlineVariant = lerp(box, Color.White, 0.25f)
 +        )
 +    }
 +
