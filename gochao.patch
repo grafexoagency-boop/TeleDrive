@@ -15501,10 +15501,10 @@ index 59893bc..b73b645 100644
          allPaused = remaining.any { it.state == TransferState.PAUSED } &&
                  remaining.none { it.state == TransferState.QUEUED || it.state == TransferState.RUNNING }
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/update/AppLinks.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/update/AppLinks.kt
-index 7ec6c86..4e3dcb2 100644
+index 7ec6c86..ebd5360 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/update/AppLinks.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/update/AppLinks.kt
-@@ -1,9 +1,21 @@
+@@ -1,9 +1,22 @@
  package com.drdisagree.teledrive.core.update
  
 +/**
@@ -15523,6 +15523,7 @@ index 7ec6c86..4e3dcb2 100644
 +    const val AGENCY = "Grafexo Agency"
 +    const val APP_DEV = "Grafexo Global App Development"
 +    const val WEBSITE = "https://megh-drive.pages.dev/"
++    const val WEBSITE_BUY = "https://megh-drive.pages.dev/buy.html"
 +    const val AGENCY_WEBSITE = "https://grafexo.netlify.app/"
 +    const val AGENCY_FACEBOOK = "https://www.facebook.com/share/18vMat5Ag3/?mibextid=wwXIfr"
 +    const val EMAIL = "grafexobd@gmail.com"
@@ -50361,10 +50362,10 @@ index 0000000..9c3caa4
 +val LocalTextSharer = staticCompositionLocalOf<TextSharer?> { null }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProBackend.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProBackend.kt
 new file mode 100644
-index 0000000..f1ab3bd
+index 0000000..439015e
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProBackend.kt
-@@ -0,0 +1,751 @@
+@@ -0,0 +1,758 @@
 +package com.drdisagree.teledrive.presentation.pro
 +
 +import androidx.datastore.core.DataStore
@@ -50443,9 +50444,14 @@ index 0000000..f1ab3bd
 +    val referralRewardDays: Int = 30,
 +    /** Phone-to-phone transfer is free for everyone; the panel can switch it off entirely. */
 +    val phoneTransferEnabled: Boolean = true,
-+    /** Tutorial video links from the panel (YouTube). Blank = hidden in the app. */
++    /** Tutorial videos: panel switch hides the whole section when off. */
++    val tutorialEnabled: Boolean = true,
 +    val tutorialBnUrl: String = "",
-+    val tutorialEnUrl: String = ""
++    val tutorialEnUrl: String = "",
++    /** "Visit our website" target chosen in the panel: "home" or "buy"
++     *  (mutually exclusive). While subscription is off the app always
++     *  opens the homepage; the buy page only when subscription is on. */
++    val websiteLinkTarget: String = "buy"
 +)
 +
 +/** One referrals/{refereeId} document: who brought whom. */
@@ -50573,8 +50579,10 @@ index 0000000..f1ab3bd
 +            referralFriendsNeeded = (doc.number("referralFriendsNeeded") ?: 3L).toInt().coerceIn(1, 100),
 +            referralRewardDays = (doc.number("referralRewardDays") ?: 30L).toInt().coerceIn(0, 365),
 +            phoneTransferEnabled = doc.bool("phoneTransferEnabled") ?: true,
++            tutorialEnabled = doc.bool("tutorialEnabled") ?: true,
 +            tutorialBnUrl = doc.string("tutorialBnUrl").orEmpty().trim(),
-+            tutorialEnUrl = doc.string("tutorialEnUrl").orEmpty().trim()
++            tutorialEnUrl = doc.string("tutorialEnUrl").orEmpty().trim(),
++            websiteLinkTarget = doc.string("websiteLinkTarget")?.takeIf { it == "home" || it == "buy" } ?: "buy"
 +        )
 +    }
 +
@@ -51158,10 +51166,10 @@ index 0000000..abb3944
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProRepository.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProRepository.kt
 new file mode 100644
-index 0000000..ba28956
+index 0000000..081659f
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProRepository.kt
-@@ -0,0 +1,753 @@
+@@ -0,0 +1,770 @@
 +package com.drdisagree.teledrive.presentation.pro
 +
 +import androidx.compose.runtime.Composable
@@ -51239,10 +51247,19 @@ index 0000000..ba28956
 +    val referralCodeApplied: Boolean = false,
 +    /** Phone-to-phone transfer (free for all; panel can switch it off). */
 +    val phoneTransferEnabled: Boolean = true,
-+    /** Tutorial video links from the panel (YouTube). Blank = hidden. */
++    /** Tutorial videos: panel switch hides the whole section when off. */
++    val tutorialEnabled: Boolean = true,
 +    val tutorialBnUrl: String = "",
-+    val tutorialEnUrl: String = ""
++    val tutorialEnUrl: String = "",
++    /** Panel choice for "Visit our website": "home" or "buy" (one only).
++     *  Subscription off always opens the homepage (download). */
++    val websiteLinkTarget: String = "buy"
 +) {
++    /** Where "Visit our website" goes right now. */
++    val websiteUrl: String
++        get() = if (subscriptionOn && websiteLinkTarget == "buy")
++            com.drdisagree.teledrive.core.update.AppLinks.WEBSITE_BUY
++        else com.drdisagree.teledrive.core.update.AppLinks.WEBSITE
 +    val referralActive: Boolean
 +        get() = referralUntil != null && referralUntil > System.currentTimeMillis()
 +
@@ -51378,8 +51395,10 @@ index 0000000..ba28956
 +                    referralUntil = saved[CACHED_REF_UNTIL]?.takeIf { it > 0 },
 +                    referralCodeApplied = saved[CACHED_REF_APPLIED] ?: false,
 +                    phoneTransferEnabled = saved[CACHED_PHONE_TRANSFER] ?: true,
++                    tutorialEnabled = saved[CACHED_TUTORIAL_ON] ?: true,
 +                    tutorialBnUrl = saved[CACHED_TUTORIAL_BN].orEmpty(),
-+                    tutorialEnUrl = saved[CACHED_TUTORIAL_EN].orEmpty()
++                    tutorialEnUrl = saved[CACHED_TUTORIAL_EN].orEmpty(),
++                    websiteLinkTarget = saved[CACHED_WEBSITE_TARGET] ?: "buy"
 +                )
 +            }
 +            refresh(force = true)
@@ -51567,8 +51586,10 @@ index 0000000..ba28956
 +            referralFriendsNeeded = config.referralFriendsNeeded,
 +            referralRewardDays = config.referralRewardDays,
 +            phoneTransferEnabled = config.phoneTransferEnabled,
++            tutorialEnabled = config.tutorialEnabled,
 +            tutorialBnUrl = config.tutorialBnUrl,
-+            tutorialEnUrl = config.tutorialEnUrl
++            tutorialEnUrl = config.tutorialEnUrl,
++            websiteLinkTarget = config.websiteLinkTarget
 +        )
 +    }
 +
@@ -51599,8 +51620,10 @@ index 0000000..ba28956
 +            it[CACHED_REF_UNTIL] = next.referralUntil ?: 0L
 +            it[CACHED_REF_APPLIED] = next.referralCodeApplied
 +            it[CACHED_PHONE_TRANSFER] = next.phoneTransferEnabled
++            it[CACHED_TUTORIAL_ON] = next.tutorialEnabled
 +            it[CACHED_TUTORIAL_BN] = next.tutorialBnUrl
 +            it[CACHED_TUTORIAL_EN] = next.tutorialEnUrl
++            it[CACHED_WEBSITE_TARGET] = next.websiteLinkTarget
 +        }
 +        applyLimits(next)
 +    }
@@ -51867,6 +51890,8 @@ index 0000000..ba28956
 +        val CACHED_PHONE_TRANSFER = booleanPreferencesKey("gochao_phone_transfer")
 +        val CACHED_TUTORIAL_BN = stringPreferencesKey("gochao_tutorial_bn")
 +        val CACHED_TUTORIAL_EN = stringPreferencesKey("gochao_tutorial_en")
++        val CACHED_TUTORIAL_ON = booleanPreferencesKey("gochao_tutorial_on")
++        val CACHED_WEBSITE_TARGET = stringPreferencesKey("gochao_website_target")
 +        const val MIN_REFRESH_GAP_MS = 10_000L
 +        const val FOREGROUND_POLL_MS = 300_000L
 +        const val OPEN_REPORT_GAP_MS = 30 * 60_000L
@@ -54267,10 +54292,10 @@ index 322276a..a9a0358 100644
              onValueChange = { onChange(it.toInt()) },
              valueRange = range.first.toFloat()..range.last.toFloat(),
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-index 3e7f4de..0720b80 100644
+index 3e7f4de..d97f4ec 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-@@ -1,169 +1,817 @@
+@@ -1,169 +1,818 @@
  package com.drdisagree.teledrive.presentation.settings
  
 +import com.drdisagree.teledrive.presentation.gochao.gSwitchColors
@@ -54555,15 +54580,16 @@ index 3e7f4de..0720b80 100644
 +                }
 +                LinkItem(
 +                    Icons.Filled.Language, G.Mint, "Visit our website",
-+                    subtitle = "megh-drive.pages.dev",
-+                    onClick = { runCatching { uriHandler.openUri(AppLinks.WEBSITE) } }
++                    subtitle = if (proStatus.websiteUrl.endsWith("buy.html"))
++                        "megh-drive.pages.dev/buy" else "megh-drive.pages.dev",
++                    onClick = { runCatching { uriHandler.openUri(proStatus.websiteUrl) } }
 +                )
 +            }
 +
-+            // Tutorial videos right under Account ID / website. Always
-+            // visible: panel YouTube links when set, "Coming soon"
-+            // placeholders until the owner adds them.
-+            Group("Tutorial videos") {
++            // Tutorial videos right under Account ID / website. Panel
++            // switch off = section completely hidden; on = panel YouTube
++            // links, or "Coming soon" placeholders until links are added.
++            if (proStatus.tutorialEnabled) Group("Tutorial videos") {
 +                Row(
 +                    Modifier.fillMaxWidth().padding(12.dp),
 +                    horizontalArrangement = Arrangement.spacedBy(10.dp)
