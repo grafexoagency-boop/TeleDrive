@@ -15487,6 +15487,19 @@ index 0000000..89ab6e0
 +    /** Unix seconds. */
 +    val lastActiveDate: Int
 +)
+diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/transfer/BackupSessionCounts.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/transfer/BackupSessionCounts.kt
+index 59893bc..b73b645 100644
+--- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/transfer/BackupSessionCounts.kt
++++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/transfer/BackupSessionCounts.kt
+@@ -21,7 +21,7 @@ fun countSession(transfers: List<TransferEntity>): BackupSessionCounts {
+         completedFiles = completed.size,
+         failedFiles = remaining.count { it.state == TransferState.FAILED },
+         totalBytes = remaining.sumOf { it.sizeBytes },
+-        transferredBytes = completed.sumOf { it.sizeBytes },
++        transferredBytes = remaining.sumOf { minOf(it.transferredBytes, it.sizeBytes) },
+         settled = remaining.none { !it.state.isTerminal },
+         allPaused = remaining.any { it.state == TransferState.PAUSED } &&
+                 remaining.none { it.state == TransferState.QUEUED || it.state == TransferState.RUNNING }
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/update/AppLinks.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/update/AppLinks.kt
 index 7ec6c86..1f750d8 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/update/AppLinks.kt
@@ -15562,7 +15575,7 @@ index 186085d..b53c1e9 100644
      @Query(
          """SELECT id FROM files
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/TransferDao.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/TransferDao.kt
-index 8803b8e..8189d02 100644
+index 8803b8e..c6a4e97 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/TransferDao.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/TransferDao.kt
 @@ -105,6 +105,34 @@ interface TransferDao {
@@ -15600,6 +15613,22 @@ index 8803b8e..8189d02 100644
      @Query("SELECT COUNT(*) FROM transfers WHERE state IN ('QUEUED', 'RUNNING')")
      fun observeActiveCount(): Flow<Int>
  
+@@ -129,6 +157,15 @@ interface TransferDao {
+     @Query("UPDATE transfers SET state = :state, updatedAt = :updatedAt WHERE id = :id")
+     suspend fun setState(id: String, state: TransferState, updatedAt: Long)
+ 
++    /** One statement for a whole session: pausing 699 files row-by-row was slow. */
++    @Query(
++        "UPDATE transfers SET state = :to, updatedAt = :updatedAt " +
++            "WHERE backupSessionId = :sessionId AND state = :from"
++    )
++    suspend fun setSessionState(
++        sessionId: String, from: TransferState, to: TransferState, updatedAt: Long
++    )
++
+     @Query(
+         """UPDATE transfers SET state = :state, errorMessage = :error, updatedAt = :updatedAt
+            WHERE id = :id"""
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/database/Migrations.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/database/Migrations.kt
 index 60a8466..925d71a 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/database/Migrations.kt
@@ -15804,6 +15833,24 @@ index 1ddd411..4aa2478 100644
 +        fun fromCode(code: String?): AppLanguage =
 +            entries.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: ENGLISH
      }
+ }
+diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/BackupSession.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/BackupSession.kt
+index 96d0d05..8020532 100644
+--- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/BackupSession.kt
++++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/BackupSession.kt
+@@ -14,7 +14,10 @@ data class BackupSession(
+     val completedAt: Long?
+ ) {
+     val progress: Float
+-        get() = if (totalFiles > 0) {
+-            ((completedFiles + failedFiles).toFloat() / totalFiles).coerceIn(0f, 1f)
+-        } else 0f
++        get() = when {
++            totalBytes > 0 -> (transferredBytes.toFloat() / totalBytes).coerceIn(0f, 1f)
++            totalFiles > 0 ->
++                ((completedFiles + failedFiles).toFloat() / totalFiles).coerceIn(0f, 1f)
++            else -> 0f
++        }
  }
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/DriveChannel.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/DriveChannel.kt
 index 4fb31f2..0911cb8 100644
@@ -16061,7 +16108,7 @@ index c1b63b9..e8c05d2 100644
          val executor = TransferExecutor(
              messages = namedErrorMessages(),
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferQueueDrainer.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferQueueDrainer.kt
-index 3162a94..bbb205f 100644
+index 3162a94..f46ef87 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferQueueDrainer.kt
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferQueueDrainer.kt
 @@ -71,9 +71,18 @@ class TransferQueueDrainer(
@@ -16074,8 +16121,8 @@ index 3162a94..bbb205f 100644
 +                            // watch, boot/orphan recovery, resume-all), it is not
 +                            // claimed while auto backup is off. Manual sessions run.
 +                            val next = claimNextQueued(
-+                                includeBackups = hold == null,
-+                                includeAutoBackups = prefs.autoBackupEnabled
++                                includeBackups = true,
++                                includeAutoBackups = prefs.autoBackupEnabled && hold == null
 +                            )
                              if (next == null) {
 -                                if (hold != null && transferDao.hasQueued(TransferType.BACKUP)) {
@@ -16092,8 +16139,8 @@ index 3162a94..bbb205f 100644
 -        if (nextClaimable(includeBackups = hold == null) != null) return true
 -        if (hold != null && transferDao.hasQueued(TransferType.BACKUP)) scheduleResume()
 +        if (nextClaimable(
-+                includeBackups = hold == null,
-+                includeAutoBackups = prefs.autoBackupEnabled
++                includeBackups = true,
++                includeAutoBackups = prefs.autoBackupEnabled && hold == null
 +            ) != null
 +        ) return true
 +        // Only a Wi-Fi/charging hold schedules a resume; auto-off backups
@@ -16171,7 +16218,7 @@ index 553fa64..982adf2 100644
      }
  }
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/BackupRepositoryImpl.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/BackupRepositoryImpl.kt
-index cc359e6..e7bf281 100644
+index cc359e6..730dd52 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/BackupRepositoryImpl.kt
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/BackupRepositoryImpl.kt
 @@ -7,6 +7,7 @@ import com.drdisagree.teledrive.core.dispatchers.DispatcherProvider
@@ -16390,7 +16437,7 @@ index cc359e6..e7bf281 100644
          setTransfers(sessionId, from = TransferState.PAUSED, to = TransferState.QUEUED)
          backupDao.setSessionStatus(sessionId, BackupSessionStatus.RUNNING, null)
          transferRepository.recoverOrphanedTransfers()
-@@ -386,7 +497,17 @@ class BackupRepositoryImpl(
+@@ -386,17 +497,24 @@ class BackupRepositoryImpl(
          DriveFolderMapper.isInside(path, folder)
  
      override suspend fun refreshActiveSession() {
@@ -16409,6 +16456,18 @@ index cc359e6..e7bf281 100644
      }
  
      private suspend fun setTransfers(sessionId: String, from: TransferState, to: TransferState) {
+-        for (transfer in transferDao.bySession(sessionId)) {
+-            if (transfer.state == from) {
+-                transferDao.setState(transfer.id, to, System.currentTimeMillis())
+-            }
+-        }
++        transferDao.setSessionState(sessionId, from, to, System.currentTimeMillis())
+     }
+ 
++
+     /**
+      * A marker like .nomedia says how a gallery indexes a folder, not whether its contents matter,
+      * so only the item itself is hidden.
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/ChannelRepositoryImpl.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/ChannelRepositoryImpl.kt
 index 52c294d..1721df5 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/ChannelRepositoryImpl.kt
@@ -33426,7 +33485,7 @@ index 499825c..0000000
 -    </string-array>
 -</resources>
 diff --git a/ui/src/commonMain/composeResources/values/strings.xml b/ui/src/commonMain/composeResources/values/strings.xml
-index 69f9ac5..dc614e2 100644
+index 69f9ac5..959ca5a 100644
 --- a/ui/src/commonMain/composeResources/values/strings.xml
 +++ b/ui/src/commonMain/composeResources/values/strings.xml
 @@ -1,6 +1,6 @@
@@ -33610,7 +33669,7 @@ index 69f9ac5..dc614e2 100644
      </string-array>
      <string-array name="launcher_icon_labels">
          <item>Classic</item>
-@@ -1073,4 +1072,231 @@
+@@ -1073,4 +1072,232 @@
          <item>Rainbow</item>
          <item>Fruit salad</item>
      </string-array>
@@ -33721,6 +33780,7 @@ index 69f9ac5..dc614e2 100644
 +    <string name="gpro_promo_action">See plans</string>
 +    <string name="gpro_chip_trial">PRO trial · %1$d days</string>
 +    <string name="gpro_f_auto_backup">Auto backup of camera &amp; WhatsApp</string>
++    <string name="gpro_f_phone_backup">Phone Backup &amp; one-tap restore</string>
 +    <string name="gpro_f_app_lock">App lock with PIN / fingerprint</string>
 +    <string name="gpro_f_vault">Private vault &amp; encrypted uploads</string>
 +    <string name="gpro_f_big_files">Upload files of any size (over 2 GB is split automatically)</string>
@@ -37640,18 +37700,39 @@ index 1fac333..153701b 100644
              "$value B"
          } else {
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/ChoiceDialog.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/ChoiceDialog.kt
-index a0396ad..3ddf346 100644
+index a0396ad..57006df 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/ChoiceDialog.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/ChoiceDialog.kt
-@@ -1,5 +1,7 @@
+@@ -1,5 +1,11 @@
  package com.drdisagree.teledrive.presentation.components
  
++import com.drdisagree.teledrive.presentation.gochao.GAlertDialog
++import com.drdisagree.teledrive.presentation.gochao.gOutlinedButtonColors
++import com.drdisagree.teledrive.presentation.gochao.gTextButtonColors
++
 +import com.drdisagree.teledrive.presentation.gochao.gRadioColors
 +
  import androidx.compose.foundation.layout.Column
  import androidx.compose.foundation.layout.Row
  import androidx.compose.foundation.layout.Spacer
-@@ -53,7 +55,7 @@ fun <T> ChoiceDialog(
+@@ -8,7 +14,6 @@ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.width
+ import androidx.compose.foundation.selection.selectable
+ import androidx.compose.foundation.shape.RoundedCornerShape
+-import androidx.compose.material3.AlertDialog
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+ import androidx.compose.material3.MaterialTheme
+@@ -34,7 +39,7 @@ fun <T> ChoiceDialog(
+     onSelect: (T) -> Unit,
+     onDismiss: () -> Unit
+ ) {
+-    AlertDialog(
++    GAlertDialog(
+         onDismissRequest = onDismiss,
+         title = { Text(title) },
+         text = {
+@@ -53,7 +58,7 @@ fun <T> ChoiceDialog(
                                  .padding(horizontal = 4.dp, vertical = 10.dp),
                              verticalAlignment = Alignment.CenterVertically
                          ) {
@@ -37660,6 +37741,72 @@ index a0396ad..3ddf346 100644
                              Spacer(Modifier.width(12.dp))
                              Text(label, style = MaterialTheme.typography.bodyLarge)
                          }
+@@ -65,6 +70,7 @@ fun <T> ChoiceDialog(
+         dismissButton = {
+             FocusRingHost {
+                 OutlinedButton(
++                    colors = gOutlinedButtonColors(),
+                     onClick = onDismiss,
+                     shapes = ButtonDefaults.shapes()
+                 ) { Text(stringResource(Res.string.common_cancel)) }
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/ConfirmDialog.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/ConfirmDialog.kt
+index 4f05ef6..7682d7d 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/ConfirmDialog.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/ConfirmDialog.kt
+@@ -1,6 +1,9 @@
+ package com.drdisagree.teledrive.presentation.components
+ 
+-import androidx.compose.material3.AlertDialog
++import com.drdisagree.teledrive.presentation.gochao.GAlertDialog
++import com.drdisagree.teledrive.presentation.gochao.gOutlinedButtonColors
++import com.drdisagree.teledrive.presentation.gochao.gTextButtonColors
++
+ import androidx.compose.material3.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+@@ -22,7 +25,7 @@ fun ConfirmDialog(
+     onDismiss: () -> Unit,
+     destructive: Boolean = false
+ ) {
+-    AlertDialog(
++    GAlertDialog(
+         onDismissRequest = onDismiss,
+         title = { Text(title) },
+         text = { FocusRingHost { Text(message) } },
+@@ -47,6 +50,7 @@ fun ConfirmDialog(
+         dismissButton = {
+             FocusRingHost {
+                 OutlinedButton(
++                    colors = gOutlinedButtonColors(),
+                     onClick = onDismiss,
+                     shapes = ButtonDefaults.shapes()
+                 ) { Text(stringResource(Res.string.common_cancel)) }
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/DamagedUploadsDialog.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/DamagedUploadsDialog.kt
+index c5dfc42..b566191 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/DamagedUploadsDialog.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/DamagedUploadsDialog.kt
+@@ -1,8 +1,11 @@
+ package com.drdisagree.teledrive.presentation.components
+ 
++import com.drdisagree.teledrive.presentation.gochao.GAlertDialog
++import com.drdisagree.teledrive.presentation.gochao.gOutlinedButtonColors
++import com.drdisagree.teledrive.presentation.gochao.gTextButtonColors
++
+ import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Column
+-import androidx.compose.material3.AlertDialog
+ import androidx.compose.material3.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.MaterialTheme
+@@ -19,7 +22,7 @@ import org.jetbrains.compose.resources.stringResource
+ @Composable
+ fun DamagedUploadsDialog(fileNames: List<String>, onDismiss: () -> Unit) {
+     val single = fileNames.distinct().singleOrNull()
+-    AlertDialog(
++    GAlertDialog(
+         onDismissRequest = onDismiss,
+         title = { Text(stringResource(Res.string.upload_damaged_title)) },
+         text = {
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileGridItem.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileGridItem.kt
 index 2077771..cbe4f8a 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileGridItem.kt
@@ -37974,18 +38121,29 @@ index 5d4049b..14043f4 100644
              Icon(
                  Icons.Filled.Refresh,
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/RenameDialog.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/RenameDialog.kt
-index 486fbd5..d9e2326 100644
+index 486fbd5..90de23c 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/RenameDialog.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/RenameDialog.kt
-@@ -1,5 +1,7 @@
+@@ -1,6 +1,11 @@
  package com.drdisagree.teledrive.presentation.components
  
+-import androidx.compose.material3.AlertDialog
++import com.drdisagree.teledrive.presentation.gochao.GAlertDialog
++import com.drdisagree.teledrive.presentation.gochao.gOutlinedButtonColors
++import com.drdisagree.teledrive.presentation.gochao.gTextButtonColors
++
 +import com.drdisagree.teledrive.presentation.gochao.gTextFieldColors
 +
- import androidx.compose.material3.AlertDialog
  import androidx.compose.material3.Button
  import androidx.compose.material3.ButtonDefaults
-@@ -33,7 +35,7 @@ fun RenameDialog(
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+@@ -28,12 +33,12 @@ fun RenameDialog(
+     onDismiss: () -> Unit
+ ) {
+     var value by rememberSaveable(initialValue) { mutableStateOf(initialValue) }
+-    AlertDialog(
++    GAlertDialog(
+         onDismissRequest = onDismiss,
          title = { Text(title) },
          text = {
              FocusRingHost {
@@ -37994,6 +38152,38 @@ index 486fbd5..d9e2326 100644
                      value = value,
                      onValueChange = { value = it },
                      singleLine = true,
+@@ -54,6 +59,7 @@ fun RenameDialog(
+         dismissButton = {
+             FocusRingHost {
+                 OutlinedButton(
++                    colors = gOutlinedButtonColors(),
+                     onClick = onDismiss,
+                     shapes = ButtonDefaults.shapes()
+                 ) { Text(stringResource(Res.string.common_cancel)) }
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/SessionBrokenDialog.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/SessionBrokenDialog.kt
+index a232609..8d934a6 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/SessionBrokenDialog.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/SessionBrokenDialog.kt
+@@ -1,6 +1,9 @@
+ package com.drdisagree.teledrive.presentation.components
+ 
+-import androidx.compose.material3.AlertDialog
++import com.drdisagree.teledrive.presentation.gochao.GAlertDialog
++import com.drdisagree.teledrive.presentation.gochao.gOutlinedButtonColors
++import com.drdisagree.teledrive.presentation.gochao.gTextButtonColors
++
+ import androidx.compose.material3.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.Text
+@@ -17,7 +20,7 @@ import org.jetbrains.compose.resources.stringResource
+ /** No way out but signing in again, since the app cannot reach Telegram at all. */
+ @Composable
+ fun SessionBrokenDialog(revoked: Boolean, onSignInAgain: () -> Unit) {
+-    AlertDialog(
++    GAlertDialog(
+         onDismissRequest = {},
+         properties = DialogProperties(
+             dismissOnBackPress = false,
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/ToolbarLift.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/ToolbarLift.kt
 index 55620a7..17da47e 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/ToolbarLift.kt
@@ -38047,6 +38237,45 @@ index 55620a7..17da47e 100644
 -    )
 -}
 +fun liftedTopAppBarColors(lifted: Boolean): TopAppBarColors = glassAwareTopAppBarColors()
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/UpdateDialog.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/UpdateDialog.kt
+index 4544f67..518e06e 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/UpdateDialog.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/UpdateDialog.kt
+@@ -1,12 +1,15 @@
+ package com.drdisagree.teledrive.presentation.components
+ 
++import com.drdisagree.teledrive.presentation.gochao.GAlertDialog
++import com.drdisagree.teledrive.presentation.gochao.gOutlinedButtonColors
++import com.drdisagree.teledrive.presentation.gochao.gTextButtonColors
++
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.Spacer
+ import androidx.compose.foundation.layout.height
+ import androidx.compose.foundation.rememberScrollState
+ import androidx.compose.foundation.verticalScroll
+-import androidx.compose.material3.AlertDialog
+ import androidx.compose.material3.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.MaterialTheme
+@@ -32,7 +35,7 @@ fun UpdateDialog(
+     onDownload: () -> Unit,
+     onDismiss: () -> Unit
+ ) {
+-    AlertDialog(
++    GAlertDialog(
+         onDismissRequest = onDismiss,
+         title = { Text(stringResource(Res.string.about_update_title, release.version)) },
+         text = {
+@@ -70,7 +73,7 @@ fun UpdateDialog(
+         },
+         dismissButton = {
+             FocusRingHost {
+-                OutlinedButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) {
++                OutlinedButton(colors = gOutlinedButtonColors(), onClick = onDismiss, shapes = ButtonDefaults.shapes()) {
+                     Text(stringResource(Res.string.about_update_later))
+                 }
+             }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/glass/GlassScaffold.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/glass/GlassScaffold.kt
 index 03109a3..0205ee8 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/glass/GlassScaffold.kt
@@ -39374,10 +39603,10 @@ index 40427e3..46f4667 100644
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 new file mode 100644
-index 0000000..3fc6d2b
+index 0000000..c04c7d4
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
-@@ -0,0 +1,1031 @@
+@@ -0,0 +1,1087 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.animateContentSize
@@ -39712,7 +39941,10 @@ index 0000000..3fc6d2b
 +fun GOnCard(content: @Composable () -> Unit) {
 +    CompositionLocalProvider(
 +        LocalGInCard provides true,
-+        LocalContentColor provides G.text,
++        // G.text here would still read the OUTER context (page), so plain
++        // Material Text inside a white/black box got the page colour and
++        // vanished. The box's own onSurface is the correct content colour.
++        LocalContentColor provides MaterialTheme.colorScheme.onSurface,
 +        content = content
 +    )
 +}
@@ -40070,8 +40302,14 @@ index 0000000..3fc6d2b
 +    enabled: Boolean = true,
 +    onClick: () -> Unit
 +) {
-+    val buttonColor = color ?: G.accent
-+    val labelColor = textColor ?: if (brush != null) { if (G.isMono) G.GoldText else Color.White } else G.onAccent
++    // Black & white: the accent equals the box/page it sits on (white button
++    // on the white card in dark mode read as plain text), so flip with context.
++    val buttonColor = color ?: if (G.isMono) G.text else G.accent
++    val labelColor = textColor ?: if (brush != null) { if (G.isMono) G.GoldText else Color.White }
++        else if (G.isMono) {
++            if (LocalGInCard.current) MaterialTheme.colorScheme.surface
++            else MaterialTheme.colorScheme.background
++        } else G.onAccent
 +    Box(
 +        modifier = modifier
 +            .fillMaxWidth()
@@ -40409,16 +40647,64 @@ index 0000000..3fc6d2b
 +        disabledSelectedContainerColor = ink.copy(alpha = 0.35f)
 +    )
 +}
++
++/** Text/outlined button colours that follow page vs box in Black & white. */
++@Composable
++fun gTextButtonColors(): androidx.compose.material3.ButtonColors {
++    if (!G.isMono) return androidx.compose.material3.ButtonDefaults.textButtonColors()
++    return androidx.compose.material3.ButtonDefaults.textButtonColors(
++        contentColor = G.text, disabledContentColor = G.muted.copy(alpha = 0.6f)
++    )
++}
++
++@Composable
++fun gOutlinedButtonColors(): androidx.compose.material3.ButtonColors {
++    if (!G.isMono) return androidx.compose.material3.ButtonDefaults.outlinedButtonColors()
++    return androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
++        contentColor = G.text, disabledContentColor = G.muted.copy(alpha = 0.6f)
++    )
++}
++
++/**
++ * AlertDialog on the card surface with card-context content, so titles,
++ * labels, fields and buttons stay readable in Black & white light/dark
++ * (the Material default dialog left white text on the white box).
++ */
++@Composable
++fun GAlertDialog(
++    onDismissRequest: () -> Unit,
++    confirmButton: @Composable () -> Unit,
++    modifier: Modifier = Modifier,
++    dismissButton: (@Composable () -> Unit)? = null,
++    title: (@Composable () -> Unit)? = null,
++    text: (@Composable () -> Unit)? = null,
++    properties: androidx.compose.ui.window.DialogProperties =
++        androidx.compose.ui.window.DialogProperties()
++) {
++    androidx.compose.material3.AlertDialog(
++        onDismissRequest = onDismissRequest,
++        confirmButton = { GOnCard { confirmButton() } },
++        modifier = modifier,
++        dismissButton = dismissButton?.let { { GOnCard { it() } } },
++        title = title?.let { { GOnCard { it() } } },
++        text = text?.let { { GOnCard { it() } } },
++        properties = properties,
++        containerColor = G.card,
++        titleContentColor = G.cardText,
++        textContentColor = G.cardText
++    )
++}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDevices.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDevices.kt
 new file mode 100644
-index 0000000..4f66f0b
+index 0000000..00dd71b
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDevices.kt
-@@ -0,0 +1,217 @@
+@@ -0,0 +1,218 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.foundation.background
 +import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.statusBarsPadding
 +import androidx.compose.foundation.layout.Box
 +import androidx.compose.foundation.layout.Column
 +import androidx.compose.foundation.layout.PaddingValues
@@ -40542,7 +40828,7 @@ index 0000000..4f66f0b
 +    onTerminateAll: () -> Unit
 +) {
 +    Column(
-+        Modifier.fillMaxSize().background(G.bg).verticalScroll(rememberScrollState())
++        Modifier.fillMaxSize().background(G.bg).statusBarsPadding().verticalScroll(rememberScrollState())
 +            .padding(horizontal = 20.dp, vertical = 12.dp),
 +        verticalArrangement = Arrangement.spacedBy(12.dp)
 +    ) {
@@ -40634,14 +40920,15 @@ index 0000000..4f66f0b
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoInbox.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoInbox.kt
 new file mode 100644
-index 0000000..8185873
+index 0000000..dede9c1
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoInbox.kt
-@@ -0,0 +1,242 @@
+@@ -0,0 +1,243 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.foundation.background
 +import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.statusBarsPadding
 +import androidx.compose.foundation.layout.Box
 +import androidx.compose.foundation.layout.Column
 +import androidx.compose.foundation.layout.PaddingValues
@@ -40821,7 +41108,7 @@ index 0000000..8185873
 +    onTap: (GNotif) -> Unit
 +) {
 +    Column(
-+        Modifier.fillMaxSize().background(G.bg).verticalScroll(rememberScrollState())
++        Modifier.fillMaxSize().background(G.bg).statusBarsPadding().verticalScroll(rememberScrollState())
 +            .padding(horizontal = 20.dp, vertical = 12.dp),
 +        verticalArrangement = Arrangement.spacedBy(12.dp)
 +    ) {
@@ -41111,10 +41398,10 @@ index 0000000..fbb6346
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoMotion.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoMotion.kt
 new file mode 100644
-index 0000000..f71ee9b
+index 0000000..3b89988
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoMotion.kt
-@@ -0,0 +1,231 @@
+@@ -0,0 +1,230 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.core.Animatable
@@ -41224,25 +41511,24 @@ index 0000000..f71ee9b
 +}
 +
 +/**
-+ * Fade + slide-up entrance, staggered by [index] (≈25 ms apart, capped). Runs once per screen
-+ * visit; items composing after the entrance batch (see [GMotion.claimEnterSlide]) fade in
-+ * place instead of sliding, so late content never moves while the user is scrolling.
++ * Gentle pop entrance (fade + scale from 0.98), staggered by [index].
++ * No translation: the old slide-up read as the page rising/shaking.
 + */
 +fun Modifier.gEnter(index: Int = 0): Modifier = composed {
 +    if (GMotion.reduced) return@composed this
-+    // Slide only, no fade: fading every card in over the previous page
-+    // read as glowing ghosting and cost frames on slower phones.
-+    val slide = remember { GMotion.claimEnterSlide() }
-+    if (!slide) return@composed this
-+    val dy = remember { Animatable(1f) }
++    val pop = remember { GMotion.claimEnterSlide() }
++    if (!pop) return@composed this
++    val p = remember { Animatable(0f) }
 +    LaunchedEffect(Unit) {
 +        delay((index.coerceIn(0, 6) * 12).toLong())
-+        dy.animateTo(0f, tween(200, easing = GMotion.Easing))
++        p.animateTo(1f, tween(220, easing = GMotion.Easing))
 +    }
-+    graphicsLayer { translationY = dy.value * 8.dp(density) }
++    graphicsLayer {
++        alpha = p.value
++        val s = 0.98f + 0.02f * p.value
++        scaleX = s; scaleY = s
++    }
 +}
-+
-+private fun Int.dp(density: Float) = this * density
 +
 +/** Animates 0 → [target] once on first show and smoothly to new values later (ring/bar fill). */
 +@Composable
@@ -42180,10 +42466,10 @@ index 0000000..a4c4237
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPro.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPro.kt
 new file mode 100644
-index 0000000..8542a11
+index 0000000..37f8842
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPro.kt
-@@ -0,0 +1,299 @@
+@@ -0,0 +1,301 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.foundation.background
@@ -42387,6 +42673,7 @@ index 0000000..8542a11
 +@androidx.compose.runtime.Composable
 +fun proBoxes(keys: Set<String>, freeTrashDays: Int = 7): List<GProBox> = buildList {
 +    if ("auto_backup" in keys) add(GProBox(GIcons.Sync, G.TgBlue, "Auto backup", "Photos, videos & WhatsApp", "Auto backup"))
++    if ("phone_backup" in keys) add(GProBox(GIcons.Sync, G.Green, "Phone Backup", "Whole phone, one tap", "Phone Backup"))
 +    if ("app_lock" in keys) add(GProBox(GIcons.Lock, G.Violet, "App lock", "PIN + fingerprint", "App lock"))
 +    if ("vault" in keys) add(GProBox(GIcons.Lock, G.Violet, "Private Vault", "AES-256 encryption", "Vault"))
 +    if ("big_files" in keys) add(GProBox(GIcons.Upload, G.CardBlue, "Any file size", "Even over 2 GB, auto-split", "Any size"))
@@ -42439,6 +42726,7 @@ index 0000000..8542a11
 +    if ("recycle_bin" in keys) add(GCompareRow("Recycle Bin", "$freeTrashDays days", "30 days"))
 +    if ("fast_upload" in keys) add(GCompareRow("Uploads at once", "1", "Many"))
 +    if ("auto_backup" in keys) add(GCompareRow("Auto backup", "", "✓"))
++    if ("phone_backup" in keys) add(GCompareRow("Phone Backup & Restore", "", "✓"))
 +    if ("app_lock" in keys) add(GCompareRow("App lock", "", "✓"))
 +    if ("vault" in keys) add(GCompareRow("Private Vault", "", "✓"))
 +    if ("scanner" in keys) add(GCompareRow("Document scanner", "", "✓"))
@@ -44919,10 +45207,10 @@ index 0000000..931ca87
 +private class TransferFailed(message: String) : Exception(message)
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/ReferralScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/ReferralScreen.kt
 new file mode 100644
-index 0000000..bce273d
+index 0000000..d076e36
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/ReferralScreen.kt
-@@ -0,0 +1,497 @@
+@@ -0,0 +1,498 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.core.Animatable
@@ -44941,6 +45229,7 @@ index 0000000..bce273d
 +import androidx.compose.foundation.layout.height
 +import androidx.compose.foundation.layout.padding
 +import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.statusBarsPadding
 +import androidx.compose.foundation.layout.width
 +import androidx.compose.foundation.rememberScrollState
 +import androidx.compose.foundation.shape.CircleShape
@@ -45022,7 +45311,7 @@ index 0000000..bce273d
 +        // Switched off in the panel: no referral content at all, just back.
 +        // (If the panel was just switched on, the background refresh above
 +        // flips this to the full screen by itself.)
-+        Box(Modifier.fillMaxSize().background(G.bg).padding(start = 16.dp, top = 10.dp)) {
++        Box(Modifier.fillMaxSize().background(G.bg).statusBarsPadding().padding(start = 16.dp, top = 14.dp)) {
 +            GRoundButton(GIcons.Back, size = 40.dp, contentDescription = "Back", onClick = onBack)
 +        }
 +        return
@@ -45034,10 +45323,10 @@ index 0000000..bce273d
 +    val friendDays = status.referralFriendDays
 +    val rewardDays = status.referralRewardDays
 +
-+    Box(Modifier.fillMaxSize().background(G.bg)) {
++    Box(Modifier.fillMaxSize().background(G.bg).statusBarsPadding()) {
 +        Column(
 +            Modifier.fillMaxSize().verticalScroll(scrollState)
-+                .padding(horizontal = 16.dp, vertical = 10.dp),
++                .padding(horizontal = 16.dp, vertical = 14.dp),
 +            verticalArrangement = Arrangement.spacedBy(12.dp)
 +        ) {
 +            Row(verticalAlignment = Alignment.CenterVertically) {
@@ -45420,6 +45709,39 @@ index 0000000..bce273d
 +        }
 +    }
 +}
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/EncryptedFilesDialog.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/EncryptedFilesDialog.kt
+index 8cfcf5c..656d402 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/EncryptedFilesDialog.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/EncryptedFilesDialog.kt
+@@ -1,6 +1,9 @@
+ package com.drdisagree.teledrive.presentation.home
+ 
+-import androidx.compose.material3.AlertDialog
++import com.drdisagree.teledrive.presentation.gochao.GAlertDialog
++import com.drdisagree.teledrive.presentation.gochao.gOutlinedButtonColors
++import com.drdisagree.teledrive.presentation.gochao.gTextButtonColors
++
+ import androidx.compose.material3.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+@@ -23,7 +26,7 @@ fun EncryptedFilesDialog(
+     onOpenSettings: () -> Unit,
+     onDismiss: () -> Unit
+ ) {
+-    AlertDialog(
++    GAlertDialog(
+         onDismissRequest = onDismiss,
+         title = { Text(stringResource(Res.string.home_encrypted_title)) },
+         text = { FocusRingHost { Text(pluralStringResource(Res.plurals.home_encrypted_message, count, count)) } },
+@@ -36,7 +39,7 @@ fun EncryptedFilesDialog(
+         },
+         dismissButton = {
+             FocusRingHost {
+-                TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) {
++                TextButton(colors = gTextButtonColors(), onClick = onDismiss, shapes = ButtonDefaults.shapes()) {
+                     Text(stringResource(Res.string.home_encrypted_later))
+                 }
+             }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeHero.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeHero.kt
 new file mode 100644
 index 0000000..a45bb60
@@ -47116,21 +47438,20 @@ index b361fad..b726de6 100644
  /** Scaffold already parks a FAB above the system inset with its own margin. */
  val FabBottomBarInset: Dp = BottomBarHeight - 20.dp
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/NavigationTransitions.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/NavigationTransitions.kt
-index cf899e7..57f7531 100644
+index cf899e7..3f38a99 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/NavigationTransitions.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/NavigationTransitions.kt
-@@ -5,10 +5,6 @@ import androidx.compose.animation.EnterTransition
- import androidx.compose.animation.ExitTransition
- import androidx.compose.animation.core.CubicBezierEasing
- import androidx.compose.animation.core.tween
--import androidx.compose.animation.fadeIn
--import androidx.compose.animation.fadeOut
--import androidx.compose.animation.scaleIn
--import androidx.compose.animation.scaleOut
- import androidx.compose.animation.slideInHorizontally
- import androidx.compose.animation.slideInVertically
- import androidx.compose.animation.slideOutHorizontally
-@@ -19,69 +15,54 @@ import androidx.navigation.toRoute
+@@ -9,79 +9,40 @@ import androidx.compose.animation.fadeIn
+ import androidx.compose.animation.fadeOut
+ import androidx.compose.animation.scaleIn
+ import androidx.compose.animation.scaleOut
+-import androidx.compose.animation.slideInHorizontally
+-import androidx.compose.animation.slideInVertically
+-import androidx.compose.animation.slideOutHorizontally
+-import androidx.compose.animation.slideOutVertically
+ import androidx.navigation.NavBackStackEntry
+ import androidx.navigation.NavDestination.Companion.hasRoute
+ import androidx.navigation.toRoute
  
  object NavigationTransitions {
  
@@ -47138,100 +47459,90 @@ index cf899e7..57f7531 100644
 -    private val EmphasizedAccelerate = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
 -    private const val ENTER_MS = 400
 -    private const val EXIT_MS = 200
--
 +    // Gentle ease-out: the old emphasized curve jumped most of the width in
 +    // the first frames, which read as a glitch/snap on the phone.
 +    private val EaseOut = CubicBezierEasing(0.2f, 0f, 0f, 1f)
-+    private const val MS = 300
-+
-+    // Slide only, never fade, and BOTH pages travel the full width together
-+    // like a page turn. The old exit moved only w/3 (parallax), so the two
-+    // pages overlapped for the whole transition and any transparent area of
-+    // the entering page showed the leaving page's text underneath — the
-+    // double-exposure ghost. Full-width paired slides tile exactly: the
-+    // pages never overlap, so nothing can show through.
++    private const val MS = 220
+ 
++    // Pop, not slide: the new page fades in scaling 0.96 -> 1 while the old
++    // page fades out scaling to 0.98. No sideways travel and no rise, so
++    // nothing shakes or ghosts; NavHost paints the page background behind.
      fun sharedAxisEnter(forward: Boolean): EnterTransition =
 -        slideInHorizontally(
 -            animationSpec = tween(ENTER_MS, easing = EmphasizedDecelerate)
 -        ) { fullWidth -> if (forward) fullWidth / 4 else -fullWidth / 4 } +
 -                fadeIn(tween(ENTER_MS / 2, delayMillis = ENTER_MS / 8))
-+        slideInHorizontally(tween(MS, easing = EaseOut)) { w -> if (forward) w else -w }
++        fadeIn(tween(MS, easing = EaseOut)) +
++            scaleIn(tween(MS, easing = EaseOut), initialScale = 0.96f)
  
      fun sharedAxisExit(forward: Boolean): ExitTransition =
 -        slideOutHorizontally(
 -            animationSpec = tween(EXIT_MS, easing = EmphasizedAccelerate)
 -        ) { fullWidth -> if (forward) -fullWidth / 4 else fullWidth / 4 } +
 -                fadeOut(tween(EXIT_MS))
-+        slideOutHorizontally(tween(MS, easing = EaseOut)) { w -> if (forward) -w else w }
++        fadeOut(tween(MS, easing = EaseOut)) +
++            scaleOut(tween(MS, easing = EaseOut), targetScale = 0.98f)
  
-+    // Used only around Preview: the page underneath must not move or fade
-+    // while the preview sheet slides over it.
-     fun fadeThroughEnter(): EnterTransition =
+-    fun fadeThroughEnter(): EnterTransition =
 -        fadeIn(tween(ENTER_MS / 2, delayMillis = EXIT_MS / 2)) +
 -                scaleIn(
 -                    initialScale = 0.94f,
 -                    animationSpec = tween(ENTER_MS, easing = EmphasizedDecelerate)
 -                )
--
--    fun fadeThroughExit(): ExitTransition = fadeOut(tween(EXIT_MS / 2))
-+        slideInHorizontally(tween(MS, easing = EaseOut)) { 0 }
-+    fun fadeThroughExit(): ExitTransition =
-+        slideOutHorizontally(tween(MS, easing = EaseOut)) { 0 }
++    fun fadeThroughEnter(): EnterTransition = sharedAxisEnter(true)
++    fun fadeThroughExit(): ExitTransition = sharedAxisExit(true)
  
-     fun tabEnterVertical(forward: Boolean): EnterTransition =
+-    fun fadeThroughExit(): ExitTransition = fadeOut(tween(EXIT_MS / 2))
++    fun tabEnterVertical(forward: Boolean): EnterTransition = sharedAxisEnter(forward)
++    fun tabExitVertical(forward: Boolean): ExitTransition = sharedAxisExit(forward)
++    fun tabEnter(forward: Boolean): EnterTransition = sharedAxisEnter(forward)
++    fun tabExit(forward: Boolean): ExitTransition = sharedAxisExit(forward)
++    fun tabCrossfadeEnter(forward: Boolean = true): EnterTransition = sharedAxisEnter(forward)
++    fun tabCrossfadeExit(forward: Boolean = true): ExitTransition = sharedAxisExit(forward)
+ 
+-    fun tabEnterVertical(forward: Boolean): EnterTransition =
 -        slideInVertically(
 -            animationSpec = tween(ENTER_MS, easing = EmphasizedDecelerate)
 -        ) { fullHeight -> if (forward) fullHeight else -fullHeight } +
 -                fadeIn(tween(ENTER_MS / 2))
-+        slideInVertically(tween(MS, easing = EaseOut)) { h -> if (forward) h else -h }
- 
-     fun tabExitVertical(forward: Boolean): ExitTransition =
+-
+-    fun tabExitVertical(forward: Boolean): ExitTransition =
 -        slideOutVertically(
 -            animationSpec = tween(ENTER_MS, easing = EmphasizedDecelerate)
 -        ) { fullHeight -> if (forward) -fullHeight else fullHeight } +
 -                fadeOut(tween(ENTER_MS / 2))
-+        slideOutVertically(tween(MS, easing = EaseOut)) { h -> if (forward) -h else h }
- 
-     fun tabEnter(forward: Boolean): EnterTransition =
+-
+-    fun tabEnter(forward: Boolean): EnterTransition =
 -        slideInHorizontally(
 -            animationSpec = tween(ENTER_MS, easing = EmphasizedDecelerate)
 -        ) { fullWidth -> if (forward) fullWidth else -fullWidth } +
 -                fadeIn(tween(ENTER_MS / 2))
-+        slideInHorizontally(tween(MS, easing = EaseOut)) { w -> if (forward) w else -w }
- 
-     fun tabExit(forward: Boolean): ExitTransition =
+-
+-    fun tabExit(forward: Boolean): ExitTransition =
 -        slideOutHorizontally(
 -            animationSpec = tween(ENTER_MS, easing = EmphasizedDecelerate)
 -        ) { fullWidth -> if (forward) -fullWidth else fullWidth } +
 -                fadeOut(tween(ENTER_MS / 2))
-+        slideOutHorizontally(tween(MS, easing = EaseOut)) { w -> if (forward) -w else w }
-+
-+    fun tabCrossfadeEnter(forward: Boolean = true): EnterTransition = tabEnter(forward)
-+    fun tabCrossfadeExit(forward: Boolean = true): ExitTransition = tabExit(forward)
- 
-+    // Preview opens as a full-height sheet over the page beneath (which
-+    // stays still via fadeThroughExit = no movement), and closes by
-+    // sliding back down the full height. The old h/4 slide paired with a
-+    // horizontal exit mixed axes and ghosted.
-     fun previewEnter(): EnterTransition =
+-
+-    fun previewEnter(): EnterTransition =
 -        fadeIn(tween(ENTER_MS / 2)) +
 -                scaleIn(
 -                    initialScale = 0.86f,
 -                    animationSpec = tween(ENTER_MS, easing = EmphasizedDecelerate)
 -                )
-+        slideInVertically(tween(MS, easing = EaseOut)) { h -> h }
- 
-     fun previewExit(): ExitTransition =
+-
+-    fun previewExit(): ExitTransition =
 -        fadeOut(tween(EXIT_MS)) +
 -                scaleOut(
 -                    targetScale = 0.92f,
 -                    animationSpec = tween(EXIT_MS, easing = EmphasizedAccelerate)
 -                )
-+        slideOutVertically(tween(MS, easing = EaseOut)) { h -> h }
++    fun previewEnter(): EnterTransition = sharedAxisEnter(true)
++    fun previewExit(): ExitTransition = sharedAxisExit(false)
  
      fun AnimatedContentTransitionScope<NavBackStackEntry>.isPeerSwitch(): Boolean =
          initialState.isTopLevel() && targetState.isTopLevel()
-@@ -100,7 +81,7 @@ object NavigationTransitions {
+@@ -100,7 +61,7 @@ object NavigationTransitions {
          val current = destination
          return when {
              current.hasRoute(Route.Home::class) ||
@@ -48253,10 +48564,10 @@ index 65c1bae..a188485 100644
      fun submitCredentials(apiIdText: String, apiHash: String) {
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneBackupCard.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneBackupCard.kt
 new file mode 100644
-index 0000000..7ef7f74
+index 0000000..e9eea42
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneBackupCard.kt
-@@ -0,0 +1,450 @@
+@@ -0,0 +1,476 @@
 +package com.drdisagree.teledrive.presentation.phone
 +
 +import androidx.compose.foundation.background
@@ -48387,6 +48698,14 @@ index 0000000..7ef7f74
 +                }
 +        }
 +        refreshCounts()
++        viewModelScope.launch {
++            while (true) {
++                kotlinx.coroutines.delay(2_000)
++                if (_state.value.session?.status == BackupSessionStatus.RUNNING) {
++                    backupRepository.refreshActiveSession()
++                }
++            }
++        }
 +    }
 +
 +    fun refreshCounts(askClearAfter: Boolean = false) {
@@ -48437,6 +48756,8 @@ index 0000000..7ef7f74
 +
 +    fun pause() {
 +        val session = _state.value.session ?: return
++        // Instant feedback; the DB write follows.
++        _state.update { it.copy(session = session.copy(status = BackupSessionStatus.PAUSED)) }
 +        viewModelScope.launch { backupRepository.pauseBackup(session.id) }
 +    }
 +
@@ -48568,7 +48889,16 @@ index 0000000..7ef7f74
 +            GIconTile(GIcons.Sync, G.Green, size = 42.dp, shape = RoundedCornerShape(14.dp), iconSize = 21.dp)
 +            Spacer(Modifier.width(12.dp))
 +            Column(Modifier.weight(1f)) {
-+                GText("Phone Backup", 16.sp, FontWeight.Bold, maxLines = 1)
++                Row(verticalAlignment = Alignment.CenterVertically) {
++                    GText("Phone Backup", 16.sp, FontWeight.Bold, maxLines = 1)
++                    if (proGate.locked(ProFeature.PHONE_BACKUP)) {
++                        Spacer(Modifier.width(8.dp))
++                        Box(Modifier.clip(CircleShape).background(G.goldGradient)
++                            .padding(horizontal = 8.dp, vertical = 2.dp)) {
++                            GText("PRO", 10.5.sp, FontWeight.Bold, color = G.GoldText, maxLines = 1)
++                        }
++                    }
++                }
 +                GText("$lastLine · $leftLine", 12.5.sp, color = G.muted, maxLines = 2, lineHeight = 16.sp)
 +            }
 +            if (percent != null) {
@@ -48608,7 +48938,7 @@ index 0000000..7ef7f74
 +                    running -> "Pause"
 +                    paused -> "Resume backup"
 +                    state.busy -> "Working…"
-+                    else -> "Back up now"
++                    else -> "Back up to cloud"
 +                },
 +                primary = true,
 +                enabled = !state.busy,
@@ -48617,18 +48947,25 @@ index 0000000..7ef7f74
 +                when {
 +                    !state.connected -> onConnect()
 +                    running -> viewModel.pause()
++                    proGate.locked(ProFeature.PHONE_BACKUP) -> proGate.openPro()
 +                    else -> viewModel.backupNow()
 +                }
 +            }
 +            BackupButton(
-+                label = "Restore",
++                label = "Restore to phone",
 +                primary = false,
 +                enabled = state.connected && !state.busy,
 +                modifier = Modifier.weight(1f)
-+            ) { viewModel.restore() }
++            ) { if (proGate.locked(ProFeature.PHONE_BACKUP)) proGate.openPro() else viewModel.restore() }
 +        }
 +
 +        Spacer(Modifier.height(6.dp))
++        Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
++            GText("Phone → cloud: save everything", 11.sp, color = G.muted, maxLines = 1,
++                modifier = Modifier.weight(1f))
++            GText("Cloud → phone: bring it back", 11.sp, color = G.muted, maxLines = 1,
++                modifier = Modifier.weight(1f))
++        }
 +        Row(
 +            Modifier.fillMaxWidth().padding(top = 6.dp),
 +            verticalAlignment = Alignment.CenterVertically
@@ -50675,10 +51012,10 @@ index 0000000..2ff6992
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProFeature.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProFeature.kt
 new file mode 100644
-index 0000000..94002c9
+index 0000000..abb3944
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProFeature.kt
-@@ -0,0 +1,33 @@
+@@ -0,0 +1,34 @@
 +package com.drdisagree.teledrive.presentation.pro
 +
 +/**
@@ -50687,6 +51024,7 @@ index 0000000..94002c9
 + */
 +enum class ProFeature(val key: String) {
 +    AUTO_BACKUP("auto_backup"),
++    PHONE_BACKUP("phone_backup"),
 +    APP_LOCK("app_lock"),
 +    VAULT("vault"),
 +    BIG_FILES("big_files"),
@@ -50705,7 +51043,7 @@ index 0000000..94002c9
 +
 +        /** The "balanced" template, used until the owner's own choice has been downloaded. */
 +        val BALANCED_KEYS: Set<String> = setOf(
-+            AUTO_BACKUP, APP_LOCK, VAULT, BIG_FILES, FAST_UPLOAD, CLEANUP,
++            AUTO_BACKUP, PHONE_BACKUP, APP_LOCK, VAULT, BIG_FILES, FAST_UPLOAD, CLEANUP,
 +            DUPLICATES, SCANNER, MUSIC, THEMES, RECYCLE_BIN
 +        ).map { it.key }.toSet()
 +
@@ -52227,10 +52565,10 @@ index 0000000..3b8dced
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProUi.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProUi.kt
 new file mode 100644
-index 0000000..d27b54f
+index 0000000..e82e6b6
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProUi.kt
-@@ -0,0 +1,236 @@
+@@ -0,0 +1,238 @@
 +package com.drdisagree.teledrive.presentation.pro
 +
 +import com.drdisagree.teledrive.presentation.gochao.gClickable
@@ -52279,6 +52617,7 @@ index 0000000..d27b54f
 +import com.drdisagree.teledrive.resources.pro_badge_pro
 +import com.drdisagree.teledrive.resources.gpro_chip_trial
 +import com.drdisagree.teledrive.resources.gpro_f_auto_backup
++import com.drdisagree.teledrive.resources.gpro_f_phone_backup
 +import com.drdisagree.teledrive.resources.gpro_f_app_lock
 +import com.drdisagree.teledrive.resources.gpro_f_vault
 +import com.drdisagree.teledrive.resources.gpro_f_big_files
@@ -52356,6 +52695,7 @@ index 0000000..d27b54f
 +fun featureName(feature: ProFeature): String = stringResource(
 +    when (feature) {
 +        ProFeature.AUTO_BACKUP -> Res.string.gpro_f_auto_backup
++        ProFeature.PHONE_BACKUP -> Res.string.gpro_f_phone_backup
 +        ProFeature.APP_LOCK -> Res.string.gpro_f_app_lock
 +        ProFeature.VAULT -> Res.string.gpro_f_vault
 +        ProFeature.BIG_FILES -> Res.string.gpro_f_big_files
@@ -52863,12 +53203,14 @@ index c003c46..2680942 100644
      }
      CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/AboutSection.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/AboutSection.kt
-index eff21c1..6c9c87d 100644
+index eff21c1..4542424 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/AboutSection.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/AboutSection.kt
-@@ -1,5 +1,43 @@
+@@ -1,5 +1,45 @@
  package com.drdisagree.teledrive.presentation.settings
  
++import com.drdisagree.teledrive.presentation.gochao.G
++import com.drdisagree.teledrive.presentation.gochao.GOnCard
 +import com.drdisagree.teledrive.presentation.gochao.gClickable
 +
 +import com.drdisagree.teledrive.resources.about_app_maker
@@ -52910,7 +53252,7 @@ index eff21c1..6c9c87d 100644
  import androidx.compose.foundation.layout.Arrangement
  import androidx.compose.foundation.layout.Column
  import androidx.compose.foundation.layout.Spacer
-@@ -8,10 +46,7 @@ import androidx.compose.foundation.layout.height
+@@ -8,10 +48,7 @@ import androidx.compose.foundation.layout.height
  import androidx.compose.foundation.layout.padding
  import androidx.compose.foundation.layout.size
  import androidx.compose.material.icons.Icons
@@ -52921,7 +53263,7 @@ index eff21c1..6c9c87d 100644
  import androidx.compose.material.icons.filled.Update
  import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
  import androidx.compose.material3.LoadingIndicator
-@@ -32,23 +67,17 @@ import com.drdisagree.teledrive.resources.about_auto_check_summary
+@@ -32,23 +69,17 @@ import com.drdisagree.teledrive.resources.about_auto_check_summary
  import com.drdisagree.teledrive.resources.about_check_updates
  import com.drdisagree.teledrive.resources.about_check_updates_summary
  import com.drdisagree.teledrive.resources.about_checking
@@ -52948,7 +53290,7 @@ index eff21c1..6c9c87d 100644
  
  @OptIn(ExperimentalMaterial3ExpressiveApi::class)
  @Composable
-@@ -71,9 +100,9 @@ fun AboutSection(state: SettingsUiState, viewModel: SettingsViewModel) {
+@@ -71,9 +102,9 @@ fun AboutSection(state: SettingsUiState, viewModel: SettingsViewModel) {
          )
          Spacer(Modifier.height(4.dp))
          Text(
@@ -52960,7 +53302,7 @@ index eff21c1..6c9c87d 100644
          )
          Text(
              text = stringResource(Res.string.about_version, LocalAppVersion.current),
-@@ -86,25 +115,43 @@ fun AboutSection(state: SettingsUiState, viewModel: SettingsViewModel) {
+@@ -86,25 +117,43 @@ fun AboutSection(state: SettingsUiState, viewModel: SettingsViewModel) {
              color = MaterialTheme.colorScheme.onSurfaceVariant,
              textAlign = TextAlign.Center
          )
@@ -53015,7 +53357,7 @@ index eff21c1..6c9c87d 100644
                      { LoadingIndicator(modifier = Modifier.size(24.dp)) }
                  } else null
              )
-@@ -122,44 +169,115 @@ fun AboutSection(state: SettingsUiState, viewModel: SettingsViewModel) {
+@@ -122,44 +171,119 @@ fun AboutSection(state: SettingsUiState, viewModel: SettingsViewModel) {
          }
      }
  
@@ -53065,10 +53407,12 @@ index eff21c1..6c9c87d 100644
 +            .fillMaxWidth()
 +            .padding(horizontal = 16.dp)
 +            .clip(MaterialTheme.shapes.large)
-+            .background(MaterialTheme.colorScheme.surfaceContainer)
-+            .padding(16.dp),
-+        verticalArrangement = Arrangement.spacedBy(12.dp)
++            .background(G.card)
++            .padding(14.dp),
++        verticalArrangement = Arrangement.spacedBy(10.dp)
 +    ) {
++      GOnCard {
++        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
 +        TreeNode(
 +            title = AppLinks.GROUP,
 +            subtitle = stringResource(Res.string.about_parent),
@@ -53104,6 +53448,8 @@ index eff21c1..6c9c87d 100644
 +                icon = Icons.Filled.PhoneAndroid
              )
          }
++        }
++      }
      }
 +}
  
@@ -53130,10 +53476,10 @@ index eff21c1..6c9c87d 100644
 +            modifier = Modifier
 +                .size(28.dp)
 +                .clip(CircleShape)
-+                .background(MaterialTheme.colorScheme.primaryContainer),
++                .background(G.chip),
 +            contentAlignment = Alignment.Center
 +        ) {
-+            Icon(icon, null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
++            Icon(icon, null, modifier = Modifier.size(16.dp), tint = G.chipFg)
 +        }
 +        Spacer(Modifier.width(10.dp))
 +        Column {
@@ -53152,7 +53498,7 @@ index eff21c1..6c9c87d 100644
 +    Text(
 +        label,
 +        style = MaterialTheme.typography.labelLarge,
-+        color = MaterialTheme.colorScheme.primary,
++        color = G.accentOnCard,
 +        modifier = Modifier
 +            .clip(CircleShape)
 +            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
@@ -53204,18 +53550,38 @@ index a6d05aa..4fbfd18 100644
                              onValueChange = { value = it },
                              label = { Text(hintFor(type)) },
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/KeyBackupDialog.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/KeyBackupDialog.kt
-index 6a9b2d0..307d899 100644
+index 6a9b2d0..f5fc89a 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/KeyBackupDialog.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/KeyBackupDialog.kt
-@@ -1,5 +1,7 @@
+@@ -1,12 +1,17 @@
  package com.drdisagree.teledrive.presentation.settings
  
++import com.drdisagree.teledrive.presentation.gochao.GAlertDialog
++import com.drdisagree.teledrive.presentation.gochao.gOutlinedButtonColors
++import com.drdisagree.teledrive.presentation.gochao.gTextButtonColors
++
 +import com.drdisagree.teledrive.presentation.gochao.gTextFieldColors
 +
  import androidx.compose.foundation.layout.Column
  import androidx.compose.foundation.layout.PaddingValues
  import androidx.compose.foundation.layout.Spacer
-@@ -70,7 +72,7 @@ fun KeyBackupDialog(
+ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.height
+ import androidx.compose.foundation.text.KeyboardOptions
+-import androidx.compose.material3.AlertDialog
+ import androidx.compose.material3.Button
+ import androidx.compose.material3.ButtonDefaults
+ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+@@ -58,7 +63,7 @@ fun KeyBackupDialog(
+     val mismatch = repeated.isNotEmpty() && passphrase != repeated
+     val tooShort = passphrase.isNotEmpty() && passphrase.length < MIN_LENGTH
+ 
+-    AlertDialog(
++    GAlertDialog(
+         onDismissRequest = onDismiss,
+         title = { Text(stringResource(Res.string.settings_back_encryption_key)) },
+         text = {
+@@ -70,7 +75,7 @@ fun KeyBackupDialog(
                          color = MaterialTheme.colorScheme.onSurfaceVariant
                      )
                      Spacer(Modifier.height(16.dp))
@@ -53224,7 +53590,7 @@ index 6a9b2d0..307d899 100644
                          value = passphrase,
                          onValueChange = { passphrase = it },
                          label = { Text(stringResource(Res.string.settings_passphrase)) },
-@@ -91,7 +93,7 @@ fun KeyBackupDialog(
+@@ -91,7 +96,7 @@ fun KeyBackupDialog(
                          modifier = Modifier.fillMaxWidth().dpadExit()
                      )
                      Spacer(Modifier.height(8.dp))
@@ -53233,7 +53599,7 @@ index 6a9b2d0..307d899 100644
                          value = repeated,
                          onValueChange = { repeated = it },
                          label = { Text(stringResource(Res.string.settings_repeat_passphrase)) },
-@@ -105,7 +107,7 @@ fun KeyBackupDialog(
+@@ -105,7 +110,7 @@ fun KeyBackupDialog(
                          modifier = Modifier.fillMaxWidth().dpadExit()
                      )
                      Spacer(Modifier.height(8.dp))
@@ -53242,7 +53608,32 @@ index 6a9b2d0..307d899 100644
                          value = hint,
                          onValueChange = { hint = it },
                          label = { Text(stringResource(Res.string.settings_hint_optional)) },
-@@ -184,7 +186,7 @@ fun KeyRestoreDialog(
+@@ -128,6 +133,7 @@ fun KeyBackupDialog(
+         dismissButton = {
+             FocusRingHost {
+                 OutlinedButton(
++                    colors = gOutlinedButtonColors(),
+                     onClick = onDismiss,
+                     shapes = ButtonDefaults.shapes()
+                 ) { Text(stringResource(Res.string.common_cancel)) }
+@@ -146,7 +152,7 @@ fun KeyRestoreDialog(
+     onDismiss: () -> Unit
+ ) {
+     var passphrase by remember { mutableStateOf("") }
+-    AlertDialog(
++    GAlertDialog(
+         onDismissRequest = onDismiss,
+         title = { Text(stringResource(Res.string.settings_restore_encryption_key)) },
+         text = {
+@@ -160,6 +166,7 @@ fun KeyRestoreDialog(
+                     Spacer(Modifier.height(8.dp))
+                     when (hint) {
+                         is KeyHint.Unknown -> TextButton(
++                            colors = gTextButtonColors(),
+                             onClick = onShowHint,
+                             contentPadding = PaddingValues(0.dp)
+                         ) { Text(stringResource(Res.string.settings_forgot_show_hint)) }
+@@ -184,7 +191,7 @@ fun KeyRestoreDialog(
                          )
                      }
                      Spacer(Modifier.height(16.dp))
@@ -53251,6 +53642,14 @@ index 6a9b2d0..307d899 100644
                          value = passphrase,
                          onValueChange = { passphrase = it },
                          label = { Text(stringResource(Res.string.settings_passphrase)) },
+@@ -208,6 +215,7 @@ fun KeyRestoreDialog(
+         dismissButton = {
+             FocusRingHost {
+                 OutlinedButton(
++                    colors = gOutlinedButtonColors(),
+                     onClick = onDismiss,
+                     shapes = ButtonDefaults.shapes()
+                 ) { Text(stringResource(Res.string.common_cancel)) }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/LauncherIconPicker.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/LauncherIconPicker.kt
 deleted file mode 100644
 index 0070dd3..0000000
