@@ -2953,10 +2953,10 @@ index adbad8f..280c816 100644
          if (backupEnabled) {
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/update/GochaoUpdater.kt b/android/src/main/java/com/drdisagree/teledrive/core/update/GochaoUpdater.kt
 new file mode 100644
-index 0000000..e541cf2
+index 0000000..cb7570d
 --- /dev/null
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/update/GochaoUpdater.kt
-@@ -0,0 +1,285 @@
+@@ -0,0 +1,298 @@
 +package com.drdisagree.teledrive.core.update
 +
 +import android.content.ActivityNotFoundException
@@ -3118,13 +3118,26 @@ index 0000000..e541cf2
 +        return found.updatedAt > BuildConfig.GOCHAO_BUILD_TIME + UPLOAD_MARGIN_MS
 +    }
 +
-+    private fun fetch(): Remote? = fetchAtom() ?: fetchApi()
++    // Both sources, newest wins: the atom feed can lag after the release is
++    // edited in place, and the API can be rate-limited on shared mobile IPs.
++    // Trusting either one alone silently hid updates.
++    private fun fetch(): Remote? {
++        val atom = fetchAtom()
++        if (atom != null && isNewer(atom)) return atom
++        val api = runCatching { fetchApi() }.getOrNull()
++        return when {
++            api == null -> atom
++            atom == null -> api
++            (api.build ?: 0) >= (atom.build ?: 0) -> api
++            else -> atom
++        }
++    }
 +
 +    // The atom feed carries the same "build: N" notes but has no API rate limit
 +    // (shared mobile IPs exhaust GitHub's 60/hour unauthenticated API quota,
 +    // which silently hid updates). Asset URLs follow the fixed release pattern.
 +    private fun fetchAtom(): Remote? = runCatching {
-+        val body = open(ATOM_URL).run {
++        val body = open("$ATOM_URL?t=${System.currentTimeMillis()}").run {
 +            try {
 +                if (responseCode != HttpURLConnection.HTTP_OK) error("HTTP $responseCode")
 +                inputStream.bufferedReader().use { it.readText() }
