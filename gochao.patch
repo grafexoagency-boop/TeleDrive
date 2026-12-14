@@ -36477,7 +36477,7 @@ index 0000000..5f2d888
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLockUi.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLockUi.kt
 new file mode 100644
-index 0000000..cbc38e7
+index 0000000..2bec3b2
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLockUi.kt
 @@ -0,0 +1,830 @@
@@ -36671,7 +36671,7 @@ index 0000000..cbc38e7
 +            }
 +            Spacer(Modifier.weight(0.6f))
 +            GIconTile(GIcons.Lock, G.TgBlue, size = 72.dp, shape = RoundedCornerShape(24.dp), iconSize = 34.dp,
-+                background = G.brandGradient, iconColor = Color.White)
++                background = G.brandGradient, iconColor = G.inverseOnBox)
 +            Spacer(Modifier.height(20.dp))
 +            GText(title, 22.sp, FontWeight.Bold, align = TextAlign.Center, modifier = Modifier.gEnter(0))
 +            Spacer(Modifier.height(8.dp))
@@ -38002,7 +38002,7 @@ index 418e5a7..eb3aec7 100644
                          onValueChange = { name = it },
                          label = { Text(stringResource(Res.string.common_folder_name)) },
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderRow.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderRow.kt
-index b91a97f..669e050 100644
+index b91a97f..98680b4 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderRow.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderRow.kt
 @@ -1,5 +1,8 @@
@@ -38022,12 +38022,19 @@ index b91a97f..669e050 100644
              .combinedClickable(
                  onLongClickLabel = stringResource(Res.string.common_select),
                  onClick = onClick,
-@@ -74,7 +78,7 @@ fun FolderRow(
+@@ -68,13 +72,13 @@ fun FolderRow(
+             modifier = Modifier
+                 .size(if (compact) 38.dp else 48.dp)
+                 .clip(MaterialTheme.shapes.medium)
+-                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
++                .background(G.inverseBox),
+             contentAlignment = Alignment.Center
+         ) {
              Icon(
                  imageVector = Icons.Filled.Folder,
                  contentDescription = null,
 -                tint = MaterialTheme.colorScheme.primary
-+                tint = G.accentOnCard
++                tint = G.inverseOnBox
              )
              if (checked) {
                  Icon(
@@ -39012,7 +39019,7 @@ index 8809874..678d4d9 100644
                  overflow = TextOverflow.Ellipsis
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
 new file mode 100644
-index 0000000..650576e
+index 0000000..cb09a88
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
 @@ -0,0 +1,449 @@
@@ -39201,7 +39208,7 @@ index 0000000..650576e
 +                GText(
 +                    label, 15.sp,
 +                    if (active) FontWeight.Bold else FontWeight.Medium,
-+                    color = if (active) G.activePillFg else G.chipFg,
++                    color = if (active) G.activePillFg else G.cardText,
 +                    maxLines = 1
 +                )
 +            }
@@ -39221,9 +39228,9 @@ index 0000000..650576e
 +                Modifier
 +                    .clip(CircleShape)
 +                    .then(
-+                        if (active) Modifier.background(G.accent)
++                        if (active) Modifier.background(G.inverseBox)
 +                        else Modifier.background(G.card)
-+                            .border(1.dp, G.border, CircleShape)
++                            .border(1.dp, G.inverseBox, CircleShape)
 +                    )
 +                    .gClickable(role = Role.Tab) { onSelect(value) }
 +                    .padding(horizontal = 13.dp, vertical = 8.dp)
@@ -39231,7 +39238,7 @@ index 0000000..650576e
 +                GText(
 +                    value.label, 13.sp,
 +                    if (active) FontWeight.Bold else FontWeight.Medium,
-+                    color = if (active) G.onAccent else G.cardText,
++                    color = if (active) G.inverseOnBox else G.cardText,
 +                    maxLines = 1
 +                )
 +            }
@@ -39248,10 +39255,10 @@ index 0000000..650576e
 +    ) {
 +        Box(
 +            Modifier.size(76.dp).clip(RoundedCornerShape(24.dp))
-+                .background(G.accent.copy(alpha = 0.12f)),
++                .background(G.inverseBox),
 +            contentAlignment = Alignment.Center
 +        ) {
-+            Icon(GIcons.Cloud, null, tint = G.accent, modifier = Modifier.size(38.dp))
++            Icon(GIcons.Cloud, null, tint = G.inverseOnBox, modifier = Modifier.size(38.dp))
 +        }
 +        Spacer(Modifier.height(16.dp))
 +        GText("Connect Telegram first", 19.sp, FontWeight.Bold)
@@ -39604,10 +39611,10 @@ index 40427e3..46f4667 100644
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 new file mode 100644
-index 0000000..c04c7d4
+index 0000000..90dd293
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
-@@ -0,0 +1,1087 @@
+@@ -0,0 +1,1062 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.animateContentSize
@@ -39791,7 +39798,9 @@ index 0000000..c04c7d4
 +            MeghThemeKind.MONO -> Brush.linearGradient(
 +                if (isDark) listOf(Color.White, Color(0xFFE2E2E2))
 +                else listOf(Color(0xFF111111), Color(0xFF333333)))
-+            MeghThemeKind.MEGH -> Brush.linearGradient(listOf(RawTgBlue, RawViolet))
++            MeghThemeKind.MEGH -> Brush.linearGradient(
++                if (isDark) listOf(Color.White, Color.White)
++                else listOf(Color.Black, Color.Black))
 +        }
 +    @get:Composable val cloudGradient: Brush
 +        get() = when (LocalMeghThemeKind.current) {
@@ -39898,6 +39907,11 @@ index 0000000..c04c7d4
 +                else MaterialTheme.colorScheme.primary
 +    @get:Composable val isMono: Boolean
 +        get() = LocalMeghThemeKind.current == MeghThemeKind.MONO
++
++    /** Icon-box / button surface: black box in light mode, white in dark. */
++    @get:Composable val inverseBox: Color get() = if (isDark) Color.White else Color.Black
++    /** Icon/text inside an [inverseBox]: white in light mode, black in dark. */
++    @get:Composable val inverseOnBox: Color get() = if (isDark) Color.Black else Color.White
 +    @get:Composable val isDark: Boolean get() = MaterialTheme.colorScheme.background.luminance() < 0.5f
 +
 +    /** The current theme's accent (Megh blue by default, black in Black & white). */
@@ -39907,7 +39921,9 @@ index 0000000..c04c7d4
 +    /** Accent gradient for the active bottom-bar pill and avatars. */
 +    @get:Composable val accentGradient: Brush
 +        get() = when (LocalMeghThemeKind.current) {
-+            MeghThemeKind.MEGH -> Brush.linearGradient(listOf(RawTgBlue, RawViolet))
++            MeghThemeKind.MEGH -> Brush.linearGradient(
++                if (isDark) listOf(Color.White, Color.White)
++                else listOf(Color.Black, Color.Black))
 +            // Black & white: black pill in light mode, white pill in dark.
 +            MeghThemeKind.MONO -> Brush.linearGradient(
 +                if (isDark) listOf(Color.White, Color.White)
@@ -39918,17 +39934,9 @@ index 0000000..c04c7d4
 +     *  Mono light: white pill on the black bar; mono dark: black pill on
 +     *  the white bar. */
 +    @get:Composable val activePillBrush: Brush
-+        get() = when {
-+            isMonoLight -> Brush.linearGradient(listOf(Color.White, Color.White))
-+            isMonoDark -> Brush.linearGradient(listOf(Color.Black, Color.Black))
-+            else -> accentGradient
-+        }
++        get() = Brush.linearGradient(listOf(inverseBox, inverseBox))
 +    @get:Composable val activePillFg: Color
-+        get() = when {
-+            isMonoLight -> Color.Black
-+            isMonoDark -> Color.White
-+            else -> Color.White
-+        }
++        get() = inverseOnBox
 +}
 +
 +/** True while composing inside a card/box surface. */
@@ -40032,29 +40040,16 @@ index 0000000..c04c7d4
 +    val mono = LocalMeghThemeKind.current == MeghThemeKind.MONO
 +    val hero = LocalGHero.current
 +    val inCard = LocalGInCard.current
++    // Owner rule: every icon box is black with a white icon in light mode,
++    // white with a black icon in dark mode. Gradient tiles (gold crown,
++    // Telegram plane) keep their gradient.
 +    val tileBg: Modifier = when {
-+        // Gradient tiles: mono flips black/white, others keep the gradient.
-+        background != null && mono -> Modifier.background(G.GoldA)
 +        background != null -> Modifier.background(background)
-+        // On a hero gradient: translucent heroText tile.
-+        hero -> Modifier.background(G.heroText.copy(alpha = 0.16f))
-+        // Mono plain tiles contrast the surface they sit on.
-+        mono && G.isMonoLight && inCard -> Modifier.background(Color(0xFF2A2A2A))
-+        mono && G.isMonoLight -> Modifier.background(Color(0xFFF0F0F0))
-+        mono && inCard -> Modifier.background(Color(0xFFEDEDED))
-+        mono -> Modifier.background(Color(0xFF262626))
-+        // Default/accent: soft pastel tint of the icon colour.
-+        else -> Modifier.background(color.copy(alpha = if (G.isDark) alpha + 0.08f else alpha))
++        else -> Modifier.background(G.inverseBox)
 +    }
 +    val tint: Color = when {
-+        background != null && mono -> G.GoldText
 +        background != null -> iconColor
-+        hero -> G.heroText
-+        mono && G.isMonoLight && inCard -> Color.White
-+        mono && G.isMonoLight -> Color(0xFF111111)
-+        mono && inCard -> Color.Black
-+        mono -> Color.White
-+        else -> iconColor
++        else -> G.inverseOnBox
 +    }
 +    Box(
 +        modifier = Modifier.size(size).clip(shape).then(tileBg),
@@ -40071,11 +40066,11 @@ index 0000000..c04c7d4
 +        modifier = Modifier
 +            .size(size)
 +            .clip(G.TileShape)
-+            .background(G.chip)
++            .background(G.inverseBox)
 +            .gClickable(role = Role.Button, onClick = onClick),
 +        contentAlignment = Alignment.Center
 +    ) {
-+        Icon(icon, contentDescription = contentDescription, tint = G.chipIcon, modifier = Modifier.size(22.dp))
++        Icon(icon, contentDescription = contentDescription, tint = G.inverseOnBox, modifier = Modifier.size(22.dp))
 +    }
 +}
 +
@@ -40305,12 +40300,8 @@ index 0000000..c04c7d4
 +) {
 +    // Black & white: the accent equals the box/page it sits on (white button
 +    // on the white card in dark mode read as plain text), so flip with context.
-+    val buttonColor = color ?: if (G.isMono) G.text else G.accent
-+    val labelColor = textColor ?: if (brush != null) { if (G.isMono) G.GoldText else Color.White }
-+        else if (G.isMono) {
-+            if (LocalGInCard.current) MaterialTheme.colorScheme.surface
-+            else MaterialTheme.colorScheme.background
-+        } else G.onAccent
++    val buttonColor = color ?: G.inverseBox
++    val labelColor = textColor ?: if (brush != null) G.GoldText else G.inverseOnBox
 +    Box(
 +        modifier = modifier
 +            .fillMaxWidth()
@@ -40514,7 +40505,6 @@ index 0000000..c04c7d4
 + */
 +@Composable
 +fun gSwitchColors(): androidx.compose.material3.SwitchColors {
-+    if (!G.isMono) return androidx.compose.material3.SwitchDefaults.colors()
 +    val ink = G.text
 +    val paper = if (LocalGInCard.current) MaterialTheme.colorScheme.surface
 +        else MaterialTheme.colorScheme.background
@@ -40525,7 +40515,7 @@ index 0000000..c04c7d4
 +        checkedIconColor = ink,
 +        uncheckedThumbColor = G.muted,
 +        uncheckedTrackColor = paper,
-+        uncheckedBorderColor = G.muted,
++        uncheckedBorderColor = ink.copy(alpha = 0.55f),
 +        uncheckedIconColor = paper,
 +        disabledCheckedThumbColor = paper.copy(alpha = 0.6f),
 +        disabledCheckedTrackColor = ink.copy(alpha = 0.35f),
@@ -40538,7 +40528,6 @@ index 0000000..c04c7d4
 +
 +@Composable
 +fun gSliderColors(): androidx.compose.material3.SliderColors {
-+    if (!G.isMono) return androidx.compose.material3.SliderDefaults.colors()
 +    val ink = G.text
 +    return androidx.compose.material3.SliderDefaults.colors(
 +        thumbColor = ink,
@@ -40554,7 +40543,6 @@ index 0000000..c04c7d4
 +
 +@Composable
 +fun gRadioColors(): androidx.compose.material3.RadioButtonColors {
-+    if (!G.isMono) return androidx.compose.material3.RadioButtonDefaults.colors()
 +    return androidx.compose.material3.RadioButtonDefaults.colors(
 +        selectedColor = G.text,
 +        unselectedColor = G.muted,
@@ -40565,7 +40553,6 @@ index 0000000..c04c7d4
 +
 +@Composable
 +fun gCheckboxColors(): androidx.compose.material3.CheckboxColors {
-+    if (!G.isMono) return androidx.compose.material3.CheckboxDefaults.colors()
 +    val paper = if (LocalGInCard.current) MaterialTheme.colorScheme.surface
 +        else MaterialTheme.colorScheme.background
 +    return androidx.compose.material3.CheckboxDefaults.colors(
@@ -40581,12 +40568,11 @@ index 0000000..c04c7d4
 +/** Progress colour: brand blue normally, page/box ink in Black & white. */
 +@get:Composable
 +val G.progressColor: Color
-+    get() = if (isMono) text else MaterialTheme.colorScheme.primary
++    get() = inverseBox
 +
 +@get:Composable
 +val G.progressTrack: Color
-+    get() = if (isMono) text.copy(alpha = 0.18f)
-+        else MaterialTheme.colorScheme.surfaceVariant
++    get() = text.copy(alpha = 0.18f)
 +
 +/**
 + * Outlined text fields follow where they sit, so typed text never vanishes
@@ -40595,7 +40581,6 @@ index 0000000..c04c7d4
 + */
 +@Composable
 +fun gTextFieldColors(): androidx.compose.material3.TextFieldColors {
-+    if (!G.isMono) return androidx.compose.material3.OutlinedTextFieldDefaults.colors()
 +    val paper = if (LocalGInCard.current) MaterialTheme.colorScheme.surface
 +        else MaterialTheme.colorScheme.background
 +    return androidx.compose.material3.OutlinedTextFieldDefaults.colors(
@@ -40631,7 +40616,6 @@ index 0000000..c04c7d4
 +/** Filter chips: unselected label/border follow the page or box they sit on. */
 +@Composable
 +fun gFilterChipColors(): androidx.compose.material3.SelectableChipColors {
-+    if (!G.isMono) return androidx.compose.material3.FilterChipDefaults.filterChipColors()
 +    val ink = G.text
 +    val paper = if (LocalGInCard.current) MaterialTheme.colorScheme.surface
 +        else MaterialTheme.colorScheme.background
@@ -40652,7 +40636,6 @@ index 0000000..c04c7d4
 +/** Text/outlined button colours that follow page vs box in Black & white. */
 +@Composable
 +fun gTextButtonColors(): androidx.compose.material3.ButtonColors {
-+    if (!G.isMono) return androidx.compose.material3.ButtonDefaults.textButtonColors()
 +    return androidx.compose.material3.ButtonDefaults.textButtonColors(
 +        contentColor = G.text, disabledContentColor = G.muted.copy(alpha = 0.6f)
 +    )
@@ -40660,7 +40643,6 @@ index 0000000..c04c7d4
 +
 +@Composable
 +fun gOutlinedButtonColors(): androidx.compose.material3.ButtonColors {
-+    if (!G.isMono) return androidx.compose.material3.ButtonDefaults.outlinedButtonColors()
 +    return androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
 +        contentColor = G.text, disabledContentColor = G.muted.copy(alpha = 0.6f)
 +    )
@@ -42039,10 +42021,10 @@ index 0000000..2af84d1
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPlan.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPlan.kt
 new file mode 100644
-index 0000000..a4c4237
+index 0000000..2352c91
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPlan.kt
-@@ -0,0 +1,422 @@
+@@ -0,0 +1,443 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.foundation.background
@@ -42130,12 +42112,33 @@ index 0000000..a4c4237
 +fun gDateTime(ms: Long): String = SimpleDateFormat("d MMM yyyy, h:mm a", Locale.US).format(Date(ms))
 +
 +/**
-+ * Whole days remaining until expiry. Counts down every 24 hours from the
-+ * exact expiry moment: a 7-day trial started on the 13th shows 6 on the
-+ * 14th (not 7 until the last day), and 1 on its final day.
++ * Calendar days remaining until expiry (local dates): a plan bought today
++ * for a year shows 365, tomorrow 364, and so on — it drops by one every
++ * date change, which is how owners read it. The final day still shows 1.
 + */
-+fun gDaysLeft(until: Long, now: Long = System.currentTimeMillis()): Int =
-+    if (until <= now) 0 else (((until - now) / DAY).toInt()).coerceAtLeast(1)
++fun gDaysLeft(until: Long, now: Long = System.currentTimeMillis()): Int {
++    if (until <= now) return 0
++    val zone = java.time.ZoneId.systemDefault()
++    val today = java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
++    val end = java.time.Instant.ofEpochMilli(until).atZone(zone).toLocalDate()
++    return java.time.temporal.ChronoUnit.DAYS.between(today, end).toInt().coerceAtLeast(1)
++}
++
++/** Current time that re-reads every minute, so days-left/bar roll over
++ *  at midnight even if the app stays open. */
++@Composable
++fun gNowTicking(): Long {
++    val nowState = androidx.compose.runtime.remember {
++        androidx.compose.runtime.mutableLongStateOf(System.currentTimeMillis())
++    }
++    androidx.compose.runtime.LaunchedEffect(Unit) {
++        while (true) {
++            kotlinx.coroutines.delay(60_000)
++            nowState.longValue = System.currentTimeMillis()
++        }
++    }
++    return nowState.longValue
++}
 +
 +/** True when the status has something worth a "My plan" card. */
 +val ProStatus.hasPlanInfo: Boolean
@@ -42147,14 +42150,14 @@ index 0000000..a4c4237
 + */
 +@Composable
 +fun GMyPlanCard(status: ProStatus, method: String? = null, onRenew: (() -> Unit)? = null, modifier: Modifier = Modifier) {
-+    val now = System.currentTimeMillis()
++    val now = gNowTicking()
 +    GCard(modifier.fillMaxWidth()) {
 +        Row(verticalAlignment = Alignment.CenterVertically) {
 +            GText("My plan", 17.sp, FontWeight.Bold, modifier = Modifier.weight(1f))
 +            when {
 +                status.freeForever -> GProChip("PRO · Lifetime")
 +                status.hasPaidPlan -> GProChip("PRO")
-+                status.inTrial -> GChip("Trial", G.TgBlue.copy(alpha = 0.14f), G.TgBlue)
++                status.inTrial -> GChip("Trial", G.inverseBox, G.inverseOnBox)
 +                status.referralActive -> GProChip("PRO")
 +                status.planExpired -> GChip("Expired", G.Danger.copy(alpha = 0.14f), G.Danger)
 +            }
@@ -42177,14 +42180,14 @@ index 0000000..a4c4237
 +                if (exp != null) {
 +                    val left = gDaysLeft(exp, now)
 +                    val soon = left <= 3
-+                    InfoLine("Days left", if (left == 1) "1 day" else "$left days", if (soon) G.Ochre else null)
++                    InfoLine("Days left", if (left == 1) "1 day" else "$left days", if (soon) G.Danger else null)
 +                    val start = status.startedAt ?: (exp - 30 * DAY)
 +                    val total = (exp - start).coerceAtLeast(1)
-+                    PlanProgress(((exp - now).toFloat() / total).coerceIn(0f, 1f), if (soon) G.Ochre else G.Mint)
++                    PlanProgress(((exp - now).toFloat() / total).coerceIn(0f, 1f), if (soon) G.Danger else G.Mint)
 +                    if (soon && onRenew != null) {
 +                        Spacer(Modifier.height(10.dp))
 +                        GText("Your plan ends soon. Renew now to keep Pro without a break — new time is added after your current expiry.",
-+                            13.sp, color = G.Ochre)
++                            13.sp, color = G.Danger)
 +                        Spacer(Modifier.height(10.dp))
 +                        GButton("Renew", brush = G.goldGradient, textColor = G.GoldText, onClick = onRenew)
 +                    }
@@ -42198,9 +42201,9 @@ index 0000000..a4c4237
 +                status.trialStartedAt?.let { InfoLine("Started", gDateTime(it)) }
 +                InfoLine("Ends", gDateTime(until))
 +                val left = gDaysLeft(until, now)
-+                InfoLine("Days left", if (left == 1) "1 day" else "$left days", if (left <= 3) G.Ochre else null)
++                InfoLine("Days left", if (left == 1) "1 day" else "$left days", if (left <= 3) G.Danger else null)
 +                // Same long thin time-to-expiry bar as a paid plan.
-+                PlanProgress(trialFraction(status, until, now), if (left <= 3) G.Ochre else G.Mint)
++                PlanProgress(trialFraction(status, until, now), if (left <= 3) G.Danger else G.Mint)
 +            }
 +
 +            status.referralActive -> {
@@ -42209,7 +42212,7 @@ index 0000000..a4c4237
 +                Spacer(Modifier.height(8.dp))
 +                InfoLine("Ends", gDateTime(until))
 +                val left = gDaysLeft(until, now)
-+                InfoLine("Days left", if (left == 1) "1 day" else "$left days", if (left <= 3) G.Ochre else null)
++                InfoLine("Days left", if (left == 1) "1 day" else "$left days", if (left <= 3) G.Danger else null)
 +                GText("Earned from Refer & Earn. Invite more friends to keep Pro going.", 13.sp, color = G.muted)
 +            }
 +
@@ -42271,8 +42274,8 @@ index 0000000..a4c4237
 +private fun DaysLeftChip(left: Int) {
 +    GChip(
 +        if (left == 1) "1 day left" else "$left days left",
-+        (if (left <= 3) G.Ochre else G.Mint).copy(alpha = 0.18f),
-+        if (left <= 3) G.Ochre else G.Mint, 12.sp
++        (if (left <= 3) G.Danger else G.Mint).copy(alpha = 0.18f),
++        if (left <= 3) G.Danger else G.Mint, 12.sp
 +    )
 +}
 +
@@ -42294,7 +42297,7 @@ index 0000000..a4c4237
 +    onRenew: (() -> Unit)? = null,
 +    onPlanClick: (() -> Unit)? = null
 +) {
-+    val now = System.currentTimeMillis()
++    val now = gNowTicking()
 +    val shape = RoundedCornerShape(26.dp)
 +    val dark = G.isDark
 +    Box(
@@ -42354,7 +42357,7 @@ index 0000000..a4c4237
 +                    when {
 +                        status.freeForever && cloudConnected -> GProChip("PRO · Lifetime")
 +                        (status.hasPaidPlan || status.referralActive) && cloudConnected -> GProChip("PRO")
-+                        else -> GChip("Free plan", G.text, G.heroChipFg)
++                        else -> GChip("Free plan", G.inverseBox, G.inverseOnBox)
 +                    }
 +                }
 +            }
@@ -42411,7 +42414,7 @@ index 0000000..a4c4237
 +                                    val total = (exp - start).coerceAtLeast(1)
 +                                    PlanProgress(
 +                                        ((exp - now).toFloat() / total).coerceIn(0f, 1f),
-+                                        if (gDaysLeft(exp, now) <= 3) G.Ochre else G.Mint
++                                        if (gDaysLeft(exp, now) <= 3) G.Danger else G.Mint
 +                                    )
 +                                    if (gDaysLeft(exp, now) <= 3 && onRenew != null) {
 +                                        Spacer(Modifier.height(10.dp))
@@ -42430,7 +42433,7 @@ index 0000000..a4c4237
 +                                // Same long thin time-to-expiry bar as a paid plan.
 +                                PlanProgress(
 +                                    trialFraction(status, until, now),
-+                                    if (gDaysLeft(until, now) <= 3) G.Ochre else G.Mint
++                                    if (gDaysLeft(until, now) <= 3) G.Danger else G.Mint
 +                                )
 +                            }
 +                            !status.planExpired -> {
@@ -42925,10 +42928,10 @@ index 0000000..20e7e5f
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt
 new file mode 100644
-index 0000000..189f333
+index 0000000..402e683
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt
-@@ -0,0 +1,649 @@
+@@ -0,0 +1,650 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.foundation.background
@@ -43537,7 +43540,7 @@ index 0000000..189f333
 +                GText(subtitle, 13.sp, color = G.muted, maxLines = 2, lineHeight = 17.sp)
 +            }
 +            if (progress != null) {
-+                GChip("${(progress.coerceIn(0f, 1f) * 100).toInt()}%", iconColor.copy(alpha = .13f), iconColor, 12.sp)
++                GChip("${(progress.coerceIn(0f, 1f) * 100).toInt()}%", G.inverseBox, G.inverseOnBox, 12.sp)
 +            }
 +        }
 +        if (progress != null) {
@@ -43545,7 +43548,7 @@ index 0000000..189f333
 +            Box(Modifier.fillMaxWidth().height(7.dp).clip(CircleShape).background(G.chip)) {
 +                Box(
 +                    Modifier.fillMaxHeight().fillMaxWidth(progress.coerceIn(0.02f, 1f))
-+                        .clip(CircleShape).background(Brush.linearGradient(listOf(iconColor, G.Violet)))
++                        .clip(CircleShape).background(G.inverseBox)
 +                )
 +            }
 +            if (progressLine != null) {
@@ -43562,16 +43565,17 @@ index 0000000..189f333
 +                        .gClickable(role = Role.Button, onClick = { if (primaryEnabled) onPrimary() }),
 +                    contentAlignment = Alignment.Center
 +                ) {
-+                    GText(primaryLabel, 15.sp, FontWeight.Bold, color = if (primaryEnabled) Color.White else G.muted, maxLines = 1)
++                    GText(primaryLabel, 15.sp, FontWeight.Bold, color = if (primaryEnabled) G.inverseOnBox else G.muted, maxLines = 1)
 +                }
 +                if (cancelLabel != null && onCancel != null) {
 +                    Box(
 +                        Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(14.dp))
-+                            .border(1.dp, G.border, RoundedCornerShape(14.dp))
++                            .background(G.card)
++                            .border(1.dp, G.inverseBox, RoundedCornerShape(14.dp))
 +                            .gClickable(role = Role.Button, onClick = onCancel),
 +                        contentAlignment = Alignment.Center
 +                    ) {
-+                        GText(cancelLabel, 15.sp, FontWeight.SemiBold, color = G.Danger, maxLines = 1)
++                        GText(cancelLabel, 15.sp, FontWeight.SemiBold, color = G.cardText, maxLines = 1)
 +                    }
 +                }
 +            }
@@ -44058,7 +44062,7 @@ index 0000000..7430704
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoShortcuts.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoShortcuts.kt
 new file mode 100644
-index 0000000..72ea7c5
+index 0000000..b9f1e83
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoShortcuts.kt
 @@ -0,0 +1,130 @@
@@ -44182,14 +44186,14 @@ index 0000000..72ea7c5
 +    Row(
 +        modifier = Modifier
 +            .clip(RoundedCornerShape(50))
-+            .background(color.copy(alpha = 0.12f))
++            .background(G.inverseBox)
 +            .gClickable(role = Role.Button, onClick = onClick)
 +            .padding(horizontal = 14.dp, vertical = 8.dp),
 +        verticalAlignment = Alignment.CenterVertically
 +    ) {
-+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
++        Icon(icon, contentDescription = null, tint = G.inverseOnBox, modifier = Modifier.size(16.dp))
 +        Spacer(Modifier.width(6.dp))
-+        GText(label, size = 14.sp, weight = FontWeight.Medium, color = G.text, maxLines = 1)
++        GText(label, size = 14.sp, weight = FontWeight.Medium, color = G.inverseOnBox, maxLines = 1)
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt
@@ -44358,7 +44362,7 @@ index 0000000..e8a69e3
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/PhoneTransferScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/PhoneTransferScreen.kt
 new file mode 100644
-index 0000000..931ca87
+index 0000000..bbaabab
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/PhoneTransferScreen.kt
 @@ -0,0 +1,857 @@
@@ -44679,7 +44683,7 @@ index 0000000..931ca87
 +        GText("2 · Connect to the other phone", 15.sp, FontWeight.Bold)
 +        Spacer(Modifier.height(6.dp))
 +        GText(
-+            "On the other phone, open Send files → Receive, then scan its QR code.",
++            "On the other phone, open Share it → Receive, then scan its QR code.",
 +            13.sp, color = G.muted
 +        )
 +        Spacer(Modifier.height(12.dp))
@@ -44812,7 +44816,7 @@ index 0000000..931ca87
 +            GText("Show this QR code to the sender", 16.sp, FontWeight.Bold, align = TextAlign.Center)
 +            Spacer(Modifier.height(6.dp))
 +            GText(
-+                "On the other phone: Send files → Send → choose files → Scan QR code.",
++                "On the other phone: Share it → Send → choose files → Scan QR code.",
 +                13.sp, color = G.muted, align = TextAlign.Center
 +            )
 +            Spacer(Modifier.height(16.dp))
@@ -45221,10 +45225,10 @@ index 0000000..931ca87
 +private class TransferFailed(message: String) : Exception(message)
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/ReferralScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/ReferralScreen.kt
 new file mode 100644
-index 0000000..d076e36
+index 0000000..5504019
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/ReferralScreen.kt
-@@ -0,0 +1,498 @@
+@@ -0,0 +1,512 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.core.Animatable
@@ -45309,6 +45313,7 @@ index 0000000..d076e36
 +    var message by remember { mutableStateOf("") }
 +    var messageOk by remember { mutableStateOf(false) }
 +    var celebrating by remember { mutableStateOf(false) }
++    var celebratingApply by remember { mutableStateOf(false) }
 +
 +    // Panel refresh runs in the background; it never blocks the code above.
 +    LaunchedEffect(Unit) { repository.refreshAsync(force = true) }
@@ -45556,6 +45561,7 @@ index 0000000..d076e36
 +                                        message = "Code applied! $friendDays days of Pro are now active."
 +                                        messageOk = true
 +                                        enterCode = ""
++                                        celebratingApply = true
 +                                    }
 +                                    is ProRepository.ReferralResult.Failed -> {
 +                                        message = result.message
@@ -45581,6 +45587,13 @@ index 0000000..d076e36
 +            Spacer(Modifier.height(16.dp))
 +        }
 +
++        if (celebratingApply) {
++            ClaimCelebration(
++                days = friendDays,
++                untilText = status.referralUntil?.let { gDateTime(it) },
++                onDone = { celebratingApply = false }
++            )
++        }
 +        if (celebrating) {
 +            ClaimCelebration(
 +                days = rewardDays,
@@ -45638,15 +45651,15 @@ index 0000000..d076e36
 +    onClick: () -> Unit
 +) {
 +    val background = when {
-+        !enabled -> Modifier.background(G.cardText.copy(alpha = 0.25f))
++        !enabled -> Modifier.background(G.inverseBox.copy(alpha = 0.55f))
 +        brush != null -> Modifier.background(brush)
-+        dark -> Modifier.background(G.cardText)
++        dark -> Modifier.background(G.inverseBox)
 +        else -> Modifier.background(G.chip)
 +    }
 +    val foreground = when {
-+        !enabled -> G.muted
++        !enabled -> G.inverseOnBox
 +        textColor != null -> textColor
-+        dark -> G.card
++        dark -> G.inverseOnBox
 +        else -> G.chipFg
 +    }
 +    Box(
@@ -45660,7 +45673,7 @@ index 0000000..d076e36
 +
 +/** Congratulations overlay after a successful claim: crown pops, confetti bursts. */
 +@Composable
-+private fun ClaimCelebration(days: Int, untilText: String?, onDone: () -> Unit) {
++internal fun ClaimCelebration(days: Int, untilText: String?, onDone: () -> Unit) {
 +    val pop = remember { Animatable(0f) }
 +    val burst = remember { Animatable(0f) }
 +    LaunchedEffect(Unit) {
@@ -45674,6 +45687,10 @@ index 0000000..d076e36
 +    } else {
 +        listOf(G.TgBlue, G.Violet, G.Pink, G.Mint, G.Amber, G.Rose)
 +    }
++    androidx.compose.ui.window.Dialog(
++        onDismissRequest = onDone,
++        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
++    ) {
 +    Box(
 +        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f))
 +            .gClickable(role = Role.Button, onClick = onDone),
@@ -45721,6 +45738,7 @@ index 0000000..d076e36
 +                )
 +            }
 +        }
++    }
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/EncryptedFilesDialog.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/EncryptedFilesDialog.kt
@@ -46110,7 +46128,7 @@ index 0000000..af3ca08
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
-index ab17ce8..58e9f36 100644
+index ab17ce8..ca5cfe7 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
 @@ -1,5 +1,38 @@
@@ -46415,7 +46433,7 @@ index ab17ce8..58e9f36 100644
 +                                onClick = if (proStatus.locked(ProFeature.AUTO_BACKUP)) onOpenPro else onOpenBackupSettings)
 +                            GQuickAction(GIcons.Scan, tr("স্ক্যান", "Scan"), G.Amber, Modifier.weight(1f), onClick = onScan)
 +                            if (proStatus.phoneTransferEnabled) {
-+                                GQuickAction(GIcons.Swap, "Send files", G.Pink, Modifier.weight(1f),
++                                GQuickAction(GIcons.Swap, "Share it", G.Pink, Modifier.weight(1f),
 +                                    onClick = onOpenTransfer)
 +                            } else {
 +                                GQuickAction(GIcons.Spark, tr("ক্লিনআপ", "Cleanup"), G.Pink, Modifier.weight(1f),
@@ -48578,7 +48596,7 @@ index 65c1bae..a188485 100644
      fun submitCredentials(apiIdText: String, apiHash: String) {
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneBackupCard.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneBackupCard.kt
 new file mode 100644
-index 0000000..e9eea42
+index 0000000..2f61274
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneBackupCard.kt
 @@ -0,0 +1,476 @@
@@ -48917,10 +48935,10 @@ index 0000000..e9eea42
 +            }
 +            if (percent != null) {
 +                Box(
-+                    Modifier.clip(CircleShape).background(G.chip)
++                    Modifier.clip(CircleShape).background(G.inverseBox)
 +                        .padding(horizontal = 9.dp, vertical = 4.dp)
 +                ) {
-+                    GText("$percent%", 12.sp, FontWeight.Bold, color = G.chipFg, maxLines = 1)
++                    GText("$percent%", 12.sp, FontWeight.Bold, color = G.inverseOnBox, maxLines = 1)
 +                }
 +            }
 +        }
@@ -49038,9 +49056,9 @@ index 0000000..e9eea42
 +    Box(
 +        modifier.height(44.dp).clip(RoundedCornerShape(14.dp))
 +            .then(
-+                if (primary && enabled) Modifier.background(G.brandGradient)
++                if (primary && enabled) Modifier.background(G.inverseBox)
 +                else if (primary) Modifier.background(G.chip)
-+                else Modifier.border(1.dp, G.border, RoundedCornerShape(14.dp))
++                else Modifier.background(G.card).border(1.dp, G.inverseBox, RoundedCornerShape(14.dp))
 +            )
 +            .gClickable(role = Role.Button, onClick = { if (enabled) onClick() }),
 +        contentAlignment = Alignment.Center
@@ -49050,7 +49068,7 @@ index 0000000..e9eea42
 +            // heroText is white on the default/mono-light gradient and black
 +            // on the mono-dark (white) gradient, so it never blends in.
 +            color = when {
-+                primary && enabled -> G.heroText
++                primary && enabled -> G.inverseOnBox
 +                primary -> G.muted
 +                enabled -> G.cardText
 +                else -> G.muted
@@ -49060,7 +49078,7 @@ index 0000000..e9eea42
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneScreens.kt
 new file mode 100644
-index 0000000..74b02d0
+index 0000000..de97705
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneScreens.kt
 @@ -0,0 +1,937 @@
@@ -49709,10 +49727,10 @@ index 0000000..74b02d0
 +            modifier = Modifier
 +                .size(40.dp)
 +                .clip(RoundedCornerShape(12.dp))
-+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
++                .background(G.inverseBox),
 +            contentAlignment = Alignment.Center
 +        ) {
-+            Icon(icon, null, tint = G.accentOnCard, modifier = Modifier.size(22.dp))
++            Icon(icon, null, tint = G.inverseOnBox, modifier = Modifier.size(22.dp))
 +        }
 +        Spacer(Modifier.height(8.dp))
 +        Text(label, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -49745,10 +49763,10 @@ index 0000000..74b02d0
 +                            modifier = Modifier
 +                                .size(38.dp)
 +                                .clip(RoundedCornerShape(12.dp))
-+                                .background(category.color.copy(alpha = 0.14f)),
++                                .background(G.inverseBox),
 +                            contentAlignment = Alignment.Center
 +                        ) {
-+                            Icon(category.icon, null, tint = if (G.isMono) G.cardText else category.color, modifier = Modifier.size(20.dp))
++                            Icon(category.icon, null, tint = G.inverseOnBox, modifier = Modifier.size(20.dp))
 +                        }
 +                        Spacer(Modifier.width(10.dp))
 +                        Column {
@@ -49831,10 +49849,10 @@ index 0000000..74b02d0
 +            modifier = Modifier
 +                .size(40.dp)
 +                .clip(RoundedCornerShape(12.dp))
-+                .background(tint.copy(alpha = 0.14f)),
++                .background(G.inverseBox),
 +            contentAlignment = Alignment.Center
 +        ) {
-+            Icon(icon, null, tint = if (G.isMono) G.cardText else tint, modifier = Modifier.size(22.dp))
++            Icon(icon, null, tint = G.inverseOnBox, modifier = Modifier.size(22.dp))
 +        }
 +        Spacer(Modifier.width(14.dp))
 +        Column(Modifier.weight(1f)) {
@@ -49887,7 +49905,7 @@ index 0000000..74b02d0
 +            modifier = Modifier
 +                .size(40.dp)
 +                .clip(RoundedCornerShape(12.dp))
-+                .background(type.color.copy(alpha = 0.14f)),
++                .background(G.inverseBox),
 +            contentAlignment = Alignment.Center
 +        ) {
 +            if (apkIcon != null) {
@@ -49896,7 +49914,7 @@ index 0000000..74b02d0
 +                    modifier = Modifier.size(34.dp)
 +                )
 +            } else {
-+                Icon(type.icon, null, tint = if (G.isMono) G.cardText else type.color, modifier = Modifier.size(22.dp))
++                Icon(type.icon, null, tint = G.inverseOnBox, modifier = Modifier.size(22.dp))
 +            }
 +        }
 +        Spacer(Modifier.width(12.dp))
@@ -49943,7 +49961,7 @@ index 0000000..74b02d0
 +        Box(
 +            Modifier.fillMaxWidth().aspectRatio(1f)
 +                .clip(RoundedCornerShape(12.dp))
-+                .background(if (G.isMono) G.cardText.copy(alpha = 0.14f) else type.color.copy(alpha = 0.14f)),
++                .background(G.inverseBox),
 +            contentAlignment = Alignment.Center
 +        ) {
 +            when {
@@ -49959,7 +49977,7 @@ index 0000000..74b02d0
 +                )
 +                else -> Icon(
 +                    type.icon, null,
-+                    tint = if (G.isMono) G.cardText else type.color,
++                    tint = G.inverseOnBox,
 +                    modifier = Modifier.size(34.dp)
 +                )
 +            }
@@ -50274,10 +50292,10 @@ index 0000000..9c3caa4
 +val LocalTextSharer = staticCompositionLocalOf<TextSharer?> { null }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProBackend.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProBackend.kt
 new file mode 100644
-index 0000000..2ff6992
+index 0000000..f1ab3bd
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProBackend.kt
-@@ -0,0 +1,746 @@
+@@ -0,0 +1,751 @@
 +package com.drdisagree.teledrive.presentation.pro
 +
 +import androidx.datastore.core.DataStore
@@ -50355,7 +50373,10 @@ index 0000000..2ff6992
 +    val referralFriendsNeeded: Int = 3,
 +    val referralRewardDays: Int = 30,
 +    /** Phone-to-phone transfer is free for everyone; the panel can switch it off entirely. */
-+    val phoneTransferEnabled: Boolean = true
++    val phoneTransferEnabled: Boolean = true,
++    /** Tutorial video links from the panel (YouTube). Blank = hidden in the app. */
++    val tutorialBnUrl: String = "",
++    val tutorialEnUrl: String = ""
 +)
 +
 +/** One referrals/{refereeId} document: who brought whom. */
@@ -50482,7 +50503,9 @@ index 0000000..2ff6992
 +            referralFriendDays = (doc.number("referralFriendDays") ?: 7L).toInt().coerceIn(0, 365),
 +            referralFriendsNeeded = (doc.number("referralFriendsNeeded") ?: 3L).toInt().coerceIn(1, 100),
 +            referralRewardDays = (doc.number("referralRewardDays") ?: 30L).toInt().coerceIn(0, 365),
-+            phoneTransferEnabled = doc.bool("phoneTransferEnabled") ?: true
++            phoneTransferEnabled = doc.bool("phoneTransferEnabled") ?: true,
++            tutorialBnUrl = doc.string("tutorialBnUrl").orEmpty().trim(),
++            tutorialEnUrl = doc.string("tutorialEnUrl").orEmpty().trim()
 +        )
 +    }
 +
@@ -51066,10 +51089,10 @@ index 0000000..abb3944
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProRepository.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProRepository.kt
 new file mode 100644
-index 0000000..00737ee
+index 0000000..5a2171b
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProRepository.kt
-@@ -0,0 +1,728 @@
+@@ -0,0 +1,739 @@
 +package com.drdisagree.teledrive.presentation.pro
 +
 +import androidx.compose.runtime.Composable
@@ -51146,7 +51169,10 @@ index 0000000..00737ee
 +    /** True once a friend's code was applied to this account. */
 +    val referralCodeApplied: Boolean = false,
 +    /** Phone-to-phone transfer (free for all; panel can switch it off). */
-+    val phoneTransferEnabled: Boolean = true
++    val phoneTransferEnabled: Boolean = true,
++    /** Tutorial video links from the panel (YouTube). Blank = hidden. */
++    val tutorialBnUrl: String = "",
++    val tutorialEnUrl: String = ""
 +) {
 +    val referralActive: Boolean
 +        get() = referralUntil != null && referralUntil > System.currentTimeMillis()
@@ -51282,7 +51308,9 @@ index 0000000..00737ee
 +                    referralClaimedCycles = saved[CACHED_REF_CLAIMED] ?: 0,
 +                    referralUntil = saved[CACHED_REF_UNTIL]?.takeIf { it > 0 },
 +                    referralCodeApplied = saved[CACHED_REF_APPLIED] ?: false,
-+                    phoneTransferEnabled = saved[CACHED_PHONE_TRANSFER] ?: true
++                    phoneTransferEnabled = saved[CACHED_PHONE_TRANSFER] ?: true,
++                    tutorialBnUrl = saved[CACHED_TUTORIAL_BN].orEmpty(),
++                    tutorialEnUrl = saved[CACHED_TUTORIAL_EN].orEmpty()
 +                )
 +            }
 +            refresh(force = true)
@@ -51465,7 +51493,9 @@ index 0000000..00737ee
 +            referralFriendDays = config.referralFriendDays,
 +            referralFriendsNeeded = config.referralFriendsNeeded,
 +            referralRewardDays = config.referralRewardDays,
-+            phoneTransferEnabled = config.phoneTransferEnabled
++            phoneTransferEnabled = config.phoneTransferEnabled,
++            tutorialBnUrl = config.tutorialBnUrl,
++            tutorialEnUrl = config.tutorialEnUrl
 +        )
 +    }
 +
@@ -51496,6 +51526,8 @@ index 0000000..00737ee
 +            it[CACHED_REF_UNTIL] = next.referralUntil ?: 0L
 +            it[CACHED_REF_APPLIED] = next.referralCodeApplied
 +            it[CACHED_PHONE_TRANSFER] = next.phoneTransferEnabled
++            it[CACHED_TUTORIAL_BN] = next.tutorialBnUrl
++            it[CACHED_TUTORIAL_EN] = next.tutorialEnUrl
 +        }
 +        applyLimits(next)
 +    }
@@ -51750,6 +51782,8 @@ index 0000000..00737ee
 +        val CACHED_REF_APPLIED = booleanPreferencesKey("gochao_ref_applied")
 +        val CACHED_REF_CODE = stringPreferencesKey("gochao_ref_code")
 +        val CACHED_PHONE_TRANSFER = booleanPreferencesKey("gochao_phone_transfer")
++        val CACHED_TUTORIAL_BN = stringPreferencesKey("gochao_tutorial_bn")
++        val CACHED_TUTORIAL_EN = stringPreferencesKey("gochao_tutorial_en")
 +        const val MIN_REFRESH_GAP_MS = 10_000L
 +        const val FOREGROUND_POLL_MS = 300_000L
 +        const val OPEN_REPORT_GAP_MS = 30 * 60_000L
@@ -51800,10 +51834,10 @@ index 0000000..00737ee
 +val LocalProGate = staticCompositionLocalOf { ProGate(ProStatus(), openPro = {}) }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProScreen.kt
 new file mode 100644
-index 0000000..bf24ab8
+index 0000000..a8a145c
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProScreen.kt
-@@ -0,0 +1,740 @@
+@@ -0,0 +1,751 @@
 +package com.drdisagree.teledrive.presentation.pro
 +
 +import com.drdisagree.teledrive.presentation.gochao.progressColor
@@ -52452,6 +52486,7 @@ index 0000000..bf24ab8
 +    var busy by remember { mutableStateOf(false) }
 +    var message by remember { mutableStateOf("") }
 +    var messageOk by remember { mutableStateOf(false) }
++    var celebratingApply by remember { mutableStateOf(false) }
 +    // Panel switch off: no referral UI at all (call site hides it too).
 +    if (!status.referralEnabled) return
 +    com.drdisagree.teledrive.presentation.gochao.GCard(
@@ -52517,6 +52552,7 @@ index 0000000..bf24ab8
 +                                message = "Code applied! ${status.referralFriendDays} days of Pro are now active."
 +                                messageOk = true
 +                                code = ""
++                                celebratingApply = true
 +                            }
 +                            is ProRepository.ReferralResult.Failed -> {
 +                                message = result.message
@@ -52543,13 +52579,22 @@ index 0000000..bf24ab8
 +                .gClickable(role = Role.Button, onClick = onOpenReferral).padding(4.dp)
 +        )
 +    }
++    if (celebratingApply) {
++        com.drdisagree.teledrive.presentation.gochao.ClaimCelebration(
++            days = status.referralFriendDays,
++            untilText = status.referralUntil?.let {
++                com.drdisagree.teledrive.presentation.gochao.gDateTime(it)
++            },
++            onDone = { celebratingApply = false }
++        )
++    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProUi.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProUi.kt
 new file mode 100644
-index 0000000..e82e6b6
+index 0000000..006c8cb
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProUi.kt
-@@ -0,0 +1,238 @@
+@@ -0,0 +1,236 @@
 +package com.drdisagree.teledrive.presentation.pro
 +
 +import com.drdisagree.teledrive.presentation.gochao.gClickable
@@ -52666,10 +52711,8 @@ index 0000000..e82e6b6
 +    }
 +}
 +
-+private fun daysLeft(until: Long): Int {
-+    val remaining = until - System.currentTimeMillis()
-+    return if (remaining <= 0) 0 else (remaining / DAY_MILLIS).toInt().coerceAtLeast(1)
-+}
++private fun daysLeft(until: Long): Int =
++    com.drdisagree.teledrive.presentation.gochao.gDaysLeft(until)
 +
 +/** Short name of a Pro feature, as shown on the Pro screen and in reminders. */
 +@Composable
@@ -53184,7 +53227,7 @@ index c003c46..2680942 100644
      }
      CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/AboutSection.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/AboutSection.kt
-index eff21c1..4542424 100644
+index eff21c1..204a24c 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/AboutSection.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/AboutSection.kt
 @@ -1,5 +1,45 @@
@@ -53457,10 +53500,10 @@ index eff21c1..4542424 100644
 +            modifier = Modifier
 +                .size(28.dp)
 +                .clip(CircleShape)
-+                .background(G.chip),
++                .background(G.inverseBox),
 +            contentAlignment = Alignment.Center
 +        ) {
-+            Icon(icon, null, modifier = Modifier.size(16.dp), tint = G.chipFg)
++            Icon(icon, null, modifier = Modifier.size(16.dp), tint = G.inverseOnBox)
 +        }
 +        Spacer(Modifier.width(10.dp))
 +        Column {
@@ -53479,10 +53522,10 @@ index eff21c1..4542424 100644
 +    Text(
 +        label,
 +        style = MaterialTheme.typography.labelLarge,
-+        color = G.accentOnCard,
++        color = G.inverseOnBox,
 +        modifier = Modifier
 +            .clip(CircleShape)
-+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
++            .background(G.inverseBox)
 +            .gClickable(role = Role.Button, onClick = onClick)
 +            .padding(horizontal = 12.dp, vertical = 6.dp)
 +    )
@@ -53789,7 +53832,7 @@ index 2cbd67b..e9d9983 100644
                  else -> MaterialTheme.colorScheme.outline
              }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsComponents.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsComponents.kt
-index 322276a..fce22e3 100644
+index 322276a..620d9d4 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsComponents.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsComponents.kt
 @@ -1,6 +1,20 @@
@@ -53965,13 +54008,13 @@ index 322276a..fce22e3 100644
 +        modifier = Modifier
 +            .size(40.dp)
 +            .clip(RoundedCornerShape(13.dp))
-+            .background(if (G.isMono) G.cardText.copy(alpha = 0.16f) else tint.copy(alpha = 0.14f)),
++            .background(G.inverseBox),
 +        contentAlignment = Alignment.Center
 +    ) {
 +        Icon(
 +            imageVector = icon,
 +            contentDescription = null,
-+            tint = tint,
++            tint = G.inverseOnBox,
 +            modifier = Modifier.size(20.dp)
 +        )
 +    }
@@ -54014,10 +54057,10 @@ index 322276a..fce22e3 100644
              onValueChange = { onChange(it.toInt()) },
              valueRange = range.first.toFloat()..range.last.toFloat(),
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-index 3e7f4de..f45934b 100644
+index 3e7f4de..bd3fb62 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-@@ -1,169 +1,750 @@
+@@ -1,169 +1,819 @@
  package com.drdisagree.teledrive.presentation.settings
  
 +import com.drdisagree.teledrive.presentation.gochao.gSwitchColors
@@ -54029,6 +54072,7 @@ index 3e7f4de..f45934b 100644
 +import androidx.compose.foundation.border
  import androidx.compose.foundation.clickable
 +import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.aspectRatio
  import androidx.compose.foundation.layout.Box
  import androidx.compose.foundation.layout.Column
 -import androidx.compose.foundation.layout.PaddingValues
@@ -54064,6 +54108,7 @@ index 3e7f4de..f45934b 100644
 +import androidx.compose.material.icons.filled.Lock
 +import androidx.compose.material.icons.filled.MusicNote
 +import androidx.compose.material.icons.filled.Palette
++import androidx.compose.material.icons.filled.PlayArrow
 +import androidx.compose.material.icons.filled.SupportAgent
 +import androidx.compose.material.icons.filled.SystemUpdate
 +import androidx.compose.material.icons.filled.Translate
@@ -54295,9 +54340,36 @@ index 3e7f4de..f45934b 100644
 +                                scope.launch { snackbarHostState.showSnackbar("Account ID copied") }
                              }
                          }
--                    }
 +                    )
 +                    Divider()
++                }
++                LinkItem(
++                    Icons.Filled.Language, G.Mint, "Visit our website",
++                    subtitle = "megh-drive.pages.dev",
++                    onClick = { runCatching { uriHandler.openUri(AppLinks.WEBSITE) } }
++                )
++            }
++
++            // Tutorial videos (panel YouTube links; hidden until the owner adds them).
++            if (proStatus.tutorialBnUrl.isNotBlank() || proStatus.tutorialEnUrl.isNotBlank()) {
++                Group("Tutorial videos") {
++                    Row(
++                        Modifier.fillMaxWidth().padding(12.dp),
++                        horizontalArrangement = Arrangement.spacedBy(10.dp)
++                    ) {
++                        if (proStatus.tutorialBnUrl.isNotBlank()) {
++                            TutorialCard(
++                                "Bangla tutorial", proStatus.tutorialBnUrl,
++                                Modifier.weight(1f)
++                            ) { runCatching { uriHandler.openUri(proStatus.tutorialBnUrl) } }
++                        }
++                        if (proStatus.tutorialEnUrl.isNotBlank()) {
++                            TutorialCard(
++                                "English tutorial", proStatus.tutorialEnUrl,
++                                Modifier.weight(1f)
++                            ) { runCatching { uriHandler.openUri(proStatus.tutorialEnUrl) } }
++                        }
+                     }
                  }
 -            )
 -        }
@@ -54313,11 +54385,6 @@ index 3e7f4de..f45934b 100644
 -                val hiddenSections = buildSet {
 -                    if (!capabilities.supportsAutoBackup) add(SettingsSectionType.BACKUP)
 -                    if (!capabilities.requiresPermissions) add(SettingsSectionType.PERMISSIONS)
-+                LinkItem(
-+                    Icons.Filled.Language, G.Mint, "Visit our website",
-+                    subtitle = "megh-drive.pages.dev",
-+                    onClick = { runCatching { uriHandler.openUri(AppLinks.WEBSITE) } }
-+                )
 +            }
 +
 +            // ব্যাকআপ
@@ -54400,7 +54467,7 @@ index 3e7f4de..f45934b 100644
 +            Group(stringResource(Res.string.gset_grp_look)) {
 +                LinkItem(
 +                    Icons.Filled.Palette, G.TgBlue, stringResource(Res.string.gset_theme),
-+                        subtitle = "Light, dark and colours",
++                        subtitle = "Light and dark",
 +                    value = stringResource(
 +                        when (prefs.theme) {
 +                            AppTheme.LIGHT -> Res.string.gtheme_light
@@ -54461,13 +54528,13 @@ index 3e7f4de..f45934b 100644
 +                        subtitle = "Find the same file saved more than once",
 +                        pro = proStatus.locked(ProFeature.DUPLICATES),
 +                        onClick = onOpenDuplicates
-+                    )
+                     )
 +                    Divider()
 +                    LinkItem(
 +                        Icons.Filled.Delete, G.Rose, "Recycle Bin",
 +                        subtitle = "Deleted files wait here before they are gone",
 +                        onClick = onOpenTrash
-                     )
++                    )
 +                }
 +            }
 +
@@ -54524,17 +54591,17 @@ index 3e7f4de..f45934b 100644
 +                    modifier = Modifier
 +                        .fillMaxWidth()
 +                        .clip(RoundedCornerShape(18.dp))
-+                        .background(G.Rose.copy(alpha = 0.10f))
++                        .background(G.inverseBox)
 +                        .gClickable(role = Role.Button) { confirmLogout = true }
 +                        .padding(vertical = 15.dp),
 +                    horizontalArrangement = Arrangement.Center,
 +                    verticalAlignment = Alignment.CenterVertically
 +                ) {
-+                    Icon(Icons.AutoMirrored.Filled.Logout, null, tint = G.Rose, modifier = Modifier.size(20.dp))
++                    Icon(Icons.AutoMirrored.Filled.Logout, null, tint = G.inverseOnBox, modifier = Modifier.size(20.dp))
 +                    Spacer(Modifier.width(8.dp))
 +                    Text(
 +                        stringResource(Res.string.gset_logout),
-+                        color = G.Rose,
++                        color = G.inverseOnBox,
 +                        style = MaterialTheme.typography.titleSmall,
 +                        fontWeight = FontWeight.SemiBold
 +                    )
@@ -54655,7 +54722,7 @@ index 3e7f4de..f45934b 100644
 +                fontWeight = FontWeight.SemiBold,
 +                maxLines = 1,
 +                overflow = TextOverflow.Ellipsis
-+            )
+             )
 +            Row(verticalAlignment = Alignment.CenterVertically) {
 +                Box(
 +                    Modifier
@@ -54677,7 +54744,10 @@ index 3e7f4de..f45934b 100644
 +        if (badge != null) {
 +            Spacer(Modifier.width(8.dp))
 +            badge()
-+        }
+         }
+-        Spacer(Modifier.width(16.dp))
+-        Column(modifier = Modifier.weight(1f)) {
+-            Text(stringResource(section.titleRes), style = MaterialTheme.typography.bodyLarge)
 +    }
 +}
 +
@@ -54728,10 +54798,10 @@ index 3e7f4de..f45934b 100644
 +        modifier = Modifier
 +            .size(42.dp)
 +            .clip(RoundedCornerShape(14.dp))
-+            .background(tint.copy(alpha = 0.14f)),
++            .background(G.inverseBox),
 +        contentAlignment = Alignment.Center
 +    ) {
-+        Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
++        Icon(icon, null, tint = G.inverseOnBox, modifier = Modifier.size(22.dp))
 +    }
 +}
 +
@@ -54755,14 +54825,17 @@ index 3e7f4de..f45934b 100644
 +        IconTile(icon, tint)
 +        Spacer(Modifier.width(14.dp))
 +        Column(Modifier.weight(1f)) {
-+            Text(
+             Text(
+-                text = stringResource(section.subtitleRes),
+-                style = MaterialTheme.typography.bodySmall,
+-                color = MaterialTheme.colorScheme.onSurfaceVariant
 +                title,
 +                style = MaterialTheme.typography.bodyLarge,
 +                fontWeight = FontWeight.SemiBold,
 +                color = MaterialTheme.colorScheme.onSurface,
 +                maxLines = 1,
 +                overflow = TextOverflow.Ellipsis
-             )
++            )
 +            if (subtitle != null) {
 +                Text(
 +                    subtitle,
@@ -54772,19 +54845,13 @@ index 3e7f4de..f45934b 100644
 +                    overflow = TextOverflow.Ellipsis
 +                )
 +            }
-         }
--        Spacer(Modifier.width(16.dp))
--        Column(modifier = Modifier.weight(1f)) {
--            Text(stringResource(section.titleRes), style = MaterialTheme.typography.bodyLarge)
++        }
 +        if (pro) {
 +            ProBadge()
 +            Spacer(Modifier.width(6.dp))
 +        }
 +        if (value != null) {
-             Text(
--                text = stringResource(section.subtitleRes),
--                style = MaterialTheme.typography.bodySmall,
--                color = MaterialTheme.colorScheme.onSurfaceVariant
++            Text(
 +                value,
 +                style = MaterialTheme.typography.bodyMedium,
 +                color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -54867,8 +54934,52 @@ index 3e7f4de..f45934b 100644
 +        Switch(colors = gSwitchColors(), checked = checked, onCheckedChange = onChange)
 +    }
 +}
++
++
++/** YouTube tutorial thumbnail with a play button; tapping plays the video. */
++@Composable
++private fun TutorialCard(label: String, url: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
++    val videoId = remember(url) {
++        Regex("""(?:youtu\.be/|youtube\.com/(?:watch\?v=|shorts/|embed/|live/))([A-Za-z0-9_-]{6,})""")
++            .find(url)?.groupValues?.getOrNull(1)
++    }
++    Column(
++        modifier.clip(RoundedCornerShape(16.dp))
++            .gClickable(role = Role.Button, onClick = onClick)
++    ) {
++        Box(
++            Modifier.fillMaxWidth().aspectRatio(16f / 9f)
++                .clip(RoundedCornerShape(14.dp)).background(G.inverseBox),
++            contentAlignment = Alignment.Center
++        ) {
++            if (videoId != null) {
++                coil3.compose.AsyncImage(
++                    model = "https://img.youtube.com/vi/$videoId/hqdefault.jpg",
++                    contentDescription = label,
++                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
++                    modifier = Modifier.fillMaxSize()
++                )
++            }
++            Box(
++                Modifier.size(44.dp).clip(CircleShape).background(G.inverseBox),
++                contentAlignment = Alignment.Center
++            ) {
++                Icon(Icons.Filled.PlayArrow, null, tint = G.inverseOnBox, modifier = Modifier.size(26.dp))
++            }
++        }
++        Spacer(Modifier.height(7.dp))
++        Text(
++            label,
++            style = MaterialTheme.typography.bodyMedium,
++            fontWeight = FontWeight.SemiBold,
++            color = MaterialTheme.colorScheme.onSurface,
++            maxLines = 1,
++            overflow = TextOverflow.Ellipsis
++        )
++    }
++}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
-index 3b4d0b7..78b3ac9 100644
+index 3b4d0b7..e9a6e8a 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
 @@ -1,9 +1,34 @@
@@ -55301,7 +55412,7 @@ index 3b4d0b7..78b3ac9 100644
                          }
                      } else {
                          viewModel.disableEncryption()
-@@ -1039,17 +1168,17 @@ private fun KeyBackupWarning(onSetPassphrase: () -> Unit) {
+@@ -1039,17 +1168,11 @@ private fun KeyBackupWarning(onSetPassphrase: () -> Unit) {
  @Composable
  private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewModel) {
      val prefs = state.preferences
@@ -55317,17 +55428,11 @@ index 3b4d0b7..78b3ac9 100644
 -    val themeColors = ThemeColor.entries.filter { it != ThemeColor.AUTO || capabilities.supportsDynamicColor }
 -    val themeColor = prefs.themeColor?.takeIf { it in themeColors }
 -        ?: if (capabilities.supportsDynamicColor) ThemeColor.AUTO else ThemeColor.BLUE
-+    // Only two themes: Megh (default) and Black & white.
-+    val colorLabels = mapOf(
-+        ThemeColor.AUTO to "Megh",
-+        ThemeColor.MONO to "Black & white"
-+    )
-+    val themeColors = listOf(ThemeColor.AUTO, ThemeColor.MONO)
-+    val themeColor = prefs.themeColor ?: ThemeColor.AUTO
++    // Only the Megh default theme (light/dark); no theme colours.
  
      if (showThemeDialog) {
          ChoiceDialog(
-@@ -1077,69 +1206,59 @@ private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMod
+@@ -1077,72 +1200,34 @@ private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMod
          )
      }
  
@@ -55376,7 +55481,16 @@ index 3b4d0b7..78b3ac9 100644
 -                    onSelect = { choice -> viewModel.update { it.copy(launcherIcon = choice) } }
 -                )
 -            }
-+        add {
+-        }
+-    }
+-    SettingsGroup(stringResource(Res.string.settings_theme_color)) {
+         add {
+-            ThemeColorPicker(
+-                colors = themeColors,
+-                labels = colorLabels,
+-                selected = themeColor,
+-                style = if (themeColor == ThemeColor.AUTO) ThemeStyle.VIBRANT else prefs.themeStyle,
+-                onSelect = { choice -> viewModel.update { it.copy(themeColor = choice) } }
 +            val steps = TEXT_SCALES
 +            val current = steps.indices.minByOrNull { kotlin.math.abs(steps[it] - prefs.uiTextScale) } ?: 1
 +            val labels = listOf(
@@ -55384,35 +55498,7 @@ index 3b4d0b7..78b3ac9 100644
 +                stringResource(Res.string.gtheme_text_normal),
 +                stringResource(Res.string.gtheme_text_large),
 +                stringResource(Res.string.gtheme_text_xlarge)
-+            )
-+            SettingsSliderRow(
-+                title = stringResource(Res.string.gtheme_text_size),
-+                value = current,
-+                range = 0..steps.lastIndex,
-+                onChange = { index -> viewModel.update { it.copy(uiTextScale = steps[index]) } },
-+                valueLabel = { labels.getOrElse(it) { "" } }
-+            )
-         }
-     }
-+// Megh Drive is English-only: no language picker. The launcher icon is fixed
-+    // (logo mark only) — no icon-customization option.
-     SettingsGroup(stringResource(Res.string.settings_theme_color)) {
-+        add(visible = proGate.locked(ProFeature.THEMES)) {
-+            SettingsClickRow(
-+                title = stringResource(Res.string.pro_themes_locked),
-+                subtitle = stringResource(Res.string.pro_locked_summary),
-+                pro = true,
-+                onClick = proGate.openPro
-+            )
-+        }
-         add {
-             ThemeColorPicker(
-                 colors = themeColors,
-                 labels = colorLabels,
-                 selected = themeColor,
--                style = if (themeColor == ThemeColor.AUTO) ThemeStyle.VIBRANT else prefs.themeStyle,
--                onSelect = { choice -> viewModel.update { it.copy(themeColor = choice) } }
--            )
+             )
 -        }
 -        add {
 -            SettingsClickRow(
@@ -55424,21 +55510,21 @@ index 3b4d0b7..78b3ac9 100644
 -                },
 -                enabled = themeColor != ThemeColor.AUTO,
 -                onClick = { showStyleDialog = true }
-+                style = ThemeStyle.VIBRANT,
-+                onSelect = { choice ->
-+                    // The Megh default is always free to return to; other themes keep the Pro gate.
-+                    if (choice == ThemeColor.AUTO) {
-+                        viewModel.update { it.copy(themeColor = choice) }
-+                    } else {
-+                        proGate.guard(ProFeature.THEMES) {
-+                            viewModel.update { it.copy(themeColor = choice) }
-+                        }
-+                    }
-+                }
++            SettingsSliderRow(
++                title = stringResource(Res.string.gtheme_text_size),
++                value = current,
++                range = 0..steps.lastIndex,
++                onChange = { index -> viewModel.update { it.copy(uiTextScale = steps[index]) } },
++                valueLabel = { labels.getOrElse(it) { "" } }
              )
          }
      }
-@@ -1164,24 +1283,6 @@ private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMod
++// Megh Drive is English-only: no language picker. The launcher icon is fixed
++    // (logo mark only) — no icon-customization option.
+     SettingsGroup(stringResource(Res.string.settings_group_style)) {
+         add {
+             SettingsClickRow(
+@@ -1164,24 +1249,6 @@ private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMod
                  onChange = { value -> viewModel.update { it.copy(pureBlack = value) } }
              )
          }
@@ -55463,7 +55549,7 @@ index 3b4d0b7..78b3ac9 100644
      }
      SettingsGroup(stringResource(Res.string.settings_group_layout)) {
          add {
-@@ -1279,6 +1380,7 @@ private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMod
+@@ -1279,6 +1346,7 @@ private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMod
  @Composable
  private fun PlaybackSection(state: SettingsUiState, viewModel: SettingsViewModel) {
      val prefs = state.preferences
@@ -55471,7 +55557,7 @@ index 3b4d0b7..78b3ac9 100644
      SettingsGroup {
          add {
              SettingsSwitchRow(
-@@ -1294,8 +1396,20 @@ private fun PlaybackSection(state: SettingsUiState, viewModel: SettingsViewModel
+@@ -1294,8 +1362,20 @@ private fun PlaybackSection(state: SettingsUiState, viewModel: SettingsViewModel
              SettingsSwitchRow(
                  title = stringResource(Res.string.settings_background_playback),
                  checked = prefs.backgroundPlayback,
@@ -55493,7 +55579,7 @@ index 3b4d0b7..78b3ac9 100644
                  }
              )
          }
-@@ -1305,6 +1419,26 @@ private fun PlaybackSection(state: SettingsUiState, viewModel: SettingsViewModel
+@@ -1305,6 +1385,26 @@ private fun PlaybackSection(state: SettingsUiState, viewModel: SettingsViewModel
  @Composable
  private fun NotificationsSection(state: SettingsUiState, viewModel: SettingsViewModel) {
      val prefs = state.preferences
@@ -55520,7 +55606,7 @@ index 3b4d0b7..78b3ac9 100644
      SettingsGroup {
          add {
              SettingsSwitchRow(
-@@ -1334,6 +1468,7 @@ private fun AdvancedSection(
+@@ -1334,6 +1434,7 @@ private fun AdvancedSection(
      onOpenProxy: () -> Unit
  ) {
      val prefs = state.preferences
@@ -55528,7 +55614,7 @@ index 3b4d0b7..78b3ac9 100644
      SettingsGroup(stringResource(Res.string.settings_group_network)) {
          add {
              SettingsClickRow(
-@@ -1354,9 +1489,18 @@ private fun AdvancedSection(
+@@ -1354,9 +1455,18 @@ private fun AdvancedSection(
          }
      }
      SettingsGroup(stringResource(Res.string.settings_group_transfers)) {
@@ -55548,7 +55634,7 @@ index 3b4d0b7..78b3ac9 100644
                  value = prefs.transferConcurrency,
                  range = 1..6,
                  onChange = { value ->
-@@ -1367,6 +1511,7 @@ private fun AdvancedSection(
+@@ -1367,6 +1477,7 @@ private fun AdvancedSection(
          add {
              SettingsSliderRow(
                  title = stringResource(Res.string.settings_retry_attempts),
@@ -55556,7 +55642,7 @@ index 3b4d0b7..78b3ac9 100644
                  value = prefs.transferRetryCount,
                  range = 0..10,
                  onChange = { value ->
-@@ -1379,6 +1524,7 @@ private fun AdvancedSection(
+@@ -1379,6 +1490,7 @@ private fun AdvancedSection(
          add {
              SettingsSwitchRow(
                  title = stringResource(Res.string.settings_debug_logging),
@@ -55564,7 +55650,7 @@ index 3b4d0b7..78b3ac9 100644
                  checked = prefs.debugLogging,
                  onChange = { value -> viewModel.update { it.copy(debugLogging = value) } }
              )
-@@ -1409,6 +1555,8 @@ private fun sizeLimitLabel(mb: Int): String =
+@@ -1409,6 +1521,8 @@ private fun sizeLimitLabel(mb: Int): String =
  
  private val lockTimeoutOptions = listOf(0, 1, 5, 10, 15, 30)
  
@@ -55573,7 +55659,7 @@ index 3b4d0b7..78b3ac9 100644
  @Composable
  private fun lockTimeoutLabel(minutes: Int): String =
      labelFor(Res.array.lock_timeout_labels, lockTimeoutOptions, minutes) { "$it min" }
-@@ -1443,3 +1591,78 @@ private fun ChannelCriteria() {
+@@ -1443,3 +1557,78 @@ private fun ChannelCriteria() {
          color = MaterialTheme.colorScheme.onSurfaceVariant
      )
  }
@@ -55947,7 +56033,7 @@ index 709774d..8eb2ff1 100644
      }
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
-index b6aa9f1..7faa8bf 100644
+index b6aa9f1..36d77c2 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
 @@ -1,9 +1,15 @@
@@ -55978,10 +56064,10 @@ index b6aa9f1..7faa8bf 100644
 -            style = themeStyle.paletteStyle
 -        )
 -    val colorScheme = if (darkTheme && pureBlack) baseScheme.toPureBlack() else baseScheme
-+    // Only two themes exist: "Megh" (AUTO / null), the default blue-violet
-+    // combination, and MONO, black & white. A removed colour stored by an
-+    // older build no longer parses, so it falls back to the default.
-+    val useMono = themeColor == ThemeColor.MONO
++    // Only the Megh default theme exists (light/dark). Black & white was
++    // removed by the owner; a stored MONO value from an older build is
++    // ignored so those users land on the default instead of a dead theme.
++    val useMono = false
 +    val useBrand = !useMono
 +    val seed = if (useMono) Color(0xFF111111) else BrandBlue
 +    val baseScheme = rememberDynamicColorScheme(
@@ -56033,10 +56119,10 @@ index b6aa9f1..7faa8bf 100644
 +private fun brandScheme(baseScheme: ColorScheme, darkTheme: Boolean): ColorScheme =
 +    if (darkTheme) {
 +        baseScheme.copy(
-+            primary = Color(0xFF4DBDF5), onPrimary = Color(0xFF00213A),
-+            primaryContainer = Color(0xFF123A5C), onPrimaryContainer = Color(0xFFD6EEFF),
-+            secondary = Color(0xFFB3A8FF), onSecondary = Color(0xFF1E1845),
-+            secondaryContainer = Color(0xFF2A2566), onSecondaryContainer = Color(0xFFE7E4FF),
++            primary = Color.White, onPrimary = Color.Black,
++            primaryContainer = Color.White, onPrimaryContainer = Color.Black,
++            secondary = Color.White, onSecondary = Color.Black,
++            secondaryContainer = Color(0xFF2A2A34), onSecondaryContainer = Color.White,
 +            tertiary = Color(0xFF4FD8AE), onTertiary = Color(0xFF00382A),
 +            tertiaryContainer = Color(0xFF0B4A38), onTertiaryContainer = Color(0xFFD9F5EA),
 +            background = Color.Black, onBackground = Color(0xFFF2F4FA),
@@ -56065,10 +56151,10 @@ index b6aa9f1..7faa8bf 100644
 +        )
 +    } else {
 +        baseScheme.copy(
-+            primary = BrandBlue, onPrimary = Color.White,
-+            primaryContainer = Color(0xFFDFF1FC), onPrimaryContainer = Color(0xFF0B3A5C),
-+            secondary = Color(0xFF6A5BFF), onSecondary = Color.White,
-+            secondaryContainer = Color(0xFFE7E4FF), onSecondaryContainer = Color(0xFF2A2566),
++            primary = Color.Black, onPrimary = Color.White,
++            primaryContainer = Color.Black, onPrimaryContainer = Color.White,
++            secondary = Color.Black, onSecondary = Color.White,
++            secondaryContainer = Color(0xFFE8EDF5), onSecondaryContainer = Color.Black,
 +            tertiary = Color(0xFF0E8A66), onTertiary = Color.White,
 +            tertiaryContainer = Color(0xFFD9F5EA), onTertiaryContainer = Color(0xFF0B4A38),
 +            background = Color.White, onBackground = Color(0xFF121726),
