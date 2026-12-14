@@ -37703,22 +37703,26 @@ index 1fac333..153701b 100644
              "$value B"
          } else {
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/ChoiceDialog.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/ChoiceDialog.kt
-index a0396ad..57006df 100644
+index a0396ad..0ccddfe 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/ChoiceDialog.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/ChoiceDialog.kt
-@@ -1,5 +1,11 @@
+@@ -1,5 +1,15 @@
  package com.drdisagree.teledrive.presentation.components
  
 +import com.drdisagree.teledrive.presentation.gochao.GAlertDialog
 +import com.drdisagree.teledrive.presentation.gochao.gOutlinedButtonColors
 +import com.drdisagree.teledrive.presentation.gochao.gTextButtonColors
 +
++import com.drdisagree.teledrive.presentation.gochao.G
 +import com.drdisagree.teledrive.presentation.gochao.gRadioColors
 +
++import androidx.compose.foundation.background
++import androidx.compose.foundation.border
++import androidx.compose.foundation.layout.Arrangement
  import androidx.compose.foundation.layout.Column
  import androidx.compose.foundation.layout.Row
  import androidx.compose.foundation.layout.Spacer
-@@ -8,7 +14,6 @@ import androidx.compose.foundation.layout.padding
+@@ -8,7 +18,6 @@ import androidx.compose.foundation.layout.padding
  import androidx.compose.foundation.layout.width
  import androidx.compose.foundation.selection.selectable
  import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37726,7 +37730,7 @@ index a0396ad..57006df 100644
  import androidx.compose.material3.ButtonDefaults
  import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
  import androidx.compose.material3.MaterialTheme
-@@ -34,7 +39,7 @@ fun <T> ChoiceDialog(
+@@ -34,28 +43,41 @@ fun <T> ChoiceDialog(
      onSelect: (T) -> Unit,
      onDismiss: () -> Unit
  ) {
@@ -37735,16 +37739,48 @@ index a0396ad..57006df 100644
          onDismissRequest = onDismiss,
          title = { Text(title) },
          text = {
-@@ -53,7 +58,7 @@ fun <T> ChoiceDialog(
-                                 .padding(horizontal = 4.dp, vertical = 10.dp),
+             FocusRingHost {
+-                Column {
++                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                     options.forEach { (value, label) ->
++                        val isSelected = value == selected
+                         Row(
+                             modifier = Modifier
+                                 .fillMaxWidth()
+-                                .clip(RoundedCornerShape(12.dp))
++                                .clip(RoundedCornerShape(16.dp))
++                                .background(if (isSelected) G.inverseBox else G.card)
++                                .border(1.dp, if (isSelected) G.inverseBox else G.thinBorder, RoundedCornerShape(16.dp))
+                                 .selectable(
+-                                    selected = value == selected,
++                                    selected = isSelected,
+                                     role = Role.RadioButton,
+                                     onClick = { onSelect(value) }
+                                 )
+-                                .padding(horizontal = 4.dp, vertical = 10.dp),
++                                .padding(horizontal = 12.dp, vertical = 10.dp),
                              verticalAlignment = Alignment.CenterVertically
                          ) {
 -                            RadioButton(selected = value == selected, onClick = null)
-+                            RadioButton(colors = gRadioColors(), selected = value == selected, onClick = null)
-                             Spacer(Modifier.width(12.dp))
-                             Text(label, style = MaterialTheme.typography.bodyLarge)
+-                            Spacer(Modifier.width(12.dp))
+-                            Text(label, style = MaterialTheme.typography.bodyLarge)
++                            RadioButton(
++                                colors = if (isSelected) androidx.compose.material3.RadioButtonDefaults.colors(
++                                    selectedColor = G.inverseOnBox, unselectedColor = G.inverseOnBox
++                                ) else gRadioColors(),
++                                selected = isSelected, onClick = null
++                            )
++                            Spacer(Modifier.width(10.dp))
++                            Text(
++                                label,
++                                style = MaterialTheme.typography.bodyLarge,
++                                fontWeight = if (isSelected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Normal,
++                                color = if (isSelected) G.inverseOnBox else G.cardText
++                            )
                          }
-@@ -65,6 +70,7 @@ fun <T> ChoiceDialog(
+                     }
+                 }
+@@ -65,6 +87,7 @@ fun <T> ChoiceDialog(
          dismissButton = {
              FocusRingHost {
                  OutlinedButton(
@@ -37811,10 +37847,10 @@ index c5dfc42..b566191 100644
          title = { Text(stringResource(Res.string.upload_damaged_title)) },
          text = {
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileGridItem.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileGridItem.kt
-index 2077771..cbe4f8a 100644
+index 2077771..4a21cf4 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileGridItem.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileGridItem.kt
-@@ -1,5 +1,8 @@
+@@ -1,7 +1,11 @@
  package com.drdisagree.teledrive.presentation.components
  
 +import com.drdisagree.teledrive.presentation.gochao.gPressable
@@ -37822,16 +37858,20 @@ index 2077771..cbe4f8a 100644
 +
  import androidx.compose.foundation.ExperimentalFoundationApi
  import androidx.compose.foundation.background
++import androidx.compose.foundation.border
  import androidx.compose.foundation.combinedClickable
-@@ -56,6 +59,7 @@ fun FileGridItem(
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
+@@ -56,6 +60,8 @@ fun FileGridItem(
                  if (selected) MaterialTheme.colorScheme.secondaryContainer
                  else MaterialTheme.colorScheme.surfaceContainerLow
              )
++            .border(1.dp, G.thinBorder, MaterialTheme.shapes.large)
 +            .gPressable()
              .combinedClickable(
                  onLongClickLabel = stringResource(Res.string.common_select),
                  onClick = onClick,
-@@ -79,7 +83,7 @@ fun FileGridItem(
+@@ -79,7 +85,7 @@ fun FileGridItem(
                          .align(Alignment.TopEnd)
                          .padding(6.dp)
                          .size(22.dp),
@@ -37840,7 +37880,7 @@ index 2077771..cbe4f8a 100644
                  )
              }
              if (file.backupState != BackupState.BACKED_UP) {
-@@ -97,6 +101,7 @@ fun FileGridItem(
+@@ -97,6 +103,7 @@ fun FileGridItem(
                  Row(verticalAlignment = Alignment.CenterVertically) {
                      Text(
                          text = file.name,
@@ -37925,10 +37965,10 @@ index fbedd85..e68b753 100644
                              onValueChange = {
                                  name = it
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderGridItem.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderGridItem.kt
-index 36751b1..6576bd3 100644
+index 36751b1..58da0b0 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderGridItem.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderGridItem.kt
-@@ -1,5 +1,8 @@
+@@ -1,7 +1,11 @@
  package com.drdisagree.teledrive.presentation.components
  
 +import com.drdisagree.teledrive.presentation.gochao.gPressable
@@ -37936,16 +37976,21 @@ index 36751b1..6576bd3 100644
 +
  import androidx.compose.foundation.ExperimentalFoundationApi
  import androidx.compose.foundation.background
++import androidx.compose.foundation.border
  import androidx.compose.foundation.combinedClickable
-@@ -54,6 +57,7 @@ fun FolderGridItem(
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
+@@ -53,7 +57,9 @@ fun FolderGridItem(
+                 if (selected) MaterialTheme.colorScheme.secondaryContainer
                  else MaterialTheme.colorScheme.surfaceContainerLow
              )
++            .border(1.dp, G.thinBorder, MaterialTheme.shapes.large)
              .semantics { if (selected) this.selected = true }
 +            .gPressable()
              .combinedClickable(
                  onLongClickLabel = stringResource(Res.string.common_select),
                  onClick = onClick,
-@@ -70,7 +74,7 @@ fun FolderGridItem(
+@@ -70,7 +76,7 @@ fun FolderGridItem(
                  imageVector = Icons.Filled.Folder,
                  contentDescription = null,
                  modifier = Modifier.size(48.dp),
@@ -37954,7 +37999,7 @@ index 36751b1..6576bd3 100644
              )
              if (checked) {
                  Icon(
-@@ -80,7 +84,7 @@ fun FolderGridItem(
+@@ -80,7 +86,7 @@ fun FolderGridItem(
                          .align(Alignment.TopEnd)
                          .padding(6.dp)
                          .size(22.dp),
@@ -37963,7 +38008,7 @@ index 36751b1..6576bd3 100644
                  )
              }
          }
-@@ -88,6 +92,7 @@ fun FolderGridItem(
+@@ -88,6 +94,7 @@ fun FolderGridItem(
              Row(verticalAlignment = Alignment.CenterVertically) {
                  Text(
                      text = folder.name,
@@ -39021,10 +39066,10 @@ index 8809874..678d4d9 100644
                  overflow = TextOverflow.Ellipsis
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
 new file mode 100644
-index 0000000..cb09a88
+index 0000000..d5eaa98
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
-@@ -0,0 +1,449 @@
+@@ -0,0 +1,450 @@
 +package com.drdisagree.teledrive.presentation.gallery
 +
 +import androidx.compose.foundation.background
@@ -39418,6 +39463,7 @@ index 0000000..cb09a88
 +            .aspectRatio(1f)
 +            .clip(RoundedCornerShape(16.dp))
 +            .background(G.chip)
++            .border(1.dp, G.thinBorder, RoundedCornerShape(16.dp))
 +            .gClickable(role = Role.Button, onClick = onClick)
 +    ) {
 +        if (isImage || isVideo) {
@@ -39613,10 +39659,10 @@ index 40427e3..46f4667 100644
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 new file mode 100644
-index 0000000..90dd293
+index 0000000..d8ca7fc
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
-@@ -0,0 +1,1062 @@
+@@ -0,0 +1,1073 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.animateContentSize
@@ -39916,6 +39962,11 @@ index 0000000..90dd293
 +    @get:Composable val inverseOnBox: Color get() = if (isDark) Color.Black else Color.White
 +    @get:Composable val isDark: Boolean get() = MaterialTheme.colorScheme.background.luminance() < 0.5f
 +
++    /** Thin card outline: black on a white/light page, white on a dark page,
++     *  so photo/file cards never melt into the background. */
++    @get:Composable val thinBorder: Color
++        get() = if (isDark) Color.White.copy(alpha = 0.45f) else Color.Black.copy(alpha = 0.28f)
++
 +    /** The current theme's accent (Megh blue by default, black in Black & white). */
 +    @get:Composable val accent: Color get() = MaterialTheme.colorScheme.primary
 +    @get:Composable val onAccent: Color get() = MaterialTheme.colorScheme.onPrimary
@@ -39970,6 +40021,10 @@ index 0000000..90dd293
 +        content = content
 +    )
 +}
++
++/** 1dp thin outline (black in light, white in dark) around a card/tile. */
++@Composable
++fun Modifier.gThinBorder(shape: Shape): Modifier = this.border(1.dp, G.thinBorder, shape)
 +
 +/** Text in the app font at an exact mockup size. */
 +@Composable
@@ -40676,7 +40731,9 @@ index 0000000..90dd293
 +        properties = properties,
 +        containerColor = G.card,
 +        titleContentColor = G.cardText,
-+        textContentColor = G.cardText
++        textContentColor = G.cardText,
++        shape = RoundedCornerShape(24.dp),
++        tonalElevation = 0.dp
 +    )
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDevices.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDevices.kt
@@ -42023,10 +42080,10 @@ index 0000000..2af84d1
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPlan.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPlan.kt
 new file mode 100644
-index 0000000..84834c2
+index 0000000..c290e34
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPlan.kt
-@@ -0,0 +1,443 @@
+@@ -0,0 +1,449 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.foundation.background
@@ -42256,7 +42313,13 @@ index 0000000..84834c2
 +private fun PlanProgress(fraction: Float, color: Color) {
 +    val shown = animatedFill(fraction, 700)
 +    Spacer(Modifier.height(6.dp))
-+    Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(G.chip)) {
++    // Track stays white, fill green (red in the last 3 days, set by callers);
++    // thin outline keeps the white track visible on a white card.
++    Box(
++        Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))
++            .background(Color.White)
++            .border(1.dp, G.thinBorder, RoundedCornerShape(4.dp))
++    ) {
 +        Box(Modifier.fillMaxHeight().fillMaxWidth(shown).clip(RoundedCornerShape(4.dp)).background(color))
 +    }
 +}
@@ -45227,10 +45290,10 @@ index 0000000..bbaabab
 +private class TransferFailed(message: String) : Exception(message)
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/ReferralScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/ReferralScreen.kt
 new file mode 100644
-index 0000000..5504019
+index 0000000..ab2257b
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/ReferralScreen.kt
-@@ -0,0 +1,512 @@
+@@ -0,0 +1,513 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.core.Animatable
@@ -45548,11 +45611,12 @@ index 0000000..5504019
 +                            placeholder = { GText("MDXXXXXX", 14.sp, color = G.muted) },
 +                            singleLine = true,
 +                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
-+                            modifier = Modifier.weight(1.5f).fillMaxHeight()
++                            shape = RoundedCornerShape(16.dp),
++                            modifier = Modifier.weight(1.5f).height(56.dp)
 +                        )
 +                        ReferralActionButton(
 +                            "Apply",
-+                            modifier = Modifier.weight(1f).fillMaxHeight(),
++                            modifier = Modifier.weight(1f).height(56.dp),
 +                            enabled = !busy && enterCode.length >= 5
 +                        ) {
 +                            busy = true
@@ -45665,7 +45729,7 @@ index 0000000..5504019
 +        else -> G.chipFg
 +    }
 +    Box(
-+        modifier.clip(RoundedCornerShape(14.dp)).then(background)
++        modifier.clip(RoundedCornerShape(16.dp)).then(background)
 +            .gClickable(enabled = enabled, role = Role.Button, onClick = onClick),
 +        contentAlignment = Alignment.Center
 +    ) {
@@ -46130,7 +46194,7 @@ index 0000000..af3ca08
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
-index ab17ce8..ca5cfe7 100644
+index ab17ce8..c1c0deb 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
 @@ -1,5 +1,38 @@
@@ -46538,7 +46602,7 @@ index ab17ce8..ca5cfe7 100644
 +                                        Modifier.weight(1f).height(108.dp)
 +                                            .clip(RoundedCornerShape(18.dp))
 +                                            .background(G.chip)
-+                                            .border(1.dp, G.border, RoundedCornerShape(18.dp))
++                                            .border(1.dp, G.thinBorder, RoundedCornerShape(18.dp))
 +                                            .gClickable(role = Role.Button) {
 +                                                onOpenFile(
 +                                                    file.id,
@@ -49080,10 +49144,10 @@ index 0000000..2f61274
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneScreens.kt
 new file mode 100644
-index 0000000..de97705
+index 0000000..ca7d8ca
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneScreens.kt
-@@ -0,0 +1,937 @@
+@@ -0,0 +1,940 @@
 +package com.drdisagree.teledrive.presentation.phone
 +
 +import com.drdisagree.teledrive.presentation.gochao.progressColor
@@ -49107,6 +49171,7 @@ index 0000000..de97705
 +import com.drdisagree.teledrive.presentation.gochao.GuestHomeLayout
 +import androidx.compose.foundation.Canvas
 +import androidx.compose.foundation.background
++import androidx.compose.foundation.border
 +import androidx.compose.foundation.clickable
 +import androidx.compose.foundation.layout.Arrangement
 +import androidx.compose.foundation.layout.Box
@@ -49957,13 +50022,15 @@ index 0000000..de97705
 +        modifier = Modifier
 +            .clip(RoundedCornerShape(16.dp))
 +            .background(MaterialTheme.colorScheme.surface)
++            .border(1.dp, G.thinBorder, RoundedCornerShape(16.dp))
 +            .gClickable(role = Role.Button, onClick = onOpen)
 +            .padding(6.dp)
 +    ) {
 +        Box(
 +            Modifier.fillMaxWidth().aspectRatio(1f)
 +                .clip(RoundedCornerShape(12.dp))
-+                .background(G.inverseBox),
++                .background(G.inverseBox)
++                .border(1.dp, G.thinBorder, RoundedCornerShape(12.dp)),
 +            contentAlignment = Alignment.Center
 +        ) {
 +            when {
@@ -53547,22 +53614,67 @@ index eff21c1..204a24c 100644
 +    )
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/ExclusionsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/ExclusionsScreen.kt
-index a6d05aa..4fbfd18 100644
+index a6d05aa..d888984 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/ExclusionsScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/ExclusionsScreen.kt
-@@ -1,5 +1,11 @@
+@@ -1,5 +1,16 @@
  package com.drdisagree.teledrive.presentation.settings
  
++import com.drdisagree.teledrive.presentation.gochao.G
++import com.drdisagree.teledrive.presentation.gochao.GAlertDialog
++import com.drdisagree.teledrive.presentation.gochao.gOutlinedButtonColors
 +import com.drdisagree.teledrive.presentation.gochao.gTextFieldColors
 +
 +import com.drdisagree.teledrive.presentation.gochao.gFilterChipColors
 +
 +import com.drdisagree.teledrive.presentation.gochao.gSwitchColors
 +
++import androidx.compose.foundation.background
++import androidx.compose.foundation.border
  import androidx.compose.foundation.focusable
  import androidx.compose.foundation.horizontalScroll
  import androidx.compose.foundation.indication
-@@ -214,7 +220,7 @@ fun ExclusionsScreen(
+@@ -19,6 +30,7 @@ import androidx.compose.foundation.lazy.LazyColumn
+ import androidx.compose.foundation.lazy.itemsIndexed
+ import androidx.compose.foundation.lazy.rememberLazyListState
+ import androidx.compose.foundation.rememberScrollState
++import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.material.icons.Icons
+ import androidx.compose.material.icons.automirrored.filled.ArrowBack
+ import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
+@@ -49,6 +61,7 @@ import androidx.compose.runtime.mutableStateOf
+ import androidx.compose.runtime.remember
+ import androidx.compose.runtime.setValue
+ import androidx.compose.ui.Alignment
++import androidx.compose.ui.draw.clip
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.focus.focusProperties
+ import androidx.compose.ui.semantics.contentDescription
+@@ -184,7 +197,8 @@ fun ExclusionsScreen(
+                 modifier = Modifier
+                     .fillMaxSize()
+                     .keyboardCollection(keyboard, exclusions.size, shortcuts),
+-                contentPadding = padding.add(top = 8.dp, bottom = 96.dp)
++                contentPadding = padding.add(horizontal = 16.dp, top = 8.dp, bottom = 96.dp),
++                verticalArrangement = Arrangement.spacedBy(10.dp)
+             ) {
+                 itemsIndexed(exclusions, key = { _, it -> it.id }) { index, exclusion ->
+                     val interactionSource = remember { MutableInteractionSource() }
+@@ -195,9 +209,12 @@ fun ExclusionsScreen(
+                             .animateItem()
+                             .fillMaxWidth()
+                             .semantics(mergeDescendants = true) {}
++                            .clip(RoundedCornerShape(18.dp))
++                            .background(MaterialTheme.colorScheme.surface)
++                            .border(1.dp, G.thinBorder, RoundedCornerShape(18.dp))
+                             .indication(interactionSource, ripple())
+                             .focusable(interactionSource = interactionSource)
+-                            .padding(horizontal = 16.dp, vertical = 6.dp),
++                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                         verticalAlignment = Alignment.CenterVertically
+                     ) {
+                         Column(modifier = Modifier.weight(1f)) {
+@@ -214,7 +231,7 @@ fun ExclusionsScreen(
                              )
                          }
                          val exclusionLabel = displayValue(exclusion)
@@ -53571,7 +53683,16 @@ index a6d05aa..4fbfd18 100644
                              checked = exclusion.enabled,
                              onCheckedChange = { viewModel.setEnabled(exclusion.id, it) },
                              modifier = actions.semantics { contentDescription = exclusionLabel }
-@@ -280,7 +286,7 @@ private fun AddExclusionDialog(
+@@ -259,7 +276,7 @@ private fun AddExclusionDialog(
+         if (result is PickResult.Picked) value = result.path
+     }
+ 
+-    AlertDialog(
++    GAlertDialog(
+         onDismissRequest = onDismiss,
+         title = { Text(stringResource(Res.string.settings_add_exclusion)) },
+         text = {
+@@ -280,7 +297,7 @@ private fun AddExclusionDialog(
                                  ExclusionType.PATH_PATTERN,
                                  ExclusionType.MAX_SIZE
                              ).forEach { option ->
@@ -53580,7 +53701,7 @@ index a6d05aa..4fbfd18 100644
                                      selected = type == option,
                                      onClick = {
                                          if (type != option) {
-@@ -348,7 +354,7 @@ private fun AddExclusionDialog(
+@@ -348,7 +365,7 @@ private fun AddExclusionDialog(
                              )
                          }
                      } else {
@@ -53589,13 +53710,22 @@ index a6d05aa..4fbfd18 100644
                              value = value,
                              onValueChange = { value = it },
                              label = { Text(hintFor(type)) },
+@@ -375,6 +392,7 @@ private fun AddExclusionDialog(
+         dismissButton = {
+             FocusRingHost {
+                 OutlinedButton(
++                    colors = gOutlinedButtonColors(),
+                     onClick = onDismiss,
+                     shapes = ButtonDefaults.shapes()
+                 ) { Text(stringResource(Res.string.common_cancel)) }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/KeyBackupDialog.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/KeyBackupDialog.kt
-index 6a9b2d0..f5fc89a 100644
+index 6a9b2d0..b8a300d 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/KeyBackupDialog.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/KeyBackupDialog.kt
-@@ -1,12 +1,17 @@
+@@ -1,12 +1,19 @@
  package com.drdisagree.teledrive.presentation.settings
  
++import com.drdisagree.teledrive.presentation.gochao.G
 +import com.drdisagree.teledrive.presentation.gochao.GAlertDialog
 +import com.drdisagree.teledrive.presentation.gochao.gOutlinedButtonColors
 +import com.drdisagree.teledrive.presentation.gochao.gTextButtonColors
@@ -53603,6 +53733,7 @@ index 6a9b2d0..f5fc89a 100644
 +import com.drdisagree.teledrive.presentation.gochao.gTextFieldColors
 +
  import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.shape.RoundedCornerShape
  import androidx.compose.foundation.layout.PaddingValues
  import androidx.compose.foundation.layout.Spacer
  import androidx.compose.foundation.layout.fillMaxWidth
@@ -53612,7 +53743,7 @@ index 6a9b2d0..f5fc89a 100644
  import androidx.compose.material3.Button
  import androidx.compose.material3.ButtonDefaults
  import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-@@ -58,7 +63,7 @@ fun KeyBackupDialog(
+@@ -58,7 +65,7 @@ fun KeyBackupDialog(
      val mismatch = repeated.isNotEmpty() && passphrase != repeated
      val tooShort = passphrase.isNotEmpty() && passphrase.length < MIN_LENGTH
  
@@ -53621,34 +53752,42 @@ index 6a9b2d0..f5fc89a 100644
          onDismissRequest = onDismiss,
          title = { Text(stringResource(Res.string.settings_back_encryption_key)) },
          text = {
-@@ -70,7 +75,7 @@ fun KeyBackupDialog(
+@@ -70,7 +77,7 @@ fun KeyBackupDialog(
                          color = MaterialTheme.colorScheme.onSurfaceVariant
                      )
                      Spacer(Modifier.height(16.dp))
 -                    OutlinedTextField(
-+                    OutlinedTextField(colors = gTextFieldColors(),
++                    OutlinedTextField(colors = gTextFieldColors(), shape = RoundedCornerShape(14.dp),
                          value = passphrase,
                          onValueChange = { passphrase = it },
                          label = { Text(stringResource(Res.string.settings_passphrase)) },
-@@ -91,7 +96,7 @@ fun KeyBackupDialog(
+@@ -91,7 +98,7 @@ fun KeyBackupDialog(
                          modifier = Modifier.fillMaxWidth().dpadExit()
                      )
                      Spacer(Modifier.height(8.dp))
 -                    OutlinedTextField(
-+                    OutlinedTextField(colors = gTextFieldColors(),
++                    OutlinedTextField(colors = gTextFieldColors(), shape = RoundedCornerShape(14.dp),
                          value = repeated,
                          onValueChange = { repeated = it },
                          label = { Text(stringResource(Res.string.settings_repeat_passphrase)) },
-@@ -105,7 +110,7 @@ fun KeyBackupDialog(
+@@ -105,7 +112,7 @@ fun KeyBackupDialog(
                          modifier = Modifier.fillMaxWidth().dpadExit()
                      )
                      Spacer(Modifier.height(8.dp))
 -                    OutlinedTextField(
-+                    OutlinedTextField(colors = gTextFieldColors(),
++                    OutlinedTextField(colors = gTextFieldColors(), shape = RoundedCornerShape(14.dp),
                          value = hint,
                          onValueChange = { hint = it },
                          label = { Text(stringResource(Res.string.settings_hint_optional)) },
-@@ -128,6 +133,7 @@ fun KeyBackupDialog(
+@@ -119,6 +126,7 @@ fun KeyBackupDialog(
+         confirmButton = {
+             FocusRingHost {
+                 Button(
++                    colors = ButtonDefaults.buttonColors(containerColor = G.inverseBox, contentColor = G.inverseOnBox, disabledContainerColor = G.inverseBox.copy(alpha = 0.35f), disabledContentColor = G.inverseOnBox.copy(alpha = 0.7f)),
+                     onClick = { onConfirm(passphrase, hint.trim()) },
+                     shapes = ButtonDefaults.shapes(),
+                     enabled = !working && passphrase.length >= MIN_LENGTH && passphrase == repeated
+@@ -128,6 +136,7 @@ fun KeyBackupDialog(
          dismissButton = {
              FocusRingHost {
                  OutlinedButton(
@@ -53656,7 +53795,7 @@ index 6a9b2d0..f5fc89a 100644
                      onClick = onDismiss,
                      shapes = ButtonDefaults.shapes()
                  ) { Text(stringResource(Res.string.common_cancel)) }
-@@ -146,7 +152,7 @@ fun KeyRestoreDialog(
+@@ -146,7 +155,7 @@ fun KeyRestoreDialog(
      onDismiss: () -> Unit
  ) {
      var passphrase by remember { mutableStateOf("") }
@@ -53665,7 +53804,7 @@ index 6a9b2d0..f5fc89a 100644
          onDismissRequest = onDismiss,
          title = { Text(stringResource(Res.string.settings_restore_encryption_key)) },
          text = {
-@@ -160,6 +166,7 @@ fun KeyRestoreDialog(
+@@ -160,6 +169,7 @@ fun KeyRestoreDialog(
                      Spacer(Modifier.height(8.dp))
                      when (hint) {
                          is KeyHint.Unknown -> TextButton(
@@ -53673,16 +53812,24 @@ index 6a9b2d0..f5fc89a 100644
                              onClick = onShowHint,
                              contentPadding = PaddingValues(0.dp)
                          ) { Text(stringResource(Res.string.settings_forgot_show_hint)) }
-@@ -184,7 +191,7 @@ fun KeyRestoreDialog(
+@@ -184,7 +194,7 @@ fun KeyRestoreDialog(
                          )
                      }
                      Spacer(Modifier.height(16.dp))
 -                    OutlinedTextField(
-+                    OutlinedTextField(colors = gTextFieldColors(),
++                    OutlinedTextField(colors = gTextFieldColors(), shape = RoundedCornerShape(14.dp),
                          value = passphrase,
                          onValueChange = { passphrase = it },
                          label = { Text(stringResource(Res.string.settings_passphrase)) },
-@@ -208,6 +215,7 @@ fun KeyRestoreDialog(
+@@ -199,6 +209,7 @@ fun KeyRestoreDialog(
+         confirmButton = {
+             FocusRingHost {
+                 Button(
++                    colors = ButtonDefaults.buttonColors(containerColor = G.inverseBox, contentColor = G.inverseOnBox, disabledContainerColor = G.inverseBox.copy(alpha = 0.35f), disabledContentColor = G.inverseOnBox.copy(alpha = 0.7f)),
+                     onClick = { onConfirm(passphrase) },
+                     shapes = ButtonDefaults.shapes(),
+                     enabled = passphrase.isNotEmpty() && !working
+@@ -208,6 +219,7 @@ fun KeyRestoreDialog(
          dismissButton = {
              FocusRingHost {
                  OutlinedButton(
@@ -54120,10 +54267,10 @@ index 322276a..a9a0358 100644
              onValueChange = { onChange(it.toInt()) },
              valueRange = range.first.toFloat()..range.last.toFloat(),
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-index 3e7f4de..fc19e69 100644
+index 3e7f4de..0720b80 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-@@ -1,169 +1,809 @@
+@@ -1,169 +1,817 @@
  package com.drdisagree.teledrive.presentation.settings
  
 +import com.drdisagree.teledrive.presentation.gochao.gSwitchColors
@@ -54413,24 +54560,32 @@ index 3e7f4de..fc19e69 100644
 +                )
 +            }
 +
-+            // Tutorial videos (panel YouTube links; hidden until the owner adds them).
-+            if (proStatus.tutorialBnUrl.isNotBlank() || proStatus.tutorialEnUrl.isNotBlank()) {
-+                Group("Tutorial videos") {
-+                    Row(
-+                        Modifier.fillMaxWidth().padding(12.dp),
-+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
++            // Tutorial videos right under Account ID / website. Always
++            // visible: panel YouTube links when set, "Coming soon"
++            // placeholders until the owner adds them.
++            Group("Tutorial videos") {
++                Row(
++                    Modifier.fillMaxWidth().padding(12.dp),
++                    horizontalArrangement = Arrangement.spacedBy(10.dp)
++                ) {
++                    TutorialCard(
++                        "Bangla tutorial", proStatus.tutorialBnUrl,
++                        Modifier.weight(1f)
 +                    ) {
 +                        if (proStatus.tutorialBnUrl.isNotBlank()) {
-+                            TutorialCard(
-+                                "Bangla tutorial", proStatus.tutorialBnUrl,
-+                                Modifier.weight(1f)
-+                            ) { runCatching { uriHandler.openUri(proStatus.tutorialBnUrl) } }
++                            runCatching { uriHandler.openUri(proStatus.tutorialBnUrl) }
++                        } else {
++                            scope.launch { snackbarHostState.showSnackbar("Bangla tutorial coming soon") }
 +                        }
++                    }
++                    TutorialCard(
++                        "English tutorial", proStatus.tutorialEnUrl,
++                        Modifier.weight(1f)
++                    ) {
 +                        if (proStatus.tutorialEnUrl.isNotBlank()) {
-+                            TutorialCard(
-+                                "English tutorial", proStatus.tutorialEnUrl,
-+                                Modifier.weight(1f)
-+                            ) { runCatching { uriHandler.openUri(proStatus.tutorialEnUrl) } }
++                            runCatching { uriHandler.openUri(proStatus.tutorialEnUrl) }
++                        } else {
++                            scope.launch { snackbarHostState.showSnackbar("English tutorial coming soon") }
 +                        }
                      }
                  }
@@ -55022,7 +55177,7 @@ index 3e7f4de..fc19e69 100644
 +        }
 +        Spacer(Modifier.height(7.dp))
 +        Text(
-+            label,
++            if (videoId == null) "$label · Coming soon" else label,
 +            style = MaterialTheme.typography.bodyMedium,
 +            fontWeight = FontWeight.SemiBold,
 +            color = MaterialTheme.colorScheme.onSurface,
@@ -56465,10 +56620,10 @@ index 20fd790..36b66b4 100644
                      amplitude = { if (transfer.state == TransferState.RUNNING) 1f else 0f },
                      modifier = Modifier.fillMaxWidth()
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/trash/TrashScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/trash/TrashScreen.kt
-index 7722880..46c0302 100644
+index 7722880..253f6c7 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/trash/TrashScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/trash/TrashScreen.kt
-@@ -1,5 +1,9 @@
+@@ -1,9 +1,17 @@
  package com.drdisagree.teledrive.presentation.trash
  
 +import com.drdisagree.teledrive.presentation.gochao.G
@@ -56477,8 +56632,99 @@ index 7722880..46c0302 100644
 +
  import androidx.compose.foundation.ExperimentalFoundationApi
  import androidx.compose.foundation.background
++import androidx.compose.foundation.border
  import androidx.compose.foundation.combinedClickable
-@@ -310,6 +314,7 @@ fun TrashScreen(
++import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.aspectRatio
++import androidx.compose.foundation.layout.height
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.PaddingValues
+ import androidx.compose.foundation.layout.Row
+@@ -13,11 +21,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.layout.width
+-import androidx.compose.foundation.lazy.LazyColumn
+-import androidx.compose.foundation.lazy.itemsIndexed
+-import androidx.compose.foundation.lazy.rememberLazyListState
++import androidx.compose.foundation.lazy.grid.GridCells
++import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
++import androidx.compose.foundation.lazy.grid.itemsIndexed
++import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+ import androidx.compose.material.icons.Icons
+ import androidx.compose.material.icons.automirrored.filled.ArrowBack
++import androidx.compose.material.icons.filled.CheckCircle
+ import androidx.compose.material.icons.filled.Close
+ import androidx.compose.material.icons.filled.DeleteForever
+ import androidx.compose.material.icons.filled.Deselect
+@@ -117,12 +127,12 @@ fun TrashScreen(
+ 
+     AppBackHandler(enabled = state.selectionMode) { viewModel.clearSelection() }
+ 
+-    val listState = rememberLazyListState()
++    val listState = rememberLazyGridState()
+     val lifted by rememberToolbarLift(listState)
+     val allSelected = state.rows.any { it.selectable } &&
+             state.selection.size == state.rows.count { it.selectable }
+     val dragSelect = rememberDragSelect(
+-        listState = listState,
++        gridState = listState,
+         onStart = viewModel::startRangeSelection,
+         onRange = { range ->
+             viewModel.extendRangeSelection(
+@@ -133,7 +143,7 @@ fun TrashScreen(
+         },
+         onEnd = viewModel::endRangeSelection
+     )
+-    val keyboard = rememberKeyboardCollection(listState)
++    val keyboard = rememberKeyboardCollection(listState, columns = 3)
+     val selectableIdAt: (Int) -> String? = { index ->
+         state.rows.getOrNull(index)?.takeIf { it.selectable }?.item?.id
+     }
+@@ -267,13 +277,18 @@ fun TrashScreen(
+             return@GlassScaffold
+         }
+         Box {
+-            LazyColumn(
++            // Gallery/Files-style photo grid: square preview cards with a
++            // thin outline (black on light, white on dark).
++            LazyVerticalGrid(
++                columns = GridCells.Fixed(3),
+                 state = listState,
+                 modifier = Modifier
+                     .fillMaxSize()
+                     .keyboardCollection(keyboard, state.rows.size, shortcuts)
+                     .then(dragSelect),
+-                contentPadding = padding.add(horizontal = 12.dp, top = 12.dp, bottom = 12.dp)
++                contentPadding = padding.add(horizontal = 14.dp, top = 12.dp, bottom = 16.dp),
++                horizontalArrangement = Arrangement.spacedBy(10.dp),
++                verticalArrangement = Arrangement.spacedBy(10.dp)
+             ) {
+                 itemsIndexed(
+                     state.rows,
+@@ -283,17 +298,16 @@ fun TrashScreen(
+                     val selected = row.selectable && item.id in state.selection
+                     val expandLabel = stringResource(Res.string.common_expand)
+                     val collapseLabel = stringResource(Res.string.common_collapse)
+-                    Row(
++                    Column(
+                         modifier = Modifier
+                             .keyboardCollectionItem(keyboard, index)
+                             .animateItem()
+-                            .fillMaxWidth()
+-                            .padding(start = (row.depth * 20).dp)
+                             .clip(MaterialTheme.shapes.large)
+                             .background(
+                                 if (selected) MaterialTheme.colorScheme.secondaryContainer
+-                                else Color.Transparent
++                                else MaterialTheme.colorScheme.surface
+                             )
++                            .border(1.dp, G.thinBorder, MaterialTheme.shapes.large)
+                             .semantics {
+                                 if (selected) this.selected = true
+                                 if (row.expandable) {
+@@ -310,6 +324,7 @@ fun TrashScreen(
                                      }
                                  }
                              }
@@ -56486,39 +56732,135 @@ index 7722880..46c0302 100644
                              .combinedClickable(
                                  onClick = {
                                      when {
-@@ -343,13 +348,14 @@ fun TrashScreen(
-                             is TrashItem.Folder -> Icon(
-                                 imageVector = Icons.Filled.Folder,
-                                 contentDescription = null,
+@@ -328,60 +343,80 @@ fun TrashScreen(
+                                     if (row.selectable) viewModel.toggleSelection(item.id)
+                                 }
+                             )
+-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+-                        verticalAlignment = Alignment.CenterVertically
++                            .padding(6.dp)
+                     ) {
+-                        when (item) {
+-                            is TrashItem.File -> FileThumbnail(
+-                                file = item.file,
+-                                contentDescription = null,
+-                                modifier = Modifier
+-                                    .size(44.dp)
+-                                    .clip(MaterialTheme.shapes.medium)
+-                            )
++                        Box(
++                            Modifier.fillMaxWidth().aspectRatio(1f)
++                                .clip(MaterialTheme.shapes.medium)
++                                .background(G.inverseBox)
++                                .border(1.dp, G.thinBorder, MaterialTheme.shapes.medium),
++                            contentAlignment = Alignment.Center
++                        ) {
++                            when (item) {
++                                is TrashItem.File -> FileThumbnail(
++                                    file = item.file,
++                                    contentDescription = item.name,
++                                    modifier = Modifier.fillMaxSize()
++                                )
+ 
+-                            is TrashItem.Folder -> Icon(
+-                                imageVector = Icons.Filled.Folder,
+-                                contentDescription = null,
 -                                tint = MaterialTheme.colorScheme.primary
-+                                tint = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.primary
-                             )
-                         }
-                         Spacer(Modifier.width(14.dp))
-                         Column(modifier = Modifier.weight(1f)) {
-                             Text(
-                                 text = item.name,
-+                                color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onBackground,
-                                 style = MaterialTheme.typography.bodyLarge,
-                                 maxLines = 1,
-                                 overflow = TextOverflow.Ellipsis
-@@ -364,7 +370,7 @@ fun TrashScreen(
-                                     stringResource(Res.string.trash_restores_with_folder)
-                                 },
-                                 style = MaterialTheme.typography.bodySmall,
+-                            )
+-                        }
+-                        Spacer(Modifier.width(14.dp))
+-                        Column(modifier = Modifier.weight(1f)) {
+-                            Text(
+-                                text = item.name,
+-                                style = MaterialTheme.typography.bodyLarge,
+-                                maxLines = 1,
+-                                overflow = TextOverflow.Ellipsis
+-                            )
+-                            Text(
+-                                text = if (row.depth == 0) {
+-                                    stringResource(
+-                                        Res.string.trash_trashed_at,
+-                                        Formatters.dateTime(item.trashedAt)
+-                                    )
+-                                } else {
+-                                    stringResource(Res.string.trash_restores_with_folder)
+-                                },
+-                                style = MaterialTheme.typography.bodySmall,
 -                                color = MaterialTheme.colorScheme.onSurfaceVariant
-+                                color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.75f) else G.muted
-                             )
-                         }
-                         if (row.expandable) {
-@@ -373,6 +379,7 @@ fun TrashScreen(
-                                 modifier = Modifier.focusProperties { canFocus = false }
-                             ) {
+-                            )
+-                        }
+-                        if (row.expandable) {
+-                            IconButton(
+-                                onClick = { viewModel.toggleExpanded(item.id) },
+-                                modifier = Modifier.focusProperties { canFocus = false }
+-                            ) {
++                                is TrashItem.Folder -> Icon(
++                                    imageVector = Icons.Filled.Folder,
++                                    contentDescription = null,
++                                    tint = G.inverseOnBox,
++                                    modifier = Modifier.size(44.dp)
++                                )
++                            }
++                            if (selected) {
                                  Icon(
-+                                    tint = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onBackground,
-                                     imageVector = if (row.expanded) {
-                                         Icons.Filled.ExpandLess
-                                     } else {
+-                                    imageVector = if (row.expanded) {
+-                                        Icons.Filled.ExpandLess
+-                                    } else {
+-                                        Icons.Filled.ExpandMore
+-                                    },
+-                                    contentDescription = if (row.expanded) collapseLabel else expandLabel
++                                    imageVector = Icons.Filled.CheckCircle,
++                                    contentDescription = stringResource(Res.string.common_select),
++                                    tint = G.accentOnCard,
++                                    modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(22.dp)
+                                 )
+                             }
++                            if (row.expandable) {
++                                IconButton(
++                                    onClick = { viewModel.toggleExpanded(item.id) },
++                                    modifier = Modifier.align(Alignment.BottomEnd)
++                                        .focusProperties { canFocus = false }
++                                ) {
++                                    Icon(
++                                        tint = Color.White,
++                                        imageVector = if (row.expanded) {
++                                            Icons.Filled.ExpandLess
++                                        } else {
++                                            Icons.Filled.ExpandMore
++                                        },
++                                        contentDescription = if (row.expanded) collapseLabel else expandLabel
++                                    )
++                                }
++                            }
+                         }
++                        Spacer(Modifier.height(7.dp))
++                        Text(
++                            text = item.name,
++                            color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
++                            style = MaterialTheme.typography.bodySmall,
++                            fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
++                            maxLines = 1,
++                            overflow = TextOverflow.Ellipsis,
++                            modifier = Modifier.padding(horizontal = 2.dp)
++                        )
++                        Text(
++                            text = if (row.depth == 0) {
++                                stringResource(
++                                    Res.string.trash_trashed_at,
++                                    Formatters.dateTime(item.trashedAt)
++                                )
++                            } else {
++                                stringResource(Res.string.trash_restores_with_folder)
++                            },
++                            style = MaterialTheme.typography.labelSmall,
++                            color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.75f) else G.muted,
++                            maxLines = 1,
++                            overflow = TextOverflow.Ellipsis,
++                            modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp)
++                        )
+                     }
+                 }
+             }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/update/AppUpdater.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/update/AppUpdater.kt
 new file mode 100644
 index 0000000..85414cc
