@@ -51,11 +51,11 @@ jobs:
           if-no-files-found: error
       - name: ফোনে সরাসরি নামানোর লিংক (Release)
         run: |
-          cp android/build/outputs/apk/release/*arm64-v8a*.apk Megh-Drive.apk
-          cp android/build/outputs/apk/release/*armeabi-v7a*.apk Megh-Drive-old-phone.apk
+          cp android/build/outputs/apk/release/*universal*.apk Megh-Drive.apk
+          cp Megh-Drive.apk Megh-Drive-old-phone.apk
           # পুরোনো নামেও একই ফাইল: পুরোনো ইনস্টলের আপডেটার ও পুরোনো লিংক চলতে থাকবে
           cp Megh-Drive.apk Gochao-Cloud.apk
-          cp Megh-Drive-old-phone.apk Gochao-Cloud-old-phone.apk
+          cp Megh-Drive.apk Gochao-Cloud-old-phone.apk
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: apk
