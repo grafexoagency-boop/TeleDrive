@@ -2927,10 +2927,10 @@ index adbad8f..280c816 100644
          if (backupEnabled) {
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/update/GochaoUpdater.kt b/android/src/main/java/com/drdisagree/teledrive/core/update/GochaoUpdater.kt
 new file mode 100644
-index 0000000..2b8eb8d
+index 0000000..e541cf2
 --- /dev/null
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/update/GochaoUpdater.kt
-@@ -0,0 +1,266 @@
+@@ -0,0 +1,285 @@
 +package com.drdisagree.teledrive.core.update
 +
 +import android.content.ActivityNotFoundException
@@ -2993,14 +2993,14 @@ index 0000000..2b8eb8d
 +            val found = runCatching { fetch() }
 +                .onFailure { SafeLog.w(TAG, "Update check failed", it) }
 +                .getOrNull()
-+            prefs.edit().putLong(KEY_LAST_CHECK, now).apply()
++            if (found != null) prefs.edit().putLong(KEY_LAST_CHECK, now).apply()
 +            if (found == null) {
 +                _state.value = if (manual) UpdaterState.Failed(null) else UpdaterState.Idle
 +                return@launch
 +            }
 +            if (isNewer(found)) {
 +                remote = found
-+                _state.value = if (apkFile.length() > 0 && apkFile.length() == found.size &&
++                _state.value = if (apkFile.length() > 0 && (found.size == 0L || apkFile.length() == found.size) &&
 +                    prefs.getString(KEY_READY_URL_VERSION, null) == found.version
 +                ) {
 +                    UpdaterState.Ready(found.version)
@@ -3092,7 +3092,24 @@ index 0000000..2b8eb8d
 +        return found.updatedAt > BuildConfig.GOCHAO_BUILD_TIME + UPLOAD_MARGIN_MS
 +    }
 +
-+    private fun fetch(): Remote? {
++    private fun fetch(): Remote? = fetchAtom() ?: fetchApi()
++
++    // The atom feed carries the same "build: N" notes but has no API rate limit
++    // (shared mobile IPs exhaust GitHub's 60/hour unauthenticated API quota,
++    // which silently hid updates). Asset URLs follow the fixed release pattern.
++    private fun fetchAtom(): Remote? = runCatching {
++        val body = open(ATOM_URL).run {
++            try {
++                if (responseCode != HttpURLConnection.HTTP_OK) error("HTTP $responseCode")
++                inputStream.bufferedReader().use { it.readText() }
++            } finally { disconnect() }
++        }
++        val build = BUILD_REGEX.find(body)?.groupValues?.get(1)?.toIntOrNull() ?: return null
++        val asset = if (Build.SUPPORTED_64_BIT_ABIS.isNotEmpty()) ASSETS_64.first() else ASSETS_32.first()
++        Remote(build, "1.0.$build", "$DOWNLOAD_BASE/$asset", 0L, 0L)
++    }.getOrNull()
++
++    private fun fetchApi(): Remote? {
 +        val body = open(RELEASE_URL).run {
 +            try {
 +                if (responseCode != HttpURLConnection.HTTP_OK) error("HTTP $responseCode")
@@ -3186,12 +3203,14 @@ index 0000000..2b8eb8d
 +    private companion object {
 +        const val TAG = "GochaoUpdater"
 +        const val RELEASE_URL = "https://api.github.com/repos/grafexoagency-boop/TeleDrive/releases/tags/apk"
++        const val ATOM_URL = "https://github.com/grafexoagency-boop/TeleDrive/releases.atom"
++        const val DOWNLOAD_BASE = "https://github.com/grafexoagency-boop/TeleDrive/releases/download/apk"
 +        val ASSETS_64 = listOf("Megh-Drive.apk", "Gochao-Cloud.apk")
 +        val ASSETS_32 = listOf("Megh-Drive-old-phone.apk", "Gochao-Cloud-old-phone.apk")
 +        const val APK_MIME = "application/vnd.android.package-archive"
 +        const val KEY_LAST_CHECK = "last_check"
 +        const val KEY_READY_URL_VERSION = "ready_version"
-+        const val AUTO_INTERVAL_MS = 10L * 60 * 1000
++        const val AUTO_INTERVAL_MS = 60L * 1000
 +        const val UPLOAD_MARGIN_MS = 45L * 60 * 1000
 +        const val TIMEOUT_MS = 20_000
 +        val BUILD_REGEX = Regex("""build:\s*(\d+)""", RegexOption.IGNORE_CASE)
@@ -45926,7 +45945,7 @@ index 9584472..2a31732 100644
  
      private val activeDrive: Flow<DriveChannel?> = activeChannel.observe()
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/AppNavHost.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/AppNavHost.kt
-index ee6c34d..3db75cc 100644
+index ee6c34d..c95e117 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/AppNavHost.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/AppNavHost.kt
 @@ -1,10 +1,28 @@
@@ -45980,7 +45999,7 @@ index ee6c34d..3db75cc 100644
  import com.drdisagree.teledrive.presentation.settings.SettingsScreen
  import com.drdisagree.teledrive.presentation.settings.SettingsSectionScreen
  import com.drdisagree.teledrive.presentation.settings.SettingsSectionType
-@@ -38,15 +62,42 @@ fun AppNavHost(
+@@ -38,15 +62,49 @@ fun AppNavHost(
      navController: NavHostController,
      startDestination: Route,
      tabSwitch: TabSwitch,
@@ -46013,7 +46032,14 @@ index ee6c34d..3db75cc 100644
 +    }
 +    val appUpdater = rememberAppUpdater()
 +    updaterForLifecycle.value = appUpdater
-+    LaunchedEffect(appUpdater) { appUpdater.check(manual = false) }
++    LaunchedEffect(appUpdater) {
++        // Keep checking while the app stays open, so a release published
++        // during use still prompts without needing a restart.
++        while (true) {
++            appUpdater.check(manual = false)
++            kotlinx.coroutines.delay(120_000)
++        }
++    }
 +    val updaterState by appUpdater.state.collectAsStateWithLifecycle()
 +    CompositionLocalProvider(LocalProGate provides proGate, LocalAppUpdater provides appUpdater) {
      NavHost(
@@ -46024,7 +46050,7 @@ index ee6c34d..3db75cc 100644
          enterTransition = {
              val tab = tabSwitch.forward
              when {
-@@ -85,14 +136,54 @@ fun AppNavHost(
+@@ -85,14 +143,54 @@ fun AppNavHost(
                  onOpenProxy = { navController.navigateOnce(Route.Proxy) },
                  onFinished = {
                      navController.navigateOnce(Route.Home) {
@@ -46081,7 +46107,7 @@ index ee6c34d..3db75cc 100644
                      onOpenFile = { id, sequence ->
                          navController.navigateOnce(sequence.routeFor(id))
                      },
-@@ -106,7 +197,7 @@ fun AppNavHost(
+@@ -106,7 +204,7 @@ fun AppNavHost(
                              navController,
                              tabSwitch,
                              TopLevelDestination.HOME.ordinal,
@@ -46090,7 +46116,7 @@ index ee6c34d..3db75cc 100644
                          )
                      },
                      onOpenCategory = { navController.navigateOnce(Route.Search(it.name)) },
-@@ -119,13 +210,39 @@ fun AppNavHost(
+@@ -119,13 +217,39 @@ fun AppNavHost(
                          navController.navigateOnce(
                              Route.SettingsSection(SettingsSectionType.SECURITY.name)
                          )
@@ -46131,7 +46157,7 @@ index ee6c34d..3db75cc 100644
                  val isRoot = filesRoute.folderId == null
                  FilesScreen(
                      focusFileId = filesRoute.focusFileId,
-@@ -149,6 +266,10 @@ fun AppNavHost(
+@@ -149,6 +273,10 @@ fun AppNavHost(
                          )
                      },
                      onBack = if (isRoot) null else ({ navController.popBackStackOnce() }),
@@ -46142,7 +46168,7 @@ index ee6c34d..3db75cc 100644
                      onReplaceFolder = { survivorId ->
                          navController.navigate(Route.Files(survivorId)) {
                              popUpTo(filesRoute) { inclusive = true }
-@@ -160,7 +281,8 @@ fun AppNavHost(
+@@ -160,7 +288,8 @@ fun AppNavHost(
          composable<Route.Gallery> {
              UnderBottomBar {
                  val unfiledAlbumName = stringResource(Res.string.album_not_in_folder)
@@ -46152,7 +46178,7 @@ index ee6c34d..3db75cc 100644
                      onOpenFile = { id, sequence ->
                          navController.navigateOnce(sequence.routeFor(id))
                      },
-@@ -168,7 +290,8 @@ fun AppNavHost(
+@@ -168,7 +297,8 @@ fun AppNavHost(
                          navController.navigateOnce(
                              Route.GalleryAlbum(album.folderId, album.name ?: unfiledAlbumName)
                          )
@@ -46162,7 +46188,7 @@ index ee6c34d..3db75cc 100644
                  )
              }
          }
-@@ -229,12 +352,67 @@ fun AppNavHost(
+@@ -229,12 +359,67 @@ fun AppNavHost(
          composable<Route.Trash> {
              TrashScreen(onBack = { navController.popBackStackOnce() })
          }
@@ -46230,7 +46256,7 @@ index ee6c34d..3db75cc 100644
                      }
                  )
              }
-@@ -247,11 +425,12 @@ fun AppNavHost(
+@@ -247,11 +432,12 @@ fun AppNavHost(
              SettingsSectionScreen(
                  section = section,
                  onOpenChannels = { navController.navigateOnce(Route.Channels) },
@@ -46244,7 +46270,7 @@ index ee6c34d..3db75cc 100644
                          popUpTo(0) { inclusive = true }
                      }
                  }
-@@ -263,16 +442,35 @@ fun AppNavHost(
+@@ -263,16 +449,35 @@ fun AppNavHost(
          composable<Route.Proxy> {
              ProxyScreen(onBack = { navController.popBackStackOnce() })
          }
