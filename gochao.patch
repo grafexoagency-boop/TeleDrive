@@ -16551,6 +16551,51 @@ index 4bb3198..3f413bc 100644
      into(layout.buildDirectory.dir("generated/composeResourcesWithLegacyCodes"))
  }
  
+diff --git a/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.android.kt b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.android.kt
+new file mode 100644
+index 0000000..21ecd3f
+--- /dev/null
++++ b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.android.kt
+@@ -0,0 +1,39 @@
++package com.drdisagree.teledrive.presentation.settings
++
++import android.annotation.SuppressLint
++import android.graphics.Color as AndroidColor
++import android.webkit.WebChromeClient
++import android.webkit.WebView
++import android.webkit.WebViewClient
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.viewinterop.AndroidView
++
++@SuppressLint("SetJavaScriptEnabled")
++@Composable
++actual fun TutorialPlayer(videoId: String, modifier: Modifier) {
++    AndroidView(
++        modifier = modifier,
++        factory = { context ->
++            WebView(context).apply {
++                setBackgroundColor(AndroidColor.BLACK)
++                settings.javaScriptEnabled = true
++                settings.domStorageEnabled = true
++                settings.mediaPlaybackRequiresUserGesture = false
++                settings.loadWithOverviewMode = true
++                settings.useWideViewPort = true
++                webChromeClient = WebChromeClient()
++                webViewClient = WebViewClient()
++                loadUrl(
++                    "https://www.youtube-nocookie.com/embed/$videoId" +
++                        "?autoplay=1&rel=0&playsinline=1&modestbranding=1"
++                )
++            }
++        },
++        onRelease = { webView ->
++            webView.stopLoading()
++            webView.loadUrl("about:blank")
++            webView.destroy()
++        }
++    )
++}
 diff --git a/ui/src/commonMain/composeResources/drawable/ic_launcher.webp b/ui/src/commonMain/composeResources/drawable/ic_launcher.webp
 index 0c32f7e824b92d95e09061f4c12744e922fc7fe5..e51fb6069baaed8715d121c0cdfb205296cbbc05 100644
 GIT binary patch
@@ -33904,6 +33949,31 @@ index 69f9ac5..959ca5a 100644
 +    <string name="gpro_per_month">৳%1$s / month</string>
 +    <string name="gpro_pay_note">bKash / Nagad · no automatic charges</string>
  </resources>
+diff --git a/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.desktop.kt b/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.desktop.kt
+new file mode 100644
+index 0000000..f5793b5
+--- /dev/null
++++ b/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.desktop.kt
+@@ -0,0 +1,19 @@
++package com.drdisagree.teledrive.presentation.settings
++
++import androidx.compose.foundation.background
++import androidx.compose.foundation.layout.Box
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++
++@Composable
++actual fun TutorialPlayer(videoId: String, modifier: Modifier) {
++    Box(
++        modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh),
++        contentAlignment = Alignment.Center
++    ) {
++        Text("Tutorial video", color = MaterialTheme.colorScheme.onSurface)
++    }
++}
 diff --git a/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/RenderGochaoScreens.kt b/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/RenderGochaoScreens.kt
 new file mode 100644
 index 0000000..57302ab
@@ -37923,7 +37993,7 @@ index 745b3b4..385de82 100644
                  onClickLabel = stringResource(
                      if (selectionMode) Res.string.common_select else Res.string.common_open
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileSystemFolderPickerDialog.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileSystemFolderPickerDialog.kt
-index fbedd85..e68b753 100644
+index fbedd85..9c0db08 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileSystemFolderPickerDialog.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileSystemFolderPickerDialog.kt
 @@ -1,5 +1,11 @@
@@ -37956,6 +38026,15 @@ index fbedd85..e68b753 100644
                                                          currentPath = item.path
                                                      }
                                                      .padding(vertical = 10.dp),
+@@ -256,7 +262,7 @@ fun FileSystemFolderPickerDialog(
+                                                 Icon(
+                                                     imageVector = Icons.Filled.Folder,
+                                                     contentDescription = null,
+-                                                    tint = MaterialTheme.colorScheme.primary
++                                                    tint = com.drdisagree.teledrive.presentation.gochao.G.FolderBlue
+                                                 )
+                                                 Spacer(Modifier.width(12.dp))
+                                                 Text(
 @@ -327,7 +333,7 @@ fun FileSystemFolderPickerDialog(
              text = {
                  FocusRingHost {
@@ -37966,7 +38045,7 @@ index fbedd85..e68b753 100644
                              onValueChange = {
                                  name = it
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderGridItem.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderGridItem.kt
-index 36751b1..58da0b0 100644
+index 36751b1..541ab35 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderGridItem.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderGridItem.kt
 @@ -1,7 +1,11 @@
@@ -37996,7 +38075,7 @@ index 36751b1..58da0b0 100644
                  contentDescription = null,
                  modifier = Modifier.size(48.dp),
 -                tint = MaterialTheme.colorScheme.primary
-+                tint = G.accentOnCard
++                tint = G.FolderBlue
              )
              if (checked) {
                  Icon(
@@ -38018,7 +38097,7 @@ index 36751b1..58da0b0 100644
                      maxLines = 1,
                      overflow = TextOverflow.Ellipsis,
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderPickerDialog.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderPickerDialog.kt
-index 418e5a7..eb3aec7 100644
+index 418e5a7..ac9cdd2 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderPickerDialog.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderPickerDialog.kt
 @@ -1,5 +1,9 @@
@@ -38031,7 +38110,7 @@ index 418e5a7..eb3aec7 100644
  import androidx.compose.foundation.clickable
  import androidx.compose.foundation.layout.Box
  import androidx.compose.foundation.layout.Column
-@@ -134,7 +138,7 @@ fun FolderPickerDialog(
+@@ -134,14 +138,14 @@ fun FolderPickerDialog(
                                          modifier = Modifier
                                              .keyboardCollectionItem(keyboard, index)
                                              .fillMaxWidth()
@@ -38040,6 +38119,14 @@ index 418e5a7..eb3aec7 100644
                                              .padding(vertical = 10.dp),
                                          verticalAlignment = Alignment.CenterVertically
                                      ) {
+                                         Icon(
+                                             imageVector = Icons.Filled.Folder,
+                                             contentDescription = null,
+-                                            tint = MaterialTheme.colorScheme.primary
++                                            tint = com.drdisagree.teledrive.presentation.gochao.G.FolderBlue
+                                         )
+                                         Spacer(Modifier.width(12.dp))
+                                         Text(
 @@ -184,7 +188,7 @@ fun FolderPickerDialog(
              title = { Text(stringResource(Res.string.files_new_folder)) },
              text = {
@@ -38050,7 +38137,7 @@ index 418e5a7..eb3aec7 100644
                          onValueChange = { name = it },
                          label = { Text(stringResource(Res.string.common_folder_name)) },
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderRow.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderRow.kt
-index b91a97f..98680b4 100644
+index b91a97f..2e2ea74 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderRow.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderRow.kt
 @@ -1,5 +1,8 @@
@@ -38082,7 +38169,7 @@ index b91a97f..98680b4 100644
                  imageVector = Icons.Filled.Folder,
                  contentDescription = null,
 -                tint = MaterialTheme.colorScheme.primary
-+                tint = G.inverseOnBox
++                tint = G.FolderBlue
              )
              if (checked) {
                  Icon(
@@ -39660,10 +39747,10 @@ index 40427e3..46f4667 100644
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 new file mode 100644
-index 0000000..d8ca7fc
+index 0000000..64992b9
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
-@@ -0,0 +1,1073 @@
+@@ -0,0 +1,1077 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.animateContentSize
@@ -39802,6 +39889,8 @@ index 0000000..d8ca7fc
 +        }
 +
 +    @get:Composable val TgBlue: Color get() = pick(RawTgBlue, monoInk, MaterialTheme.colorScheme.primary)
++    /** Folder icons are always blue, in light and dark mode alike. */
++    val FolderBlue: Color = Color(0xFF2AABEE)
 +    @get:Composable val Violet: Color get() = pick(RawViolet, mid, MaterialTheme.colorScheme.tertiary)
 +    @get:Composable val CardBlue: Color get() = pick(RawCardBlue, monoInk, MaterialTheme.colorScheme.primary)
 +    @get:Composable val CardViolet: Color get() = pick(RawCardViolet, mid, MaterialTheme.colorScheme.tertiary)
@@ -40106,6 +40195,8 @@ index 0000000..d8ca7fc
 +        else -> Modifier.background(G.inverseBox)
 +    }
 +    val tint: Color = when {
++        // Folder icons stay blue; every other icon keeps the inverse rule.
++        icon.name.contains("folder", ignoreCase = true) -> G.FolderBlue
 +        background != null -> iconColor
 +        else -> G.inverseOnBox
 +    }
@@ -46195,7 +46286,7 @@ index 0000000..af3ca08
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
-index ab17ce8..43dc7b2 100644
+index ab17ce8..7dfc0cc 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
 @@ -1,12 +1,59 @@
@@ -46575,7 +46666,7 @@ index ab17ce8..43dc7b2 100644
                              SectionHeader(stringResource(Res.string.home_section_favorites))
                              Spacer(Modifier.height(8.dp))
                              Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-@@ -373,7 +534,7 @@ fun HomeScreen(
+@@ -373,14 +534,14 @@ fun HomeScreen(
                                          modifier = Modifier
                                              .fillMaxWidth()
                                              .clip(MaterialTheme.shapes.medium)
@@ -46584,6 +46675,14 @@ index ab17ce8..43dc7b2 100644
                                              .padding(vertical = 8.dp, horizontal = 4.dp),
                                          verticalAlignment = Alignment.CenterVertically
                                      ) {
+                                         Icon(
+                                             Icons.Filled.Folder,
+                                             contentDescription = null,
+-                                            tint = MaterialTheme.colorScheme.primary
++                                            tint = com.drdisagree.teledrive.presentation.gochao.G.FolderBlue
+                                         )
+                                         Spacer(Modifier.width(12.dp))
+                                         Text(
 @@ -397,80 +558,55 @@ fun HomeScreen(
                  }
                  if (state.showRecentSection && state.recentFiles.isNotEmpty()) {
@@ -49292,7 +49391,7 @@ index 0000000..2f61274
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneScreens.kt
 new file mode 100644
-index 0000000..ca7d8ca
+index 0000000..2f3467a
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneScreens.kt
 @@ -0,0 +1,940 @@
@@ -49981,7 +50080,7 @@ index 0000000..ca7d8ca
 +                                .background(G.inverseBox),
 +                            contentAlignment = Alignment.Center
 +                        ) {
-+                            Icon(category.icon, null, tint = G.inverseOnBox, modifier = Modifier.size(20.dp))
++                            Icon(category.icon, null, tint = if (category.icon.name.contains("folder", ignoreCase = true)) G.FolderBlue else G.inverseOnBox, modifier = Modifier.size(20.dp))
 +                        }
 +                        Spacer(Modifier.width(10.dp))
 +                        Column {
@@ -50129,7 +50228,7 @@ index 0000000..ca7d8ca
 +                    modifier = Modifier.size(34.dp)
 +                )
 +            } else {
-+                Icon(type.icon, null, tint = G.inverseOnBox, modifier = Modifier.size(22.dp))
++                Icon(type.icon, null, tint = if (type.icon.name.contains("folder", ignoreCase = true)) G.FolderBlue else G.inverseOnBox, modifier = Modifier.size(22.dp))
 +            }
 +        }
 +        Spacer(Modifier.width(12.dp))
@@ -54439,10 +54538,10 @@ index 322276a..a9a0358 100644
              onValueChange = { onChange(it.toInt()) },
              valueRange = range.first.toFloat()..range.last.toFloat(),
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-index 3e7f4de..d97f4ec 100644
+index 3e7f4de..ca720c4 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-@@ -1,169 +1,818 @@
+@@ -1,169 +1,865 @@
  package com.drdisagree.teledrive.presentation.settings
  
 +import com.drdisagree.teledrive.presentation.gochao.gSwitchColors
@@ -54481,6 +54580,7 @@ index 3e7f4de..d97f4ec 100644
 +import androidx.compose.material.icons.filled.Autorenew
 +import androidx.compose.material.icons.filled.CardGiftcard
 +import androidx.compose.material.icons.filled.CleaningServices
++import androidx.compose.material.icons.filled.Close
 +import androidx.compose.material.icons.filled.SwapHoriz
 +import androidx.compose.material.icons.filled.ContentCopy
 +import androidx.compose.material.icons.filled.Delete
@@ -54709,7 +54809,7 @@ index 3e7f4de..d97f4ec 100644
 +            val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
 +            val copier = com.drdisagree.teledrive.presentation.platform.LocalTextCopier.current
 +            val scope = androidx.compose.runtime.rememberCoroutineScope()
-+            Group("Account") {
++            Group("Account and website") {
 +                if (cloudConnected) {
 +                    val accountId = tgProfile.user?.id
 +                    LinkItem(
@@ -54736,6 +54836,10 @@ index 3e7f4de..d97f4ec 100644
 +            // Tutorial videos right under Account ID / website. Panel
 +            // switch off = section completely hidden; on = panel YouTube
 +            // links, or "Coming soon" placeholders until links are added.
++            var tutorialPlaying by remember { mutableStateOf<Pair<String, String>?>(null) }
++            tutorialPlaying?.let { (label, videoId) ->
++                TutorialPlayerDialog(label, videoId) { tutorialPlaying = null }
++            }
 +            if (proStatus.tutorialEnabled) Group("Tutorial videos") {
 +                Row(
 +                    Modifier.fillMaxWidth().padding(12.dp),
@@ -54745,21 +54849,17 @@ index 3e7f4de..d97f4ec 100644
 +                        "Bangla tutorial", proStatus.tutorialBnUrl,
 +                        Modifier.weight(1f)
 +                    ) {
-+                        if (proStatus.tutorialBnUrl.isNotBlank()) {
-+                            runCatching { uriHandler.openUri(proStatus.tutorialBnUrl) }
-+                        } else {
-+                            scope.launch { snackbarHostState.showSnackbar("Bangla tutorial coming soon") }
-+                        }
++                        val id = youtubeVideoId(proStatus.tutorialBnUrl)
++                        if (id != null) tutorialPlaying = "Bangla tutorial" to id
++                        else scope.launch { snackbarHostState.showSnackbar("Bangla tutorial coming soon") }
 +                    }
 +                    TutorialCard(
 +                        "English tutorial", proStatus.tutorialEnUrl,
 +                        Modifier.weight(1f)
 +                    ) {
-+                        if (proStatus.tutorialEnUrl.isNotBlank()) {
-+                            runCatching { uriHandler.openUri(proStatus.tutorialEnUrl) }
-+                        } else {
-+                            scope.launch { snackbarHostState.showSnackbar("English tutorial coming soon") }
-+                        }
++                        val id = youtubeVideoId(proStatus.tutorialEnUrl)
++                        if (id != null) tutorialPlaying = "English tutorial" to id
++                        else scope.launch { snackbarHostState.showSnackbar("English tutorial coming soon") }
                      }
                  }
 -            )
@@ -54778,22 +54878,15 @@ index 3e7f4de..d97f4ec 100644
 -                    if (!capabilities.requiresPermissions) add(SettingsSectionType.PERMISSIONS)
 +            }
 +
-+            // ব্যাকআপ
++            // ব্যাকআপ: one single Backup option here; auto backup, folders,
++            // schedule and rules all live inside the Backup page.
 +            if (cloudConnected && capabilities.supportsAutoBackup) {
 +                Group(stringResource(Res.string.gset_grp_backup)) {
-+                    SwitchItem(
-+                        Icons.Filled.Autorenew, G.Mint, stringResource(Res.string.gset_auto_backup),
-+                        subtitle = "New photos and videos upload by themselves",
-+                        checked = prefs.autoBackupEnabled,
-+                        pro = proStatus.locked(ProFeature.AUTO_BACKUP),
-+                        onRowClick = { onOpenSection(SettingsSectionType.BACKUP) },
-+                        onChange = { v -> proSwitch(ProFeature.AUTO_BACKUP, v) { viewModel.update { it.copy(autoBackupEnabled = v) } } }
-+                    )
-+                    Divider()
 +                    LinkItem(
-+                        Icons.Filled.Folder, G.TgBlue, stringResource(Res.string.gset_backup_folders),
-+                        subtitle = "Choose which folders get backed up",
++                        Icons.Filled.Autorenew, G.Mint, stringResource(Res.string.gset_grp_backup),
++                        subtitle = "Auto backup, folders and schedule — all in one place",
 +                        value = stringResource(Res.string.gset_folders_count, backupFolders.size),
++                        pro = proStatus.locked(ProFeature.AUTO_BACKUP),
 +                        onClick = { onOpenSection(SettingsSectionType.BACKUP) }
 +                    )
                  }
@@ -54931,9 +55024,8 @@ index 3e7f4de..d97f4ec 100644
 +                    SettingsSectionType.ADVANCED.icon, G.muted, stringResource(SettingsSectionType.ADVANCED.titleRes),
 +                        subtitle = "Extra options for power users",
 +                    onClick = { onOpenSection(SettingsSectionType.ADVANCED) }
-                 )
-             }
--            VerticalScrollbar(scrollState, PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding()))
++                )
++            }
 +
 +            // সাহায্য
 +            Group(stringResource(Res.string.gset_grp_help)) {
@@ -54963,8 +55055,9 @@ index 3e7f4de..d97f4ec 100644
 +                            else -> updater.check(manual = true)
 +                        }
 +                    }
-+                )
-+            }
+                 )
+             }
+-            VerticalScrollbar(scrollState, PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding()))
 +
 +            if (cloudConnected) {
 +                Spacer(Modifier.height(20.dp))
@@ -55179,7 +55272,7 @@ index 3e7f4de..d97f4ec 100644
 +            .background(G.inverseBox),
 +        contentAlignment = Alignment.Center
 +    ) {
-+        Icon(icon, null, tint = G.inverseOnBox, modifier = Modifier.size(22.dp))
++        Icon(icon, null, tint = if (icon.name.contains("folder", ignoreCase = true)) G.FolderBlue else G.inverseOnBox, modifier = Modifier.size(22.dp))
 +    }
 +}
 +
@@ -55249,26 +55342,10 @@ index 3e7f4de..d97f4ec 100644
 +            null,
 +            tint = MaterialTheme.colorScheme.onSurfaceVariant,
 +            modifier = Modifier.size(20.dp)
-         )
-     }
- }
- 
--private val SECTION_GROUPS = listOf(
--    listOf(SettingsSectionType.ACCOUNT, SettingsSectionType.BACKUP, SettingsSectionType.STORAGE),
--    listOf(
--        SettingsSectionType.APPEARANCE,
--        SettingsSectionType.PLAYBACK,
--        SettingsSectionType.NOTIFICATIONS
--    ),
--    listOf(
--        SettingsSectionType.SECURITY,
--        SettingsSectionType.PERMISSIONS,
--        SettingsSectionType.ADVANCED
--    ),
--    listOf(SettingsSectionType.ABOUT)
--)
--
--private val GROUP_GAP = 16.dp
++        )
++    }
++}
++
 +@Composable
 +private fun SwitchItem(
 +    icon: ImageVector,
@@ -55320,10 +55397,7 @@ index 3e7f4de..d97f4ec 100644
 +/** YouTube tutorial thumbnail with a play button; tapping plays the video. */
 +@Composable
 +private fun TutorialCard(label: String, url: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-+    val videoId = remember(url) {
-+        Regex("""(?:youtu\.be/|youtube\.com/(?:watch\?v=|shorts/|embed/|live/))([A-Za-z0-9_-]{6,})""")
-+            .find(url)?.groupValues?.getOrNull(1)
-+    }
++    val videoId = remember(url) { youtubeVideoId(url) }
 +    Column(
 +        modifier.clip(RoundedCornerShape(16.dp))
 +            .gClickable(role = Role.Button, onClick = onClick)
@@ -55335,17 +55409,17 @@ index 3e7f4de..d97f4ec 100644
 +        ) {
 +            if (videoId != null) {
 +                coil3.compose.AsyncImage(
-+                    model = "https://img.youtube.com/vi/$videoId/hqdefault.jpg",
++                    model = "https://i.ytimg.com/vi/$videoId/hqdefault.jpg",
 +                    contentDescription = label,
 +                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
 +                    modifier = Modifier.fillMaxSize()
 +                )
 +            }
 +            Box(
-+                Modifier.size(44.dp).clip(CircleShape).background(G.inverseBox),
++                Modifier.size(44.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.72f)),
 +                contentAlignment = Alignment.Center
 +            ) {
-+                Icon(Icons.Filled.PlayArrow, null, tint = G.inverseOnBox, modifier = Modifier.size(26.dp))
++                Icon(Icons.Filled.PlayArrow, null, tint = Color.White, modifier = Modifier.size(26.dp))
 +            }
 +        }
 +        Spacer(Modifier.height(7.dp))
@@ -55354,9 +55428,81 @@ index 3e7f4de..d97f4ec 100644
 +            style = MaterialTheme.typography.bodyMedium,
 +            fontWeight = FontWeight.SemiBold,
 +            color = MaterialTheme.colorScheme.onSurface,
-+            maxLines = 1,
-+            overflow = TextOverflow.Ellipsis
-+        )
++            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
++            maxLines = 2,
++            softWrap = true,
++            modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp)
+         )
+     }
+ }
+ 
+-private val SECTION_GROUPS = listOf(
+-    listOf(SettingsSectionType.ACCOUNT, SettingsSectionType.BACKUP, SettingsSectionType.STORAGE),
+-    listOf(
+-        SettingsSectionType.APPEARANCE,
+-        SettingsSectionType.PLAYBACK,
+-        SettingsSectionType.NOTIFICATIONS
+-    ),
+-    listOf(
+-        SettingsSectionType.SECURITY,
+-        SettingsSectionType.PERMISSIONS,
+-        SettingsSectionType.ADVANCED
+-    ),
+-    listOf(SettingsSectionType.ABOUT)
+-)
+-
+-private val GROUP_GAP = 16.dp
++/** Big in-app tutorial player: no scroll, a cross (✕) to close. */
++@Composable
++private fun TutorialPlayerDialog(label: String, videoId: String, onDismiss: () -> Unit) {
++    androidx.compose.ui.window.Dialog(
++        onDismissRequest = onDismiss,
++        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
++    ) {
++        Column(
++            Modifier
++                .fillMaxWidth()
++                .padding(horizontal = 14.dp)
++                .clip(RoundedCornerShape(24.dp))
++                .background(MaterialTheme.colorScheme.surface)
++                .border(1.dp, G.thinBorder, RoundedCornerShape(24.dp))
++                .padding(16.dp)
++        ) {
++            Row(verticalAlignment = Alignment.CenterVertically) {
++                Column(Modifier.weight(1f)) {
++                    Text(
++                        label,
++                        style = MaterialTheme.typography.titleMedium,
++                        fontWeight = FontWeight.Bold,
++                        color = MaterialTheme.colorScheme.onSurface,
++                        maxLines = 1,
++                        overflow = TextOverflow.Ellipsis
++                    )
++                    Text(
++                        "Watch right here in Megh Drive",
++                        style = MaterialTheme.typography.bodySmall,
++                        color = MaterialTheme.colorScheme.onSurfaceVariant,
++                        maxLines = 1
++                    )
++                }
++                Box(
++                    Modifier.size(40.dp).clip(CircleShape).background(G.inverseBox)
++                        .gClickable(role = Role.Button, onClick = onDismiss),
++                    contentAlignment = Alignment.Center
++                ) {
++                    Icon(
++                        Icons.Filled.Close, contentDescription = "Close",
++                        tint = G.inverseOnBox, modifier = Modifier.size(22.dp)
++                    )
++                }
++            }
++            Spacer(Modifier.height(14.dp))
++            TutorialPlayer(
++                videoId = videoId,
++                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
++                    .clip(RoundedCornerShape(16.dp)).background(Color.Black)
++            )
++        }
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
@@ -56603,6 +56749,33 @@ index 709774d..8eb2ff1 100644
          )
      }
  }
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.kt
+new file mode 100644
+index 0000000..2034594
+--- /dev/null
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.kt
+@@ -0,0 +1,21 @@
++package com.drdisagree.teledrive.presentation.settings
++
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Modifier
++
++/** Plays a YouTube tutorial inside the app (never opens the YouTube app). */
++@Composable
++expect fun TutorialPlayer(videoId: String, modifier: Modifier = Modifier)
++
++/** Extracts the video id from any YouTube link shape the panel may hold. */
++internal fun youtubeVideoId(url: String): String? {
++    val trimmed = url.trim()
++    if (trimmed.isBlank()) return null
++    Regex("""(?:youtu\.be/|youtube(?:-nocookie)?\.com/(?:shorts/|embed/|live/|v/))([A-Za-z0-9_-]{6,})""")
++        .find(trimmed)?.groupValues?.getOrNull(1)?.let { return it }
++    Regex("""[?&]v=([A-Za-z0-9_-]{6,})""")
++        .find(trimmed)?.groupValues?.getOrNull(1)?.let { return it }
++    // A bare video id pasted into the panel.
++    if (Regex("""^[A-Za-z0-9_-]{6,20}$""").matches(trimmed)) return trimmed
++    return null
++}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
 index b6aa9f1..36d77c2 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
@@ -56960,7 +57133,7 @@ index 20fd790..36b66b4 100644
                      amplitude = { if (transfer.state == TransferState.RUNNING) 1f else 0f },
                      modifier = Modifier.fillMaxWidth()
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/trash/TrashScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/trash/TrashScreen.kt
-index 7722880..253f6c7 100644
+index 7722880..8d7877b 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/trash/TrashScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/trash/TrashScreen.kt
 @@ -1,9 +1,17 @@
@@ -57137,7 +57310,7 @@ index 7722880..253f6c7 100644
 +                                is TrashItem.Folder -> Icon(
 +                                    imageVector = Icons.Filled.Folder,
 +                                    contentDescription = null,
-+                                    tint = G.inverseOnBox,
++                                    tint = G.FolderBlue,
 +                                    modifier = Modifier.size(44.dp)
 +                                )
 +                            }
