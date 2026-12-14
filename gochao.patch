@@ -35552,7 +35552,7 @@ index 18abc8f..6666986 100644
      val themeStyle: ThemeStyle = ThemeStyle.VIBRANT,
      val pureBlack: Boolean = false,
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/AppViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/AppViewModel.kt
-index 9cd937e..5e0e82f 100644
+index 9cd937e..31f73d2 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/AppViewModel.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/AppViewModel.kt
 @@ -19,7 +19,6 @@ import com.drdisagree.teledrive.domain.repository.TelegramAuthRepository
@@ -35592,11 +35592,13 @@ index 9cd937e..5e0e82f 100644
          AppUiState(
              loading = false,
              onboardingComplete = prefs.onboardingComplete,
-@@ -90,7 +80,8 @@ class AppViewModel(
+@@ -89,8 +79,9 @@ class AppViewModel(
+             language = prefs.language,
              themeColor = prefs.themeColor,
              themeStyle = prefs.themeStyle,
-             pureBlack = prefs.pureBlack,
+-            pureBlack = prefs.pureBlack,
 -            liquidGlass = prefs.liquidGlass && !paused,
++            pureBlack = false, // Pure black removed: always the default dark
 +            // Liquid glass was removed: always off, even if an old preference says on.
 +            liquidGlass = false,
              compactLayout = prefs.layoutDensity == LayoutDensity.COMPACT,
@@ -42021,7 +42023,7 @@ index 0000000..2af84d1
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPlan.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPlan.kt
 new file mode 100644
-index 0000000..2352c91
+index 0000000..84834c2
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPlan.kt
 @@ -0,0 +1,443 @@
@@ -42195,7 +42197,7 @@ index 0000000..2352c91
 +            }
 +
 +            status.inTrial -> {
-+                val until = status.trialUntil ?: now
++                val until = maxOf(status.trialUntil ?: now, status.referralUntil ?: 0L)
 +                GText("Pro free trial", 22.sp, FontWeight.Bold)
 +                Spacer(Modifier.height(8.dp))
 +                status.trialStartedAt?.let { InfoLine("Started", gDateTime(it)) }
@@ -42423,7 +42425,7 @@ index 0000000..2352c91
 +                                }
 +                            }
 +                            status.inTrial -> {
-+                                val until = status.trialUntil ?: now
++                                val until = maxOf(status.trialUntil ?: now, status.referralUntil ?: 0L)
 +                                Row(verticalAlignment = Alignment.CenterVertically) {
 +                                    GText("Pro free trial", 16.sp, FontWeight.ExtraBold, modifier = Modifier.weight(1f), maxLines = 1)
 +                                    DaysLeftChip(gDaysLeft(until, now))
@@ -51089,10 +51091,10 @@ index 0000000..abb3944
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProRepository.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProRepository.kt
 new file mode 100644
-index 0000000..5a2171b
+index 0000000..ba28956
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProRepository.kt
-@@ -0,0 +1,739 @@
+@@ -0,0 +1,753 @@
 +package com.drdisagree.teledrive.presentation.pro
 +
 +import androidx.compose.runtime.Composable
@@ -51431,7 +51433,11 @@ index 0000000..5a2171b
 +                firstSeen = cachedTrial
 +            }
 +            val active = subscription?.takeIf { it.isActive }
-+            val referral = runCatching { referralState(user.id, config) }.getOrNull()
++            val trialEnd = firstSeen?.let { start ->
++                val trialStart = listOfNotNull(start, config.subscriptionStartedAt).maxOrNull() ?: start
++                if (config.subscriptionEnabled && config.trialDays > 0) trialStart + config.trialDays * DAY_MS else null
++            }
++            val referral = runCatching { referralState(user.id, config, trialEnd) }.getOrNull()
 +            publish(
 +                ProStatus(
 +                    plan = active?.plan,
@@ -51606,17 +51612,27 @@ index 0000000..5a2171b
 +        val friends: List<ReferralRow> = emptyList()
 +    )
 +
-+    private suspend fun referralState(telegramId: Long, config: RemoteAppConfig): ReferralState {
++    private suspend fun referralState(telegramId: Long, config: RemoteAppConfig, trialUntil: Long? = null): ReferralState {
 +        val friends = backend.myReferrals(telegramId)
 +        val claims = backend.referralClaims(telegramId)
 +        val mine = backend.myReferral(telegramId)
-+        // Friend bonus: Pro days from the moment the code was applied.
-+        val friendUntil = mine?.createdAt?.let { it + config.referralFriendDays * DAY_MS }
-+        // Claimed rewards stack: each claim adds its days after any referral
-+        // Pro time still running, so claiming early never loses days.
++        // Friend bonus stacks on the trial: if the free trial is still
++        // running when the code is applied, the friend days start after the
++        // trial ends, so the total is trial + friend days, never overlapped.
++        val friendUntil = mine?.createdAt?.let { appliedAt ->
++            val from = maxOf(appliedAt, trialUntil?.takeIf { it > appliedAt } ?: 0L)
++            from + config.referralFriendDays * DAY_MS
++        }
++        // Claimed rewards stack the same way: after trial, friend bonus and
++        // any earlier claim still running, so claiming early never loses days.
 +        var claimedUntil: Long? = null
 +        claims.forEach { claim ->
-+            val from = maxOf(claimedUntil ?: 0L, claim.claimedAt ?: 0L)
++            val at = claim.claimedAt ?: 0L
++            val from = maxOf(
++                claimedUntil ?: 0L, at,
++                trialUntil?.takeIf { it > at } ?: 0L,
++                friendUntil?.takeIf { it > at } ?: 0L
++            )
 +            claimedUntil = from + claim.days * DAY_MS
 +        }
 +        return ReferralState(
@@ -52591,7 +52607,7 @@ index 0000000..a8a145c
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProUi.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProUi.kt
 new file mode 100644
-index 0000000..006c8cb
+index 0000000..0191e9f
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProUi.kt
 @@ -0,0 +1,236 @@
@@ -52690,7 +52706,7 @@ index 0000000..006c8cb
 +        status.freeForever -> stringResource(Res.string.plan_chip_pro_life)
 +        status.hasPaidPlan -> status.expiresAt?.let { stringResource(Res.string.plan_chip_pro_until, Formatters.dateTime(it)) }
 +            ?: stringResource(Res.string.plan_chip_pro_life)
-+        trialEnd != null -> stringResource(Res.string.gpro_chip_trial, daysLeft(trialEnd))
++        trialEnd != null -> stringResource(Res.string.gpro_chip_trial, daysLeft(maxOf(trialEnd, status.referralUntil ?: 0L)))
 +        status.referralActive -> "PRO · ${daysLeft(status.referralUntil ?: 0L)}d left"
 +        else -> stringResource(Res.string.plan_chip_free)
 +    }
@@ -52705,7 +52721,7 @@ index 0000000..006c8cb
 +        status.freeForever -> stringResource(Res.string.plan_chip_pro_life)
 +        status.hasPaidPlan && expires == null -> stringResource(Res.string.plan_chip_pro_life)
 +        status.hasPaidPlan && expires != null -> stringResource(Res.string.plan_chip_pro_days, daysLeft(expires))
-+        trialEnd != null -> stringResource(Res.string.gpro_chip_trial, daysLeft(trialEnd))
++        trialEnd != null -> stringResource(Res.string.gpro_chip_trial, daysLeft(maxOf(trialEnd, status.referralUntil ?: 0L)))
 +        status.referralActive -> "PRO · ${daysLeft(status.referralUntil ?: 0L)}d"
 +        else -> stringResource(Res.string.plan_chip_free)
 +    }
@@ -53802,37 +53818,80 @@ index 0070dd3..0000000
 -    }
 -}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/PermissionsSection.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/PermissionsSection.kt
-index 2cbd67b..e9d9983 100644
+index 2cbd67b..26da5dc 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/PermissionsSection.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/PermissionsSection.kt
-@@ -1,5 +1,7 @@
+@@ -1,6 +1,14 @@
  package com.drdisagree.teledrive.presentation.settings
  
+-import androidx.compose.foundation.clickable
 +import com.drdisagree.teledrive.presentation.gochao.gClickable
 +
- import androidx.compose.foundation.clickable
++import androidx.compose.foundation.background
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.ui.draw.clip
++import androidx.compose.material.icons.filled.Check
++import androidx.compose.material.icons.filled.Close
++import com.drdisagree.teledrive.presentation.gochao.G
  import androidx.compose.foundation.layout.Column
  import androidx.compose.foundation.layout.Row
-@@ -94,7 +96,7 @@ private fun PermissionRow(
+ import androidx.compose.foundation.layout.Spacer
+@@ -94,12 +102,30 @@ private fun PermissionRow(
      Row(
          modifier = Modifier
              .fillMaxWidth()
 -            .clickable(role = Role.Button, onClick = onClick)
+-            .padding(horizontal = 16.dp, vertical = 12.dp),
 +            .gClickable(role = Role.Button, onClick = onClick)
-             .padding(horizontal = 16.dp, vertical = 12.dp),
++            .padding(horizontal = 14.dp, vertical = 12.dp),
          verticalAlignment = Alignment.CenterVertically
      ) {
-@@ -127,7 +129,7 @@ private fun PermissionRow(
-             ),
-             modifier = Modifier.size(22.dp),
-             tint = when {
++        Box(
++            modifier = Modifier.size(38.dp).clip(RoundedCornerShape(12.dp))
++                .background(if (granted) G.inverseBox else G.inverseBox.copy(alpha = 0.35f)),
++            contentAlignment = Alignment.Center
++        ) {
++            Icon(
++                imageVector = if (granted) Icons.Filled.Check else Icons.Filled.Close,
++                contentDescription = null,
++                tint = G.inverseOnBox,
++                modifier = Modifier.size(19.dp)
++            )
++        }
++        Spacer(Modifier.width(12.dp))
+         Column(modifier = Modifier.weight(1f)) {
+-            Text(stringResource(permission.titleRes), style = MaterialTheme.typography.bodyLarge)
++            Text(
++                stringResource(permission.titleRes),
++                style = MaterialTheme.typography.bodyLarge,
++                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
++                color = G.text
++            )
+             Text(
+                 text = if (granted) {
+                     stringResource(Res.string.permissions_allowed)
+@@ -119,18 +145,5 @@ private fun PermissionRow(
+                 }
+             )
+         }
+-        Spacer(Modifier.width(16.dp))
+-        Icon(
+-            imageVector = if (granted) Icons.Filled.CheckCircle else Icons.Outlined.Cancel,
+-            contentDescription = if (granted) stringResource(Res.string.permissions_allowed) else stringResource(
+-                Res.string.permissions_not_allowed
+-            ),
+-            modifier = Modifier.size(22.dp),
+-            tint = when {
 -                granted -> MaterialTheme.colorScheme.primary
-+                granted -> com.drdisagree.teledrive.presentation.gochao.G.accentOnCard
-                 permission.critical -> MaterialTheme.colorScheme.error
-                 else -> MaterialTheme.colorScheme.outline
-             }
+-                permission.critical -> MaterialTheme.colorScheme.error
+-                else -> MaterialTheme.colorScheme.outline
+-            }
+-        )
+     }
+ }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsComponents.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsComponents.kt
-index 322276a..620d9d4 100644
+index 322276a..a9a0358 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsComponents.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsComponents.kt
 @@ -1,6 +1,20 @@
@@ -53902,7 +53961,7 @@ index 322276a..620d9d4 100644
                  onValueChange = onChange
              )
 -            .padding(horizontal = 16.dp, vertical = 10.dp),
-+            .padding(horizontal = 14.dp, vertical = 8.dp),
++            .padding(horizontal = 14.dp, vertical = 12.dp),
          verticalAlignment = Alignment.CenterVertically
      ) {
 -        RowIcon(icon)
@@ -53945,7 +54004,7 @@ index 322276a..620d9d4 100644
 +            .gClickable(enabled = enabled, role = Role.Button, onClick = onClick)
              .alpha(if (enabled) 1f else 0.38f)
 -            .padding(horizontal = 16.dp, vertical = 12.dp),
-+            .padding(horizontal = 14.dp, vertical = 10.dp),
++            .padding(horizontal = 14.dp, vertical = 12.dp),
          verticalAlignment = Alignment.CenterVertically
      ) {
 -        RowIcon(icon)
@@ -54006,8 +54065,8 @@ index 322276a..620d9d4 100644
 +    val tint = tints[(title.hashCode() and Int.MAX_VALUE) % tints.size]
 +    Box(
 +        modifier = Modifier
-+            .size(40.dp)
-+            .clip(RoundedCornerShape(13.dp))
++            .size(38.dp)
++            .clip(RoundedCornerShape(12.dp))
 +            .background(G.inverseBox),
 +        contentAlignment = Alignment.Center
 +    ) {
@@ -54015,14 +54074,14 @@ index 322276a..620d9d4 100644
 +            imageVector = icon,
 +            contentDescription = null,
 +            tint = G.inverseOnBox,
-+            modifier = Modifier.size(20.dp)
++            modifier = Modifier.size(19.dp)
 +        )
 +    }
 +    Spacer(Modifier.width(12.dp))
  }
  
  @Composable
-@@ -147,7 +199,8 @@ fun SettingsSliderRow(
+@@ -147,26 +199,33 @@ fun SettingsSliderRow(
      value: Int,
      range: IntRange,
      onChange: (Int) -> Unit,
@@ -54032,7 +54091,11 @@ index 322276a..620d9d4 100644
  ) {
      Column(
          modifier = Modifier
-@@ -158,15 +211,21 @@ fun SettingsSliderRow(
+             .fillMaxWidth()
+-            .padding(horizontal = 16.dp, vertical = 6.dp)
++            .padding(horizontal = 14.dp, vertical = 10.dp)
+     ) {
+         Row(verticalAlignment = Alignment.CenterVertically) {
              Text(
                  title,
                  style = MaterialTheme.typography.bodyLarge,
@@ -54057,10 +54120,10 @@ index 322276a..620d9d4 100644
              onValueChange = { onChange(it.toInt()) },
              valueRange = range.first.toFloat()..range.last.toFloat(),
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-index 3e7f4de..bd3fb62 100644
+index 3e7f4de..fc19e69 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-@@ -1,169 +1,819 @@
+@@ -1,169 +1,809 @@
  package com.drdisagree.teledrive.presentation.settings
  
 +import com.drdisagree.teledrive.presentation.gochao.gSwitchColors
@@ -54421,9 +54484,9 @@ index 3e7f4de..bd3fb62 100644
 +            Group(stringResource(Res.string.gset_grp_security)) {
 +                if (capabilities.supportsAppLock) {
 +                    LinkItem(
-+                        Icons.Filled.Lock, G.Violet, stringResource(Res.string.gset_app_lock),
-+                        subtitle = "Ask for your PIN or fingerprint to open the app",
-+                        value = stringResource(if (prefs.appLockEnabled) Res.string.gset_on else Res.string.gset_off),
++                        Icons.Filled.Lock, G.Violet, "App lock & encryption",
++                        subtitle = "PIN or fingerprint, and scramble files before upload",
++                        value = stringResource(if (prefs.appLockEnabled || (prefs.encryptFiles && prefs.keyBackupCreated)) Res.string.gset_on else Res.string.gset_off),
 +                        pro = proStatus.locked(ProFeature.APP_LOCK),
 +                        onClick = { onOpenSection(SettingsSectionType.SECURITY) }
 +                    )
@@ -54441,16 +54504,6 @@ index 3e7f4de..bd3fb62 100644
 +                        subtitle = "A locked place for your private files",
 +                        pro = proStatus.locked(ProFeature.VAULT),
 +                        onClick = { if (proStatus.locked(ProFeature.VAULT)) onOpenPro() else onOpenVault() }
-+                    )
-+                }
-+                if (cloudConnected) {
-+                    Divider()
-+                    LinkItem(
-+                        Icons.Filled.Lock, G.TgBlue, "Encryption (AES-256)",
-+                        subtitle = "Scramble files before upload so only you can read them",
-+                        value = stringResource(if (prefs.encryptFiles && prefs.keyBackupCreated) Res.string.gset_on else Res.string.gset_off),
-+                        pro = proStatus.locked(ProFeature.VAULT),
-+                        onClick = { if (proStatus.locked(ProFeature.VAULT)) onOpenPro() else onOpenSection(SettingsSectionType.SECURITY) }
 +                    )
 +                }
 +                if (capabilities.requiresPermissions) {
@@ -54528,13 +54581,13 @@ index 3e7f4de..bd3fb62 100644
 +                        subtitle = "Find the same file saved more than once",
 +                        pro = proStatus.locked(ProFeature.DUPLICATES),
 +                        onClick = onOpenDuplicates
-                     )
++                    )
 +                    Divider()
 +                    LinkItem(
 +                        Icons.Filled.Delete, G.Rose, "Recycle Bin",
 +                        subtitle = "Deleted files wait here before they are gone",
 +                        onClick = onOpenTrash
-+                    )
+                     )
 +                }
 +            }
 +
@@ -54722,7 +54775,7 @@ index 3e7f4de..bd3fb62 100644
 +                fontWeight = FontWeight.SemiBold,
 +                maxLines = 1,
 +                overflow = TextOverflow.Ellipsis
-             )
++            )
 +            Row(verticalAlignment = Alignment.CenterVertically) {
 +                Box(
 +                    Modifier
@@ -54744,10 +54797,7 @@ index 3e7f4de..bd3fb62 100644
 +        if (badge != null) {
 +            Spacer(Modifier.width(8.dp))
 +            badge()
-         }
--        Spacer(Modifier.width(16.dp))
--        Column(modifier = Modifier.weight(1f)) {
--            Text(stringResource(section.titleRes), style = MaterialTheme.typography.bodyLarge)
++        }
 +    }
 +}
 +
@@ -54825,17 +54875,14 @@ index 3e7f4de..bd3fb62 100644
 +        IconTile(icon, tint)
 +        Spacer(Modifier.width(14.dp))
 +        Column(Modifier.weight(1f)) {
-             Text(
--                text = stringResource(section.subtitleRes),
--                style = MaterialTheme.typography.bodySmall,
--                color = MaterialTheme.colorScheme.onSurfaceVariant
++            Text(
 +                title,
 +                style = MaterialTheme.typography.bodyLarge,
 +                fontWeight = FontWeight.SemiBold,
 +                color = MaterialTheme.colorScheme.onSurface,
 +                maxLines = 1,
 +                overflow = TextOverflow.Ellipsis
-+            )
+             )
 +            if (subtitle != null) {
 +                Text(
 +                    subtitle,
@@ -54849,9 +54896,15 @@ index 3e7f4de..bd3fb62 100644
 +        if (pro) {
 +            ProBadge()
 +            Spacer(Modifier.width(6.dp))
-+        }
+         }
+-        Spacer(Modifier.width(16.dp))
+-        Column(modifier = Modifier.weight(1f)) {
+-            Text(stringResource(section.titleRes), style = MaterialTheme.typography.bodyLarge)
 +        if (value != null) {
-+            Text(
+             Text(
+-                text = stringResource(section.subtitleRes),
+-                style = MaterialTheme.typography.bodySmall,
+-                color = MaterialTheme.colorScheme.onSurfaceVariant
 +                value,
 +                style = MaterialTheme.typography.bodyMedium,
 +                color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -54979,7 +55032,7 @@ index 3e7f4de..bd3fb62 100644
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
-index 3b4d0b7..e9a6e8a 100644
+index 3b4d0b7..c007ff1 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
 @@ -1,9 +1,34 @@
@@ -55342,7 +55395,8 @@ index 3b4d0b7..e9a6e8a 100644
 +    }
 +
      val capabilities = LocalPlatformCapabilities.current
-     SettingsGroup(stringResource(Res.string.settings_group_privacy)) {
+-    SettingsGroup(stringResource(Res.string.settings_group_privacy)) {
++    SettingsGroup("App lock & encryption") {
          add(visible = capabilities.supportsAppLock) {
              SettingsSwitchRow(
                  title = stringResource(Res.string.settings_app_lock),
@@ -55392,7 +55446,14 @@ index 3b4d0b7..e9a6e8a 100644
          add(visible = capabilities.supportsAppLock && prefs.appLockEnabled) {
              SettingsClickRow(
                  title = stringResource(Res.string.settings_auto_lock),
-@@ -942,13 +1068,16 @@ private fun SecuritySection(state: SettingsUiState, viewModel: SettingsViewModel
+@@ -935,20 +1061,21 @@ private fun SecuritySection(state: SettingsUiState, viewModel: SettingsViewModel
+                 }
+             )
+         }
+-    }
+-    SettingsGroup(stringResource(Res.string.settings_group_encryption)) {
+         add {
+             SettingsSwitchRow(
                  title = stringResource(Res.string.settings_encrypt_uploads),
                  subtitle = stringResource(Res.string.settings_files_sealed_leaving_device),
                  checked = prefs.encryptFiles,
@@ -55412,7 +55473,7 @@ index 3b4d0b7..e9a6e8a 100644
                          }
                      } else {
                          viewModel.disableEncryption()
-@@ -1039,17 +1168,11 @@ private fun KeyBackupWarning(onSetPassphrase: () -> Unit) {
+@@ -1039,17 +1166,11 @@ private fun KeyBackupWarning(onSetPassphrase: () -> Unit) {
  @Composable
  private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewModel) {
      val prefs = state.preferences
@@ -55432,7 +55493,7 @@ index 3b4d0b7..e9a6e8a 100644
  
      if (showThemeDialog) {
          ChoiceDialog(
-@@ -1077,72 +1200,34 @@ private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMod
+@@ -1077,112 +1198,34 @@ private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMod
          )
      }
  
@@ -55450,8 +55511,7 @@ index 3b4d0b7..e9a6e8a 100644
 -    }
  
 -    SettingsGroup(stringResource(Res.string.settings_language)) {
-+    SettingsGroup(stringResource(Res.string.gtheme_mode)) {
-         add {
+-        add {
 -            SettingsClickRow(
 -                title = stringResource(Res.string.settings_language),
 -                subtitle = when (prefs.language) {
@@ -55465,11 +55525,8 @@ index 3b4d0b7..e9a6e8a 100644
 -                    AppLanguage.ITALIAN -> stringResource(Res.string.language_italian)
 -                },
 -                onClick = { showLanguageDialog = true }
-+            ThemeModeCards(
-+                selected = prefs.theme,
-+                onSelect = { choice -> viewModel.update { it.copy(theme = choice) } }
-             )
-         }
+-            )
+-        }
 -    }
 -    if (iconOptions != null) {
 -        SettingsGroup(stringResource(Res.string.settings_app_icon)) {
@@ -55484,6 +55541,7 @@ index 3b4d0b7..e9a6e8a 100644
 -        }
 -    }
 -    SettingsGroup(stringResource(Res.string.settings_theme_color)) {
++    SettingsGroup(stringResource(Res.string.gtheme_mode)) {
          add {
 -            ThemeColorPicker(
 -                colors = themeColors,
@@ -55491,16 +55549,12 @@ index 3b4d0b7..e9a6e8a 100644
 -                selected = themeColor,
 -                style = if (themeColor == ThemeColor.AUTO) ThemeStyle.VIBRANT else prefs.themeStyle,
 -                onSelect = { choice -> viewModel.update { it.copy(themeColor = choice) } }
-+            val steps = TEXT_SCALES
-+            val current = steps.indices.minByOrNull { kotlin.math.abs(steps[it] - prefs.uiTextScale) } ?: 1
-+            val labels = listOf(
-+                stringResource(Res.string.gtheme_text_small),
-+                stringResource(Res.string.gtheme_text_normal),
-+                stringResource(Res.string.gtheme_text_large),
-+                stringResource(Res.string.gtheme_text_xlarge)
++            ThemeModeCards(
++                selected = prefs.theme,
++                onSelect = { choice -> viewModel.update { it.copy(theme = choice) } }
              )
--        }
--        add {
+         }
+         add {
 -            SettingsClickRow(
 -                title = stringResource(Res.string.settings_color_style),
 -                subtitle = if (themeColor == ThemeColor.AUTO) {
@@ -55510,24 +55564,37 @@ index 3b4d0b7..e9a6e8a 100644
 -                },
 -                enabled = themeColor != ThemeColor.AUTO,
 -                onClick = { showStyleDialog = true }
-+            SettingsSliderRow(
-+                title = stringResource(Res.string.gtheme_text_size),
-+                value = current,
-+                range = 0..steps.lastIndex,
-+                onChange = { index -> viewModel.update { it.copy(uiTextScale = steps[index]) } },
-+                valueLabel = { labels.getOrElse(it) { "" } }
++            val steps = TEXT_SCALES
++            val current = steps.indices.minByOrNull { kotlin.math.abs(steps[it] - prefs.uiTextScale) } ?: 1
++            val labels = listOf(
++                stringResource(Res.string.gtheme_text_small),
++                stringResource(Res.string.gtheme_text_normal),
++                stringResource(Res.string.gtheme_text_large),
++                stringResource(Res.string.gtheme_text_xlarge)
              )
-         }
-     }
-+// Megh Drive is English-only: no language picker. The launcher icon is fixed
-+    // (logo mark only) — no icon-customization option.
-     SettingsGroup(stringResource(Res.string.settings_group_style)) {
-         add {
-             SettingsClickRow(
-@@ -1164,24 +1249,6 @@ private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMod
-                 onChange = { value -> viewModel.update { it.copy(pureBlack = value) } }
-             )
-         }
+-        }
+-    }
+-    SettingsGroup(stringResource(Res.string.settings_group_style)) {
+-        add {
+-            SettingsClickRow(
+-                title = stringResource(Res.string.settings_theme),
+-                subtitle = when (prefs.theme) {
+-                    AppTheme.LIGHT -> stringResource(Res.string.theme_light)
+-                    AppTheme.DARK -> stringResource(Res.string.theme_dark)
+-                    AppTheme.SYSTEM -> stringResource(Res.string.theme_system)
+-                },
+-                onClick = { showThemeDialog = true }
+-            )
+-        }
+-        add {
+-            SettingsSwitchRow(
+-                title = stringResource(Res.string.settings_pure_black),
+-                subtitle = stringResource(Res.string.settings_pure_black_summary),
+-                checked = prefs.pureBlack,
+-                enabled = prefs.theme != AppTheme.LIGHT,
+-                onChange = { value -> viewModel.update { it.copy(pureBlack = value) } }
+-            )
+-        }
 -        add(visible = liquidGlassSupported) {
 -            SettingsSwitchRow(
 -                title = stringResource(Res.string.settings_liquid_glass),
@@ -55544,12 +55611,21 @@ index 3b4d0b7..e9a6e8a 100644
 -                onChange = { value ->
 -                    viewModel.update { it.copy(liquidGlassBatterySaver = value) }
 -                }
--            )
--        }
++            SettingsSliderRow(
++                title = stringResource(Res.string.gtheme_text_size),
++                value = current,
++                range = 0..steps.lastIndex,
++                onChange = { index -> viewModel.update { it.copy(uiTextScale = steps[index]) } },
++                valueLabel = { labels.getOrElse(it) { "" } }
+             )
+         }
      }
++// Megh Drive is English-only: no language picker. The launcher icon is fixed
++    // (logo mark only) — no icon-customization option.
      SettingsGroup(stringResource(Res.string.settings_group_layout)) {
          add {
-@@ -1279,6 +1346,7 @@ private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMod
+             SettingsSwitchRow(
+@@ -1279,6 +1322,7 @@ private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMod
  @Composable
  private fun PlaybackSection(state: SettingsUiState, viewModel: SettingsViewModel) {
      val prefs = state.preferences
@@ -55557,7 +55633,7 @@ index 3b4d0b7..e9a6e8a 100644
      SettingsGroup {
          add {
              SettingsSwitchRow(
-@@ -1294,8 +1362,20 @@ private fun PlaybackSection(state: SettingsUiState, viewModel: SettingsViewModel
+@@ -1294,8 +1338,20 @@ private fun PlaybackSection(state: SettingsUiState, viewModel: SettingsViewModel
              SettingsSwitchRow(
                  title = stringResource(Res.string.settings_background_playback),
                  checked = prefs.backgroundPlayback,
@@ -55579,7 +55655,7 @@ index 3b4d0b7..e9a6e8a 100644
                  }
              )
          }
-@@ -1305,6 +1385,26 @@ private fun PlaybackSection(state: SettingsUiState, viewModel: SettingsViewModel
+@@ -1305,6 +1361,26 @@ private fun PlaybackSection(state: SettingsUiState, viewModel: SettingsViewModel
  @Composable
  private fun NotificationsSection(state: SettingsUiState, viewModel: SettingsViewModel) {
      val prefs = state.preferences
@@ -55606,7 +55682,7 @@ index 3b4d0b7..e9a6e8a 100644
      SettingsGroup {
          add {
              SettingsSwitchRow(
-@@ -1334,6 +1434,7 @@ private fun AdvancedSection(
+@@ -1334,6 +1410,7 @@ private fun AdvancedSection(
      onOpenProxy: () -> Unit
  ) {
      val prefs = state.preferences
@@ -55614,7 +55690,7 @@ index 3b4d0b7..e9a6e8a 100644
      SettingsGroup(stringResource(Res.string.settings_group_network)) {
          add {
              SettingsClickRow(
-@@ -1354,9 +1455,18 @@ private fun AdvancedSection(
+@@ -1354,9 +1431,18 @@ private fun AdvancedSection(
          }
      }
      SettingsGroup(stringResource(Res.string.settings_group_transfers)) {
@@ -55634,7 +55710,7 @@ index 3b4d0b7..e9a6e8a 100644
                  value = prefs.transferConcurrency,
                  range = 1..6,
                  onChange = { value ->
-@@ -1367,6 +1477,7 @@ private fun AdvancedSection(
+@@ -1367,6 +1453,7 @@ private fun AdvancedSection(
          add {
              SettingsSliderRow(
                  title = stringResource(Res.string.settings_retry_attempts),
@@ -55642,7 +55718,7 @@ index 3b4d0b7..e9a6e8a 100644
                  value = prefs.transferRetryCount,
                  range = 0..10,
                  onChange = { value ->
-@@ -1379,6 +1490,7 @@ private fun AdvancedSection(
+@@ -1379,6 +1466,7 @@ private fun AdvancedSection(
          add {
              SettingsSwitchRow(
                  title = stringResource(Res.string.settings_debug_logging),
@@ -55650,7 +55726,7 @@ index 3b4d0b7..e9a6e8a 100644
                  checked = prefs.debugLogging,
                  onChange = { value -> viewModel.update { it.copy(debugLogging = value) } }
              )
-@@ -1409,6 +1521,8 @@ private fun sizeLimitLabel(mb: Int): String =
+@@ -1409,6 +1497,8 @@ private fun sizeLimitLabel(mb: Int): String =
  
  private val lockTimeoutOptions = listOf(0, 1, 5, 10, 15, 30)
  
@@ -55659,7 +55735,7 @@ index 3b4d0b7..e9a6e8a 100644
  @Composable
  private fun lockTimeoutLabel(minutes: Int): String =
      labelFor(Res.array.lock_timeout_labels, lockTimeoutOptions, minutes) { "$it min" }
-@@ -1443,3 +1557,78 @@ private fun ChannelCriteria() {
+@@ -1443,3 +1533,78 @@ private fun ChannelCriteria() {
          color = MaterialTheme.colorScheme.onSurfaceVariant
      )
  }
@@ -55677,7 +55753,7 @@ index 3b4d0b7..e9a6e8a 100644
 +    androidx.compose.foundation.layout.Row(
 +        modifier = Modifier
 +            .fillMaxWidth()
-+            .padding(horizontal = 16.dp, vertical = 12.dp),
++            .padding(horizontal = 14.dp, vertical = 12.dp),
 +        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)
 +    ) {
 +        listOf(
@@ -55708,7 +55784,7 @@ index 3b4d0b7..e9a6e8a 100644
 +                androidx.compose.foundation.layout.Box(
 +                    modifier = Modifier
 +                        .fillMaxWidth()
-+                        .height(50.dp)
++                        .height(54.dp)
 +                        .clip(MaterialTheme.shapes.medium)
 +                        .background(bg)
 +                        .padding(8.dp)
