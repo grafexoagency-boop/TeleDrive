@@ -14893,7 +14893,7 @@ index ebc53af..751c9a3 100644
      val PREFERRED_AUDIO_LANGUAGE = stringPreferencesKey("preferred_audio_language")
      val PREFERRED_SUBTITLE_LANGUAGE = stringPreferencesKey("preferred_subtitle_language")
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/repository/SettingsRepositoryImpl.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/repository/SettingsRepositoryImpl.kt
-index 8e27773..93a2906 100644
+index 8e27773..9b32366 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/repository/SettingsRepositoryImpl.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/repository/SettingsRepositoryImpl.kt
 @@ -8,6 +8,7 @@ import kotlin.io.encoding.Base64
@@ -14919,7 +14919,7 @@ index 8e27773..93a2906 100644
              storageChatId = this[PreferenceKeys.STORAGE_CHAT_ID],
              autoBackupEnabled = this[PreferenceKeys.AUTO_BACKUP_ENABLED]
                  ?: defaults.autoBackupEnabled,
-@@ -106,8 +115,14 @@ class SettingsRepositoryImpl(
+@@ -106,12 +115,18 @@ class SettingsRepositoryImpl(
                  ?: defaults.folderOwnershipRepaired,
              keyBackupCreated = this[PreferenceKeys.KEY_BACKUP_CREATED]
                  ?: defaults.keyBackupCreated,
@@ -14936,6 +14936,11 @@ index 8e27773..93a2906 100644
              launcherIcon = enumOrDefault(this[PreferenceKeys.LAUNCHER_ICON], defaults.launcherIcon),
              themeColor = this[PreferenceKeys.THEME_COLOR]
                  ?.let { runCatching { enumValueOf<ThemeColor>(it) }.getOrNull() }
+-                ?: ThemeColor.BLUE.takeIf { this[PreferenceKeys.DYNAMIC_COLOR] == false },
++                ?: ThemeColor.AUTO,
+             themeStyle = enumOrDefault(this[PreferenceKeys.THEME_STYLE], defaults.themeStyle),
+             pureBlack = this[PreferenceKeys.PURE_BLACK] ?: defaults.pureBlack,
+             liquidGlass = this[PreferenceKeys.LIQUID_GLASS] ?: defaults.liquidGlass,
 @@ -163,6 +178,9 @@ class SettingsRepositoryImpl(
              ),
              backgroundPlayback = this[PreferenceKeys.BACKGROUND_PLAYBACK]
@@ -15059,21 +15064,30 @@ index 6048200..d393cb0 100644
              mimeType.startsWith("video/") -> VIDEO
              mimeType.startsWith("audio/") -> AUDIO
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/ThemeColor.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/ThemeColor.kt
-index 42cffac..f1e61a1 100644
+index 42cffac..3a68a4b 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/ThemeColor.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/ThemeColor.kt
-@@ -1,7 +1,11 @@
+@@ -1,15 +1,10 @@
  package com.drdisagree.teledrive.domain.model
  
++/** Megh Drive has exactly two themes: the default and black & white. */
  enum class ThemeColor {
 +    /** The Megh Drive default colour combination (blue/violet on a soft light background). */
      AUTO,
+-    BLUE,
+-    TEAL,
+-    GREEN,
+-    YELLOW,
+-    ORANGE,
+-    RED,
+-    PINK,
+-    PURPLE,
+-    INDIGO,
+-    BROWN
 +
-+    /** Black & white: warm off-white background, white cards, black text and buttons. */
-+    MONO,
-     BLUE,
-     TEAL,
-     GREEN,
++    /** Black & white: black boxes on white in light mode, white boxes on black in dark mode. */
++    MONO
+ }
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/UserPreferences.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/UserPreferences.kt
 index 51f65c1..89d5a68 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/UserPreferences.kt
@@ -33842,10 +33856,10 @@ index 0000000..57302ab
 +}
 diff --git a/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/ThemeBarRender.kt b/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/ThemeBarRender.kt
 new file mode 100644
-index 0000000..a6c1a89
+index 0000000..218a064
 --- /dev/null
 +++ b/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/ThemeBarRender.kt
-@@ -0,0 +1,430 @@
+@@ -0,0 +1,445 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.foundation.background
@@ -33952,9 +33966,6 @@ index 0000000..a6c1a89
 +        render("theme-home-megh", null) { Home() }
 +        render("theme-home-mono", ThemeColor.MONO) { Home() }
 +        render("theme-home-mono-dark", ThemeColor.MONO, dark = true) { Home() }
-+        ThemeColor.entries.filter { it != ThemeColor.AUTO && it != ThemeColor.MONO }.forEach { c ->
-+            render("theme-home-${c.name.lowercase()}", c) { Home() }
-+        }
 +    }
 +
 +    @Test fun monoMorePro() {
@@ -34021,8 +34032,7 @@ index 0000000..a6c1a89
 +
 +    @Test fun proPayProofGrid() {
 +        val themes = listOf<Pair<String, ThemeColor?>>(
-+            "megh" to null, "mono" to ThemeColor.MONO,
-+            "blue" to ThemeColor.BLUE, "yellow" to ThemeColor.YELLOW
++            "megh" to null, "mono" to ThemeColor.MONO
 +        )
 +        for ((name, theme) in themes) for (dark in listOf(false, true)) {
 +            render("proof-$name-${if (dark) "dark" else "light"}", theme, dark = dark, h = 1900) {
@@ -34041,6 +34051,25 @@ index 0000000..a6c1a89
 +                    Spacer(Modifier.height(12.dp))
 +                    GPayInput("Your number", "01712345678", "01XXXXXXXXX", false, G.accent,
 +                        androidx.compose.ui.text.input.KeyboardType.Phone) {}
++                }
++            }
++        }
++    }
++
++    @Test fun themePickerTwoOptions() {
++        for (dark in listOf(false, true)) {
++            render("theme-picker-${if (dark) "dark" else "light"}", null, dark = dark, h = 900) {
++                Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
++                    Spacer(Modifier.height(18.dp))
++                    GText("Theme colour", 26.sp, FontWeight.Bold)
++                    Spacer(Modifier.height(14.dp))
++                    com.drdisagree.teledrive.presentation.settings.ThemeColorPicker(
++                        colors = listOf(ThemeColor.AUTO, ThemeColor.MONO),
++                        labels = mapOf(ThemeColor.AUTO to "Megh", ThemeColor.MONO to "Black & white"),
++                        selected = ThemeColor.AUTO,
++                        style = com.drdisagree.teledrive.domain.model.ThemeStyle.VIBRANT,
++                        onSelect = {}
++                    )
 +                }
 +            }
 +        }
@@ -34067,7 +34096,7 @@ index 0000000..a6c1a89
 +
 +    /** Every page/option surface, default + mono, light + dark. */
 +    @Test fun everyPageProof() {
-+        val themes = listOf<Pair<String, ThemeColor?>>("megh" to null, "mono" to ThemeColor.MONO, "blue" to ThemeColor.BLUE)
++        val themes = listOf<Pair<String, ThemeColor?>>("megh" to null, "mono" to ThemeColor.MONO)
 +        for ((name, theme) in themes) for (dark in listOf(false, true)) {
 +            val suffix = "$name-${if (dark) "dark" else "light"}"
 +            render("page-home-$suffix", theme, dark = dark) { Home() }
@@ -37819,10 +37848,10 @@ index 40427e3..46f4667 100644
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 new file mode 100644
-index 0000000..a8166ce
+index 0000000..4de3c81
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
-@@ -0,0 +1,857 @@
+@@ -0,0 +1,834 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.animateContentSize
@@ -37870,7 +37899,6 @@ index 0000000..a8166ce
 +import androidx.compose.ui.graphics.Brush
 +import androidx.compose.ui.graphics.Color
 +import androidx.compose.ui.graphics.luminance
-+import androidx.compose.ui.graphics.lerp
 +import com.drdisagree.teledrive.presentation.theme.LocalMeghThemeKind
 +import com.drdisagree.teledrive.presentation.theme.MeghThemeKind
 +import androidx.compose.ui.graphics.Shape
@@ -37923,8 +37951,6 @@ index 0000000..a8166ce
 +        when (LocalMeghThemeKind.current) {
 +            MeghThemeKind.MEGH -> megh
 +            MeghThemeKind.MONO -> mono
-+            // On a dark hero gradient an accent icon would vanish: white.
-+            MeghThemeKind.ACCENT -> if (LocalGHero.current) Color.White else accent
 +        }
 +
 +    // Mono ink follows context so nothing ever vanishes: white inside the
@@ -37977,7 +38003,7 @@ index 0000000..a8166ce
 +    @get:Composable val GoldA: Color get() = pick(RawGoldA, if (isMonoDark) Color.Black else Color.White, RawGoldA)
 +    @get:Composable val GoldB: Color get() = pick(RawGoldB, if (isMonoDark) Color.Black else Color.White, RawGoldB)
 +    @get:Composable val GoldText: Color get() = pick(RawGoldText, if (isMonoDark) Color.White else Color(0xFF111111), RawGoldText)
-+    @get:Composable val GoldStar: Color get() = if (LocalMeghThemeKind.current == MeghThemeKind.ACCENT) RawGoldStar else pick(RawGoldStar, monoInk, RawGoldStar)
++    @get:Composable val GoldStar: Color get() = pick(RawGoldStar, monoInk, RawGoldStar)
 +    @get:Composable val GoldSoft: Color get() = if (LocalMeghThemeKind.current == MeghThemeKind.MONO) MaterialTheme.colorScheme.surfaceContainerHigh else if (isDark) Color(0xFF3D2E05) else Color(0xFFFFF3D6)
 +    @get:Composable val Ink: Color get() = text
 +    @get:Composable val NavIdle: Color
@@ -37988,7 +38014,6 @@ index 0000000..a8166ce
 +            MeghThemeKind.MONO -> Brush.linearGradient(
 +                if (isDark) listOf(Color.White, Color(0xFFE2E2E2))
 +                else listOf(Color(0xFF111111), Color(0xFF333333)))
-+            MeghThemeKind.ACCENT -> Brush.linearGradient(listOf(accent, MaterialTheme.colorScheme.tertiary))
 +            MeghThemeKind.MEGH -> Brush.linearGradient(listOf(RawTgBlue, RawViolet))
 +        }
 +    @get:Composable val cloudGradient: Brush
@@ -37996,9 +38021,6 @@ index 0000000..a8166ce
 +            MeghThemeKind.MONO -> Brush.linearGradient(
 +                if (isDark) listOf(Color.White, Color(0xFFE2E2E2))
 +                else listOf(Color(0xFF111111), Color(0xFF262626)),
-+                start = Offset(0f, 0f), end = Offset(900f, 760f))
-+            MeghThemeKind.ACCENT -> Brush.linearGradient(
-+                listOf(lerp(accent, Color.Black, 0.25f), lerp(MaterialTheme.colorScheme.tertiary, Color.Black, 0.25f)),
 +                start = Offset(0f, 0f), end = Offset(900f, 760f))
 +            MeghThemeKind.MEGH -> Brush.linearGradient(listOf(RawCardBlue, RawCardViolet), start = Offset(0f, 0f), end = Offset(900f, 760f))
 +        }
@@ -38009,54 +38031,40 @@ index 0000000..a8166ce
 +     *  white text; black in mono light, white in mono dark. */
 +    @get:Composable val duoCloudColors: List<Color>
 +        get() {
-+            val s = MaterialTheme.colorScheme
 +            return when (LocalMeghThemeKind.current) {
 +                MeghThemeKind.MEGH -> if (isDark) listOf(Color(0xFF0E2A44), Color(0xFF1B1B40))
 +                    else listOf(Color(0xFF14365E), Color(0xFF2A2A6E))
 +                MeghThemeKind.MONO -> if (isDark) listOf(Color.White, Color(0xFFE8E8E8))
 +                    else listOf(Color(0xFF111111), Color(0xFF262626))
-+                MeghThemeKind.ACCENT -> listOf(
-+                    lerp(s.primary, Color.Black, 0.30f), lerp(s.tertiary, Color.Black, 0.30f))
 +            }
 +        }
 +    @get:Composable val duoPhoneColors: List<Color>
 +        get() {
-+            val s = MaterialTheme.colorScheme
 +            return when (LocalMeghThemeKind.current) {
 +                MeghThemeKind.MEGH -> if (isDark) listOf(Color(0xFF211C47), Color(0xFF33182B))
 +                    else listOf(Color(0xFF2A2A6E), Color(0xFF4A1E3C))
 +                MeghThemeKind.MONO -> if (isDark) listOf(Color.White, Color(0xFFE8E8E8))
 +                    else listOf(Color(0xFF111111), Color(0xFF262626))
-+                MeghThemeKind.ACCENT -> listOf(
-+                    lerp(s.tertiary, Color.Black, 0.30f), lerp(s.secondary, Color.Black, 0.30f))
 +            }
 +        }
 +
 +    /** Plan/Pro hero card background. */
 +    @get:Composable val heroColors: List<Color>
 +        get() {
-+            val s = MaterialTheme.colorScheme
 +            return when (LocalMeghThemeKind.current) {
 +                MeghThemeKind.MEGH -> if (isDark) listOf(Color(0xFF14263F), Color(0xFF241B45), Color(0xFF2E1B38))
 +                    else listOf(Color(0xFF1B2A4A), Color(0xFF1E3A66), Color(0xFF33255E))
 +                MeghThemeKind.MONO -> if (isDark) listOf(Color.White, Color(0xFFF2F2F2), Color(0xFFE8E8E8))
-+                    else listOf(Color(0xFF111111), Color(0xFF1C1C1C), Color(0xFF262626))
-+                MeghThemeKind.ACCENT -> listOf(
-+                    lerp(s.primary, Color.Black, 0.35f),
-+                    lerp(s.tertiary, Color.Black, 0.35f),
-+                    lerp(s.secondary, Color.Black, 0.35f))
++else listOf(Color(0xFF111111), Color(0xFF1C1C1C), Color(0xFF262626))
 +            }
 +        }
 +    /** Payment summary hero. */
 +    @get:Composable val payHeroColors: List<Color>
 +        get() {
-+            val s = MaterialTheme.colorScheme
 +            return when (LocalMeghThemeKind.current) {
 +                MeghThemeKind.MEGH -> listOf(Color(0xFF1C2238), Color(0xFF2B2350))
 +                MeghThemeKind.MONO -> if (isDark) listOf(Color.White, Color(0xFFE8E8E8))
 +                    else listOf(Color(0xFF111111), Color(0xFF262626))
-+                MeghThemeKind.ACCENT -> listOf(
-+                    lerp(s.primary, Color.Black, 0.30f), lerp(s.tertiary, Color.Black, 0.30f))
 +            }
 +        }
 +    /** Inset panel inside the profile hero; always contrasts heroText. */
@@ -38102,7 +38110,7 @@ index 0000000..a8166ce
 +    @get:Composable val chipIcon: Color get() = chipFg
 +    @get:Composable val isDark: Boolean get() = MaterialTheme.colorScheme.background.luminance() < 0.5f
 +
-+    /** The current theme's accent (Megh blue by default, black in Black & white, else the picked colour). */
++    /** The current theme's accent (Megh blue by default, black in Black & white). */
 +    @get:Composable val accent: Color get() = MaterialTheme.colorScheme.primary
 +    @get:Composable val onAccent: Color get() = MaterialTheme.colorScheme.onPrimary
 +
@@ -38114,8 +38122,6 @@ index 0000000..a8166ce
 +            MeghThemeKind.MONO -> Brush.linearGradient(
 +                if (isDark) listOf(Color.White, Color.White)
 +                else listOf(Color(0xFF111111), Color(0xFF111111)))
-+            MeghThemeKind.ACCENT -> Brush.linearGradient(
-+                listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary))
 +        }
 +
 +    /** Active pill/toggle surface: contrasts both the bar and activePillFg.
@@ -49634,7 +49640,7 @@ index 3e7f4de..6dae043 100644
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
-index 3b4d0b7..5061840 100644
+index 3b4d0b7..af2b204 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
 @@ -1,9 +1,31 @@
@@ -49719,7 +49725,7 @@ index 3b4d0b7..5061840 100644
  import com.drdisagree.teledrive.resources.backup_folder_remove_message
  import com.drdisagree.teledrive.resources.backup_folder_subtitle
  import com.drdisagree.teledrive.resources.backup_interval_labels
-@@ -79,16 +106,9 @@ import com.drdisagree.teledrive.resources.common_back
+@@ -79,22 +106,13 @@ import com.drdisagree.teledrive.resources.common_back
  import com.drdisagree.teledrive.resources.common_clear
  import com.drdisagree.teledrive.resources.common_free_space
  import com.drdisagree.teledrive.resources.common_storage_channels
@@ -49737,7 +49743,13 @@ index 3b4d0b7..5061840 100644
  import com.drdisagree.teledrive.resources.lock_timeout_labels
  import com.drdisagree.teledrive.resources.rebuild_indexed_files
  import com.drdisagree.teledrive.resources.settings_add_another_folder
-@@ -132,6 +152,7 @@ import com.drdisagree.teledrive.resources.settings_clear_thumbnails_title
+ import com.drdisagree.teledrive.resources.settings_app_icon
+-import com.drdisagree.teledrive.resources.settings_color_style
+-import com.drdisagree.teledrive.resources.settings_color_style_system
+ import com.drdisagree.teledrive.resources.settings_app_lock
+ import com.drdisagree.teledrive.resources.settings_archived_shortcut
+ import com.drdisagree.teledrive.resources.settings_auto_clear_trash
+@@ -132,6 +150,7 @@ import com.drdisagree.teledrive.resources.settings_clear_thumbnails_title
  import com.drdisagree.teledrive.resources.settings_compact_layout
  import com.drdisagree.teledrive.resources.settings_confirm_removing_lock
  import com.drdisagree.teledrive.resources.settings_debug_logging
@@ -49745,7 +49757,7 @@ index 3b4d0b7..5061840 100644
  import com.drdisagree.teledrive.resources.settings_delete_after_upload
  import com.drdisagree.teledrive.resources.settings_delete_after_upload_summary
  import com.drdisagree.teledrive.resources.settings_download_location
-@@ -173,6 +194,7 @@ import com.drdisagree.teledrive.resources.settings_no_folders_selected
+@@ -173,6 +192,7 @@ import com.drdisagree.teledrive.resources.settings_no_folders_selected
  import com.drdisagree.teledrive.resources.settings_no_recovery_passphrase
  import com.drdisagree.teledrive.resources.settings_only_charging
  import com.drdisagree.teledrive.resources.settings_parallel_transfers
@@ -49753,7 +49765,7 @@ index 3b4d0b7..5061840 100644
  import com.drdisagree.teledrive.resources.settings_play_videos_load_instead
  import com.drdisagree.teledrive.resources.settings_protects_cached_previews_device
  import com.drdisagree.teledrive.resources.settings_proxy
-@@ -191,6 +213,7 @@ import com.drdisagree.teledrive.resources.settings_pure_black_summary
+@@ -191,6 +211,7 @@ import com.drdisagree.teledrive.resources.settings_pure_black_summary
  import com.drdisagree.teledrive.resources.settings_restore_encryption_key
  import com.drdisagree.teledrive.resources.settings_restores_file_list
  import com.drdisagree.teledrive.resources.settings_retry_attempts
@@ -49761,7 +49773,7 @@ index 3b4d0b7..5061840 100644
  import com.drdisagree.teledrive.resources.settings_set
  import com.drdisagree.teledrive.resources.settings_set_passphrase
  import com.drdisagree.teledrive.resources.settings_share_debug_log
-@@ -239,6 +262,7 @@ import org.koin.compose.viewmodel.koinViewModel
+@@ -239,6 +260,7 @@ import org.koin.compose.viewmodel.koinViewModel
  fun SettingsSectionScreen(
      section: SettingsSectionType,
      onOpenChannels: () -> Unit,
@@ -49769,7 +49781,7 @@ index 3b4d0b7..5061840 100644
      onBack: () -> Unit,
      onOpenExclusions: () -> Unit,
      onOpenProxy: () -> Unit,
-@@ -306,6 +330,7 @@ fun SettingsSectionScreen(
+@@ -306,6 +328,7 @@ fun SettingsSectionScreen(
                  when (section) {
                      SettingsSectionType.ACCOUNT -> AccountSection(
                          onPickChannel = onOpenChannels,
@@ -49777,7 +49789,7 @@ index 3b4d0b7..5061840 100644
                          state = state,
                          viewModel = viewModel,
                          onLogout = { confirmLogout = true }
-@@ -376,6 +401,7 @@ private fun AccountSection(
+@@ -376,6 +399,7 @@ private fun AccountSection(
      state: SettingsUiState,
      viewModel: SettingsViewModel,
      onPickChannel: () -> Unit,
@@ -49785,7 +49797,7 @@ index 3b4d0b7..5061840 100644
      onLogout: () -> Unit
  ) {
      val indexedSoFar by viewModel.indexedSoFar.collectAsStateWithLifecycle()
-@@ -383,6 +409,7 @@ private fun AccountSection(
+@@ -383,6 +407,7 @@ private fun AccountSection(
      SettingsGroup {
          add {
              SettingsClickRow(
@@ -49793,7 +49805,7 @@ index 3b4d0b7..5061840 100644
                  title = state.user?.let {
                      listOf(it.firstName, it.lastName).filter(String::isNotBlank)
                          .joinToString(" ")
-@@ -405,6 +432,7 @@ private fun AccountSection(
+@@ -405,6 +430,7 @@ private fun AccountSection(
          }
          add {
              SettingsClickRow(
@@ -49801,7 +49813,7 @@ index 3b4d0b7..5061840 100644
                  title = stringResource(Res.string.settings_rebuild_index_telegram),
                  subtitle = when {
                      state.syncing && indexedSoFar > 0 -> pluralStringResource(
-@@ -423,6 +451,7 @@ private fun AccountSection(
+@@ -423,6 +449,7 @@ private fun AccountSection(
          }
          add {
              SettingsClickRow(
@@ -49809,7 +49821,7 @@ index 3b4d0b7..5061840 100644
                  title = stringResource(Res.string.common_storage_channels),
                  subtitle = stringResource(Res.string.settings_switch_drives_create_another),
                  onClick = onPickChannel
-@@ -430,6 +459,15 @@ private fun AccountSection(
+@@ -430,6 +457,15 @@ private fun AccountSection(
          }
          add {
              SettingsClickRow(
@@ -49825,7 +49837,7 @@ index 3b4d0b7..5061840 100644
                  title = stringResource(Res.string.settings_log),
                  subtitle = stringResource(Res.string.settings_removes_session_stored_api),
                  titleColor = MaterialTheme.colorScheme.error,
-@@ -446,6 +484,7 @@ private fun BackupSection(
+@@ -446,6 +482,7 @@ private fun BackupSection(
      onOpenExclusions: () -> Unit
  ) {
      val prefs = state.preferences
@@ -49833,7 +49845,7 @@ index 3b4d0b7..5061840 100644
      val capabilities = LocalPlatformCapabilities.current
      var folderToRemove by remember { mutableStateOf<String?>(null) }
      val folderUnreadableMessage = UiText.Resource(Res.string.settings_folder_unreadable)
-@@ -506,8 +545,9 @@ private fun BackupSection(
+@@ -506,8 +543,9 @@ private fun BackupSection(
              SettingsSwitchRow(
                  title = stringResource(Res.string.settings_automatic_backup),
                  checked = prefs.autoBackupEnabled,
@@ -49844,7 +49856,7 @@ index 3b4d0b7..5061840 100644
                  }
              )
          }
-@@ -528,8 +568,9 @@ private fun BackupSection(
+@@ -528,8 +566,9 @@ private fun BackupSection(
                      }
                  ),
                  checked = prefs.instantBackupEnabled,
@@ -49855,7 +49867,7 @@ index 3b4d0b7..5061840 100644
                  }
              )
          }
-@@ -670,6 +711,7 @@ private fun StorageSection(
+@@ -670,6 +709,7 @@ private fun StorageSection(
      onClearCache: () -> Unit
  ) {
      val prefs = state.preferences
@@ -49863,7 +49875,7 @@ index 3b4d0b7..5061840 100644
      val reclaimable by viewModel.reclaimableBytes.collectAsStateWithLifecycle()
      var showTrashDialog by remember { mutableStateOf(false) }
      var confirmFreeUpSpace by remember { mutableStateOf(false) }
-@@ -712,7 +754,9 @@ private fun StorageSection(
+@@ -712,7 +752,9 @@ private fun StorageSection(
              selected = prefs.trashAutoClearDays,
              onSelect = { days ->
                  showTrashDialog = false
@@ -49874,7 +49886,7 @@ index 3b4d0b7..5061840 100644
              },
              onDismiss = { showTrashDialog = false }
          )
-@@ -757,8 +801,9 @@ private fun StorageSection(
+@@ -757,8 +799,9 @@ private fun StorageSection(
                  title = stringResource(Res.string.settings_delete_after_upload),
                  subtitle = stringResource(Res.string.settings_delete_after_upload_summary),
                  checked = prefs.deleteAfterUpload,
@@ -49885,7 +49897,7 @@ index 3b4d0b7..5061840 100644
                  }
              )
          }
-@@ -767,6 +812,7 @@ private fun StorageSection(
+@@ -767,6 +810,7 @@ private fun StorageSection(
          add {
              SettingsClickRow(
                  title = stringResource(Res.string.common_free_space),
@@ -49893,7 +49905,7 @@ index 3b4d0b7..5061840 100644
                  subtitle = if (reclaimable > 0) {
                      stringResource(
                          Res.string.settings_free_up_subtitle,
-@@ -776,7 +822,9 @@ private fun StorageSection(
+@@ -776,7 +820,9 @@ private fun StorageSection(
                      stringResource(Res.string.settings_free_up_none)
                  },
                  onClick = {
@@ -49904,7 +49916,7 @@ index 3b4d0b7..5061840 100644
                          confirmFreeUpSpace = true
                      } else {
                          viewModel.reportNothingToFree()
-@@ -816,6 +864,7 @@ private fun StorageSection(
+@@ -816,6 +862,7 @@ private fun StorageSection(
              SettingsClickRow(
                  title = stringResource(Res.string.settings_auto_clear_trash),
                  subtitle = trashDaysLabel(prefs.trashAutoClearDays),
@@ -49912,7 +49924,7 @@ index 3b4d0b7..5061840 100644
                  onClick = { showTrashDialog = true }
              )
          }
-@@ -826,6 +875,14 @@ private fun StorageSection(
+@@ -826,6 +873,14 @@ private fun StorageSection(
  private fun SecuritySection(state: SettingsUiState, viewModel: SettingsViewModel) {
      val encryptionOffMessage = UiText.Resource(Res.string.settings_encryption_stays_off)
      val prefs = state.preferences
@@ -49927,7 +49939,7 @@ index 3b4d0b7..5061840 100644
      val deviceOwnerGate = LocalDeviceOwnerGate.current
      val keyBackupWorking by viewModel.keyBackupWorking.collectAsStateWithLifecycle()
      val lockPromptTitle = stringResource(Res.string.settings_turn_off_app_lock)
-@@ -841,6 +898,7 @@ private fun SecuritySection(state: SettingsUiState, viewModel: SettingsViewModel
+@@ -841,6 +896,7 @@ private fun SecuritySection(state: SettingsUiState, viewModel: SettingsViewModel
              working = keyBackupWorking,
              onConfirm = { passphrase, hint ->
                  showKeyBackupDialog = false
@@ -49935,7 +49947,7 @@ index 3b4d0b7..5061840 100644
                  viewModel.backUpEncryptionKey(passphrase, hint, enablingEncryption)
                  enablingEncryption = false
              },
-@@ -889,16 +947,61 @@ private fun SecuritySection(state: SettingsUiState, viewModel: SettingsViewModel
+@@ -889,16 +945,61 @@ private fun SecuritySection(state: SettingsUiState, viewModel: SettingsViewModel
          )
      }
  
@@ -50000,7 +50012,7 @@ index 3b4d0b7..5061840 100644
                      } else {
                          deviceOwnerGate.require(
                              title = lockPromptTitle,
-@@ -913,6 +1016,28 @@ private fun SecuritySection(state: SettingsUiState, viewModel: SettingsViewModel
+@@ -913,6 +1014,28 @@ private fun SecuritySection(state: SettingsUiState, viewModel: SettingsViewModel
                  }
              )
          }
@@ -50029,7 +50041,7 @@ index 3b4d0b7..5061840 100644
          add(visible = capabilities.supportsAppLock && prefs.appLockEnabled) {
              SettingsClickRow(
                  title = stringResource(Res.string.settings_auto_lock),
-@@ -942,13 +1067,16 @@ private fun SecuritySection(state: SettingsUiState, viewModel: SettingsViewModel
+@@ -942,13 +1065,16 @@ private fun SecuritySection(state: SettingsUiState, viewModel: SettingsViewModel
                  title = stringResource(Res.string.settings_encrypt_uploads),
                  subtitle = stringResource(Res.string.settings_files_sealed_leaving_device),
                  checked = prefs.encryptFiles,
@@ -50049,7 +50061,7 @@ index 3b4d0b7..5061840 100644
                          }
                      } else {
                          viewModel.disableEncryption()
-@@ -1039,17 +1167,30 @@ private fun KeyBackupWarning(onSetPassphrase: () -> Unit) {
+@@ -1039,17 +1165,17 @@ private fun KeyBackupWarning(onSetPassphrase: () -> Unit) {
  @Composable
  private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewModel) {
      val prefs = state.preferences
@@ -50059,36 +50071,38 @@ index 3b4d0b7..5061840 100644
      var showLanguageDialog by remember { mutableStateOf(false) }
 -    val iconOptions = LocalLauncherIconOptions.current
 -    val iconLabels = LauncherIcon.entries.zip(stringArrayResource(Res.array.launcher_icon_labels)).toMap()
-     var showStyleDialog by remember { mutableStateOf(false) }
+-    var showStyleDialog by remember { mutableStateOf(false) }
 -    val colorLabels = ThemeColor.entries.zip(stringArrayResource(Res.array.theme_color_labels)).toMap()
-+    // Megh (AUTO) is the default theme; Black & white (MONO) comes next, then accents.
-+    val colorLabels = mapOf(
-+        ThemeColor.AUTO to "Megh",
-+        ThemeColor.MONO to "Black & white",
-+        ThemeColor.BLUE to "Blue",
-+        ThemeColor.TEAL to "Teal",
-+        ThemeColor.GREEN to "Green",
-+        ThemeColor.YELLOW to "Yellow",
-+        ThemeColor.ORANGE to "Orange",
-+        ThemeColor.RED to "Red",
-+        ThemeColor.PINK to "Pink",
-+        ThemeColor.PURPLE to "Purple",
-+        ThemeColor.INDIGO to "Indigo",
-+        ThemeColor.BROWN to "Brown"
-+    )
-     val styleLabels = ThemeStyle.entries.zip(stringArrayResource(Res.array.theme_style_labels))
+-    val styleLabels = ThemeStyle.entries.zip(stringArrayResource(Res.array.theme_style_labels))
 -    val themeColors = ThemeColor.entries.filter { it != ThemeColor.AUTO || capabilities.supportsDynamicColor }
 -    val themeColor = prefs.themeColor?.takeIf { it in themeColors }
 -        ?: if (capabilities.supportsDynamicColor) ThemeColor.AUTO else ThemeColor.BLUE
-+    val themeColors = listOf(ThemeColor.AUTO, ThemeColor.MONO) +
-+        ThemeColor.entries.filter { it != ThemeColor.AUTO && it != ThemeColor.MONO }
++    // Only two themes: Megh (default) and Black & white.
++    val colorLabels = mapOf(
++        ThemeColor.AUTO to "Megh",
++        ThemeColor.MONO to "Black & white"
++    )
++    val themeColors = listOf(ThemeColor.AUTO, ThemeColor.MONO)
 +    val themeColor = prefs.themeColor ?: ThemeColor.AUTO
  
      if (showThemeDialog) {
          ChoiceDialog(
-@@ -1090,55 +1231,69 @@ private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMod
+@@ -1077,69 +1203,59 @@ private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMod
          )
      }
+ 
+-    if (showStyleDialog) {
+-        ChoiceDialog(
+-            title = stringResource(Res.string.settings_color_style),
+-            options = styleLabels,
+-            selected = prefs.themeStyle,
+-            onSelect = { choice ->
+-                showStyleDialog = false
+-                viewModel.update { it.copy(themeStyle = choice) }
+-            },
+-            onDismiss = { showStyleDialog = false }
+-        )
+-    }
  
 -    SettingsGroup(stringResource(Res.string.settings_language)) {
 +    SettingsGroup(stringResource(Res.string.gtheme_mode)) {
@@ -50156,8 +50170,21 @@ index 3b4d0b7..5061840 100644
                  colors = themeColors,
                  labels = colorLabels,
                  selected = themeColor,
-                 style = if (themeColor == ThemeColor.AUTO) ThemeStyle.VIBRANT else prefs.themeStyle,
+-                style = if (themeColor == ThemeColor.AUTO) ThemeStyle.VIBRANT else prefs.themeStyle,
 -                onSelect = { choice -> viewModel.update { it.copy(themeColor = choice) } }
+-            )
+-        }
+-        add {
+-            SettingsClickRow(
+-                title = stringResource(Res.string.settings_color_style),
+-                subtitle = if (themeColor == ThemeColor.AUTO) {
+-                    stringResource(Res.string.settings_color_style_system)
+-                } else {
+-                    styleLabels.first { it.first == prefs.themeStyle }.second
+-                },
+-                enabled = themeColor != ThemeColor.AUTO,
+-                onClick = { showStyleDialog = true }
++                style = ThemeStyle.VIBRANT,
 +                onSelect = { choice ->
 +                    // The Megh default is always free to return to; other themes keep the Pro gate.
 +                    if (choice == ThemeColor.AUTO) {
@@ -50170,21 +50197,8 @@ index 3b4d0b7..5061840 100644
 +                }
              )
          }
-         add {
-             SettingsClickRow(
-                 title = stringResource(Res.string.settings_color_style),
--                subtitle = if (themeColor == ThemeColor.AUTO) {
-+                subtitle = if (themeColor == ThemeColor.AUTO || themeColor == ThemeColor.MONO) {
-                     stringResource(Res.string.settings_color_style_system)
-                 } else {
-                     styleLabels.first { it.first == prefs.themeStyle }.second
-                 },
--                enabled = themeColor != ThemeColor.AUTO,
-+                enabled = themeColor != ThemeColor.AUTO && themeColor != ThemeColor.MONO,
-                 onClick = { showStyleDialog = true }
-             )
-         }
-@@ -1164,24 +1319,6 @@ private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMod
+     }
+@@ -1164,24 +1280,6 @@ private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMod
                  onChange = { value -> viewModel.update { it.copy(pureBlack = value) } }
              )
          }
@@ -50209,7 +50223,7 @@ index 3b4d0b7..5061840 100644
      }
      SettingsGroup(stringResource(Res.string.settings_group_layout)) {
          add {
-@@ -1279,6 +1416,7 @@ private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMod
+@@ -1279,6 +1377,7 @@ private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMod
  @Composable
  private fun PlaybackSection(state: SettingsUiState, viewModel: SettingsViewModel) {
      val prefs = state.preferences
@@ -50217,7 +50231,7 @@ index 3b4d0b7..5061840 100644
      SettingsGroup {
          add {
              SettingsSwitchRow(
-@@ -1294,8 +1432,20 @@ private fun PlaybackSection(state: SettingsUiState, viewModel: SettingsViewModel
+@@ -1294,8 +1393,20 @@ private fun PlaybackSection(state: SettingsUiState, viewModel: SettingsViewModel
              SettingsSwitchRow(
                  title = stringResource(Res.string.settings_background_playback),
                  checked = prefs.backgroundPlayback,
@@ -50239,7 +50253,7 @@ index 3b4d0b7..5061840 100644
                  }
              )
          }
-@@ -1305,6 +1455,26 @@ private fun PlaybackSection(state: SettingsUiState, viewModel: SettingsViewModel
+@@ -1305,6 +1416,26 @@ private fun PlaybackSection(state: SettingsUiState, viewModel: SettingsViewModel
  @Composable
  private fun NotificationsSection(state: SettingsUiState, viewModel: SettingsViewModel) {
      val prefs = state.preferences
@@ -50266,7 +50280,7 @@ index 3b4d0b7..5061840 100644
      SettingsGroup {
          add {
              SettingsSwitchRow(
-@@ -1334,6 +1504,7 @@ private fun AdvancedSection(
+@@ -1334,6 +1465,7 @@ private fun AdvancedSection(
      onOpenProxy: () -> Unit
  ) {
      val prefs = state.preferences
@@ -50274,7 +50288,7 @@ index 3b4d0b7..5061840 100644
      SettingsGroup(stringResource(Res.string.settings_group_network)) {
          add {
              SettingsClickRow(
-@@ -1354,9 +1525,18 @@ private fun AdvancedSection(
+@@ -1354,9 +1486,18 @@ private fun AdvancedSection(
          }
      }
      SettingsGroup(stringResource(Res.string.settings_group_transfers)) {
@@ -50294,7 +50308,7 @@ index 3b4d0b7..5061840 100644
                  value = prefs.transferConcurrency,
                  range = 1..6,
                  onChange = { value ->
-@@ -1367,6 +1547,7 @@ private fun AdvancedSection(
+@@ -1367,6 +1508,7 @@ private fun AdvancedSection(
          add {
              SettingsSliderRow(
                  title = stringResource(Res.string.settings_retry_attempts),
@@ -50302,7 +50316,7 @@ index 3b4d0b7..5061840 100644
                  value = prefs.transferRetryCount,
                  range = 0..10,
                  onChange = { value ->
-@@ -1379,6 +1560,7 @@ private fun AdvancedSection(
+@@ -1379,6 +1521,7 @@ private fun AdvancedSection(
          add {
              SettingsSwitchRow(
                  title = stringResource(Res.string.settings_debug_logging),
@@ -50310,7 +50324,7 @@ index 3b4d0b7..5061840 100644
                  checked = prefs.debugLogging,
                  onChange = { value -> viewModel.update { it.copy(debugLogging = value) } }
              )
-@@ -1409,6 +1591,8 @@ private fun sizeLimitLabel(mb: Int): String =
+@@ -1409,6 +1552,8 @@ private fun sizeLimitLabel(mb: Int): String =
  
  private val lockTimeoutOptions = listOf(0, 1, 5, 10, 15, 30)
  
@@ -50319,7 +50333,7 @@ index 3b4d0b7..5061840 100644
  @Composable
  private fun lockTimeoutLabel(minutes: Int): String =
      labelFor(Res.array.lock_timeout_labels, lockTimeoutOptions, minutes) { "$it min" }
-@@ -1443,3 +1627,78 @@ private fun ChannelCriteria() {
+@@ -1443,3 +1588,78 @@ private fun ChannelCriteria() {
          color = MaterialTheme.colorScheme.onSurfaceVariant
      )
  }
@@ -50438,7 +50452,7 @@ index 7891800..c02b7e3 100644
                  _messages.tryEmit(UiText.Resource(Res.string.message_backing_up_new_folder))
              }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/ThemeColorPicker.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/ThemeColorPicker.kt
-index 709774d..8a91317 100644
+index 709774d..67d1d31 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/ThemeColorPicker.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/ThemeColorPicker.kt
 @@ -1,28 +1,20 @@
@@ -50471,7 +50485,7 @@ index 709774d..8a91317 100644
  import androidx.compose.material3.Icon
  import androidx.compose.material3.MaterialTheme
  import androidx.compose.material3.Text
-@@ -30,23 +22,22 @@ import androidx.compose.runtime.Composable
+@@ -30,23 +22,19 @@ import androidx.compose.runtime.Composable
  import androidx.compose.ui.Alignment
  import androidx.compose.ui.Modifier
  import androidx.compose.ui.draw.clip
@@ -50491,20 +50505,18 @@ index 709774d..8a91317 100644
 -import com.drdisagree.teledrive.presentation.components.wheelToHorizontalScroll
 -import com.drdisagree.teledrive.presentation.theme.paletteStyle
 -import com.drdisagree.teledrive.presentation.theme.platformColorScheme
-+import com.drdisagree.teledrive.presentation.theme.BrandBlue
- import com.drdisagree.teledrive.presentation.theme.seedColor
+-import com.drdisagree.teledrive.presentation.theme.seedColor
 -import com.materialkolor.rememberDynamicColorScheme
++import com.drdisagree.teledrive.presentation.theme.BrandBlue
  
 +/**
-+ * Theme list for Appearance: one clear row per theme with a colour preview,
-+ * its name and a one-line description. "Megh" is the default combination,
-+ * "Black & white" is the monochrome theme, the rest are accent colours that
-+ * recolour the whole app.
++ * Theme list for Appearance: exactly two rows — "Megh", the default
++ * combination, and "Black & white".
 + */
  @Composable
  fun ThemeColorPicker(
      colors: List<ThemeColor>,
-@@ -55,97 +46,106 @@ fun ThemeColorPicker(
+@@ -55,97 +43,103 @@ fun ThemeColorPicker(
      style: ThemeStyle,
      onSelect: (ThemeColor) -> Unit
  ) {
@@ -50554,8 +50566,7 @@ index 709774d..8a91317 100644
 -        )
 +private fun ThemeColor.description(): String = when (this) {
 +    ThemeColor.AUTO -> "Default · blue & violet"
-+    ThemeColor.MONO -> "Off-white, white cards, black buttons"
-+    else -> "Accent colour for the whole app"
++    ThemeColor.MONO -> "Black boxes on white, white boxes on black"
 +}
  
  @Composable
@@ -50663,10 +50674,8 @@ index 709774d..8a91317 100644
 +    val (background, brush) = when (color) {
 +        ThemeColor.AUTO -> Color(0xFFF5F7FB) to
 +            Brush.linearGradient(listOf(BrandBlue, Color(0xFF7B6CFF)))
-+        ThemeColor.MONO -> Color(0xFFF2F0EB) to
++        ThemeColor.MONO -> Color.White to
 +            Brush.linearGradient(listOf(Color(0xFF111111), Color(0xFF111111)))
-+        else -> Color.White to
-+            Brush.linearGradient(listOf(color.seedColor, color.seedColor.copy(alpha = 0.55f)))
 +    }
 +    Box(
 +        modifier = Modifier
@@ -50686,10 +50695,10 @@ index 709774d..8a91317 100644
      }
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
-index b6aa9f1..69c1713 100644
+index b6aa9f1..1b86feb 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
-@@ -1,9 +1,17 @@
+@@ -1,9 +1,15 @@
  package com.drdisagree.teledrive.presentation.theme
  
 +import androidx.compose.material3.ColorScheme
@@ -50702,12 +50711,10 @@ index b6aa9f1..69c1713 100644
 +import androidx.compose.runtime.remember
 +import androidx.compose.material3.LocalContentColor
 +import androidx.compose.ui.graphics.Color
-+import androidx.compose.ui.graphics.lerp
-+import androidx.compose.ui.graphics.luminance
  import com.drdisagree.teledrive.domain.model.ThemeColor
  import com.drdisagree.teledrive.domain.model.ThemeStyle
  import com.materialkolor.rememberDynamicColorScheme
-@@ -17,22 +25,192 @@ fun TeleDriveTheme(
+@@ -17,22 +23,138 @@ fun TeleDriveTheme(
      pureBlack: Boolean = false,
      content: @Composable () -> Unit
  ) {
@@ -50719,13 +50726,12 @@ index b6aa9f1..69c1713 100644
 -            style = themeStyle.paletteStyle
 -        )
 -    val colorScheme = if (darkTheme && pureBlack) baseScheme.toPureBlack() else baseScheme
-+    // "Megh" is the default theme (stored as AUTO / null): the original blue-violet
-+    // combination. MONO is the black & white theme. Every other choice is an accent
-+    // colour that recolours the whole scheme (primary, containers, cards, buttons,
-+    // bottom bar) instead of only a few highlights.
-+    val useBrand = themeColor == null || themeColor == ThemeColor.AUTO
++    // Only two themes exist: "Megh" (AUTO / null), the default blue-violet
++    // combination, and MONO, black & white. A removed colour stored by an
++    // older build no longer parses, so it falls back to the default.
 +    val useMono = themeColor == ThemeColor.MONO
-+    val seed = if (useBrand) BrandBlue else themeColor!!.seedColor
++    val useBrand = !useMono
++    val seed = if (useMono) Color(0xFF111111) else BrandBlue
 +    val baseScheme = rememberDynamicColorScheme(
 +        seedColor = seed,
 +        isDark = darkTheme,
@@ -50734,8 +50740,7 @@ index b6aa9f1..69c1713 100644
 +    val brandScheme = remember(baseScheme, darkTheme, useBrand, useMono) {
 +        when {
 +            useMono -> monoScheme(baseScheme, darkTheme)
-+            useBrand -> brandScheme(baseScheme, darkTheme)
-+            else -> accentScheme(baseScheme, darkTheme)
++            else -> brandScheme(baseScheme, darkTheme)
 +        }
 +    }
 +    val colorScheme = remember(brandScheme, darkTheme, pureBlack) {
@@ -50744,11 +50749,7 @@ index b6aa9f1..69c1713 100644
  
      PlatformThemeSideEffects(darkTheme)
  
-+    val kind = when {
-+        useMono -> MeghThemeKind.MONO
-+        useBrand -> MeghThemeKind.MEGH
-+        else -> MeghThemeKind.ACCENT
-+    }
++    val kind = if (useMono) MeghThemeKind.MONO else MeghThemeKind.MEGH
      MaterialExpressiveTheme(
          colorScheme = colorScheme,
          motionScheme = MotionScheme.expressive(),
@@ -50857,73 +50858,42 @@ index b6aa9f1..69c1713 100644
 +        )
 +    }
 +
-+/**
-+ * An accent colour theme: cards stay neutral (white in light mode, dark
-+ * grey in dark mode); the picked colour appears on buttons, icons,
-+ * selected states and highlights only — never as solid coloured boxes.
-+ */
-+private fun accentScheme(baseScheme: ColorScheme, darkTheme: Boolean): ColorScheme =
-+    if (darkTheme) {
-+        baseScheme.copy(
-+            background = Color.Black, onBackground = Color(0xFFF2F4FA),
-+            surface = Color(0xFF141419), onSurface = Color(0xFFF2F4FA),
-+            surfaceVariant = Color(0xFF23232C), onSurfaceVariant = Color(0xFFA8A8B3),
-+            surfaceContainerLowest = Color(0xFF1A1A20),
-+            surfaceContainerLow = Color(0xFF1E1E26),
-+            surfaceContainer = Color(0xFF23232C),
-+            surfaceContainerHigh = Color(0xFF2A2A34),
-+            surfaceContainerHighest = Color(0xFF32323E),
-+            outlineVariant = Color(0xFF2E2E38)
-+        )
-+    } else {
-+        // Darken bright seeds (yellow etc.) so white button text stays readable.
-+        val primary = if (baseScheme.primary.luminance() > 0.30f)
-+            lerp(baseScheme.primary, Color.Black, 0.45f) else baseScheme.primary
-+        val secondary = if (baseScheme.secondary.luminance() > 0.30f)
-+            lerp(baseScheme.secondary, Color.Black, 0.45f) else baseScheme.secondary
-+        val tertiary = if (baseScheme.tertiary.luminance() > 0.30f)
-+            lerp(baseScheme.tertiary, Color.Black, 0.45f) else baseScheme.tertiary
-+        baseScheme.copy(
-+            primary = primary, onPrimary = Color.White,
-+            primaryContainer = lerp(primary, Color.White, 0.86f),
-+            onPrimaryContainer = lerp(primary, Color.Black, 0.45f),
-+            secondary = secondary, onSecondary = Color.White,
-+            secondaryContainer = lerp(secondary, Color.White, 0.86f),
-+            onSecondaryContainer = lerp(secondary, Color.Black, 0.45f),
-+            tertiary = tertiary, onTertiary = Color.White,
-+            tertiaryContainer = lerp(tertiary, Color.White, 0.86f),
-+            onTertiaryContainer = lerp(tertiary, Color.Black, 0.45f),
-+            background = Color.White, onBackground = Color(0xFF141414),
-+            surface = Color.White, onSurface = Color(0xFF141414),
-+            surfaceVariant = Color(0xFFF0F0F0), onSurfaceVariant = Color(0xFF5F6572),
-+            surfaceContainerLowest = Color.White,
-+            surfaceContainerLow = Color(0xFFF7F7F7),
-+            surfaceContainer = Color(0xFFF1F1F1),
-+            surfaceContainerHigh = Color(0xFFE9E9E9),
-+            surfaceContainerHighest = Color(0xFFDFDFDF),
-+            outline = Color(0xFF8A8A8A), outlineVariant = Color(0xFFE4E4E4)
-+        )
-+    }
-+
 +/** Telegram-like blue used as the Megh Drive accent. */
 +val BrandBlue = Color(0xFF1E96E0)
 +
 +/** Which Megh Drive theme family is active; design tokens read this. */
-+enum class MeghThemeKind { MEGH, MONO, ACCENT }
++enum class MeghThemeKind { MEGH, MONO }
 +
 +val LocalMeghThemeKind = compositionLocalOf { MeghThemeKind.MEGH }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/ThemePalette.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/ThemePalette.kt
-index 0358948..d7ff8be 100644
+index 0358948..49784b2 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/ThemePalette.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/ThemePalette.kt
-@@ -17,6 +17,7 @@ val ThemeColor.seedColor: Color
-         ThemeColor.PURPLE -> Color(0xFF673AB7)
-         ThemeColor.INDIGO -> Color(0xFF3F51B5)
-         ThemeColor.BROWN -> Color(0xFF795548)
-+        ThemeColor.MONO -> Color(0xFF111111)
-     }
+@@ -1,24 +1,8 @@
+ package com.drdisagree.teledrive.presentation.theme
  
+-import androidx.compose.ui.graphics.Color
+-import com.drdisagree.teledrive.domain.model.ThemeColor
+ import com.drdisagree.teledrive.domain.model.ThemeStyle
+ import com.materialkolor.PaletteStyle
+ 
+-val ThemeColor.seedColor: Color
+-    get() = when (this) {
+-        ThemeColor.AUTO, ThemeColor.BLUE -> Color(0xFF2397FB)
+-        ThemeColor.TEAL -> Color(0xFF009688)
+-        ThemeColor.GREEN -> Color(0xFF4CAF50)
+-        ThemeColor.YELLOW -> Color(0xFFFFC107)
+-        ThemeColor.ORANGE -> Color(0xFFF57C00)
+-        ThemeColor.RED -> Color(0xFFE53935)
+-        ThemeColor.PINK -> Color(0xFFEC407A)
+-        ThemeColor.PURPLE -> Color(0xFF673AB7)
+-        ThemeColor.INDIGO -> Color(0xFF3F51B5)
+-        ThemeColor.BROWN -> Color(0xFF795548)
+-    }
+-
  val ThemeStyle.paletteStyle: PaletteStyle
+     get() = when (this) {
+         ThemeStyle.TONAL_SPOT -> PaletteStyle.TonalSpot
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Type.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Type.kt
 index 90c65cc..a6e3677 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Type.kt
