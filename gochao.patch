@@ -16553,21 +16553,29 @@ index 4bb3198..3f413bc 100644
  
 diff --git a/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.android.kt b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.android.kt
 new file mode 100644
-index 0000000..21ecd3f
+index 0000000..a79ecbb
 --- /dev/null
 +++ b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.android.kt
-@@ -0,0 +1,39 @@
+@@ -0,0 +1,72 @@
 +package com.drdisagree.teledrive.presentation.settings
 +
 +import android.annotation.SuppressLint
 +import android.graphics.Color as AndroidColor
++import android.view.View
 +import android.webkit.WebChromeClient
++import android.webkit.WebSettings
 +import android.webkit.WebView
 +import android.webkit.WebViewClient
 +import androidx.compose.runtime.Composable
 +import androidx.compose.ui.Modifier
 +import androidx.compose.ui.viewinterop.AndroidView
 +
++/**
++ * In-app tutorial player: ONLY the video fills the box — never the full
++ * YouTube page (no comments, no related list, no page scroll). A bare
++ * full-bleed iframe embed on a black page, autoplay, cross to close is
++ * provided by the dialog around it.
++ */
 +@SuppressLint("SetJavaScriptEnabled")
 +@Composable
 +actual fun TutorialPlayer(videoId: String, modifier: Modifier) {
@@ -16576,16 +16584,41 @@ index 0000000..21ecd3f
 +        factory = { context ->
 +            WebView(context).apply {
 +                setBackgroundColor(AndroidColor.BLACK)
++                isVerticalScrollBarEnabled = false
++                isHorizontalScrollBarEnabled = false
++                overScrollMode = View.OVER_SCROLL_NEVER
 +                settings.javaScriptEnabled = true
 +                settings.domStorageEnabled = true
 +                settings.mediaPlaybackRequiresUserGesture = false
 +                settings.loadWithOverviewMode = true
 +                settings.useWideViewPort = true
++                settings.setSupportZoom(false)
++                settings.builtInZoomControls = false
++                settings.displayZoomControls = false
++                settings.cacheMode = WebSettings.LOAD_DEFAULT
++                // YouTube refuses some embeds from a "; wv" WebView UA;
++                // present as plain Chrome so only the player loads.
++                settings.userAgentString = settings.userAgentString
++                    ?.replace("; wv", "")
 +                webChromeClient = WebChromeClient()
 +                webViewClient = WebViewClient()
-+                loadUrl(
-+                    "https://www.youtube-nocookie.com/embed/$videoId" +
-+                        "?autoplay=1&rel=0&playsinline=1&modestbranding=1"
++                val safeId = videoId.filter { it.isLetterOrDigit() || it == '-' || it == '_' }
++                val html = """
++                    <!doctype html><html><head>
++                    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
++                    <style>
++                      *{margin:0;padding:0;box-sizing:border-box}
++                      html,body{width:100%;height:100%;background:#000;overflow:hidden}
++                      iframe{position:fixed;inset:0;width:100%;height:100%;border:0;display:block;background:#000}
++                    </style></head><body>
++                    <iframe src="https://www.youtube-nocookie.com/embed/$safeId?autoplay=1&rel=0&playsinline=1&modestbranding=1&controls=1&fs=1&iv_load_policy=3"
++                      allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
++                      allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
++                    </body></html>
++                """.trimIndent()
++                loadDataWithBaseURL(
++                    "https://megh-drive.pages.dev/",
++                    html, "text/html", "utf-8", null
 +                )
 +            }
 +        },
@@ -45382,7 +45415,7 @@ index 0000000..bbaabab
 +private class TransferFailed(message: String) : Exception(message)
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/ReferralScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/ReferralScreen.kt
 new file mode 100644
-index 0000000..06ffb81
+index 0000000..b02e838
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/ReferralScreen.kt
 @@ -0,0 +1,513 @@
@@ -45392,6 +45425,7 @@ index 0000000..06ffb81
 +import androidx.compose.animation.core.tween
 +import androidx.compose.foundation.Canvas
 +import androidx.compose.foundation.background
++import androidx.compose.foundation.layout.requiredHeight
 +import androidx.compose.foundation.layout.Arrangement
 +import androidx.compose.foundation.layout.Box
 +import androidx.compose.foundation.layout.Column
@@ -45689,7 +45723,7 @@ index 0000000..06ffb81
 +                if (!status.referralCodeApplied) {
 +                    Spacer(Modifier.height(10.dp))
 +                    Row(
-+                        Modifier.height(56.dp),
++                        Modifier.requiredHeight(52.dp),
 +                        horizontalArrangement = Arrangement.spacedBy(8.dp),
 +                        verticalAlignment = Alignment.CenterVertically
 +                    ) {
@@ -45699,16 +45733,15 @@ index 0000000..06ffb81
 +                            onValueChange = {
 +                                enterCode = it.uppercase().filter { c -> c.isLetterOrDigit() }.take(16)
 +                            },
-+                            label = { GText("Friend's code", 13.sp, color = G.muted) },
-+                            placeholder = { GText("MDXXXXXX", 14.sp, color = G.muted) },
++                            placeholder = { GText("Friend's code", 14.sp, color = G.muted) },
 +                            singleLine = true,
 +                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
 +                            shape = RoundedCornerShape(16.dp),
-+                            modifier = Modifier.weight(1f).height(56.dp)
++                            modifier = Modifier.weight(1f).requiredHeight(52.dp)
 +                        )
 +                        ReferralActionButton(
 +                            "Apply",
-+                            modifier = Modifier.width(92.dp).height(56.dp),
++                            modifier = Modifier.width(92.dp).requiredHeight(52.dp),
 +                            enabled = !busy && enterCode.length >= 5
 +                        ) {
 +                            busy = true
@@ -50608,10 +50641,10 @@ index 0000000..9c3caa4
 +val LocalTextSharer = staticCompositionLocalOf<TextSharer?> { null }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProBackend.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProBackend.kt
 new file mode 100644
-index 0000000..439015e
+index 0000000..b336fc8
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProBackend.kt
-@@ -0,0 +1,758 @@
+@@ -0,0 +1,763 @@
 +package com.drdisagree.teledrive.presentation.pro
 +
 +import androidx.datastore.core.DataStore
@@ -50694,6 +50727,9 @@ index 0000000..439015e
 +    val tutorialEnabled: Boolean = true,
 +    val tutorialBnUrl: String = "",
 +    val tutorialEnUrl: String = "",
++    /** Panel-uploaded thumbnails (small JPEG data URLs); preferred over YouTube's. */
++    val tutorialBnThumb: String = "",
++    val tutorialEnThumb: String = "",
 +    /** "Visit our website" target chosen in the panel: "home" or "buy"
 +     *  (mutually exclusive). While subscription is off the app always
 +     *  opens the homepage; the buy page only when subscription is on. */
@@ -50828,6 +50864,8 @@ index 0000000..439015e
 +            tutorialEnabled = doc.bool("tutorialEnabled") ?: true,
 +            tutorialBnUrl = doc.string("tutorialBnUrl").orEmpty().trim(),
 +            tutorialEnUrl = doc.string("tutorialEnUrl").orEmpty().trim(),
++            tutorialBnThumb = doc.string("tutorialBnThumb").orEmpty().trim(),
++            tutorialEnThumb = doc.string("tutorialEnThumb").orEmpty().trim(),
 +            websiteLinkTarget = doc.string("websiteLinkTarget")?.takeIf { it == "home" || it == "buy" } ?: "buy"
 +        )
 +    }
@@ -51412,10 +51450,10 @@ index 0000000..abb3944
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProRepository.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProRepository.kt
 new file mode 100644
-index 0000000..081659f
+index 0000000..4f5c404
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProRepository.kt
-@@ -0,0 +1,770 @@
+@@ -0,0 +1,780 @@
 +package com.drdisagree.teledrive.presentation.pro
 +
 +import androidx.compose.runtime.Composable
@@ -51497,6 +51535,8 @@ index 0000000..081659f
 +    val tutorialEnabled: Boolean = true,
 +    val tutorialBnUrl: String = "",
 +    val tutorialEnUrl: String = "",
++    val tutorialBnThumb: String = "",
++    val tutorialEnThumb: String = "",
 +    /** Panel choice for "Visit our website": "home" or "buy" (one only).
 +     *  Subscription off always opens the homepage (download). */
 +    val websiteLinkTarget: String = "buy"
@@ -51644,6 +51684,8 @@ index 0000000..081659f
 +                    tutorialEnabled = saved[CACHED_TUTORIAL_ON] ?: true,
 +                    tutorialBnUrl = saved[CACHED_TUTORIAL_BN].orEmpty(),
 +                    tutorialEnUrl = saved[CACHED_TUTORIAL_EN].orEmpty(),
++                    tutorialBnThumb = saved[CACHED_TUTORIAL_BN_THUMB].orEmpty(),
++                    tutorialEnThumb = saved[CACHED_TUTORIAL_EN_THUMB].orEmpty(),
 +                    websiteLinkTarget = saved[CACHED_WEBSITE_TARGET] ?: "buy"
 +                )
 +            }
@@ -51835,6 +51877,8 @@ index 0000000..081659f
 +            tutorialEnabled = config.tutorialEnabled,
 +            tutorialBnUrl = config.tutorialBnUrl,
 +            tutorialEnUrl = config.tutorialEnUrl,
++            tutorialBnThumb = config.tutorialBnThumb,
++            tutorialEnThumb = config.tutorialEnThumb,
 +            websiteLinkTarget = config.websiteLinkTarget
 +        )
 +    }
@@ -51869,6 +51913,8 @@ index 0000000..081659f
 +            it[CACHED_TUTORIAL_ON] = next.tutorialEnabled
 +            it[CACHED_TUTORIAL_BN] = next.tutorialBnUrl
 +            it[CACHED_TUTORIAL_EN] = next.tutorialEnUrl
++            it[CACHED_TUTORIAL_BN_THUMB] = next.tutorialBnThumb
++            it[CACHED_TUTORIAL_EN_THUMB] = next.tutorialEnThumb
 +            it[CACHED_WEBSITE_TARGET] = next.websiteLinkTarget
 +        }
 +        applyLimits(next)
@@ -52137,6 +52183,8 @@ index 0000000..081659f
 +        val CACHED_TUTORIAL_BN = stringPreferencesKey("gochao_tutorial_bn")
 +        val CACHED_TUTORIAL_EN = stringPreferencesKey("gochao_tutorial_en")
 +        val CACHED_TUTORIAL_ON = booleanPreferencesKey("gochao_tutorial_on")
++        val CACHED_TUTORIAL_BN_THUMB = stringPreferencesKey("gochao_tutorial_bn_thumb")
++        val CACHED_TUTORIAL_EN_THUMB = stringPreferencesKey("gochao_tutorial_en_thumb")
 +        val CACHED_WEBSITE_TARGET = stringPreferencesKey("gochao_website_target")
 +        const val MIN_REFRESH_GAP_MS = 10_000L
 +        const val FOREGROUND_POLL_MS = 300_000L
@@ -52188,7 +52236,7 @@ index 0000000..081659f
 +val LocalProGate = staticCompositionLocalOf { ProGate(ProStatus(), openPro = {}) }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProScreen.kt
 new file mode 100644
-index 0000000..f9ec47e
+index 0000000..7c19a27
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProScreen.kt
 @@ -0,0 +1,751 @@
@@ -52244,6 +52292,7 @@ index 0000000..f9ec47e
 +import androidx.compose.foundation.background
 +import androidx.compose.foundation.border
 +import androidx.compose.foundation.clickable
++import androidx.compose.foundation.layout.requiredHeight
 +import androidx.compose.foundation.layout.Arrangement
 +import androidx.compose.foundation.layout.Box
 +import androidx.compose.foundation.layout.Column
@@ -52880,7 +52929,7 @@ index 0000000..f9ec47e
 +            // Field and Apply share one height so they line up exactly;
 +            // Apply is the dark inverse button (correct in Mono too).
 +            Row(
-+                Modifier.height(56.dp),
++                Modifier.requiredHeight(52.dp),
 +                horizontalArrangement = Arrangement.spacedBy(8.dp),
 +                verticalAlignment = Alignment.CenterVertically
 +            ) {
@@ -52888,14 +52937,13 @@ index 0000000..f9ec47e
 +                    colors = com.drdisagree.teledrive.presentation.gochao.gTextFieldColors(),
 +                    value = code,
 +                    onValueChange = { code = it.uppercase().filter { c -> c.isLetterOrDigit() }.take(16) },
-+                    label = { GText("Friend's invite code", 13.sp, color = G.muted) },
-+                    placeholder = { GText("MDXXXXXX", 14.sp, color = G.muted) },
++                    placeholder = { GText("Friend's invite code", 14.sp, color = G.muted) },
 +                    singleLine = true,
-+                    modifier = Modifier.weight(1f).fillMaxHeight()
++                    modifier = Modifier.weight(1f).requiredHeight(52.dp)
 +                )
 +                ReferralActionButton(
 +                    "Apply",
-+                    modifier = Modifier.width(92.dp).fillMaxHeight(),
++                    modifier = Modifier.width(92.dp).requiredHeight(52.dp),
 +                    enabled = !busy && code.length >= 5
 +                ) {
 +                    busy = true
@@ -54538,10 +54586,10 @@ index 322276a..a9a0358 100644
              onValueChange = { onChange(it.toInt()) },
              valueRange = range.first.toFloat()..range.last.toFloat(),
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-index 3e7f4de..ca720c4 100644
+index 3e7f4de..7f93f28 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-@@ -1,169 +1,865 @@
+@@ -1,169 +1,873 @@
  package com.drdisagree.teledrive.presentation.settings
  
 +import com.drdisagree.teledrive.presentation.gochao.gSwitchColors
@@ -54846,7 +54894,7 @@ index 3e7f4de..ca720c4 100644
 +                    horizontalArrangement = Arrangement.spacedBy(10.dp)
 +                ) {
 +                    TutorialCard(
-+                        "Bangla tutorial", proStatus.tutorialBnUrl,
++                        "Bangla tutorial", proStatus.tutorialBnUrl, proStatus.tutorialBnThumb,
 +                        Modifier.weight(1f)
 +                    ) {
 +                        val id = youtubeVideoId(proStatus.tutorialBnUrl)
@@ -54854,7 +54902,7 @@ index 3e7f4de..ca720c4 100644
 +                        else scope.launch { snackbarHostState.showSnackbar("Bangla tutorial coming soon") }
 +                    }
 +                    TutorialCard(
-+                        "English tutorial", proStatus.tutorialEnUrl,
++                        "English tutorial", proStatus.tutorialEnUrl, proStatus.tutorialEnThumb,
 +                        Modifier.weight(1f)
 +                    ) {
 +                        val id = youtubeVideoId(proStatus.tutorialEnUrl)
@@ -55002,13 +55050,13 @@ index 3e7f4de..ca720c4 100644
 +                        subtitle = "Find the same file saved more than once",
 +                        pro = proStatus.locked(ProFeature.DUPLICATES),
 +                        onClick = onOpenDuplicates
-+                    )
+                     )
 +                    Divider()
 +                    LinkItem(
 +                        Icons.Filled.Delete, G.Rose, "Recycle Bin",
 +                        subtitle = "Deleted files wait here before they are gone",
 +                        onClick = onOpenTrash
-                     )
++                    )
 +                }
 +            }
 +
@@ -55033,7 +55081,7 @@ index 3e7f4de..ca720c4 100644
 +                    Icons.Filled.SupportAgent, G.TgBlue, stringResource(Res.string.gset_help_contact),
 +                        subtitle = "About Megh Drive and how to reach us",
 +                    onClick = { onOpenSection(SettingsSectionType.ABOUT) }
-+                )
+                 )
 +                Divider()
 +                val updater = LocalAppUpdater.current
 +                val gState by updater.state.collectAsState()
@@ -55055,9 +55103,8 @@ index 3e7f4de..ca720c4 100644
 +                            else -> updater.check(manual = true)
 +                        }
 +                    }
-                 )
-             }
--            VerticalScrollbar(scrollState, PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding()))
++                )
++            }
 +
 +            if (cloudConnected) {
 +                Spacer(Modifier.height(20.dp))
@@ -55080,7 +55127,8 @@ index 3e7f4de..ca720c4 100644
 +                        fontWeight = FontWeight.SemiBold
 +                    )
 +                }
-+            }
+             }
+-            VerticalScrollbar(scrollState, PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding()))
 +
 +            Spacer(Modifier.height(18.dp))
 +            Text(
@@ -55191,12 +55239,12 @@ index 3e7f4de..ca720c4 100644
 +        Column(Modifier.weight(1f)) {
 +            Text(
 +                name,
-+                color = MaterialTheme.colorScheme.onSurface,
++                color = Color.White,
 +                style = MaterialTheme.typography.titleMedium,
 +                fontWeight = FontWeight.SemiBold,
 +                maxLines = 1,
 +                overflow = TextOverflow.Ellipsis
-+            )
+             )
 +            Row(verticalAlignment = Alignment.CenterVertically) {
 +                Box(
 +                    Modifier
@@ -55303,24 +55351,24 @@ index 3e7f4de..ca720c4 100644
 +                color = MaterialTheme.colorScheme.onSurface,
 +                maxLines = 1,
 +                overflow = TextOverflow.Ellipsis
-             )
++            )
 +            if (subtitle != null) {
 +                Text(
 +                    subtitle,
 +                    style = MaterialTheme.typography.bodySmall,
-+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
++                    color = Color(0xFFBDBDBD),
 +                    maxLines = 2,
 +                    overflow = TextOverflow.Ellipsis
 +                )
 +            }
-+        }
-+        if (pro) {
-+            ProBadge()
-+            Spacer(Modifier.width(6.dp))
          }
 -        Spacer(Modifier.width(16.dp))
 -        Column(modifier = Modifier.weight(1f)) {
 -            Text(stringResource(section.titleRes), style = MaterialTheme.typography.bodyLarge)
++        if (pro) {
++            ProBadge()
++            Spacer(Modifier.width(6.dp))
++        }
 +        if (value != null) {
              Text(
 -                text = stringResource(section.subtitleRes),
@@ -55396,7 +55444,7 @@ index 3e7f4de..ca720c4 100644
 +
 +/** YouTube tutorial thumbnail with a play button; tapping plays the video. */
 +@Composable
-+private fun TutorialCard(label: String, url: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
++private fun TutorialCard(label: String, url: String, thumb: String = "", modifier: Modifier = Modifier, onClick: () -> Unit) {
 +    val videoId = remember(url) { youtubeVideoId(url) }
 +    Column(
 +        modifier.clip(RoundedCornerShape(16.dp))
@@ -55407,9 +55455,17 @@ index 3e7f4de..ca720c4 100644
 +                .clip(RoundedCornerShape(14.dp)).background(G.inverseBox),
 +            contentAlignment = Alignment.Center
 +        ) {
-+            if (videoId != null) {
++            val thumbModel: Any? = remember(thumb, videoId) {
++                val b64 = thumb.substringAfter("base64,", "")
++                if (b64.isNotBlank()) runCatching {
++                    @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
++                    kotlin.io.encoding.Base64.Default.decode(b64)
++                }.getOrNull()
++                else videoId?.let { "https://i.ytimg.com/vi/$it/hqdefault.jpg" }
++            }
++            if (thumbModel != null) {
 +                coil3.compose.AsyncImage(
-+                    model = "https://i.ytimg.com/vi/$videoId/hqdefault.jpg",
++                    model = thumbModel,
 +                    contentDescription = label,
 +                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
 +                    modifier = Modifier.fillMaxSize()
@@ -55462,9 +55518,9 @@ index 3e7f4de..ca720c4 100644
 +        Column(
 +            Modifier
 +                .fillMaxWidth()
-+                .padding(horizontal = 14.dp)
++                .padding(horizontal = 8.dp)
 +                .clip(RoundedCornerShape(24.dp))
-+                .background(MaterialTheme.colorScheme.surface)
++                .background(Color.Black)
 +                .border(1.dp, G.thinBorder, RoundedCornerShape(24.dp))
 +                .padding(16.dp)
 +        ) {
@@ -55486,13 +55542,13 @@ index 3e7f4de..ca720c4 100644
 +                    )
 +                }
 +                Box(
-+                    Modifier.size(40.dp).clip(CircleShape).background(G.inverseBox)
++                    Modifier.size(40.dp).clip(CircleShape).background(Color.White)
 +                        .gClickable(role = Role.Button, onClick = onDismiss),
 +                    contentAlignment = Alignment.Center
 +                ) {
 +                    Icon(
 +                        Icons.Filled.Close, contentDescription = "Close",
-+                        tint = G.inverseOnBox, modifier = Modifier.size(22.dp)
++                        tint = Color.Black, modifier = Modifier.size(22.dp)
 +                    )
 +                }
 +            }
