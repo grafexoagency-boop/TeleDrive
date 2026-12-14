@@ -15501,10 +15501,10 @@ index 59893bc..b73b645 100644
          allPaused = remaining.any { it.state == TransferState.PAUSED } &&
                  remaining.none { it.state == TransferState.QUEUED || it.state == TransferState.RUNNING }
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/update/AppLinks.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/update/AppLinks.kt
-index 7ec6c86..1f750d8 100644
+index 7ec6c86..4e3dcb2 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/update/AppLinks.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/update/AppLinks.kt
-@@ -1,9 +1,20 @@
+@@ -1,9 +1,21 @@
  package com.drdisagree.teledrive.core.update
  
 +/**
@@ -15522,6 +15522,7 @@ index 7ec6c86..1f750d8 100644
 +    const val GROUP = "Grafexo Group of Company Ltd"
 +    const val AGENCY = "Grafexo Agency"
 +    const val APP_DEV = "Grafexo Global App Development"
++    const val WEBSITE = "https://megh-drive.pages.dev/"
 +    const val AGENCY_WEBSITE = "https://grafexo.netlify.app/"
 +    const val AGENCY_FACEBOOK = "https://www.facebook.com/share/18vMat5Ag3/?mibextid=wwXIfr"
 +    const val EMAIL = "grafexobd@gmail.com"
@@ -42773,10 +42774,10 @@ index 0000000..37f8842
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoProfile.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoProfile.kt
 new file mode 100644
-index 0000000..6fc0aad
+index 0000000..20bb94e
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoProfile.kt
-@@ -0,0 +1,104 @@
+@@ -0,0 +1,117 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.foundation.background
@@ -42876,6 +42877,19 @@ index 0000000..6fc0aad
 +            GText(name, 22.sp, FontWeight.Bold)
 +            p.user?.username?.let { GText("@$it", 15.sp, color = G.TgBlue) }
 +            p.user?.phoneNumber?.takeIf { it.isNotBlank() }?.let { GText("+" + it.trimStart('+'), 15.sp, color = G.muted) }
++            // Account ID (= Telegram ID): shown so it can be copied and used
++            // outside the app; tap copies it.
++            p.user?.id?.let { accountId ->
++                val copier = com.drdisagree.teledrive.presentation.platform.LocalTextCopier.current
++                var copied by remember { mutableStateOf(false) }
++                Spacer(Modifier.height(6.dp))
++                GText("Account ID", 13.sp, color = G.muted)
++                GButton(
++                    if (copied) "$accountId · Copied" else "$accountId · Copy",
++                    modifier = Modifier.fillMaxWidth(),
++                    onClick = { copier.copy(accountId.toString()); copied = true }
++                )
++            }
 +            Spacer(Modifier.height(14.dp))
 +            GButton("Account settings", modifier = Modifier.fillMaxWidth(), onClick = { onDismiss(); onAccountSettings() })
 +        }
@@ -51786,10 +51800,10 @@ index 0000000..00737ee
 +val LocalProGate = staticCompositionLocalOf { ProGate(ProStatus(), openPro = {}) }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProScreen.kt
 new file mode 100644
-index 0000000..3b8dced
+index 0000000..bf24ab8
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProScreen.kt
-@@ -0,0 +1,773 @@
+@@ -0,0 +1,740 @@
 +package com.drdisagree.teledrive.presentation.pro
 +
 +import com.drdisagree.teledrive.presentation.gochao.progressColor
@@ -51946,6 +51960,10 @@ index 0000000..3b8dced
 +    var success by remember { mutableStateOf<Triple<String, String, String>?>(null) }
 +    var successTrx by remember { mutableStateOf("") }
 +
++    // View-only plans: buying happens outside the app, so the payment step
++    // can never open (also clears a restored state from an older build).
++    LaunchedEffect(Unit) { paying = false; success = null }
++
 +    LaunchedEffect(state.justSubmitted) {
 +        if (state.justSubmitted) {
 +            paying = false
@@ -52027,27 +52045,7 @@ index 0000000..3b8dced
 +                GMyPlanCard(
 +                    status = proStatus,
 +                    method = state.payments.firstOrNull { it.status == "approved" }?.method,
-+                    onRenew = if (proStatus.freeForever) null else {
-+                        {
-+                            // Renew goes straight to payment only when prices are
-+                            // loaded; otherwise land on plan selection (which shows
-+                            // loading) instead of a payment page with no options.
-+                            val config = state.config
-+                            val wanted = proStatus.plan ?: proStatus.lastPlan ?: "year"
-+                            val priced = config?.let {
-+                                if (currencyUsd) it.usdPrices.keys else it.prices.keys
-+                            }.orEmpty()
-+                            if (config != null && priced.isNotEmpty()) {
-+                                openPayment(
-+                                    if (wanted in priced) wanted
-+                                    else listOf("year", "half", "month").first { it in priced }
-+                                )
-+                            } else {
-+                                plan = wanted
-+                                paying = false
-+                            }
-+                        }
-+                    }
++                    onRenew = null
 +                )
 +            }
 +            if (!paying && success == null && state.hasPending) ProSummaryCard(state = state, onClick = null)
@@ -52099,7 +52097,6 @@ index 0000000..3b8dced
 +            if (success == null && !paying && !proStatus.freeForever && proStatus.referralEnabled) {
 +                ReferralEntryCard(status = proStatus, onOpenReferral = onOpenReferral)
 +            }
-+            if (success == null && !paying && state.payments.isNotEmpty() && !proStatus.freeForever) PaymentHistory(state.payments)
 +            Spacer(Modifier.height(24.dp))
 +        }
 +        }
@@ -52238,8 +52235,7 @@ index 0000000..3b8dced
 +    onContinue: () -> Unit
 +) {
 +    if (extend) {
-+        GText("Extend or upgrade", 17.sp, FontWeight.Bold)
-+        GText("New time is added after your current expiry — you never lose days.", 13.sp, color = G.muted)
++        GText("Plans", 17.sp, FontWeight.Bold)
 +    } else {
 +        val boxes = proBoxes(status.proFeatures, status.freeTrashDays)
 +        if (boxes.isNotEmpty()) {
@@ -52247,25 +52243,10 @@ index 0000000..3b8dced
 +            GProBenefitGrid(boxes)
 +            GFreeVsPro(freeVsProRows(status.proFeatures, status.freeMaxFileMb, status.freeTrashDays))
 +        } else GProBenefits(defaultBenefits())
-+        GText("Choose your plan", 17.sp, FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
++        GText("Plans", 17.sp, FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
 +    }
-+    if (usdAvailable) {
-+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-+            GText(if (currencyUsd) "Pay with Binance Pay (USDT)" else "Pay with bKash / Nagad", 13.5.sp, color = G.muted)
-+            GCurrencyToggle(currencyUsd, onCurrency)
-+        }
-+    }
-+    GProPlans(if (currencyUsd) gPlansUsd(config.usdPrices) else gPlans(config.prices), plan, onPick)
-+    val priceLabel = if (currencyUsd) "$" + (config.usdPrices[plan]?.let { usdText(it) }.orEmpty())
-+        else "৳" + config.prices[plan]?.toString().orEmpty()
-+    GProCta(
-+        if (extend) "Extend / Upgrade · $priceLabel"
-+        else if (currencyUsd) "Get PRO · $priceLabel"
-+        else stringResource(Res.string.pro_get, config.prices[plan]?.toString().orEmpty()),
-+        enabled = if (currencyUsd) config.usdPrices[plan] != null else config.prices[plan] != null,
-+        note = if (currencyUsd) "Binance Pay · never auto-charged" else "bKash / Nagad · never auto-charged",
-+        onClick = onContinue
-+    )
++    // View-only: prices come live from the panel; there is no buy action in the app.
++    GProPlans(gPlans(config.prices), plan, onPick)
 +    Text(
 +        stringResource(Res.string.gpro_always_free),
 +        style = MaterialTheme.typography.bodySmall,
@@ -54033,10 +54014,10 @@ index 322276a..fce22e3 100644
              onValueChange = { onChange(it.toInt()) },
              valueRange = range.first.toFloat()..range.last.toFloat(),
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-index 3e7f4de..edecbf2 100644
+index 3e7f4de..f45934b 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-@@ -1,169 +1,721 @@
+@@ -1,169 +1,750 @@
  package com.drdisagree.teledrive.presentation.settings
  
 +import com.drdisagree.teledrive.presentation.gochao.gSwitchColors
@@ -54079,6 +54060,7 @@ index 3e7f4de..edecbf2 100644
 +import androidx.compose.material.icons.filled.Delete
 +import androidx.compose.material.icons.filled.DeleteSweep
 +import androidx.compose.material.icons.filled.Folder
++import androidx.compose.material.icons.filled.Language
 +import androidx.compose.material.icons.filled.Lock
 +import androidx.compose.material.icons.filled.MusicNote
 +import androidx.compose.material.icons.filled.Palette
@@ -54189,6 +54171,7 @@ index 3e7f4de..edecbf2 100644
 +import org.jetbrains.compose.resources.stringArrayResource
  import org.jetbrains.compose.resources.stringResource
 +import org.koin.compose.koinInject
++import kotlinx.coroutines.launch
 +import org.koin.compose.viewmodel.koinViewModel
 +
  
@@ -54291,13 +54274,32 @@ index 3e7f4de..edecbf2 100644
 -                                    Icons.AutoMirrored.Filled.ArrowBack,
 -                                    contentDescription = stringResource(Res.string.common_back)
 -                                )
--                            }
--                        }
--                    }
--                }
 +                onRenew = if (proStatus.freeForever) null else onOpenPro,
 +                onPlanClick = onOpenPro
-             )
++            )
++
++            // Account ID (tap to copy) + website, right under the profile.
++            val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
++            val copier = com.drdisagree.teledrive.presentation.platform.LocalTextCopier.current
++            val scope = androidx.compose.runtime.rememberCoroutineScope()
++            Group("Account") {
++                if (cloudConnected) {
++                    val accountId = tgProfile.user?.id
++                    LinkItem(
++                        Icons.Filled.ContentCopy, G.TgBlue, "Account ID",
++                        subtitle = "Tap to copy",
++                        value = accountId?.toString() ?: "…",
++                        onClick = {
++                            if (accountId != null) {
++                                copier.copy(accountId.toString())
++                                scope.launch { snackbarHostState.showSnackbar("Account ID copied") }
+                             }
+                         }
+-                    }
++                    )
++                    Divider()
+                 }
+-            )
 -        }
 -    ) { padding ->
 -        Box {
@@ -54311,6 +54313,12 @@ index 3e7f4de..edecbf2 100644
 -                val hiddenSections = buildSet {
 -                    if (!capabilities.supportsAutoBackup) add(SettingsSectionType.BACKUP)
 -                    if (!capabilities.requiresPermissions) add(SettingsSectionType.PERMISSIONS)
++                LinkItem(
++                    Icons.Filled.Language, G.Mint, "Visit our website",
++                    subtitle = "megh-drive.pages.dev",
++                    onClick = { runCatching { uriHandler.openUri(AppLinks.WEBSITE) } }
++                )
++            }
 +
 +            // ব্যাকআপ
 +            if (cloudConnected && capabilities.supportsAutoBackup) {
@@ -54330,7 +54338,16 @@ index 3e7f4de..edecbf2 100644
 +                        value = stringResource(Res.string.gset_folders_count, backupFolders.size),
 +                        onClick = { onOpenSection(SettingsSectionType.BACKUP) }
 +                    )
-+                }
+                 }
+-                SECTION_GROUPS
+-                    .map { group -> group.filterNot { it in hiddenSections } }
+-                    .filter { it.isNotEmpty() }
+-                    .forEachIndexed { index, group ->
+-                        if (index > 0) Spacer(Modifier.height(GROUP_GAP))
+-                        SettingsGroup {
+-                            group.forEach { section ->
+-                                add { SectionRow(section = section, onClick = { onOpenSection(section) }) }
+-                            }
 +            }
 +
 +            // নিরাপত্তা
@@ -54376,16 +54393,7 @@ index 3e7f4de..edecbf2 100644
 +                        subtitle = "What Megh Drive is allowed to use on this phone",
 +                        onClick = { onOpenSection(SettingsSectionType.PERMISSIONS) }
 +                    )
-                 }
--                SECTION_GROUPS
--                    .map { group -> group.filterNot { it in hiddenSections } }
--                    .filter { it.isNotEmpty() }
--                    .forEachIndexed { index, group ->
--                        if (index > 0) Spacer(Modifier.height(GROUP_GAP))
--                        SettingsGroup {
--                            group.forEach { section ->
--                                add { SectionRow(section = section, onClick = { onOpenSection(section) }) }
--                            }
++                }
 +            }
 +
 +            // দেখতে কেমন
@@ -54647,7 +54655,7 @@ index 3e7f4de..edecbf2 100644
 +                fontWeight = FontWeight.SemiBold,
 +                maxLines = 1,
 +                overflow = TextOverflow.Ellipsis
-             )
++            )
 +            Row(verticalAlignment = Alignment.CenterVertically) {
 +                Box(
 +                    Modifier
@@ -54669,10 +54677,7 @@ index 3e7f4de..edecbf2 100644
 +        if (badge != null) {
 +            Spacer(Modifier.width(8.dp))
 +            badge()
-         }
--        Spacer(Modifier.width(16.dp))
--        Column(modifier = Modifier.weight(1f)) {
--            Text(stringResource(section.titleRes), style = MaterialTheme.typography.bodyLarge)
++        }
 +    }
 +}
 +
@@ -54750,17 +54755,14 @@ index 3e7f4de..edecbf2 100644
 +        IconTile(icon, tint)
 +        Spacer(Modifier.width(14.dp))
 +        Column(Modifier.weight(1f)) {
-             Text(
--                text = stringResource(section.subtitleRes),
--                style = MaterialTheme.typography.bodySmall,
--                color = MaterialTheme.colorScheme.onSurfaceVariant
++            Text(
 +                title,
 +                style = MaterialTheme.typography.bodyLarge,
 +                fontWeight = FontWeight.SemiBold,
 +                color = MaterialTheme.colorScheme.onSurface,
 +                maxLines = 1,
 +                overflow = TextOverflow.Ellipsis
-+            )
+             )
 +            if (subtitle != null) {
 +                Text(
 +                    subtitle,
@@ -54770,13 +54772,19 @@ index 3e7f4de..edecbf2 100644
 +                    overflow = TextOverflow.Ellipsis
 +                )
 +            }
-+        }
+         }
+-        Spacer(Modifier.width(16.dp))
+-        Column(modifier = Modifier.weight(1f)) {
+-            Text(stringResource(section.titleRes), style = MaterialTheme.typography.bodyLarge)
 +        if (pro) {
 +            ProBadge()
 +            Spacer(Modifier.width(6.dp))
 +        }
 +        if (value != null) {
-+            Text(
+             Text(
+-                text = stringResource(section.subtitleRes),
+-                style = MaterialTheme.typography.bodySmall,
+-                color = MaterialTheme.colorScheme.onSurfaceVariant
 +                value,
 +                style = MaterialTheme.typography.bodyMedium,
 +                color = MaterialTheme.colorScheme.onSurfaceVariant,
