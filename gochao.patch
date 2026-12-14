@@ -45382,7 +45382,7 @@ index 0000000..bbaabab
 +private class TransferFailed(message: String) : Exception(message)
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/ReferralScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/ReferralScreen.kt
 new file mode 100644
-index 0000000..ab2257b
+index 0000000..06ffb81
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/ReferralScreen.kt
 @@ -0,0 +1,513 @@
@@ -45704,11 +45704,11 @@ index 0000000..ab2257b
 +                            singleLine = true,
 +                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
 +                            shape = RoundedCornerShape(16.dp),
-+                            modifier = Modifier.weight(1.5f).height(56.dp)
++                            modifier = Modifier.weight(1f).height(56.dp)
 +                        )
 +                        ReferralActionButton(
 +                            "Apply",
-+                            modifier = Modifier.weight(1f).height(56.dp),
++                            modifier = Modifier.width(92.dp).height(56.dp),
 +                            enabled = !busy && enterCode.length >= 5
 +                        ) {
 +                            busy = true
@@ -52188,7 +52188,7 @@ index 0000000..081659f
 +val LocalProGate = staticCompositionLocalOf { ProGate(ProStatus(), openPro = {}) }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProScreen.kt
 new file mode 100644
-index 0000000..a8a145c
+index 0000000..f9ec47e
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProScreen.kt
 @@ -0,0 +1,751 @@
@@ -52891,11 +52891,11 @@ index 0000000..a8a145c
 +                    label = { GText("Friend's invite code", 13.sp, color = G.muted) },
 +                    placeholder = { GText("MDXXXXXX", 14.sp, color = G.muted) },
 +                    singleLine = true,
-+                    modifier = Modifier.weight(1.5f).fillMaxHeight()
++                    modifier = Modifier.weight(1f).fillMaxHeight()
 +                )
 +                ReferralActionButton(
 +                    "Apply",
-+                    modifier = Modifier.weight(1f).fillMaxHeight(),
++                    modifier = Modifier.width(92.dp).fillMaxHeight(),
 +                    enabled = !busy && code.length >= 5
 +                ) {
 +                    busy = true
