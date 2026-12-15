@@ -47147,7 +47147,8 @@ index ab17ce8..3ed180e 100644
 +        )
          CollectionType.entries.forEach { collection ->
              val visible = when (collection) {
-                 CollectionType.ARCHIVED -> false // Megh Drive: moved to More
+-                CollectionType.ARCHIVED -> showArchived
++                CollectionType.ARCHIVED -> false // Megh Drive: moved to More
 +                CollectionType.AVAILABLE_OFFLINE -> false // Megh Drive: moved to More
                  CollectionType.HIDDEN -> showHidden
 +                CollectionType.FAVORITES -> false // Megh Drive: shown in the Starred shortcut card
