@@ -60186,7 +60186,7 @@ index 322276a..a9a0358 100644
              onValueChange = { onChange(it.toInt()) },
              valueRange = range.first.toFloat()..range.last.toFloat(),
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-index 3e7f4de..0bbb560 100644
+index 3e7f4de..f30325d 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 @@ -1,169 +1,909 @@
@@ -60421,7 +60421,7 @@ index 3e7f4de..0bbb560 100644
 +                color = G.muted,
 +                modifier = Modifier.padding(start = 4.dp, top = 0.dp)
 +            )
-+            Spacer(Modifier.height(8.dp))
++            Spacer(Modifier.height(14.dp))
 +
 +            val tgProfile = com.drdisagree.teledrive.presentation.gochao.rememberTelegramProfile(connected = cloudConnected)
 +            var showProfile by remember { mutableStateOf(false) }
@@ -62479,7 +62479,7 @@ index 0000000..2034594
 +    return null
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
-index b6aa9f1..b1d210e 100644
+index b6aa9f1..a5404bf 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
 @@ -1,9 +1,15 @@
@@ -62603,12 +62603,12 @@ index b6aa9f1..b1d210e 100644
 +            secondaryContainer = Color(0xFFE8EDF5), onSecondaryContainer = Color.Black,
 +            tertiary = Color(0xFF0E8A66), onTertiary = Color.White,
 +            tertiaryContainer = Color(0xFFD9F5EA), onTertiaryContainer = Color(0xFF0B4A38),
-+            background = Color(0xFFF5F4F1), onBackground = Color(0xFF0A0A0A),
-+            surface = Color.White, onSurface = Color(0xFF0A0A0A),
-+            surfaceVariant = Color(0xFFE9E8E4), onSurfaceVariant = Color(0xFF888888),
++            background = Color(0xFFEEF1F5), onBackground = Color(0xFF111827),
++            surface = Color.White, onSurface = Color(0xFF111827),
++            surfaceVariant = Color(0xFFE9E8E4), onSurfaceVariant = Color(0xFF6B7280),
 +            surfaceContainerLowest = Color.White,
-+            surfaceContainerLow = Color(0xFFF5F4F1),
-+            surfaceContainer = Color(0xFFF5F4F1),
++            surfaceContainerLow = Color(0xFFEEF1F5),
++            surfaceContainer = Color(0xFFEEF1F5),
 +            surfaceContainerHigh = Color(0xFFE9E8E4),
 +            surfaceContainerHighest = Color(0xFFDFE6F1),
 +            outline = Color(0xFF8A93A8), outlineVariant = Color(0xFFE2E8F2),
