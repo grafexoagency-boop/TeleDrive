@@ -38326,7 +38326,7 @@ index fbedd85..9c0db08 100644
                              onValueChange = {
                                  name = it
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderGridItem.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderGridItem.kt
-index 36751b1..4779b4b 100644
+index 36751b1..5acd59f 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderGridItem.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderGridItem.kt
 @@ -1,7 +1,12 @@
@@ -38357,7 +38357,7 @@ index 36751b1..4779b4b 100644
                  contentDescription = null,
                  modifier = Modifier.size(48.dp),
 -                tint = MaterialTheme.colorScheme.primary
-+                tint = if (G.isDark) Color.White else Color(0xFF0A0A0A)
++                tint = Color(0xFF229ED9)
              )
              if (checked) {
                  Icon(
@@ -38419,7 +38419,7 @@ index 418e5a7..ac9cdd2 100644
                          onValueChange = { name = it },
                          label = { Text(stringResource(Res.string.common_folder_name)) },
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderRow.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderRow.kt
-index b91a97f..697650a 100644
+index b91a97f..2a957d4 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderRow.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderRow.kt
 @@ -1,5 +1,8 @@
@@ -38451,7 +38451,7 @@ index b91a97f..697650a 100644
                  imageVector = Icons.Filled.Folder,
                  contentDescription = null,
 -                tint = MaterialTheme.colorScheme.primary
-+                tint = if (G.isDark) Color.White else Color(0xFF0A0A0A)
++                tint = Color(0xFF229ED9)
              )
              if (checked) {
                  Icon(
