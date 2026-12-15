@@ -58314,74 +58314,63 @@ new file mode 100644
 index 0000000..3333333
 --- /dev/null
 +++ b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PeopleFaces.android.kt
-@@ -0,0 +1,70 @@
+@@ -0,0 +1,59 @@
 +package com.drdisagree.teledrive.presentation.gallery
 +
++import android.graphics.Bitmap
 +import android.graphics.BitmapFactory
++import android.graphics.PointF
++import android.media.FaceDetector
 +import com.drdisagree.teledrive.presentation.platform.PhoneFile
-+import com.google.mlkit.vision.common.InputImage
-+import com.google.mlkit.vision.face.FaceDetection
-+import com.google.mlkit.vision.face.FaceDetectorOptions
-+import com.google.mlkit.vision.face.FaceLandmark
-+import kotlin.coroutines.resume
 +import kotlin.math.sqrt
 +import kotlinx.coroutines.Dispatchers
-+import kotlinx.coroutines.suspendCancellableCoroutine
 +import kotlinx.coroutines.withContext
 +
 +private class FaceGroup(val feature: FloatArray) {
 +    val photos = mutableListOf<PhoneFile>()
 +}
 +
++@Suppress("DEPRECATION")
 +actual suspend fun groupPhotosByFace(photos: List<PhoneFile>): List<List<PhoneFile>> =
 +    withContext(Dispatchers.Default) {
-+        val options = FaceDetectorOptions.Builder()
-+            .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
-+            .setLandmarkMode(FaceDetectorOptions.LANDMARK_MODE_ALL)
-+            .build()
-+        val detector = FaceDetection.getClient(options)
 +        val groups = mutableListOf<FaceGroup>()
-+        try {
-+            for (photo in photos) {
-+                val bitmap = runCatching {
-+                    val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
-+                    BitmapFactory.decodeFile(photo.path, opts)
-+                }.getOrNull() ?: continue
-+                val faces = suspendCancellableCoroutine { cont ->
-+                    detector.process(InputImage.fromBitmap(bitmap, 0))
-+                        .addOnSuccessListener { cont.resume(it) }
-+                        .addOnFailureListener { cont.resume(emptyList()) }
-+                }
-+                for (face in faces) {
-+                    val box = face.boundingBox
-+                    if (box.width() <= 0 || box.height() <= 0) continue
-+                    val points = listOf(
-+                        FaceLandmark.LEFT_EYE, FaceLandmark.RIGHT_EYE, FaceLandmark.NOSE_BASE,
-+                        FaceLandmark.MOUTH_LEFT, FaceLandmark.MOUTH_RIGHT, FaceLandmark.MOUTH_BOTTOM
-+                    ).map { face.getLandmark(it)?.position }
-+                    if (points.any { it == null }) continue
-+                    val feature = FloatArray(points.size * 2)
-+                    points.forEachIndexed { i, p ->
-+                        feature[i * 2] = (p!!.x - box.left) / box.width()
-+                        feature[i * 2 + 1] = (p.y - box.top) / box.height()
++        for (photo in photos) {
++            val decoded = runCatching {
++                val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
++                BitmapFactory.decodeFile(photo.path, opts)
++            }.getOrNull() ?: continue
++            val bitmap = if (decoded.config == Bitmap.Config.RGB_565) decoded
++                else decoded.copy(Bitmap.Config.RGB_565, false) ?: continue
++            val faces = arrayOfNulls<FaceDetector.Face>(5)
++            val count = runCatching {
++                FaceDetector(bitmap.width, bitmap.height, 5).findFaces(bitmap, faces)
++            }.getOrDefault(0)
++            for (i in 0 until count) {
++                val face = faces[i] ?: continue
++                val mid = PointF()
++                face.getMidPoint(mid)
++                val feature = floatArrayOf(
++                    face.eyesDistance() / bitmap.width,
++                    mid.x / bitmap.width,
++                    mid.y / bitmap.height,
++                    face.pose(FaceDetector.Face.EULER_Y) / 45f,
++                    face.pose(FaceDetector.Face.EULER_Z) / 45f
++                )
++                var best: FaceGroup? = null
++                var bestDist = Float.MAX_VALUE
++                for (group in groups) {
++                    var sum = 0f
++                    for (j in feature.indices) {
++                        val d = feature[j] - group.feature[j]
++                        sum += d * d
 +                    }
-+                    var best: FaceGroup? = null
-+                    var bestDist = Float.MAX_VALUE
-+                    for (group in groups) {
-+                        var sum = 0f
-+                        for (i in feature.indices) {
-+                            val d = feature[i] - group.feature[i]
-+                            sum += d * d
-+                        }
-+                        val dist = sqrt(sum)
-+                        if (dist < bestDist) { bestDist = dist; best = group }
-+                    }
-+                    val target = if (best != null && bestDist < 0.35f) best else FaceGroup(feature).also { groups.add(it) }
-+                    if (photo !in target.photos) target.photos.add(photo)
++                    val dist = sqrt(sum)
++                    if (dist < bestDist) { bestDist = dist; best = group }
 +                }
++                val target = if (best != null && bestDist < 0.30f) best
++                    else FaceGroup(feature).also { groups.add(it) }
++                if (photo !in target.photos) target.photos.add(photo)
 +            }
-+        } finally {
-+            detector.close()
 +        }
 +        groups.map { it.photos.toList() }.filter { it.isNotEmpty() }.sortedByDescending { it.size }
 +    }
