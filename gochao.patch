@@ -42784,8 +42784,8 @@ index 0000000..b1818ee
 +/** Neat start/end lines for the profile plan inset: label left, date+time right. */
 +@Composable
 +private fun PlanTimeLine(label: String, value: String) {
-+    Row(Modifier.fillMaxWidth().padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-+        GText(label, 12.sp, FontWeight.SemiBold, color = G.muted, modifier = Modifier.width(52.dp), maxLines = 1)
++    Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
++        GText(label, 12.sp, FontWeight.SemiBold, color = G.muted, modifier = Modifier.width(44.dp), maxLines = 1)
 +        GText(value, 13.sp, FontWeight.SemiBold, maxLines = 1)
 +    }
 +}
