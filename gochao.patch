@@ -55189,13 +55189,13 @@ index 3e7f4de..2d60022 100644
 +            val scope = androidx.compose.runtime.rememberCoroutineScope()
 +            Group("Library") {
 +                LinkItem(
-+                    androidx.compose.material.icons.Icons.Filled.Archive, G.Ochre, "Archived",
++                    GIcons.Package, G.Ochre, "Archived",
 +                    subtitle = "Put away, not deleted",
 +                    onClick = onOpenArchived
 +                )
 +                Divider()
 +                LinkItem(
-+                    androidx.compose.material.icons.Icons.Filled.Download, G.Green, "Offline files",
++                    GIcons.Download, G.Green, "Offline files",
 +                    subtitle = "Saved on this phone",
 +                    onClick = onOpenOffline
 +                )
