@@ -40491,12 +40491,13 @@ index 0000000..b2f500d
 +
 +/** Gradient initials avatar used after login. Blank initials = guest placeholder. */
 +@Composable
-+fun GAvatar(initials: String, size: Dp = 42.dp) {
-+    if (initials.isBlank()) { GPlaceholderAvatar(size); return }
++fun GAvatar(initials: String, size: Dp = 42.dp, borderColor: Color? = null) {
++    if (initials.isBlank()) { GPlaceholderAvatar(size, borderColor); return }
 +    val hero = LocalGHero.current
 +    Box(
 +        Modifier.size(size).clip(CircleShape)
-+            .background(if (hero) Brush.linearGradient(listOf(G.heroText, G.heroText)) else G.accentGradient),
++            .background(if (hero) Brush.linearGradient(listOf(G.heroText, G.heroText)) else G.accentGradient)
++            .border(1.5.dp, borderColor ?: if (G.isDark) Color.White else Color.Black, CircleShape),
 +        contentAlignment = Alignment.Center
 +    ) {
 +        GText(initials, (size.value * 0.36f).sp, FontWeight.Bold, color = if (hero) G.heroChipFg else if (G.isMonoDark) Color.Black else Color.White)
@@ -40509,12 +40510,13 @@ index 0000000..b2f500d
 + * The real Telegram photo replaces it after connect.
 + */
 +@Composable
-+fun GPlaceholderAvatar(size: Dp = 42.dp) {
++fun GPlaceholderAvatar(size: Dp = 42.dp, borderColor: Color? = null) {
 +    val hero = LocalGHero.current
 +    val silhouette = when { hero -> G.heroChipFg; G.isMonoDark -> Color.Black; else -> Color.White }
 +    Box(
 +        Modifier.size(size).clip(CircleShape)
 +            .background(if (hero) Brush.linearGradient(listOf(G.heroText, G.heroText)) else G.accentGradient)
++            .border(1.5.dp, borderColor ?: if (G.isDark) Color.White else Color.Black, CircleShape)
 +    ) {
 +        Canvas(Modifier.fillMaxSize()) {
 +            val w = this.size.width
@@ -40768,7 +40770,7 @@ index 0000000..b2f500d
 +                                .gClickable(role = Role.Tab) { onSelect(i) },
 +                            contentAlignment = Alignment.Center
 +                        ) {
-+                            GTabIcon(icon, label, if (label == "Gallery") Color(0xFF0B3D91) else G.NavIdle, 22.dp)
++                            GTabIcon(icon, label, if (label == "Gallery") (if (G.isDark) Color.White else Color.Black) else G.NavIdle, 22.dp)
 +                        }
 +                    }
 +                }
@@ -42707,7 +42709,7 @@ index 0000000..b1818ee
 +                    .gClickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
 +            ) {
 +                Box {
-+                    if (cloudConnected) GPhotoAvatar(photo, gInitials(name), 62.dp) else GPlaceholderAvatar(62.dp)
++                    if (cloudConnected) GPhotoAvatar(photo, gInitials(name), 62.dp, if (G.isDark) Color.Black else Color.White) else GPlaceholderAvatar(62.dp, if (G.isDark) Color.Black else Color.White)
 +                    Box(
 +                        Modifier.align(Alignment.BottomEnd).offset(x = (-1).dp, y = (-1).dp)
 +                            .size(15.dp).clip(CircleShape)
@@ -43230,10 +43232,10 @@ index 0000000..20bb94e
 +
 +/** Round avatar: real Telegram photo when available, initials as fallback. */
 +@Composable
-+fun GPhotoAvatar(photo: String?, initials: String, size: Dp = 44.dp) {
++fun GPhotoAvatar(photo: String?, initials: String, size: Dp = 44.dp, borderColor: Color? = null) {
 +    var failed by remember(photo) { mutableStateOf(false) }
-+    if (photo == null || failed) { GAvatar(initials, size); return }
-+    Box(Modifier.size(size).clip(CircleShape).background(G.brandGradient).border(2.dp, G.brandGradient, CircleShape)) {
++    if (photo == null || failed) { GAvatar(initials, size, borderColor); return }
++    Box(Modifier.size(size).clip(CircleShape).background(G.brandGradient).border(1.5.dp, borderColor ?: if (G.isDark) Color.White else Color.Black, CircleShape)) {
 +        AsyncImage(
 +            // A File model, not a bare path string: Coil cannot resolve "/data/..." strings.
 +            model = java.io.File(photo),
@@ -55497,7 +55499,7 @@ index 3e7f4de..2d60022 100644
      ) {
 -        Box(
 +        if (photo != null) {
-+            com.drdisagree.teledrive.presentation.gochao.GPhotoAvatar(photo, initials(name), 52.dp)
++            com.drdisagree.teledrive.presentation.gochao.GPhotoAvatar(photo, initials(name), 52.dp, if (com.drdisagree.teledrive.presentation.gochao.G.isDark) Color.Black else Color.White)
 +        } else Box(
              modifier = Modifier
 -                .size(40.dp)
