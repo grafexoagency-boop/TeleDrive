@@ -2414,7 +2414,7 @@ index 86eb36e..c9d3fdf 100644
      private val storageChatMutex = Mutex()
  
      /** Replaces every TDLib proxy, so one removed here cannot keep being used. */
-@@ -617,6 +669,84 @@ class TdLibTelegramClient(
+@@ -617,6 +669,88 @@ class TdLibTelegramClient(
          return downloaded.local?.path?.takeIf { it.isNotEmpty() && File(it).exists() }
      }
  
@@ -2456,7 +2456,7 @@ index 86eb36e..c9d3fdf 100644
 +        send(TdApi.TerminateAllOtherSessions())
 +    }
 +
-+    override suspend fun ensurePublicShareChat(knownChatId: Long?): Long {
++    override suspend fun ensurePublicShareChat(knownChatId: Long?, protectedContent: Boolean): Long {
 +        awaitAuthorized()
 +        if (knownChatId != null) {
 +            val ok = runCatching {
@@ -2465,7 +2465,10 @@ index 86eb36e..c9d3fdf 100644
 +                type != null && send<TdApi.Supergroup>(TdApi.GetSupergroup(type.supergroupId))
 +                    .usernames?.activeUsernames?.isNotEmpty() == true
 +            }.getOrDefault(false)
-+            if (ok) return knownChatId
++            if (ok) {
++                runCatching { send<TdApi.Ok>(TdApi.ToggleChatHasProtectedContent(knownChatId, protectedContent)) }
++                return knownChatId
++            }
 +        }
 +        val chat = send<TdApi.Chat>(
 +            TdApi.CreateNewSupergroupChat(
@@ -2479,6 +2482,7 @@ index 86eb36e..c9d3fdf 100644
 +            val name = "gochao_" + (1..10).map { alphabet.random() }.joinToString("")
 +            try {
 +                send<TdApi.Ok>(TdApi.SetSupergroupUsername(supergroupId, name))
++                runCatching { send<TdApi.Ok>(TdApi.ToggleChatHasProtectedContent(chat.id, protectedContent)) }
 +                SafeLog.d(TAG, "Created the public share channel")
 +                return chat.id
 +            } catch (e: TelegramException) {
@@ -15464,7 +15468,7 @@ index ac2e77a..0e018ce 100644
 +    suspend fun sendToSavedMessages(text: String): Unit =
 +        throw TelegramException(501, "Not supported on this device")
 +
-+    suspend fun ensurePublicShareChat(knownChatId: Long?): Long =
++    suspend fun ensurePublicShareChat(knownChatId: Long?, protectedContent: Boolean = false): Long =
 +        throw TelegramException(501, "Share links are not available on this device yet")
 +
 +    /** Public t.me link for a message in the public share channel. */
@@ -44277,7 +44281,7 @@ new file mode 100644
 index 0000000..7430704
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoShare.kt
-@@ -0,0 +1,190 @@
+@@ -0,0 +1,203 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.foundation.background
@@ -44332,6 +44336,7 @@ index 0000000..7430704
 +    var busy by remember(file.id) { mutableStateOf(false) }
 +    var error by remember(file.id) { mutableStateOf<String?>(null) }
 +    var copied by remember(file.id) { mutableStateOf(false) }
++    var previewOnly by remember(file.id) { mutableStateOf(false) }
 +
 +    GShareLinkContent(
 +        url = links[file.id]?.url,
@@ -44345,7 +44350,7 @@ index 0000000..7430704
 +            proGate.guard(ProFeature.SHARE_LINKS) {
 +                busy = true; error = null
 +                scope.launch {
-+                    when (val r = shareLinks.create(file)) {
++                    when (val r = shareLinks.create(file, previewOnly)) {
 +                        is ShareLinks.Result.Ok -> {
 +                            copier.copy(r.url); copied = true
 +                            recordNotif(settings, "share_" + file.id + "_" + System.currentTimeMillis(),
@@ -44358,6 +44363,8 @@ index 0000000..7430704
 +                }
 +            }
 +        },
++        previewOnly = links[file.id]?.previewOnly ?: previewOnly,
++        onPreviewOnlyChange = { previewOnly = it },
 +        onCopy = { url -> copier.copy(url); copied = true },
 +        onRevoke = {
 +            busy = true; error = null
@@ -44382,6 +44389,8 @@ index 0000000..7430704
 +    error: String?,
 +    copied: Boolean,
 +    modifier: Modifier = Modifier,
++    previewOnly: Boolean = false,
++    onPreviewOnlyChange: (Boolean) -> Unit = {},
 +    onCreate: () -> Unit = {},
 +    onCopy: (String) -> Unit = {},
 +    onRevoke: () -> Unit = {}
@@ -44421,6 +44430,14 @@ index 0000000..7430704
 +                Note("Opens in Telegram. Remove the link to stop sharing.", G.muted)
 +            }
 +            else -> {
++                Row(verticalAlignment = Alignment.CenterVertically) {
++                    Column(Modifier.weight(1f)) {
++                        GText("Preview only (download off)", 14.sp, FontWeight.SemiBold)
++                        GText("They can watch or view, but cannot download or forward.", 12.sp, color = G.muted)
++                    }
++                    androidx.compose.material3.Switch(checked = previewOnly, onCheckedChange = onPreviewOnlyChange)
++                }
++                Spacer(Modifier.height(12.dp))
 +                SmallButton("Create share link", GIcons.Upload, G.TgBlue, filled = true, enabled = !busy, busy = busy, modifier = Modifier.fillMaxWidth(), onClick = onCreate)
 +                Spacer(Modifier.height(10.dp))
 +                Note("The link is copied for you. Files open in Telegram.", G.muted)
@@ -53651,7 +53668,7 @@ new file mode 100644
 index 0000000..743de29
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ShareLinks.kt
-@@ -0,0 +1,100 @@
+@@ -0,0 +1,102 @@
 +package com.drdisagree.teledrive.presentation.pro
 +
 +import androidx.datastore.core.DataStore
@@ -53680,7 +53697,7 @@ index 0000000..743de29
 +    private val dataStore: DataStore<Preferences>
 +) {
 +    @Serializable
-+    data class Link(val fileId: String, val chatId: Long, val messageId: Long, val url: String, val createdAt: Long)
++    data class Link(val fileId: String, val chatId: Long, val messageId: Long, val url: String, val createdAt: Long, val previewOnly: Boolean = false)
 +
 +    private val json = Json { ignoreUnknownKeys = true }
 +
@@ -53702,13 +53719,14 @@ index 0000000..743de29
 +        else -> null
 +    }
 +
-+    suspend fun create(file: DriveFile): Result {
++    suspend fun create(file: DriveFile, previewOnly: Boolean = false): Result {
 +        blockReason(file)?.let { return Result.Error(it) }
 +        links.first()[file.id]?.let { return Result.Ok(it.url) }
 +        return try {
 +            val prefs = dataStore.data.first()
-+            val chatId = telegramClient.ensurePublicShareChat(prefs[SHARE_CHAT])
-+            if (prefs[SHARE_CHAT] != chatId) dataStore.edit { it[SHARE_CHAT] = chatId }
++            val chatKey = if (previewOnly) SHARE_CHAT_PROTECTED else SHARE_CHAT
++            val chatId = telegramClient.ensurePublicShareChat(prefs[chatKey], previewOnly)
++            if (prefs[chatKey] != chatId) dataStore.edit { it[chatKey] = chatId }
 +            val copy = telegramClient.copyDocument(
 +                chatId = chatId,
 +                remoteFileId = file.remoteFileId!!,
@@ -53717,7 +53735,7 @@ index 0000000..743de29
 +                caption = file.name + "\nShared with Megh Drive"
 +            )
 +            val url = telegramClient.publicMessageLink(chatId, copy.messageId)
-+            save { it + Link(file.id, chatId, copy.messageId, url, System.currentTimeMillis()) }
++            save { it + Link(file.id, chatId, copy.messageId, url, System.currentTimeMillis(), previewOnly) }
 +            Result.Ok(url)
 +        } catch (e: TelegramException) {
 +            Result.Error(e.message)
@@ -53749,6 +53767,7 @@ index 0000000..743de29
 +    private companion object {
 +        val LINKS = stringPreferencesKey("gochao_share_links")
 +        val SHARE_CHAT = longPreferencesKey("gochao_share_chat")
++        val SHARE_CHAT_PROTECTED = longPreferencesKey("gochao_share_chat_protected")
 +        const val SINGLE_MESSAGE_LIMIT = 4000L * 512 * 1024
 +    }
 +}
