@@ -42709,7 +42709,7 @@ index 0000000..2af84d1
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPlan.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPlan.kt
 new file mode 100644
-index 0000000..dc39ae2
+index 0000000..26ff8c3
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPlan.kt
 @@ -0,0 +1,426 @@
@@ -43027,7 +43027,7 @@ index 0000000..dc39ae2
 +                }
 +                Spacer(Modifier.width(15.dp))
 +                Column(Modifier.weight(1f)) {
-+                    GText(name, 18.sp, FontWeight.ExtraBold, maxLines = 2, lineHeight = 19.sp)
++                    GText(name, 18.sp, FontWeight.ExtraBold, maxLines = 2, lineHeight = 18.sp)
 +                    GText(
 +                        when {
 +                            cloudConnected && !username.isNullOrBlank() -> "@$username"
@@ -43036,7 +43036,7 @@ index 0000000..dc39ae2
 +                        },
 +                        13.sp, FontWeight.Medium,
 +                        color = if (connected) G.Mint else G.muted,
-+                        lineHeight = 17.sp
++                        lineHeight = 14.sp
 +                    )
 +                }
 +                if (status != null && showPlan) {
@@ -55189,7 +55189,7 @@ index 322276a..a9a0358 100644
              onValueChange = { onChange(it.toInt()) },
              valueRange = range.first.toFloat()..range.last.toFloat(),
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-index 3e7f4de..123ea60 100644
+index 3e7f4de..d9f392d 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 @@ -1,169 +1,900 @@
@@ -55413,14 +55413,14 @@ index 3e7f4de..123ea60 100644
 +            Spacer(Modifier.height(12.dp))
 +            Text(
 +                stringResource(Res.string.gset_title),
-+                style = MaterialTheme.typography.headlineMedium,
++                style = MaterialTheme.typography.headlineMedium.copy(lineHeight = MaterialTheme.typography.headlineMedium.fontSize),
 +                color = MaterialTheme.colorScheme.onBackground,
 +                fontWeight = FontWeight.ExtraBold,
 +                modifier = Modifier.padding(start = 4.dp)
 +            )
 +            Text(
 +                "Everything in one place — tap any option to change it.",
-+                style = MaterialTheme.typography.bodyMedium,
++                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = MaterialTheme.typography.bodyMedium.fontSize),
 +                color = G.muted,
 +                modifier = Modifier.padding(start = 4.dp, top = 0.dp)
 +            )
