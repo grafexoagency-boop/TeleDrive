@@ -41985,10 +41985,10 @@ index e90ad9e..0fe15ae 100644
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLock.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLock.kt
 new file mode 100644
-index 0000000..4b27c75
+index 0000000..6f408e7
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLock.kt
-@@ -0,0 +1,305 @@
+@@ -0,0 +1,310 @@
 +package com.drdisagree.teledrive.presentation.applock
 +
 +import androidx.datastore.core.DataStore
@@ -42206,7 +42206,12 @@ index 0000000..4b27c75
 +            return Recovery.Created(existing, sendRecoveryToTelegram(existing))
 +        }
 +        val code = newRecoveryCode()
-+        return when (val r = keyBackupRepository.createBackup(code.toCharArray(), "Saved in Telegram → Saved Messages")) {
++        var r = keyBackupRepository.createBackup(code.toCharArray(), "Saved in Telegram → Saved Messages")
++        if (r is AppResult.Failure) {
++            kotlinx.coroutines.delay(1500)
++            r = keyBackupRepository.createBackup(code.toCharArray(), "Saved in Telegram → Saved Messages")
++        }
++        return when (r) {
 +            is AppResult.Success -> {
 +                settingsRepository.update { it.copy(keyBackupCreated = true) }
 +                dataStore.edit { it[RECOVERY] = code }
