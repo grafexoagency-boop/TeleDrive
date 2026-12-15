@@ -39120,7 +39120,7 @@ index 499825c..0000000
 -    </string-array>
 -</resources>
 diff --git a/ui/src/commonMain/composeResources/values/strings.xml b/ui/src/commonMain/composeResources/values/strings.xml
-index 69f9ac5..a2b9a24 100644
+index 69f9ac5..9bc89e5 100644
 --- a/ui/src/commonMain/composeResources/values/strings.xml
 +++ b/ui/src/commonMain/composeResources/values/strings.xml
 @@ -1,6 +1,6 @@
@@ -39178,6 +39178,15 @@ index 69f9ac5..a2b9a24 100644
      <string name="onboarding_single_drive_desc">Files back up to this private channel on your account. You can add more drives later in Settings.</string>
  
      <!-- Onboarding: backup setup -->
+@@ -531,7 +531,7 @@
+     <string name="collection_favorites_title">Favorites</string>
+     <string name="collection_hidden_empty">Hidden files are excluded from browsing and the gallery.</string>
+     <string name="collection_hidden_subtitle">Only visible here</string>
+-    <string name="collection_hidden_title">Hidden</string>
++    <string name="collection_hidden_title">Hidden files</string>
+     <string name="collection_offline_title">Offline files</string>
+     <string name="collection_offline_subtitle">Open without internet</string>
+     <string name="collection_offline_empty">Make a file or folder available offline to open it without internet.</string>
 @@ -590,7 +590,7 @@
  
      <!-- Drives and channels -->
@@ -43150,7 +43159,7 @@ index e75c27d..7a80cd2 100644
                          onValueChange = { label = it },
                          label = { Text(stringResource(Res.string.channels_drive_name)) },
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt
-index 02e818b..682987f 100644
+index 02e818b..879c6e9 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt
 @@ -1,5 +1,9 @@
@@ -43199,7 +43208,7 @@ index 02e818b..682987f 100644
 +        .collectAsStateWithLifecycle(UserPreferences())
 +    // App lock can only be on with Pro (it is switched off when a plan ends), so no Pro check here:
 +    // that avoids a moment right after launch where the cached plan is not loaded yet.
-+    val vaultLocked = viewModel.type == CollectionType.HIDDEN && vaultPrefs.appLockEnabled
++    val vaultLocked = viewModel.type == CollectionType.HIDDEN
 +    var vaultOpen by rememberSaveable { mutableStateOf(false) }
 +    if (vaultLocked && !vaultOpen) {
 +        VaultGate(onUnlocked = { vaultOpen = true }, onBack = onBack)
