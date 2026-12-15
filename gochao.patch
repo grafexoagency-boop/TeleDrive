@@ -41311,7 +41311,7 @@ index 9cd937e..31f73d2 100644
          backupRepository.startBackup(BackupTrigger.SCHEDULED)
      }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/TeleDriveApp.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/TeleDriveApp.kt
-index e90ad9e..193ea0c 100644
+index e90ad9e..0fe15ae 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/TeleDriveApp.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/TeleDriveApp.kt
 @@ -1,5 +1,7 @@
@@ -41322,7 +41322,7 @@ index e90ad9e..193ea0c 100644
  import com.drdisagree.teledrive.presentation.navigation.TabSwitch
  import androidx.compose.animation.AnimatedVisibility
  import androidx.compose.animation.animateColorAsState
-@@ -19,6 +21,8 @@ import androidx.compose.animation.slideOutVertically
+@@ -19,10 +21,13 @@ import androidx.compose.animation.slideOutVertically
  import androidx.compose.foundation.background
  import androidx.compose.foundation.clickable
  import androidx.compose.foundation.layout.Arrangement
@@ -41331,7 +41331,12 @@ index e90ad9e..193ea0c 100644
  import androidx.compose.foundation.layout.Box
  import androidx.compose.foundation.layout.Row
  import androidx.compose.foundation.layout.Spacer
-@@ -55,9 +59,11 @@ import androidx.compose.runtime.DisposableEffect
+ import androidx.compose.foundation.layout.WindowInsets
++import androidx.compose.foundation.layout.statusBars
+ import androidx.compose.foundation.layout.WindowInsetsSides
+ import androidx.compose.foundation.layout.consumeWindowInsets
+ import androidx.compose.foundation.layout.displayCutout
+@@ -55,9 +60,11 @@ import androidx.compose.runtime.DisposableEffect
  import androidx.compose.runtime.LaunchedEffect
  import androidx.compose.runtime.ProvidableCompositionLocal
  import androidx.compose.runtime.getValue
@@ -41343,7 +41348,7 @@ index e90ad9e..193ea0c 100644
  import androidx.compose.runtime.setValue
  import androidx.compose.ui.Alignment
  import androidx.compose.ui.Modifier
-@@ -76,6 +82,7 @@ import androidx.lifecycle.Lifecycle
+@@ -76,6 +83,7 @@ import androidx.lifecycle.Lifecycle
  import androidx.lifecycle.LifecycleEventObserver
  import androidx.lifecycle.compose.LocalLifecycleOwner
  import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -41351,7 +41356,7 @@ index e90ad9e..193ea0c 100644
  import androidx.navigation.NavDestination
  import androidx.navigation.NavDestination.Companion.hasRoute
  import androidx.navigation.NavHostController
-@@ -89,12 +96,8 @@ import com.drdisagree.teledrive.domain.model.AppTheme
+@@ -89,12 +97,8 @@ import com.drdisagree.teledrive.domain.model.AppTheme
  import com.drdisagree.teledrive.presentation.applock.LockScreen
  import com.drdisagree.teledrive.presentation.components.LocalCompactLayout
  import com.drdisagree.teledrive.presentation.components.glass.GlassBackdrop
@@ -41364,7 +41369,7 @@ index e90ad9e..193ea0c 100644
  import com.drdisagree.teledrive.presentation.components.SessionBrokenDialog
  import com.drdisagree.teledrive.presentation.components.DamagedUploadsDialog
  import com.drdisagree.teledrive.presentation.components.UpdateDialog
-@@ -105,6 +108,8 @@ import com.drdisagree.teledrive.presentation.navigation.LocalBottomBarHeight
+@@ -105,6 +109,8 @@ import com.drdisagree.teledrive.presentation.navigation.LocalBottomBarHeight
  import com.drdisagree.teledrive.presentation.navigation.Route
  import com.drdisagree.teledrive.presentation.navigation.TopLevelDestination
  import com.drdisagree.teledrive.presentation.platform.LocalAppVersion
@@ -41373,7 +41378,7 @@ index e90ad9e..193ea0c 100644
  import com.drdisagree.teledrive.presentation.platform.LocalUrlOpener
  import com.drdisagree.teledrive.presentation.theme.TeleDriveTheme
  import com.drdisagree.teledrive.presentation.theme.systemDarkTheme
-@@ -125,6 +130,10 @@ import com.drdisagree.teledrive.presentation.navigation.isReadyForNavigation
+@@ -125,6 +131,10 @@ import com.drdisagree.teledrive.presentation.navigation.isReadyForNavigation
  
  @Composable
  fun TeleDriveApp(
@@ -41384,7 +41389,7 @@ index e90ad9e..193ea0c 100644
      pendingShare: PendingShare,
      notificationDestination: String? = null,
      onDestinationHandled: () -> Unit = {},
-@@ -157,39 +166,39 @@ fun TeleDriveApp(
+@@ -157,39 +167,39 @@ fun TeleDriveApp(
      val damagedUploadNames by viewModel.damagedUploadNames.collectAsStateWithLifecycle()
      val urlOpener = LocalUrlOpener.current
  
@@ -41451,7 +41456,7 @@ index e90ad9e..193ea0c 100644
  
      TeleDriveTheme(
          darkTheme = darkTheme,
-@@ -200,15 +209,46 @@ fun TeleDriveApp(
+@@ -200,15 +210,46 @@ fun TeleDriveApp(
          CompositionLocalProvider(
              (LocalLocaleList as ProvidableCompositionLocal<LocaleList>) provides targetLocaleList,
              LocalCompactLayout provides state.compactLayout,
@@ -41500,7 +41505,7 @@ index e90ad9e..193ea0c 100644
                  else -> MainScaffold(
                      pendingShare = pendingShare,
                      onboardingComplete = state.onboardingComplete,
-@@ -242,6 +282,14 @@ fun TeleDriveApp(
+@@ -242,6 +283,14 @@ fun TeleDriveApp(
                      onDismiss = viewModel::dismissUpdate
                  )
              }
@@ -41515,7 +41520,7 @@ index e90ad9e..193ea0c 100644
          }
      }
  }
-@@ -268,7 +316,8 @@ private fun MainScaffold(
+@@ -268,7 +317,8 @@ private fun MainScaffold(
          currentDestination.belongsTo(destination, useRail)
      }
  
@@ -41525,7 +41530,7 @@ index e90ad9e..193ea0c 100644
  
      LaunchedEffect(Unit) {
          driveMissing.collect {
-@@ -280,22 +329,20 @@ private fun MainScaffold(
+@@ -280,22 +330,20 @@ private fun MainScaffold(
          }
      }
  
@@ -41560,7 +41565,7 @@ index e90ad9e..193ea0c 100644
  
          val graphReady = withTimeoutOrNull(NAV_READY_TIMEOUT_MS.milliseconds) {
              while (navController.currentBackStackEntry == null) delay(NAV_READY_POLL_MS.milliseconds)
-@@ -311,6 +358,8 @@ private fun MainScaffold(
+@@ -311,6 +359,8 @@ private fun MainScaffold(
              )
  
              NotificationDestinations.UPDATE -> onUpdateRequested()
@@ -41569,7 +41574,7 @@ index e90ad9e..193ea0c 100644
  
              else -> Unit
          }
-@@ -321,7 +370,7 @@ private fun MainScaffold(
+@@ -321,7 +371,7 @@ private fun MainScaffold(
      Row(
          modifier = Modifier
              .fillMaxSize()
@@ -41578,7 +41583,7 @@ index e90ad9e..193ea0c 100644
      ) {
          AnimatedVisibility(
              visible = showRail,
-@@ -363,7 +412,7 @@ private fun MainScaffold(
+@@ -363,7 +413,7 @@ private fun MainScaffold(
                  .weight(1f)
                  .fillMaxHeight()
          ) {
@@ -41587,7 +41592,7 @@ index e90ad9e..193ea0c 100644
              CompositionLocalProvider(
                  LocalBottomBarHeight provides if (showRail) 0.dp else BottomBarHeight
              ) {
-@@ -371,6 +420,7 @@ private fun MainScaffold(
+@@ -371,6 +421,7 @@ private fun MainScaffold(
                      navController = navController,
                      startDestination = startDestination,
                      tabSwitch = tabSwitch,
@@ -41595,7 +41600,7 @@ index e90ad9e..193ea0c 100644
                      modifier = Modifier
                          .fillMaxSize()
                          .then(
-@@ -386,8 +436,14 @@ private fun MainScaffold(
+@@ -386,8 +437,14 @@ private fun MainScaffold(
                      verticalTabMotion = useRail
                  )
              }
@@ -41611,7 +41616,7 @@ index e90ad9e..193ea0c 100644
                  val topLevelIndex = TopLevelDestination.entries.indexOfFirst { destination ->
                      currentDestination.belongsTo(destination, useRail)
                  }
-@@ -403,15 +459,19 @@ private fun MainScaffold(
+@@ -403,15 +460,19 @@ private fun MainScaffold(
                              fadeOut(tween(BAR_SLIDE_MS)),
                      modifier = Modifier.align(Alignment.BottomCenter)
                  ) {
@@ -41639,7 +41644,7 @@ index e90ad9e..193ea0c 100644
                          }
                      )
                  }
-@@ -438,159 +498,6 @@ private fun NoticeHost(bottomInset: Dp, modifier: Modifier = Modifier) {
+@@ -438,159 +499,6 @@ private fun NoticeHost(bottomInset: Dp, modifier: Modifier = Modifier) {
      )
  }
  
@@ -41799,7 +41804,7 @@ index e90ad9e..193ea0c 100644
  /** One spec for both directions so the bar leaves exactly the way it arrives. */
  private fun railSizeSpec() = tween<IntSize>(
      durationMillis = BAR_SLIDE_MS,
-@@ -602,18 +509,11 @@ private fun barSlideSpec() = tween<IntOffset>(
+@@ -602,18 +510,11 @@ private fun barSlideSpec() = tween<IntOffset>(
      easing = FastOutSlowInEasing
  )
  
@@ -41818,7 +41823,7 @@ index e90ad9e..193ea0c 100644
          TopLevelDestination.SETTINGS -> rail && (
                  hasRoute(Route.SettingsSection::class) ||
                          hasRoute(Route.Channels::class) ||
-@@ -631,8 +531,18 @@ internal fun navigateTopLevel(
+@@ -631,8 +532,18 @@ internal fun navigateTopLevel(
      from: Int,
      destination: TopLevelDestination
  ) {
@@ -41838,7 +41843,7 @@ index e90ad9e..193ea0c 100644
      while (navController.previousBackStackEntry?.destination?.hasRoute(Route.Home::class) == false) {
          if (!navController.popBackStack()) break
      }
-@@ -647,3 +557,84 @@ private const val BAR_SLIDE_MS = 450
+@@ -647,3 +558,84 @@ private const val BAR_SLIDE_MS = 450
  
  private const val NAV_READY_TIMEOUT_MS = 5_000L
  private const val NAV_READY_POLL_MS = 50L
