@@ -4851,7 +4851,7 @@ index c36a501..657c7e4 100644
                  )
              }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt
-index 3d826d3..f5f9f91 100644
+index 3d826d3..a3629cc 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt
 @@ -1,5 +1,10 @@
@@ -4904,7 +4904,7 @@ index 3d826d3..f5f9f91 100644
          .collectAsStateWithLifecycle(initialValue = pagedFile)
      val currentFile = liveFile ?: pagedFile
  
-+    val isPhoto = currentFile.category == FileCategory.IMAGE
++    val isPhoto = currentFile.category == FileCategory.IMAGE || currentFile.category == FileCategory.VIDEO
 +    LaunchedEffect(currentFile.id) {
 +        viewerMessage = null
 +        viewerMore = false
