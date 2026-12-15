@@ -40443,8 +40443,8 @@ index 0000000..b2f500d
 +    CompositionLocalProvider(
 +        LocalGInCard provides false,
 +        LocalGInverse provides false,
-+        LocalGHero provides false,
-+        LocalContentColor provides G.inverseBox,
++        LocalGHero provides true,
++        LocalContentColor provides Color.White,
 +        content = content
 +    )
 +}
@@ -42881,19 +42881,19 @@ index 0000000..b1818ee
 +                // black text in light, black with white text in dark).
 +                GOnOpposite { Row(
 +                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-+                        .background(G.inverseOnBox)
-+                        .border(1.dp, G.thinBorder, RoundedCornerShape(18.dp))
++                        .background(Color(0xFF111111))
++                        .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(18.dp))
 +                        .let {
 +                            val insetClick = if (!cloudConnected) onClick else onPlanClick
 +                            if (insetClick != null) it.gClickable(
 +                                role = androidx.compose.ui.semantics.Role.Button, onClick = insetClick
 +                            ) else it
 +                        }
-+                        .padding(horizontal = 14.dp, vertical = 12.dp),
++                        .padding(horizontal = 12.dp, vertical = 10.dp),
 +                    verticalAlignment = Alignment.CenterVertically
 +                ) {
 +                    Box(
-+                        Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(if (cloudConnected && (status.hasPaidPlan || status.freeForever || status.inTrial || status.referralActive)) G.goldGradient else Brush.linearGradient(listOf(G.muted, G.Ink))),
++                        Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(if (cloudConnected && (status.hasPaidPlan || status.freeForever || status.inTrial || status.referralActive)) G.goldGradient else Brush.linearGradient(listOf(G.muted, G.Ink))),
 +                        contentAlignment = Alignment.Center
 +                    ) {
 +                        Icon(GIcons.Crown, null, tint = if (cloudConnected && (status.hasPaidPlan || status.freeForever || status.inTrial || status.referralActive)) G.GoldText else G.heroText, modifier = Modifier.size(21.dp))
