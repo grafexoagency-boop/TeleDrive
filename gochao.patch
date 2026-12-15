@@ -54877,7 +54877,7 @@ diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/s
 index 3e7f4de..2d60022 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-@@ -1,169 +1,873 @@
+@@ -1,169 +1,884 @@
  package com.drdisagree.teledrive.presentation.settings
  
 +import com.drdisagree.teledrive.presentation.gochao.gSwitchColors
@@ -55841,11 +55841,22 @@ index 3e7f4de..2d60022 100644
 +                }
 +            }
 +            Spacer(Modifier.height(14.dp))
-+            TutorialPlayer(
-+                videoId = videoId,
-+                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
-+                    .clip(RoundedCornerShape(16.dp)).background(Color.Black)
-+            )
++            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(16.dp)).background(Color.Black)) {
++                TutorialPlayer(videoId = videoId, modifier = Modifier.fillMaxSize())
++                var loading by remember(videoId) { mutableStateOf(true) }
++                LaunchedEffect(videoId) { kotlinx.coroutines.delay(3000); loading = false }
++                if (loading) {
++                    coil3.compose.AsyncImage(
++                        model = "https://i.ytimg.com/vi/$videoId/hqdefault.jpg",
++                        contentDescription = label,
++                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
++                        modifier = Modifier.fillMaxSize()
++                    )
++                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
++                        androidx.compose.material3.CircularProgressIndicator(color = Color.White)
++                    }
++                }
++            }
 +        }
 +    }
 +}
