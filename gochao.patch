@@ -17106,33 +17106,96 @@ index 0000000..9f66426
 +    }
 diff --git a/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhoneVideoPlayer.android.kt b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhoneVideoPlayer.android.kt
 new file mode 100644
-index 0000000..737160a
+index 0000000..7dff4d1
 --- /dev/null
 +++ b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhoneVideoPlayer.android.kt
-@@ -0,0 +1,24 @@
+@@ -0,0 +1,87 @@
 +package com.drdisagree.teledrive.presentation.gallery
 +
-+import android.widget.MediaController
 +import android.widget.VideoView
-+import androidx.compose.runtime.Composable
++import androidx.compose.foundation.background
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.layout.*
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material3.Slider
++import androidx.compose.material3.SliderDefaults
++import androidx.compose.material3.Text
++import androidx.compose.runtime.*
++import androidx.compose.ui.Alignment
 +import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
 +import androidx.compose.ui.viewinterop.AndroidView
++import kotlinx.coroutines.delay
 +
 +@Composable
 +actual fun PhoneVideoPlayer(path: String, modifier: Modifier) {
-+    AndroidView(
-+        factory = { context ->
-+            VideoView(context).apply {
-+                setVideoPath(path)
-+                val controller = MediaController(context)
-+                controller.setAnchorView(this)
-+                setMediaController(controller)
-+                setOnPreparedListener { it.start(); controller.show(0) }
-+                setOnClickListener { if (controller.isShowing) controller.hide() else controller.show(0) }
++    var view by remember { mutableStateOf<VideoView?>(null) }
++    var position by remember { mutableIntStateOf(0) }
++    var duration by remember { mutableIntStateOf(0) }
++    var playing by remember { mutableStateOf(true) }
++    var scrubbing by remember { mutableStateOf(false) }
++    LaunchedEffect(view) {
++        while (true) {
++            val v = view
++            if (v != null && !scrubbing) {
++                position = v.currentPosition
++                if (v.duration > 0) duration = v.duration
++                playing = v.isPlaying
 +            }
-+        },
-+        modifier = modifier
-+    )
++            delay(250)
++        }
++    }
++    fun fmt(ms: Int): String {
++        val s = (ms / 1000).coerceAtLeast(0)
++        return "%d:%02d".format(s / 60, s % 60)
++    }
++    Box(modifier.background(Color.Black)) {
++        AndroidView(
++            factory = { context ->
++                VideoView(context).apply {
++                    setVideoPath(path)
++                    setOnPreparedListener { duration = it.duration; it.start(); playing = true }
++                    view = this
++                }
++            },
++            modifier = Modifier.fillMaxSize().clickable {
++                val v = view ?: return@clickable
++                if (v.isPlaying) v.pause() else v.start()
++                playing = v.isPlaying
++            }
++        )
++        Column(
++            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
++                .padding(horizontal = 16.dp, vertical = 12.dp)
++                .clip(RoundedCornerShape(16.dp))
++                .background(Color.Black.copy(alpha = 0.55f))
++                .padding(horizontal = 14.dp, vertical = 8.dp)
++        ) {
++            Slider(
++                value = if (duration > 0) position.toFloat() / duration else 0f,
++                onValueChange = { scrubbing = true; if (duration > 0) position = (it * duration).toInt() },
++                onValueChangeFinished = { view?.seekTo(position); scrubbing = false },
++                colors = SliderDefaults.colors(
++                    thumbColor = Color.White,
++                    activeTrackColor = Color.White,
++                    inactiveTrackColor = Color.White.copy(alpha = 0.35f)
++                )
++            )
++            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
++                Text(fmt(position), color = Color.White, fontSize = 13.sp)
++                Text(if (playing) "❚❚" else "▶", color = Color.White, fontSize = 13.sp,
++                    modifier = Modifier.clickable {
++                        val v = view ?: return@clickable
++                        if (v.isPlaying) v.pause() else v.start()
++                        playing = v.isPlaying
++                    }.padding(horizontal = 8.dp))
++                Text(fmt(duration), color = Color.White, fontSize = 13.sp)
++            }
++        }
++    }
 +}
 diff --git a/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.android.kt b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.android.kt
 new file mode 100644
@@ -43460,10 +43523,10 @@ index cc9762c..ef8f650 100644
  
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/VaultGate.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/VaultGate.kt
 new file mode 100644
-index 0000000..bf9b68b
+index 0000000..71ac8f9
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/VaultGate.kt
-@@ -0,0 +1,152 @@
+@@ -0,0 +1,155 @@
 +package com.drdisagree.teledrive.presentation.collection
 +
 +import androidx.compose.foundation.layout.Arrangement
@@ -43473,6 +43536,9 @@ index 0000000..bf9b68b
 +import androidx.compose.foundation.layout.fillMaxSize
 +import androidx.compose.foundation.layout.fillMaxWidth
 +import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.imePadding
++import androidx.compose.foundation.rememberScrollState
++import androidx.compose.foundation.verticalScroll
 +import androidx.compose.foundation.layout.padding
 +import androidx.compose.foundation.layout.size
 +import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43544,11 +43610,11 @@ index 0000000..bf9b68b
 +            )
 +        }
 +    ) { padding ->
-+        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
++        Box(Modifier.fillMaxSize().padding(padding).imePadding(), contentAlignment = Alignment.Center) {
 +            Column(
 +                horizontalAlignment = Alignment.CenterHorizontally,
 +                verticalArrangement = Arrangement.Center,
-+                modifier = Modifier.padding(horizontal = 32.dp).fillMaxWidth()
++                modifier = Modifier.padding(horizontal = 32.dp).fillMaxWidth().verticalScroll(rememberScrollState())
 +            ) {
 +                Icon(Icons.Filled.VisibilityOff, null, Modifier.size(56.dp), tint = G.text)
 +                Spacer(Modifier.height(18.dp))
