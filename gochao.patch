@@ -46386,7 +46386,7 @@ index 0000000..5846634
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 new file mode 100644
-index 0000000..1982961
+index 0000000..d1cd384
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 @@ -0,0 +1,1114 @@
@@ -46807,7 +46807,7 @@ index 0000000..1982961
 +        style = TextStyle(
 +            fontFamily = MaterialTheme.typography.bodyLarge.fontFamily,
 +            fontSize = size,
-+            fontWeight = weight,
++            fontWeight = if (weight == FontWeight.Bold || weight == FontWeight.ExtraBold) FontWeight.SemiBold else weight,
 +            color = color,
 +            letterSpacing = letterSpacing,
 +            lineHeight = if (lineHeight == TextUnit.Unspecified) (size.value * 1.18f).sp else lineHeight,
