@@ -4814,7 +4814,7 @@ index df1f15f..65d0dc1 100644
      }
  }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/MediaPlayer.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/MediaPlayer.kt
-index c36a501..7ced787 100644
+index c36a501..54021b8 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/MediaPlayer.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/MediaPlayer.kt
 @@ -122,9 +122,11 @@ fun MediaPlayer(
@@ -4859,6 +4859,15 @@ index c36a501..7ced787 100644
                      modifier = Modifier.fillMaxSize()
                  )
              }
+@@ -473,7 +479,7 @@ fun MediaPlayer(
+             PlayerControls(
+                 player = player,
+                 session = session,
+-                visible = controlsVisible &&
++                visible = true &&
+                         !locked &&
+                         !inPipMode &&
+                         !decoderFailed &&
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt
 index 3d826d3..a3629cc 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt
