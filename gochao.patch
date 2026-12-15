@@ -46371,10 +46371,10 @@ index 0000000..5846634
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 new file mode 100644
-index 0000000..637af4c
+index 0000000..68e4531
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
-@@ -0,0 +1,1112 @@
+@@ -0,0 +1,1113 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.animateContentSize
@@ -47147,6 +47147,7 @@ index 0000000..637af4c
 +    Box(
 +        modifier
 +            .fillMaxWidth()
++            .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {}
 +            .background(Brush.verticalGradient(listOf(Color.Transparent, MaterialTheme.colorScheme.background.copy(alpha = 0.92f), MaterialTheme.colorScheme.background)))
 +            .windowInsetsPadding(WindowInsets.navigationBars)
 +            .padding(horizontal = 16.dp)
