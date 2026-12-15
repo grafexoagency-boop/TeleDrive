@@ -39950,10 +39950,10 @@ index 40427e3..46f4667 100644
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 new file mode 100644
-index 0000000..64992b9
+index 0000000..d197073
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
-@@ -0,0 +1,1077 @@
+@@ -0,0 +1,1093 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.animateContentSize
@@ -40215,12 +40215,14 @@ index 0000000..64992b9
 +    // Every combination is matched so text never blends into its surface.
 +    @get:Composable val text: Color
 +        get() = when {
++            LocalGInverse.current -> inverseOnBox
 +            LocalGHero.current -> heroText
 +            LocalGInCard.current -> MaterialTheme.colorScheme.onSurface
 +            else -> MaterialTheme.colorScheme.onBackground
 +        }
 +    @get:Composable val muted: Color
 +        get() = when {
++            LocalGInverse.current -> inverseOnBox.copy(alpha = 0.72f)
 +            LocalGHero.current -> heroText.copy(alpha = 0.72f)
 +            isMonoLight && LocalGInCard.current -> Color(0xFFBDBDBD)
 +            isMonoDark && LocalGInCard.current -> Color(0xFF595959)
@@ -40290,6 +40292,20 @@ index 0000000..64992b9
 +
 +/** True while composing on a hero gradient (dark, or white in mono dark). */
 +val LocalGHero = compositionLocalOf { false }
++
++/** True inside an inverse card (black in light, white in dark). */
++val LocalGInverse = compositionLocalOf { false }
++
++/** Marks content as on an inverse card so text/icons flip with the card. */
++@Composable
++fun GOnInverse(content: @Composable () -> Unit) {
++    CompositionLocalProvider(
++        LocalGInCard provides true,
++        LocalGInverse provides true,
++        LocalContentColor provides G.inverseOnBox,
++        content = content
++    )
++}
 +
 +/** Marks content as inside a card/box so themed text flips correctly. */
 +@Composable
@@ -40598,20 +40614,20 @@ index 0000000..64992b9
 + */
 +@Composable
 +fun gSegmentColor(index: Int, color: Color): Color {
-+    if (!G.isMono) return color
-+    val ink = G.text
-+    val alphas = listOf(1f, 0.72f, 0.5f, 0.34f, 0.22f, 0.14f)
-+    return ink.copy(alpha = alphas[index % alphas.size])
++    // Phone storage bar is always blue (shades per category).
++    val alphas = listOf(1f, 0.78f, 0.58f, 0.42f, 0.3f, 0.2f)
++    return G.FolderBlue.copy(alpha = alphas[index % alphas.size])
 +}
 +
 +/** 10dp segmented usage bar + dot legend. */
 +@Composable
 +fun GSegmentBar(segments: List<GSegment>, modifier: Modifier = Modifier) {
 +    val grow = animatedFill(1f, 800)
-+    val track = if (LocalGHero.current) G.heroText.copy(alpha = 0.16f)
-+                else if (G.isMono) G.text.copy(alpha = 0.14f) else G.chip
++    // Track flips with mode: white in light, black in dark; blue fill both.
 +    Row(
-+        modifier = modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(9.dp)).background(track)
++        modifier = modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(9.dp))
++            .background(G.inverseOnBox)
++            .border(1.dp, G.thinBorder, RoundedCornerShape(9.dp))
 +    ) {
 +        segments.forEachIndexed { i, s ->
 +            val f = s.fraction * grow
@@ -42375,10 +42391,10 @@ index 0000000..2af84d1
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPlan.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPlan.kt
 new file mode 100644
-index 0000000..aa595ac
+index 0000000..0c011c7
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPlan.kt
-@@ -0,0 +1,450 @@
+@@ -0,0 +1,438 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.foundation.background
@@ -42664,18 +42680,11 @@ index 0000000..aa595ac
 +        Modifier.fillMaxWidth()
 +            .shadow(14.dp, shape, ambientColor = G.Violet.copy(alpha = .20f), spotColor = G.Violet.copy(alpha = .20f))
 +            .clip(shape)
-+            .background(
-+                Brush.linearGradient(
-+                    G.heroColors
-+                )
-+            )
-+            .border(
-+                1.dp,
-+                Brush.linearGradient(listOf(G.TgBlue.copy(alpha = .45f), G.Violet.copy(alpha = .18f), G.GoldB.copy(alpha = .45f))),
-+                shape
-+            )
++            // Inverse outer card: black/white text in light, white/black in dark.
++            .background(G.inverseBox)
++            .border(1.dp, G.thinBorder, shape)
 +    ) {
-+        GOnHero { Column(Modifier.padding(18.dp)) {
++        GOnInverse { Column(Modifier.padding(18.dp)) {
 +            // Avatar/name row opens the profile sheet; the plan inset below opens Pro/plans.
 +            Row(
 +                verticalAlignment = Alignment.CenterVertically,
@@ -42688,7 +42697,7 @@ index 0000000..aa595ac
 +                    Box(
 +                        Modifier.align(Alignment.BottomEnd).offset(x = (-1).dp, y = (-1).dp)
 +                            .size(15.dp).clip(CircleShape)
-+                            .background(G.heroSurface),
++                            .background(G.inverseBox),
 +                        contentAlignment = Alignment.Center
 +                    ) {
 +                        Box(
@@ -42718,22 +42727,17 @@ index 0000000..aa595ac
 +                        status.freeForever && cloudConnected -> GProChip("PRO · Lifetime")
 +                        status.inTrial && cloudConnected -> GProChip("PRO Trial")
 +                        (status.hasPaidPlan || status.referralActive) && cloudConnected -> GProChip("PRO")
-+                        else -> GChip("Free plan", androidx.compose.ui.graphics.Color(0xFF8A8A8A), androidx.compose.ui.graphics.Color.White)
++                        else -> GChip("Free plan", G.inverseOnBox, G.inverseBox)
 +                    }
 +                }
 +            }
 +            if (status != null && showPlan) {
 +                Spacer(Modifier.height(16.dp))
-+                // Inset plan panel
-+                Row(
++                // Inset plan panel (unchanged dark gold, white text)
++                GOnHero { Row(
 +                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-+                        .background(
-+                            Brush.linearGradient(
-+                                if (dark) listOf(G.GoldB.copy(alpha = .14f), G.Violet.copy(alpha = .10f))
-+                                else G.goldSoftColors
-+                            )
-+                        )
-+                        .border(1.dp, G.GoldB.copy(alpha = if (dark) .28f else .35f), RoundedCornerShape(18.dp))
++                        .background(Brush.linearGradient(G.goldSoftColors))
++                        .border(1.dp, G.GoldB.copy(alpha = .35f), RoundedCornerShape(18.dp))
 +                        .let {
 +                            val insetClick = if (!cloudConnected) onClick else onPlanClick
 +                            if (insetClick != null) it.gClickable(
@@ -42824,7 +42828,7 @@ index 0000000..aa595ac
 +                        Spacer(Modifier.width(6.dp))
 +                        Icon(GIcons.ChevronRight, null, tint = G.muted, modifier = Modifier.size(20.dp))
 +                    }
-+                }
++                } }
 +            }
 +        } }
 +    }
@@ -43289,10 +43293,10 @@ index 0000000..20e7e5f
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt
 new file mode 100644
-index 0000000..b5c3374
+index 0000000..f63f918
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt
-@@ -0,0 +1,650 @@
+@@ -0,0 +1,653 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.foundation.background
@@ -43516,11 +43520,12 @@ index 0000000..b5c3374
 +            .fillMaxHeight()
 +            .shadow(12.dp, shape, ambientColor = accent.copy(alpha = .22f), spotColor = accent.copy(alpha = .22f))
 +            .clip(shape)
-+            .background(Brush.linearGradient(if (G.isDark) darkColors else lightColors))
-+            .border(1.dp, Brush.linearGradient(listOf(accent.copy(alpha = .35f), accent.copy(alpha = .08f))), shape)
++            // Inverse card: black with white text in light, white with black in dark.
++            .background(G.inverseBox)
++            .border(1.dp, G.thinBorder, shape)
 +            .gClickable(role = Role.Button, onClick = onClick)
 +    ) {
-+        GOnHero { Column(Modifier.fillMaxHeight().padding(15.dp), content = content) }
++        GOnInverse { Column(Modifier.fillMaxHeight().padding(15.dp), content = content) }
 +    }
 +}
 +
@@ -43528,7 +43533,7 @@ index 0000000..b5c3374
 +private fun GMiniFooter(content: @Composable RowScope.() -> Unit) {
 +    Row(
 +        Modifier.fillMaxWidth().clip(CircleShape)
-+            .background(G.heroText.copy(alpha = .14f))
++            .background(G.inverseOnBox.copy(alpha = .14f))
 +            .padding(horizontal = 10.dp, vertical = 6.dp),
 +        verticalAlignment = Alignment.CenterVertically,
 +        content = content
@@ -43555,18 +43560,19 @@ index 0000000..b5c3374
 +        Row(verticalAlignment = Alignment.CenterVertically) {
 +            GIconTile(
 +                GIcons.Telegram, Color.White, size = 38.dp, shape = RoundedCornerShape(13.dp),
-+                iconSize = 20.dp, background = G.accentGradient,
-+                iconColor = G.onAccent
++                iconSize = 20.dp,
++                background = Brush.linearGradient(listOf(G.inverseOnBox, G.inverseOnBox)),
++                iconColor = G.inverseBox
 +            )
 +            Spacer(Modifier.weight(1f))
 +            if (planBadge != null) planBadge()
-+            else GChip(tr("সীমা নেই", "No limit"), G.heroText.copy(alpha = .18f), G.heroText, 11.sp)
++            else GChip(tr("সীমা নেই", "No limit"), G.inverseOnBox.copy(alpha = .18f), G.inverseOnBox, 11.sp)
 +        }
 +        Spacer(Modifier.height(13.dp))
 +        Row(verticalAlignment = Alignment.CenterVertically) {
 +            GText(tr("TELEGRAM ক্লাউড", "TELEGRAM CLOUD"), 11.sp, FontWeight.Bold, color = G.muted, maxLines = 1)
 +            Spacer(Modifier.weight(1f))
-+            if (planBadge != null) GText(tr("সীমা নেই", "No limit"), 11.sp, FontWeight.Bold, color = G.heroText, maxLines = 1)
++            if (planBadge != null) GText(tr("সীমা নেই", "No limit"), 11.sp, FontWeight.Bold, color = G.inverseOnBox, maxLines = 1)
 +        }
 +        Spacer(Modifier.height(3.dp))
 +        GText(size, 27.sp, FontWeight.ExtraBold, maxLines = 1)
@@ -43607,11 +43613,12 @@ index 0000000..b5c3374
 +        Row(verticalAlignment = Alignment.CenterVertically) {
 +            GIconTile(
 +                GIcons.Phone, Color.White, size = 38.dp, shape = RoundedCornerShape(13.dp),
-+                iconSize = 20.dp, background = G.accentGradient,
-+                iconColor = G.onAccent
++                iconSize = 20.dp,
++                background = Brush.linearGradient(listOf(G.inverseOnBox, G.inverseOnBox)),
++                iconColor = G.inverseBox
 +            )
 +            Spacer(Modifier.weight(1f))
-+            GChip("$percentUsed%", G.heroText.copy(alpha = .18f), G.heroText, 11.sp)
++            GChip("$percentUsed%", G.inverseOnBox.copy(alpha = .18f), G.inverseOnBox, 11.sp)
 +        }
 +        Spacer(Modifier.height(13.dp))
 +        GText(tr("ফোনের স্টোরেজ", "PHONE STORAGE"), 11.sp, FontWeight.Bold, color = G.muted, maxLines = 1)
@@ -53251,7 +53258,7 @@ index 0000000..7c19a27
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProUi.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProUi.kt
 new file mode 100644
-index 0000000..c20d3aa
+index 0000000..527740f
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProUi.kt
 @@ -0,0 +1,236 @@
@@ -53406,7 +53413,7 @@ index 0000000..c20d3aa
 +            .clip(RoundedCornerShape(50))
 +            .gClickable(role = Role.Button, onClick = onClick),
 +        shape = RoundedCornerShape(50),
-+        color = if (pro) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHighest
++        color = if (pro) Color.Transparent else G.inverseOnBox
 +    ) {
 +        Row(
 +            modifier = Modifier
@@ -53420,7 +53427,7 @@ index 0000000..c20d3aa
 +                Icons.Filled.WorkspacePremium,
 +                contentDescription = null,
 +                modifier = Modifier.size(16.dp),
-+                tint = if (pro) G.GoldText else MaterialTheme.colorScheme.onSurfaceVariant
++                tint = if (pro) G.GoldText else G.inverseBox
 +            )
 +            Spacer(Modifier.width(6.dp))
 +            Text(
@@ -53429,7 +53436,7 @@ index 0000000..c20d3aa
 +                fontWeight = FontWeight.SemiBold,
 +                maxLines = 1,
 +                overflow = TextOverflow.Ellipsis,
-+                color = if (pro) G.GoldText else MaterialTheme.colorScheme.onSurface
++                color = if (pro) G.GoldText else G.inverseBox
 +            )
 +        }
 +    }
@@ -53476,7 +53483,7 @@ index 0000000..c20d3aa
 +                    stringResource(if (pro) Res.string.plan_banner_pro_title else Res.string.plan_banner_free_title),
 +                    style = MaterialTheme.typography.titleMedium,
 +                    fontWeight = FontWeight.Bold,
-+                    color = if (pro) G.GoldText else MaterialTheme.colorScheme.onSurface
++                    color = if (pro) G.GoldText else G.inverseBox
 +                )
 +                Text(
 +                    if (pro) planLabel(status) else stringResource(Res.string.plan_banner_free_sub),
@@ -53486,7 +53493,7 @@ index 0000000..c20d3aa
 +            }
 +            Icon(
 +                Icons.AutoMirrored.Filled.KeyboardArrowRight, null,
-+                tint = if (pro) G.GoldText else MaterialTheme.colorScheme.onSurfaceVariant
++                tint = if (pro) G.GoldText else G.inverseBox
 +            )
 +        }
 +    }
