@@ -40567,7 +40567,7 @@ index 0000000..b2f500d
 +        modifier = modifier.clip(RoundedCornerShape(14.dp)).gClickable(role = Role.Button, onClick = onClick),
 +        horizontalAlignment = Alignment.CenterHorizontally
 +    ) {
-+        GIconTile(icon, color, size = 50.dp, shape = G.QuickShape, alpha = alpha)
++        GIconTile(icon, color, size = 50.dp, shape = G.QuickShape, alpha = alpha, background = Brush.linearGradient(listOf(if (G.isDark) Color.White else Color.Black, if (G.isDark) Color.White else Color.Black)), iconColor = if (G.isDark) Color.Black else Color.White)
 +        Spacer(Modifier.height(6.dp))
 +        GText(label, 13.sp, maxLines = 1, align = TextAlign.Center)
 +    }
