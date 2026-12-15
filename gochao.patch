@@ -40598,8 +40598,8 @@ index 0000000..b2f500d
 +    // On the card: bright arc (pure white in mono light, pure black in mono
 +    // dark) over a faint track, so the filled part is unmistakable.
 +    val track = if (G.isMono) G.text.copy(alpha = 0.18f) else G.chip
-+    val arcA = if (G.isMono) G.text else MaterialTheme.colorScheme.primary
-+    val arcB = if (G.isMono) G.text else MaterialTheme.colorScheme.tertiary
++    val arcA = if (G.isDark) Color.White else Color.Black
++    val arcB = if (G.isDark) Color.White else Color.Black
 +    val shown = animatedFill(fraction.coerceIn(0f, 1f))
 +    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
 +        Canvas(Modifier.size(size)) {
