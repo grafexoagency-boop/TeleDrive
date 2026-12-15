@@ -39366,7 +39366,7 @@ new file mode 100644
 index 0000000..d5eaa98
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
-@@ -0,0 +1,587 @@
+@@ -0,0 +1,586 @@
 +package com.drdisagree.teledrive.presentation.gallery
 +
 +import androidx.compose.foundation.background
@@ -47101,7 +47101,7 @@ index ab17ce8..3ed180e 100644
                                          Text(
 @@ -397,80 +558,55 @@ fun HomeScreen(
                  }
-                 if (state.showRecentSection && state.recentFiles.isNotEmpty()) {
+                 if (false && state.showRecentSection && state.recentFiles.isNotEmpty()) {
                      item(key = "recent") {
 -                        Column(Modifier.animateItem()) {
 -                            SectionHeader(stringResource(Res.string.home_section_recent))
@@ -47229,7 +47229,7 @@ index ab17ce8..3ed180e 100644
                          )
                      }
                  }
-@@ -496,53 +633,70 @@ private fun CollectionLinks(
+@@ -496,53 +633,68 @@ private fun CollectionLinks(
      offlineBytes: Long,
      onOpenCollection: (CollectionType) -> Unit,
      onOpenTransfers: () -> Unit,
@@ -47327,8 +47327,6 @@ index ab17ce8..3ed180e 100644
 +        )
 +    }
 +    Column {
-+        GSectionTitle(tr("লাইব্রেরি", "Library"))
-+        Spacer(Modifier.height(12.dp))
 +        GCategoryGrid(items)
      }
  }
