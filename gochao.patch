@@ -46185,10 +46185,10 @@ index 0000000..5846634
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 new file mode 100644
-index 0000000..985bb00
+index 0000000..98f562d
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
-@@ -0,0 +1,1109 @@
+@@ -0,0 +1,1110 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.animateContentSize
@@ -46210,6 +46210,7 @@ index 0000000..985bb00
 +import androidx.compose.foundation.layout.fillMaxSize
 +import androidx.compose.foundation.layout.fillMaxWidth
 +import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.imePadding
 +import androidx.compose.foundation.layout.navigationBars
 +import androidx.compose.foundation.layout.offset
 +import androidx.compose.foundation.layout.padding
@@ -47286,7 +47287,7 @@ index 0000000..985bb00
 +    androidx.compose.material3.AlertDialog(
 +        onDismissRequest = onDismissRequest,
 +        confirmButton = { GOnCard { confirmButton() } },
-+        modifier = modifier,
++        modifier = modifier.imePadding(),
 +        dismissButton = dismissButton?.let { { GOnCard { it() } } },
 +        title = title?.let { { GOnCard { it() } } },
 +        text = text?.let { { GOnCard { it() } } },
