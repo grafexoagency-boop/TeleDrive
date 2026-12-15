@@ -44137,10 +44137,10 @@ index 0000000..78cc932
 +        .toList()
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
-index 82d6044..5a50653 100644
+index 82d6044..cb760aa 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
-@@ -1,5 +1,10 @@
+@@ -1,7 +1,13 @@
  package com.drdisagree.teledrive.presentation.files
  
 +import com.drdisagree.teledrive.presentation.gochao.gClickable
@@ -44150,8 +44150,11 @@ index 82d6044..5a50653 100644
 +import com.drdisagree.teledrive.presentation.pro.ProFeature
  import com.drdisagree.teledrive.presentation.components.glass.LocalGlassBackdrop
  import androidx.compose.foundation.shape.CircleShape
++import androidx.compose.foundation.layout.offset
  import androidx.compose.foundation.layout.heightIn
-@@ -170,6 +175,9 @@ import com.drdisagree.teledrive.presentation.platform.LocalFileRevealer
+ import com.drdisagree.teledrive.presentation.components.glass.GlassDropdownMenu
+ import androidx.compose.animation.AnimatedVisibility
+@@ -170,6 +176,9 @@ import com.drdisagree.teledrive.presentation.platform.LocalFileRevealer
  import com.drdisagree.teledrive.presentation.platform.LocalFileSharer
  import com.drdisagree.teledrive.presentation.platform.LocalFolderPicker
  import com.drdisagree.teledrive.presentation.platform.LocalMultiFilePicker
@@ -44161,7 +44164,7 @@ index 82d6044..5a50653 100644
  import com.drdisagree.teledrive.presentation.platform.LocalPlatformCapabilities
  import com.drdisagree.teledrive.presentation.platform.PickResult
  import com.drdisagree.teledrive.presentation.preview.PreviewSequence
-@@ -262,9 +270,15 @@ fun FilesScreen(
+@@ -262,9 +271,15 @@ fun FilesScreen(
      onEditNote: (String, String) -> Unit,
      onBack: (() -> Unit)?,
      onReplaceFolder: (String) -> Unit,
@@ -44177,7 +44180,7 @@ index 82d6044..5a50653 100644
      val renameTarget by viewModel.renameTarget.collectAsStateWithLifecycle()
      val files = viewModel.pagedFiles.collectAsLazyPagingItems()
      val infoTarget by viewModel.infoTarget.collectAsStateWithLifecycle()
-@@ -286,6 +300,24 @@ fun FilesScreen(
+@@ -286,6 +301,24 @@ fun FilesScreen(
              if (references.isNotEmpty()) viewModel.importAndUpload(references)
          }
      }
@@ -44202,7 +44205,7 @@ index 82d6044..5a50653 100644
      val folderUploadPicker = LocalFolderPicker.current
      val onPickUploadFolder = {
          folderUploadPicker.pick { result ->
-@@ -314,6 +346,7 @@ fun FilesScreen(
+@@ -314,6 +347,7 @@ fun FilesScreen(
      val working by viewModel.working.collectAsStateWithLifecycle()
      working?.let { BlockingProgressDialog(message = it.resolve()) }
  
@@ -44210,7 +44213,7 @@ index 82d6044..5a50653 100644
      AppBackHandler(enabled = state.selectionMode) { viewModel.clearSelection() }
      val clickSelected by viewModel.clickSelection.collectAsStateWithLifecycle()
      val plainClick = LocalPlatformCapabilities.current.usesPointerSelection && clickSelected
-@@ -392,7 +425,7 @@ fun FilesScreen(
+@@ -392,7 +426,7 @@ fun FilesScreen(
                      MenuAction(
                          label = stringResource(Res.string.common_free_space),
                          icon = Icons.Filled.CleaningServices
@@ -44219,7 +44222,7 @@ index 82d6044..5a50653 100644
                  )
              }
              if (fileRevealer != null && revealPath != null) {
-@@ -427,7 +460,7 @@ fun FilesScreen(
+@@ -427,7 +461,7 @@ fun FilesScreen(
                      MenuAction(
                          label = stringResource(Res.string.files_copy),
                          icon = Icons.Filled.ContentCopy
@@ -44228,7 +44231,7 @@ index 82d6044..5a50653 100644
                  )
              }
              if (storage.isNotEmpty()) {
-@@ -622,7 +655,7 @@ fun FilesScreen(
+@@ -622,7 +656,7 @@ fun FilesScreen(
                                                      }
                                                  )
                                              }
@@ -44237,7 +44240,7 @@ index 82d6044..5a50653 100644
                                                  Icon(
                                                      Icons.AutoMirrored.Filled.DriveFileMove,
                                                      contentDescription = stringResource(Res.string.files_move)
-@@ -676,10 +709,10 @@ fun FilesScreen(
+@@ -676,10 +710,10 @@ fun FilesScreen(
                                                      contentDescription = stringResource(Res.string.files_search)
                                                  )
                                              }
@@ -44251,7 +44254,7 @@ index 82d6044..5a50653 100644
                                                  )
                                              }
                                              Box {
-@@ -705,6 +738,12 @@ fun FilesScreen(
+@@ -705,6 +739,12 @@ fun FilesScreen(
                                  }
                              )
                          }
@@ -44264,7 +44267,16 @@ index 82d6044..5a50653 100644
                          if (state.breadcrumbs.size > 1) {
                              Breadcrumbs(
                                  crumbs = state.breadcrumbs,
-@@ -749,6 +788,19 @@ fun FilesScreen(
+@@ -721,7 +761,7 @@ fun FilesScreen(
+                     ) {
+                         FloatingActionButtonMenu(
+                             expanded = showAddMenu,
+-                            modifier = Modifier.padding(
++                            modifier = Modifier.offset(x = 12.dp).padding(
+                                 bottom = fabLift + if (LocalBottomBarInset.current > 0.dp) {
+                                     FabBottomBarInset
+                                 } else {
+@@ -749,6 +789,19 @@ fun FilesScreen(
                                  }
                              }
                          ) {
@@ -44284,7 +44296,7 @@ index 82d6044..5a50653 100644
                              FloatingActionButtonMenuItem(
                                  onClick = {
                                      showAddMenu = false
-@@ -770,14 +822,16 @@ fun FilesScreen(
+@@ -770,14 +823,16 @@ fun FilesScreen(
                                  },
                                  text = { Text(stringResource(Res.string.files_add_folder)) }
                              )
@@ -44309,7 +44321,7 @@ index 82d6044..5a50653 100644
                          }
                      }
                  }
-@@ -1191,7 +1245,7 @@ private fun CrumbLabel(
+@@ -1191,7 +1246,7 @@ private fun CrumbLabel(
          text = text,
          style = MaterialTheme.typography.labelLarge,
          color = if (current) {
@@ -44318,7 +44330,7 @@ index 82d6044..5a50653 100644
          } else {
              MaterialTheme.colorScheme.primary
          },
-@@ -1200,7 +1254,7 @@ private fun CrumbLabel(
+@@ -1200,7 +1255,7 @@ private fun CrumbLabel(
          modifier = modifier
              .clip(MaterialTheme.shapes.small)
              .then(
@@ -44327,7 +44339,7 @@ index 82d6044..5a50653 100644
              )
              .padding(horizontal = 6.dp, vertical = 4.dp)
      )
-@@ -1343,8 +1397,11 @@ private fun FilesContent(
+@@ -1343,8 +1398,11 @@ private fun FilesContent(
          onEnd = viewModel::endRangeSelection
      )
      Box(modifier = Modifier.fillMaxSize()) {
@@ -44339,7 +44351,7 @@ index 82d6044..5a50653 100644
              columns = GridCells.Fixed(columns),
              modifier = Modifier
                  .fillMaxSize()
-@@ -1398,7 +1455,7 @@ private fun FilesContent(
+@@ -1398,7 +1456,7 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(index))
                              .keyboardCollectionItem(keyboard, index)
@@ -44348,7 +44360,7 @@ index 82d6044..5a50653 100644
                      )
                  } else {
                      FolderRow(
-@@ -1417,7 +1474,7 @@ private fun FilesContent(
+@@ -1417,7 +1475,7 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(index))
                              .keyboardCollectionItem(keyboard, index)
@@ -44357,7 +44369,7 @@ index 82d6044..5a50653 100644
                      )
                  }
              }
-@@ -1458,7 +1515,7 @@ private fun FilesContent(
+@@ -1458,7 +1516,7 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(state.folders.size + index))
                              .keyboardCollectionItem(keyboard, state.folders.size + index)
@@ -44366,7 +44378,7 @@ index 82d6044..5a50653 100644
                              .focusHighlight(highlighted)
                      )
                  } else {
-@@ -1483,7 +1540,7 @@ private fun FilesContent(
+@@ -1483,7 +1541,7 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(state.folders.size + index))
                              .keyboardCollectionItem(keyboard, state.folders.size + index)
