@@ -38259,7 +38259,7 @@ index 36751b1..541ab35 100644
                  contentDescription = null,
                  modifier = Modifier.size(48.dp),
 -                tint = MaterialTheme.colorScheme.primary
-+                tint = G.FolderBlue
++                tint = if (G.isDark) Color.White else Color(0xFF0A0A0A)
              )
              if (checked) {
                  Icon(
@@ -38346,14 +38346,14 @@ index b91a97f..2e2ea74 100644
                  .size(if (compact) 38.dp else 48.dp)
                  .clip(MaterialTheme.shapes.medium)
 -                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-+                .background(G.inverseBox),
++                .background(if (G.isDark) Color(0xFF2A2A34) else Color(0xFFE9E8E4)),
              contentAlignment = Alignment.Center
          ) {
              Icon(
                  imageVector = Icons.Filled.Folder,
                  contentDescription = null,
 -                tint = MaterialTheme.colorScheme.primary
-+                tint = G.FolderBlue
++                tint = if (G.isDark) Color.White else Color(0xFF0A0A0A)
              )
              if (checked) {
                  Icon(
@@ -39593,10 +39593,10 @@ index 0000000..d5eaa98
 +    ) {
 +        Box(
 +            Modifier.size(76.dp).clip(RoundedCornerShape(24.dp))
-+                .background(G.inverseBox),
++                .background(if (G.isDark) Color(0xFF2A2A34) else Color(0xFFE9E8E4)),
 +            contentAlignment = Alignment.Center
 +        ) {
-+            Icon(GIcons.Cloud, null, tint = G.inverseOnBox, modifier = Modifier.size(38.dp))
++            Icon(GIcons.Cloud, null, tint = if (G.isDark) Color.White else Color(0xFF0A0A0A), modifier = Modifier.size(38.dp))
 +        }
 +        Spacer(Modifier.height(16.dp))
 +        GText("Connect Telegram first", 19.sp, FontWeight.Bold)
@@ -50325,10 +50325,10 @@ index 0000000..1170bf7
 +            modifier = Modifier
 +                .size(40.dp)
 +                .clip(RoundedCornerShape(12.dp))
-+                .background(G.inverseBox),
++                .background(if (G.isDark) Color(0xFF2A2A34) else Color(0xFFE9E8E4)),
 +            contentAlignment = Alignment.Center
 +        ) {
-+            Icon(icon, null, tint = G.inverseOnBox, modifier = Modifier.size(22.dp))
++            Icon(icon, null, tint = if (G.isDark) Color.White else Color(0xFF0A0A0A), modifier = Modifier.size(22.dp))
 +        }
 +        Spacer(Modifier.height(8.dp))
 +        Text(label, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -50361,10 +50361,10 @@ index 0000000..1170bf7
 +                            modifier = Modifier
 +                                .size(38.dp)
 +                                .clip(RoundedCornerShape(12.dp))
-+                                .background(G.inverseBox),
++                                .background(if (G.isDark) Color(0xFF2A2A34) else Color(0xFFE9E8E4)),
 +                            contentAlignment = Alignment.Center
 +                        ) {
-+                            Icon(category.icon, null, tint = if (category.icon.name.contains("folder", ignoreCase = true)) G.FolderBlue else G.inverseOnBox, modifier = Modifier.size(20.dp))
++                            Icon(category.icon, null, tint = if (G.isDark) Color.White else Color(0xFF0A0A0A), modifier = Modifier.size(20.dp))
 +                        }
 +                        Spacer(Modifier.width(10.dp))
 +                        Column {
@@ -50447,10 +50447,10 @@ index 0000000..1170bf7
 +            modifier = Modifier
 +                .size(40.dp)
 +                .clip(RoundedCornerShape(12.dp))
-+                .background(G.inverseBox),
++                .background(if (G.isDark) Color(0xFF2A2A34) else Color(0xFFE9E8E4)),
 +            contentAlignment = Alignment.Center
 +        ) {
-+            Icon(icon, null, tint = G.inverseOnBox, modifier = Modifier.size(22.dp))
++            Icon(icon, null, tint = if (G.isDark) Color.White else Color(0xFF0A0A0A), modifier = Modifier.size(22.dp))
 +        }
 +        Spacer(Modifier.width(14.dp))
 +        Column(Modifier.weight(1f)) {
@@ -55595,10 +55595,10 @@ index 3e7f4de..2d60022 100644
 +        modifier = Modifier
 +            .size(42.dp)
 +            .clip(RoundedCornerShape(14.dp))
-+            .background(G.inverseBox),
++            .background(if (G.isDark) Color(0xFF2A2A34) else Color(0xFFE9E8E4)),
 +        contentAlignment = Alignment.Center
 +    ) {
-+        Icon(icon, null, tint = if (icon.name.contains("folder", ignoreCase = true)) G.FolderBlue else G.inverseOnBox, modifier = Modifier.size(22.dp))
++        Icon(icon, null, tint = if (G.isDark) Color.White else Color(0xFF0A0A0A), modifier = Modifier.size(22.dp))
 +    }
 +}
 +
