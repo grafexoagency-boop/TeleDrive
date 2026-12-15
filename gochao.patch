@@ -61435,10 +61435,10 @@ index 322276a..a9a0358 100644
              onValueChange = { onChange(it.toInt()) },
              valueRange = range.first.toFloat()..range.last.toFloat(),
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-index 3e7f4de..14d7867 100644
+index 3e7f4de..c6a4d4a 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-@@ -1,169 +1,893 @@
+@@ -1,169 +1,894 @@
  package com.drdisagree.teledrive.presentation.settings
  
 +import com.drdisagree.teledrive.presentation.gochao.gSwitchColors
@@ -61818,10 +61818,7 @@ index 3e7f4de..14d7867 100644
 +                    },
 +                    confirmButton = {
 +                        TextButton(onClick = { tutorialOpen = false }) { Text("Close") }
-                     }
--                Spacer(
--                    Modifier.height(
--                        24.dp + padding.calculateBottomPadding() + LocalBottomBarInset.current
++                    }
 +                )
 +            }
 +            Group("Library") {
@@ -61860,7 +61857,7 @@ index 3e7f4de..14d7867 100644
 +                        subtitle = "A locked place for your private files",
 +                        pro = proStatus.locked(ProFeature.VAULT),
 +                        onClick = { if (proStatus.locked(ProFeature.VAULT)) onOpenPro() else onOpenVault() }
-                     )
++                    )
 +                }
 +            }
 +
@@ -61880,8 +61877,11 @@ index 3e7f4de..14d7867 100644
 +                    pro = proStatus.locked(ProFeature.CLEANUP),
 +                    onClick = {
 +                        if (proStatus.locked(ProFeature.CLEANUP)) onOpenPro() else onOpenStorage()
-+                    }
-                 )
+                     }
+-                Spacer(
+-                    Modifier.height(
+-                        24.dp + padding.calculateBottomPadding() + LocalBottomBarInset.current
++                )
 +                if (cloudConnected) {
 +                    Divider()
 +                    LinkItem(
@@ -61889,7 +61889,7 @@ index 3e7f4de..14d7867 100644
 +                        subtitle = "Find the same file saved more than once",
 +                        pro = proStatus.locked(ProFeature.DUPLICATES),
 +                        onClick = onOpenDuplicates
-+                    )
+                     )
 +                    Divider()
 +                    LinkItem(
 +                        Icons.Filled.Delete, G.Rose, "Recycle Bin",
@@ -61923,6 +61923,7 @@ index 3e7f4de..14d7867 100644
 +                    ),
 +                    onClick = { onOpenSection(SettingsSectionType.APPEARANCE) }
 +                )
++                }
 +            }
 +
 +            // অন্যান্য: keeps every older detail page reachable
@@ -61938,7 +61939,7 @@ index 3e7f4de..14d7867 100644
 +                    Icons.Filled.SupportAgent, G.TgBlue, stringResource(Res.string.gset_help_contact),
 +                        subtitle = "About Megh Drive and how to reach us",
 +                    onClick = { onOpenSection(SettingsSectionType.ABOUT) }
-+                )
+                 )
 +                Divider()
 +                val updater = LocalAppUpdater.current
 +                val gState by updater.state.collectAsState()
@@ -62101,7 +62102,7 @@ index 3e7f4de..14d7867 100644
 +                fontWeight = FontWeight.SemiBold,
 +                maxLines = 1,
 +                overflow = TextOverflow.Ellipsis
-+            )
+             )
 +            Row(verticalAlignment = Alignment.CenterVertically) {
 +                Box(
 +                    Modifier
@@ -62119,7 +62120,10 @@ index 3e7f4de..14d7867 100644
 +                    overflow = TextOverflow.Ellipsis
 +                )
 +            }
-+        }
+         }
+-        Spacer(Modifier.width(16.dp))
+-        Column(modifier = Modifier.weight(1f)) {
+-            Text(stringResource(section.titleRes), style = MaterialTheme.typography.bodyLarge)
 +        if (badge != null) {
 +            Spacer(Modifier.width(8.dp))
 +            badge()
@@ -62193,14 +62197,17 @@ index 3e7f4de..14d7867 100644
 +        IconTile(icon, tint)
 +        Spacer(Modifier.width(14.dp))
 +        Column(Modifier.weight(1f)) {
-+            Text(
+             Text(
+-                text = stringResource(section.subtitleRes),
+-                style = MaterialTheme.typography.bodySmall,
+-                color = MaterialTheme.colorScheme.onSurfaceVariant
 +                title,
 +                style = MaterialTheme.typography.bodyLarge,
 +                fontWeight = FontWeight.SemiBold,
 +                color = MaterialTheme.colorScheme.onSurface,
 +                maxLines = 1,
 +                overflow = TextOverflow.Ellipsis
-             )
++            )
 +            if (subtitle != null) {
 +                Text(
 +                    subtitle,
@@ -62214,15 +62221,9 @@ index 3e7f4de..14d7867 100644
 +        if (pro) {
 +            ProBadge()
 +            Spacer(Modifier.width(6.dp))
-         }
--        Spacer(Modifier.width(16.dp))
--        Column(modifier = Modifier.weight(1f)) {
--            Text(stringResource(section.titleRes), style = MaterialTheme.typography.bodyLarge)
++        }
 +        if (value != null) {
-             Text(
--                text = stringResource(section.subtitleRes),
--                style = MaterialTheme.typography.bodySmall,
--                color = MaterialTheme.colorScheme.onSurfaceVariant
++            Text(
 +                value,
 +                style = MaterialTheme.typography.bodyMedium,
 +                color = MaterialTheme.colorScheme.onSurfaceVariant,
