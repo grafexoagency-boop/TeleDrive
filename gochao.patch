@@ -63730,7 +63730,7 @@ index 0000000..2034594
 +    return null
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
-index b6aa9f1..adbd962 100644
+index b6aa9f1..cb4c539 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
 @@ -1,9 +1,15 @@
@@ -63922,7 +63922,7 @@ index b6aa9f1..adbd962 100644
 +            secondaryContainer = Color(0xFF3D3D3D), onSecondaryContainer = Color.White,
 +            tertiary = Color(0xFF9E9E9E), onTertiary = Color(0xFF111111),
 +            tertiaryContainer = Color(0xFF474747), onTertiaryContainer = Color.White,
-+            background = Color.White, onBackground = Color(0xFF111111),
++            background = Color(0xFFF0F1F5), onBackground = Color(0xFF111111),
 +            surface = Color(0xFF111111), onSurface = Color.White,
 +            surfaceVariant = Color(0xFF262626), onSurfaceVariant = Color(0xFF9E9E9E),
 +            surfaceContainerLowest = Color(0xFF111111),
