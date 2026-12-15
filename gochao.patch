@@ -46275,7 +46275,7 @@ index 0000000..5846634
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 new file mode 100644
-index 0000000..06c0d15
+index 0000000..637af4c
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 @@ -0,0 +1,1112 @@
@@ -46535,7 +46535,7 @@ index 0000000..06c0d15
 +
 +    @get:Composable val bg: Color get() = MaterialTheme.colorScheme.background
 +    @get:Composable val bgBrush: Brush get() = if (isDark) Brush.verticalGradient(listOf(bg, bg))
-+        else Brush.verticalGradient(listOf(Color(0xFFE7EAF0), Color(0xFFDCE3EB), Color(0xFFBEC9D2)))
++        else Brush.verticalGradient(listOf(Color(0xFFF0F1F5), Color(0xFFE2E8EE), Color(0xFFC3CED9)))
 +    @get:Composable val card: Color get() = MaterialTheme.colorScheme.surfaceContainerLowest
 +    @get:Composable val border: Color get() = MaterialTheme.colorScheme.outlineVariant
 +    @get:Composable val chip: Color get() = MaterialTheme.colorScheme.surfaceContainerHigh
@@ -63623,7 +63623,7 @@ index 0000000..2034594
 +    return null
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
-index b6aa9f1..a89708e 100644
+index b6aa9f1..adbd962 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
 @@ -1,9 +1,15 @@
@@ -63747,12 +63747,12 @@ index b6aa9f1..a89708e 100644
 +            secondaryContainer = Color(0xFFE8EDF5), onSecondaryContainer = Color.Black,
 +            tertiary = Color(0xFF0E8A66), onTertiary = Color.White,
 +            tertiaryContainer = Color(0xFFD9F5EA), onTertiaryContainer = Color(0xFF0B4A38),
-+            background = Color(0xFFE7EAF0), onBackground = Color(0xFF111216),
++            background = Color(0xFFF0F1F5), onBackground = Color(0xFF111216),
 +            surface = Color(0xFFFFFFFF), onSurface = Color(0xFF111216),
 +            surfaceVariant = Color(0xFFFFFFFF), onSurfaceVariant = Color(0xFF74777D),
 +            surfaceContainerLowest = Color.White,
-+            surfaceContainerLow = Color(0xFFE7EAF0),
-+            surfaceContainer = Color(0xFFE7EAF0),
++            surfaceContainerLow = Color(0xFFF0F1F5),
++            surfaceContainer = Color(0xFFF0F1F5),
 +            surfaceContainerHigh = Color(0xFFFFFFFF),
 +            surfaceContainerHighest = Color(0xFFDFE6F1),
 +            outline = Color(0xFF8A93A8), outlineVariant = Color(0xFFE2E8F2),
