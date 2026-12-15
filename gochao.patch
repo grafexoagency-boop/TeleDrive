@@ -42724,8 +42724,8 @@ index 0000000..b1818ee
 +                }
 +                Spacer(Modifier.width(15.dp))
 +                Column(Modifier.weight(1f)) {
-+                    GText(name, 19.sp, FontWeight.ExtraBold, maxLines = 2, lineHeight = 23.sp)
-+                    Spacer(Modifier.height(3.dp))
++                    GText(name, 18.sp, FontWeight.ExtraBold, maxLines = 2, lineHeight = 21.sp)
++                    Spacer(Modifier.height(1.dp))
 +                    GText(
 +                        when {
 +                            cloudConnected && !username.isNullOrBlank() -> "@$username"
