@@ -4814,7 +4814,7 @@ index df1f15f..65d0dc1 100644
      }
  }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/MediaPlayer.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/MediaPlayer.kt
-index c36a501..83b5a29 100644
+index c36a501..657c7e4 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/MediaPlayer.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/MediaPlayer.kt
 @@ -122,9 +122,11 @@ fun MediaPlayer(
@@ -4841,6 +4841,15 @@ index c36a501..83b5a29 100644
              override fun onVideoSizeChanged(videoSize: VideoSize) {
                  sized = videoSize.width > 0 && videoSize.height > 0
                  videoRatio = videoSize.toRational()
+@@ -406,7 +412,7 @@ fun MediaPlayer(
+                 AsyncImage(
+                     model = ThumbnailModel(fileId),
+                     contentDescription = null,
+-                    contentScale = ContentScale.Fit,
++                    contentScale = ContentScale.Crop,
+                     modifier = Modifier.fillMaxSize()
+                 )
+             }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt
 index 3d826d3..f5f9f91 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt
@@ -39111,7 +39120,7 @@ index 499825c..0000000
 -    </string-array>
 -</resources>
 diff --git a/ui/src/commonMain/composeResources/values/strings.xml b/ui/src/commonMain/composeResources/values/strings.xml
-index 69f9ac5..959ca5a 100644
+index 69f9ac5..a2b9a24 100644
 --- a/ui/src/commonMain/composeResources/values/strings.xml
 +++ b/ui/src/commonMain/composeResources/values/strings.xml
 @@ -1,6 +1,6 @@
@@ -39381,7 +39390,7 @@ index 69f9ac5..959ca5a 100644
 +    <string name="home_tools_title">Smart tools</string>
 +    <string name="home_tool_dupes">Duplicates</string>
 +    <string name="home_tool_free_space">Free up space</string>
-+    <string name="vault_title">Hidden vault</string>
++    <string name="vault_title">Hidden files</string>
 +    <string name="vault_prompt">Unlock to see your hidden files</string>
 +    <string name="vault_unlock">Unlock</string>
 +    <string name="gupd_available">Update available</string>
@@ -39509,7 +39518,7 @@ index 69f9ac5..959ca5a 100644
 +    <string name="gset_app_lock">App lock</string>
 +    <string name="gset_on">On</string>
 +    <string name="gset_off">Off</string>
-+    <string name="gset_vault">Secret vault</string>
++    <string name="gset_vault">Hidden files</string>
 +    <string name="gset_theme">Theme</string>
 +    <string name="gset_music">Background music</string>
 +    <string name="gset_cleanup">Clean up</string>
@@ -41890,10 +41899,10 @@ index e90ad9e..e9169fc 100644
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLock.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLock.kt
 new file mode 100644
-index 0000000..c3dc218
+index 0000000..4b27c75
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLock.kt
-@@ -0,0 +1,285 @@
+@@ -0,0 +1,305 @@
 +package com.drdisagree.teledrive.presentation.applock
 +
 +import androidx.datastore.core.DataStore
@@ -42008,6 +42017,24 @@ index 0000000..c3dc218
 +            }
 +        }
 +        return result
++    }
++
++
++    // ---- Hidden files: its own separate password, independent of the app lock ----
++    val vaultHasPassword: Flow<Boolean> = dataStore.data.map { it[VAULT_HASH] != null }
++
++    suspend fun setVaultPassword(secret: String) {
++        val salt = ByteArray(16).also(random::nextBytes)
++        val hash = withContext(Dispatchers.Default) { derive(secret, salt) }
++        dataStore.edit { it[VAULT_SALT] = b64(salt); it[VAULT_HASH] = b64(hash) }
++    }
++
++    suspend fun verifyVaultPassword(secret: String): Boolean {
++        val p = dataStore.data.first()
++        val salt = p[VAULT_SALT]?.let(::unb64) ?: return false
++        val expected = p[VAULT_HASH]?.let(::unb64) ?: return false
++        val actual = withContext(Dispatchers.Default) { derive(secret, salt) }
++        return MessageDigest.isEqual(actual, expected)
 +    }
 +
 +    suspend fun setBiometric(enabled: Boolean) = dataStore.edit { it[BIO] = enabled }
@@ -42177,6 +42204,8 @@ index 0000000..c3dc218
 +        private val RESET_TRIES = intPreferencesKey("gochao_reset_tries")
 +        private val RECOVERY = stringPreferencesKey("gochao_recovery_code")
 +        private val RECOVERY_SENT = booleanPreferencesKey("gochao_recovery_sent")
++        private val VAULT_SALT = stringPreferencesKey("gochao_vault_salt")
++        private val VAULT_HASH = stringPreferencesKey("gochao_vault_hash")
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLockUi.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLockUi.kt
@@ -43340,75 +43369,82 @@ index cc9762c..ef8f650 100644
  
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/VaultGate.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/VaultGate.kt
 new file mode 100644
-index 0000000..a663732
+index 0000000..bf9b68b
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/VaultGate.kt
-@@ -0,0 +1,88 @@
+@@ -0,0 +1,152 @@
 +package com.drdisagree.teledrive.presentation.collection
 +
 +import androidx.compose.foundation.layout.Arrangement
-+import com.drdisagree.teledrive.presentation.components.glassAwareTopAppBarColors
 +import androidx.compose.foundation.layout.Box
 +import androidx.compose.foundation.layout.Column
 +import androidx.compose.foundation.layout.Spacer
 +import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.fillMaxWidth
 +import androidx.compose.foundation.layout.height
 +import androidx.compose.foundation.layout.padding
 +import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.foundation.text.KeyboardOptions
 +import androidx.compose.material.icons.Icons
 +import androidx.compose.material.icons.automirrored.filled.ArrowBack
 +import androidx.compose.material.icons.filled.Lock
++import androidx.compose.material.icons.filled.VisibilityOff
 +import androidx.compose.material3.Button
++import androidx.compose.material3.ButtonDefaults
 +import androidx.compose.material3.ExperimentalMaterial3Api
 +import androidx.compose.material3.Icon
 +import androidx.compose.material3.IconButton
 +import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.OutlinedTextField
 +import androidx.compose.material3.Scaffold
 +import androidx.compose.material3.Text
 +import androidx.compose.material3.TopAppBar
 +import androidx.compose.runtime.Composable
-+import androidx.compose.runtime.LaunchedEffect
 +import androidx.compose.runtime.collectAsState
 +import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.rememberCoroutineScope
++import androidx.compose.runtime.setValue
 +import androidx.compose.ui.Alignment
 +import androidx.compose.ui.Modifier
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.text.input.KeyboardType
++import androidx.compose.ui.text.input.PasswordVisualTransformation
 +import androidx.compose.ui.text.style.TextAlign
 +import androidx.compose.ui.unit.dp
-+import com.drdisagree.teledrive.presentation.platform.LocalDeviceOwnerGate
++import androidx.compose.ui.unit.sp
++import com.drdisagree.teledrive.presentation.applock.GochaoLock
++import com.drdisagree.teledrive.presentation.components.glassAwareTopAppBarColors
++import com.drdisagree.teledrive.presentation.gochao.G
++import com.drdisagree.teledrive.presentation.gochao.gTextFieldColors
 +import com.drdisagree.teledrive.resources.Res
 +import com.drdisagree.teledrive.resources.common_back
-+import com.drdisagree.teledrive.resources.vault_prompt
-+import com.drdisagree.teledrive.resources.vault_title
-+import com.drdisagree.teledrive.resources.vault_unlock
++import kotlinx.coroutines.launch
 +import org.jetbrains.compose.resources.stringResource
++import org.koin.compose.koinInject
 +
-+/** Stands in front of the hidden collection until the phone's PIN or fingerprint is confirmed. */
++/**
++ * Hidden files gate: one name everywhere ("Hidden files") and its own separate
++ * password. First visit sets the password; after that nobody gets in without it.
++ */
 +@OptIn(ExperimentalMaterial3Api::class)
 +@Composable
 +internal fun VaultGate(onUnlocked: () -> Unit, onBack: () -> Unit) {
-+    val gochaoLock = org.koin.compose.koinInject<com.drdisagree.teledrive.presentation.applock.GochaoLock>()
-+    val lockState by gochaoLock.state.collectAsState(initial = null)
-+    val current = lockState ?: return
-+    if (current.hasCredential) {
-+        com.drdisagree.teledrive.presentation.applock.GochaoLockScreen(title = "Open your Vault", onUnlocked = onUnlocked, onCancel = onBack)
-+        return
-+    }
-+    LegacyVaultGate(onUnlocked, onBack)
-+}
++    val lock = koinInject<GochaoLock>()
++    val hasPassword by lock.vaultHasPassword.collectAsState(initial = null)
++    val scope = rememberCoroutineScope()
++    var entry by remember { mutableStateOf("") }
++    var repeated by remember { mutableStateOf("") }
++    var error by remember { mutableStateOf<String?>(null) }
++    var working by remember { mutableStateOf(false) }
 +
-+@OptIn(ExperimentalMaterial3Api::class)
-+@Composable
-+private fun LegacyVaultGate(onUnlocked: () -> Unit, onBack: () -> Unit) {
-+    val gate = LocalDeviceOwnerGate.current
-+    val title = stringResource(Res.string.vault_title)
-+    val prompt = stringResource(Res.string.vault_prompt)
-+    val ask = { gate.require(title = title, subtitle = prompt, onDenied = {}, onConfirmed = onUnlocked) }
-+    LaunchedEffect(Unit) { ask() }
 +    Scaffold(
 +        topBar = {
 +            TopAppBar(
 +                colors = glassAwareTopAppBarColors(),
-+                title = { Text(title) },
++                title = { Text("Hidden files", fontWeight = FontWeight.SemiBold) },
 +                navigationIcon = {
 +                    IconButton(onClick = onBack) {
 +                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.common_back))
@@ -43421,13 +43457,70 @@ index 0000000..a663732
 +            Column(
 +                horizontalAlignment = Alignment.CenterHorizontally,
 +                verticalArrangement = Arrangement.Center,
-+                modifier = Modifier.padding(32.dp)
++                modifier = Modifier.padding(horizontal = 32.dp).fillMaxWidth()
 +            ) {
-+                Icon(Icons.Filled.Lock, null, Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary)
-+                Spacer(Modifier.height(16.dp))
-+                Text(prompt, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
++                Icon(Icons.Filled.VisibilityOff, null, Modifier.size(56.dp), tint = G.text)
++                Spacer(Modifier.height(18.dp))
++                Text(
++                    if (hasPassword == true) "Enter your Hidden files password" else "Set a password for Hidden files",
++                    fontSize = 20.sp, fontWeight = FontWeight.Bold, color = G.text,
++                    textAlign = TextAlign.Center
++                )
++                Spacer(Modifier.height(8.dp))
++                Text(
++                    if (hasPassword == true) "This password is only for Hidden files."
++                    else "Only this password can open Hidden files. Keep it safe — it cannot be recovered.",
++                    fontSize = 14.sp, color = G.muted, textAlign = TextAlign.Center
++                )
++                Spacer(Modifier.height(24.dp))
++                OutlinedTextField(
++                    colors = gTextFieldColors(), shape = RoundedCornerShape(16.dp),
++                    value = entry, onValueChange = { entry = it; error = null },
++                    label = { Text("Password") }, singleLine = true,
++                    leadingIcon = { Icon(Icons.Filled.Lock, null) },
++                    visualTransformation = PasswordVisualTransformation(),
++                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
++                    modifier = Modifier.fillMaxWidth()
++                )
++                if (hasPassword == false) {
++                    Spacer(Modifier.height(12.dp))
++                    OutlinedTextField(
++                        colors = gTextFieldColors(), shape = RoundedCornerShape(16.dp),
++                        value = repeated, onValueChange = { repeated = it; error = null },
++                        label = { Text("Repeat password") }, singleLine = true,
++                        leadingIcon = { Icon(Icons.Filled.Lock, null) },
++                        visualTransformation = PasswordVisualTransformation(),
++                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
++                        modifier = Modifier.fillMaxWidth()
++                    )
++                }
++                error?.let {
++                    Spacer(Modifier.height(10.dp))
++                    Text(it, color = MaterialTheme.colorScheme.error, fontSize = 14.sp)
++                }
 +                Spacer(Modifier.height(20.dp))
-+                Button(onClick = ask) { Text(stringResource(Res.string.vault_unlock)) }
++                Button(
++                    colors = ButtonDefaults.buttonColors(containerColor = G.inverseBox, contentColor = G.inverseOnBox),
++                    shape = RoundedCornerShape(16.dp),
++                    enabled = !working && hasPassword != null && entry.length >= 4 &&
++                        (hasPassword == true || entry == repeated),
++                    onClick = {
++                        working = true
++                        scope.launch {
++                            if (hasPassword == true) {
++                                if (lock.verifyVaultPassword(entry)) onUnlocked()
++                                else error = "Wrong password. Try again."
++                            } else {
++                                lock.setVaultPassword(entry)
++                                onUnlocked()
++                            }
++                            working = false
++                        }
++                    },
++                    modifier = Modifier.fillMaxWidth().height(52.dp)
++                ) {
++                    Text(if (hasPassword == true) "Unlock" else "Set password", fontWeight = FontWeight.SemiBold)
++                }
 +            }
 +        }
 +    }
@@ -43722,6 +43815,19 @@ index fbedd85..9c0db08 100644
                              value = name,
                              onValueChange = {
                                  name = it
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileThumbnail.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileThumbnail.kt
+index d109dd4..ecd0525 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileThumbnail.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileThumbnail.kt
+@@ -42,7 +42,7 @@ fun FileThumbnail(
+     var failed by remember(file.id) { mutableStateOf(false) }
+ 
+     BoxWithConstraints(
+-        modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh),
++        modifier = modifier.background(if (file.category == FileCategory.VIDEO) Color(0xFF111216) else MaterialTheme.colorScheme.surfaceContainerHigh),
+         contentAlignment = Alignment.Center
+     ) {
+         val shortestSide = minOf(maxWidth, maxHeight)
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderGridItem.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderGridItem.kt
 index 36751b1..5acd59f 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderGridItem.kt
@@ -45619,10 +45725,10 @@ index 0000000..c979db4
 +expect suspend fun groupPhotosByFace(photos: List<PhoneFile>): List<List<PhoneFile>>
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhotoViewer.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhotoViewer.kt
 new file mode 100644
-index 0000000..276c581
+index 0000000..91f5815
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhotoViewer.kt
-@@ -0,0 +1,346 @@
+@@ -0,0 +1,360 @@
 +package com.drdisagree.teledrive.presentation.gallery
 +
 +import androidx.compose.foundation.background
@@ -45901,6 +46007,20 @@ index 0000000..276c581
 +            onToggleMore = { showMore = !showMore },
 +            moreContent = {
 +                GViewerSwitchRow("Download off", downloadOff) { downloadOff = it }
++                GViewerMoreRow("Hide") {
++                    val f = File(file.path)
++                    val hidden = File(f.parentFile, "." + f.name)
++                    message = if (runCatching { f.renameTo(hidden) }.getOrDefault(false)) {
++                        onDeleted(file); onDismiss(); "Hidden"
++                    } else "Couldn't hide this photo on this phone."
++                }
++                GViewerMoreRow("Archive") {
++                    val f = File(file.path)
++                    val dir = File(f.parentFile, "MeghDrive Archive")
++                    val ok = runCatching { dir.mkdirs(); f.renameTo(File(dir, f.name)) }.getOrDefault(false)
++                    message = if (ok) { onDeleted(file); onDismiss(); "Archived" }
++                        else "Couldn't archive this photo on this phone."
++                }
 +                GViewerMoreRow("Open in another app") { storage?.open(file) }
 +            },
 +            onCopyLink = { copyLink() },
@@ -45971,10 +46091,10 @@ index 0000000..276c581
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 new file mode 100644
-index 0000000..a88e767
+index 0000000..1e35f53
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
-@@ -0,0 +1,1108 @@
+@@ -0,0 +1,1109 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.animateContentSize
@@ -46626,6 +46746,7 @@ index 0000000..a88e767
 +            val inset = this.size.minDimension * 10f / 120f
 +            val arcSize = Size(this.size.width - inset * 2, this.size.height - inset * 2)
 +            val topLeft = Offset(inset, inset)
++            drawArc(Color.Black.copy(alpha = 0.16f), 0f, 360f, false, Offset(inset, inset + stroke * 0.35f), arcSize, style = Stroke(stroke))
 +            drawArc(track, 0f, 360f, false, topLeft, arcSize, style = Stroke(stroke))
 +            drawArc(
 +                Brush.linearGradient(listOf(arcA, arcB)),
@@ -60441,7 +60562,7 @@ index a6d05aa..d888984 100644
                      shapes = ButtonDefaults.shapes()
                  ) { Text(stringResource(Res.string.common_cancel)) }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/KeyBackupDialog.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/KeyBackupDialog.kt
-index 6a9b2d0..b8a300d 100644
+index 6a9b2d0..eb7bada 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/KeyBackupDialog.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/KeyBackupDialog.kt
 @@ -1,12 +1,19 @@
@@ -60479,7 +60600,7 @@ index 6a9b2d0..b8a300d 100644
                      )
                      Spacer(Modifier.height(16.dp))
 -                    OutlinedTextField(
-+                    OutlinedTextField(colors = gTextFieldColors(), shape = RoundedCornerShape(14.dp),
++                    OutlinedTextField(colors = gTextFieldColors(), shape = RoundedCornerShape(16.dp),
                          value = passphrase,
                          onValueChange = { passphrase = it },
                          label = { Text(stringResource(Res.string.settings_passphrase)) },
@@ -60488,7 +60609,7 @@ index 6a9b2d0..b8a300d 100644
                      )
                      Spacer(Modifier.height(8.dp))
 -                    OutlinedTextField(
-+                    OutlinedTextField(colors = gTextFieldColors(), shape = RoundedCornerShape(14.dp),
++                    OutlinedTextField(colors = gTextFieldColors(), shape = RoundedCornerShape(16.dp),
                          value = repeated,
                          onValueChange = { repeated = it },
                          label = { Text(stringResource(Res.string.settings_repeat_passphrase)) },
@@ -60497,7 +60618,7 @@ index 6a9b2d0..b8a300d 100644
                      )
                      Spacer(Modifier.height(8.dp))
 -                    OutlinedTextField(
-+                    OutlinedTextField(colors = gTextFieldColors(), shape = RoundedCornerShape(14.dp),
++                    OutlinedTextField(colors = gTextFieldColors(), shape = RoundedCornerShape(16.dp),
                          value = hint,
                          onValueChange = { hint = it },
                          label = { Text(stringResource(Res.string.settings_hint_optional)) },
@@ -60526,8 +60647,12 @@ index 6a9b2d0..b8a300d 100644
          onDismissRequest = onDismiss,
          title = { Text(stringResource(Res.string.settings_restore_encryption_key)) },
          text = {
-@@ -160,6 +169,7 @@ fun KeyRestoreDialog(
-                     Spacer(Modifier.height(8.dp))
+@@ -157,9 +166,10 @@ fun KeyRestoreDialog(
+                         style = MaterialTheme.typography.bodyMedium,
+                         color = MaterialTheme.colorScheme.onSurfaceVariant
+                     )
+-                    Spacer(Modifier.height(8.dp))
++                    Spacer(Modifier.height(14.dp))
                      when (hint) {
                          is KeyHint.Unknown -> TextButton(
 +                            colors = gTextButtonColors(),
@@ -60539,7 +60664,7 @@ index 6a9b2d0..b8a300d 100644
                      }
                      Spacer(Modifier.height(16.dp))
 -                    OutlinedTextField(
-+                    OutlinedTextField(colors = gTextFieldColors(), shape = RoundedCornerShape(14.dp),
++                    OutlinedTextField(colors = gTextFieldColors(), shape = RoundedCornerShape(16.dp),
                          value = passphrase,
                          onValueChange = { passphrase = it },
                          label = { Text(stringResource(Res.string.settings_passphrase)) },
@@ -60989,10 +61114,10 @@ index 322276a..a9a0358 100644
              onValueChange = { onChange(it.toInt()) },
              valueRange = range.first.toFloat()..range.last.toFloat(),
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-index 3e7f4de..afda1d4 100644
+index 3e7f4de..1ce8b50 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-@@ -1,169 +1,910 @@
+@@ -1,169 +1,896 @@
  package com.drdisagree.teledrive.presentation.settings
  
 +import com.drdisagree.teledrive.presentation.gochao.gSwitchColors
@@ -61395,14 +61520,6 @@ index 3e7f4de..afda1d4 100644
 +                        onClick = { if (proStatus.locked(ProFeature.VAULT)) onOpenPro() else onOpenVault() }
 +                    )
 +                }
-+                if (capabilities.requiresPermissions) {
-+                    Divider()
-+                    LinkItem(
-+                        SettingsSectionType.PERMISSIONS.icon, G.Green, stringResource(SettingsSectionType.PERMISSIONS.titleRes),
-+                        subtitle = "What Megh Drive is allowed to use on this phone",
-+                        onClick = { onOpenSection(SettingsSectionType.PERMISSIONS) }
-+                    )
-+                }
 +            }
 +
 +            // দেখতে কেমন
@@ -61470,30 +61587,25 @@ index 3e7f4de..afda1d4 100644
 +                        subtitle = "Find the same file saved more than once",
 +                        pro = proStatus.locked(ProFeature.DUPLICATES),
 +                        onClick = onOpenDuplicates
-+                    )
+                     )
 +                    Divider()
 +                    LinkItem(
 +                        Icons.Filled.Delete, G.Rose, "Recycle Bin",
 +                        subtitle = "Deleted files wait here before they are gone",
 +                        onClick = onOpenTrash
-                     )
++                    )
 +                }
 +            }
 +
 +            // অন্যান্য: keeps every older detail page reachable
 +            Group(stringResource(Res.string.gset_grp_other)) {
 +                LinkItem(
-+                    SettingsSectionType.PLAYBACK.icon, G.TgBlue, stringResource(SettingsSectionType.PLAYBACK.titleRes),
-+                        subtitle = "How music and videos play",
-+                    onClick = { onOpenSection(SettingsSectionType.PLAYBACK) }
-+                )
-+                Divider()
-+                LinkItem(
 +                    SettingsSectionType.ADVANCED.icon, G.muted, stringResource(SettingsSectionType.ADVANCED.titleRes),
 +                        subtitle = "Extra options for power users",
 +                    onClick = { onOpenSection(SettingsSectionType.ADVANCED) }
-+                )
-+            }
+                 )
+             }
+-            VerticalScrollbar(scrollState, PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding()))
 +
 +            // সাহায্য
 +            Group(stringResource(Res.string.gset_grp_help)) {
@@ -61523,9 +61635,8 @@ index 3e7f4de..afda1d4 100644
 +                            else -> updater.check(manual = true)
 +                        }
 +                    }
-                 )
-             }
--            VerticalScrollbar(scrollState, PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding()))
++                )
++            }
 +
 +            if (cloudConnected) {
 +                Spacer(Modifier.height(20.dp))
@@ -61686,10 +61797,7 @@ index 3e7f4de..afda1d4 100644
 +        if (badge != null) {
 +            Spacer(Modifier.width(8.dp))
 +            badge()
-         }
--        Spacer(Modifier.width(16.dp))
--        Column(modifier = Modifier.weight(1f)) {
--            Text(stringResource(section.titleRes), style = MaterialTheme.typography.bodyLarge)
++        }
 +    }
 +}
 +
@@ -61767,10 +61875,7 @@ index 3e7f4de..afda1d4 100644
 +        IconTile(icon, tint)
 +        Spacer(Modifier.width(14.dp))
 +        Column(Modifier.weight(1f)) {
-             Text(
--                text = stringResource(section.subtitleRes),
--                style = MaterialTheme.typography.bodySmall,
--                color = MaterialTheme.colorScheme.onSurfaceVariant
++            Text(
 +                title,
 +                style = MaterialTheme.typography.bodyLarge,
 +                fontWeight = FontWeight.SemiBold,
@@ -61787,13 +61892,19 @@ index 3e7f4de..afda1d4 100644
 +                    overflow = TextOverflow.Ellipsis
 +                )
 +            }
-+        }
+         }
+-        Spacer(Modifier.width(16.dp))
+-        Column(modifier = Modifier.weight(1f)) {
+-            Text(stringResource(section.titleRes), style = MaterialTheme.typography.bodyLarge)
 +        if (pro) {
 +            ProBadge()
 +            Spacer(Modifier.width(6.dp))
 +        }
 +        if (value != null) {
-+            Text(
+             Text(
+-                text = stringResource(section.subtitleRes),
+-                style = MaterialTheme.typography.bodySmall,
+-                color = MaterialTheme.colorScheme.onSurfaceVariant
 +                value,
 +                style = MaterialTheme.typography.bodyMedium,
 +                color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -62002,7 +62113,7 @@ index 3e7f4de..afda1d4 100644
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
-index 3b4d0b7..f6c8bf3 100644
+index 3b4d0b7..5d8bf8a 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
 @@ -1,9 +1,31 @@
@@ -62571,8 +62682,7 @@ index 3b4d0b7..f6c8bf3 100644
 -    }
  
 -    SettingsGroup(stringResource(Res.string.settings_language)) {
-+    SettingsGroup(stringResource(Res.string.gtheme_mode)) {
-         add {
+-        add {
 -            SettingsClickRow(
 -                title = stringResource(Res.string.settings_language),
 -                subtitle = when (prefs.language) {
@@ -62665,7 +62775,8 @@ index 3b4d0b7..f6c8bf3 100644
 -        }
 -    }
 -    SettingsGroup(stringResource(Res.string.settings_group_layout)) {
--        add {
++    SettingsGroup(stringResource(Res.string.gtheme_mode)) {
+         add {
 -            SettingsSwitchRow(
 -                title = stringResource(Res.string.settings_grid_view),
 -                checked = prefs.viewMode == ViewMode.GRID,
@@ -62827,17 +62938,27 @@ index 3b4d0b7..f6c8bf3 100644
      SettingsGroup {
          add {
              SettingsSwitchRow(
-@@ -1334,6 +1284,7 @@ private fun AdvancedSection(
+@@ -1334,14 +1284,8 @@ private fun AdvancedSection(
      onOpenProxy: () -> Unit
  ) {
      val prefs = state.preferences
 +    val proGate = LocalProGate.current
      SettingsGroup(stringResource(Res.string.settings_group_network)) {
+-        add {
+-            SettingsClickRow(
+-                title = stringResource(Res.string.settings_proxy),
+-                subtitle = stringResource(Res.string.settings_proxy_subtitle),
+-                onClick = onOpenProxy
+-            )
+-        }
          add {
-             SettingsClickRow(
-@@ -1354,9 +1305,18 @@ private fun AdvancedSection(
+             SettingsSwitchRow(
+                 title = stringResource(Res.string.settings_transfers_wi_fi_only),
+@@ -1353,10 +1297,20 @@ private fun AdvancedSection(
+             )
          }
      }
++    PlaybackSection(state, viewModel)
      SettingsGroup(stringResource(Res.string.settings_group_transfers)) {
 -        add {
 +        add(visible = proGate.locked(ProFeature.FAST_UPLOAD)) {
@@ -62855,7 +62976,7 @@ index 3b4d0b7..f6c8bf3 100644
                  value = prefs.transferConcurrency,
                  range = 1..6,
                  onChange = { value ->
-@@ -1367,6 +1327,7 @@ private fun AdvancedSection(
+@@ -1367,6 +1321,7 @@ private fun AdvancedSection(
          add {
              SettingsSliderRow(
                  title = stringResource(Res.string.settings_retry_attempts),
@@ -62863,15 +62984,32 @@ index 3b4d0b7..f6c8bf3 100644
                  value = prefs.transferRetryCount,
                  range = 0..10,
                  onChange = { value ->
-@@ -1379,6 +1340,7 @@ private fun AdvancedSection(
-         add {
-             SettingsSwitchRow(
-                 title = stringResource(Res.string.settings_debug_logging),
-+                subtitle = stringResource(Res.string.settings_debug_logging_subtitle),
-                 checked = prefs.debugLogging,
-                 onChange = { value -> viewModel.update { it.copy(debugLogging = value) } }
+@@ -1375,24 +1330,6 @@ private fun AdvancedSection(
              )
-@@ -1409,6 +1371,8 @@ private fun sizeLimitLabel(mb: Int): String =
+         }
+     }
+-    SettingsGroup(stringResource(Res.string.settings_group_debugging)) {
+-        add {
+-            SettingsSwitchRow(
+-                title = stringResource(Res.string.settings_debug_logging),
+-                checked = prefs.debugLogging,
+-                onChange = { value -> viewModel.update { it.copy(debugLogging = value) } }
+-            )
+-        }
+-        if (prefs.debugLogging) {
+-            add {
+-                SettingsClickRow(
+-                    title = stringResource(Res.string.settings_share_debug_log),
+-                    subtitle = stringResource(Res.string.settings_share_debug_log_subtitle),
+-                    onClick = viewModel::shareDebugLog
+-                )
+-            }
+-        }
+-    }
+ }
+ 
+ private val intervalOptions = listOf(1, 2, 4, 6, 12, 24, 48)
+@@ -1409,6 +1346,8 @@ private fun sizeLimitLabel(mb: Int): String =
  
  private val lockTimeoutOptions = listOf(0, 1, 5, 10, 15, 30)
  
@@ -62880,7 +63018,7 @@ index 3b4d0b7..f6c8bf3 100644
  @Composable
  private fun lockTimeoutLabel(minutes: Int): String =
      labelFor(Res.array.lock_timeout_labels, lockTimeoutOptions, minutes) { "$it min" }
-@@ -1443,3 +1407,78 @@ private fun ChannelCriteria() {
+@@ -1443,3 +1382,78 @@ private fun ChannelCriteria() {
          color = MaterialTheme.colorScheme.onSurfaceVariant
      )
  }
