@@ -39950,10 +39950,10 @@ index 40427e3..46f4667 100644
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 new file mode 100644
-index 0000000..d197073
+index 0000000..b2f500d
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
-@@ -0,0 +1,1093 @@
+@@ -0,0 +1,1104 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.animateContentSize
@@ -40307,6 +40307,19 @@ index 0000000..d197073
 +    )
 +}
 +
++/** Content on the opposite surface (white card in light, black in dark):
++ *  text flips back to the page colour so it never merges. */
++@Composable
++fun GOnOpposite(content: @Composable () -> Unit) {
++    CompositionLocalProvider(
++        LocalGInCard provides false,
++        LocalGInverse provides false,
++        LocalGHero provides false,
++        LocalContentColor provides G.inverseBox,
++        content = content
++    )
++}
++
 +/** Marks content as inside a card/box so themed text flips correctly. */
 +@Composable
 +fun GOnCard(content: @Composable () -> Unit) {
@@ -40629,10 +40642,8 @@ index 0000000..d197073
 +            .background(G.inverseOnBox)
 +            .border(1.dp, G.thinBorder, RoundedCornerShape(9.dp))
 +    ) {
-+        segments.forEachIndexed { i, s ->
-+            val f = s.fraction * grow
-+            if (f > 0f) Box(Modifier.fillMaxHeight().weight(f.coerceAtLeast(0.0001f)).background(gSegmentColor(i, s.color)))
-+        }
++        val filled = segments.sumOf { it.fraction.toDouble() }.toFloat().coerceIn(0f, 1f) * grow
++        if (filled > 0f) Box(Modifier.fillMaxHeight().weight(filled.coerceAtLeast(0.0001f)).background(G.FolderBlue))
 +        val rest = 1f - segments.sumOf { it.fraction.toDouble() }.toFloat() * grow
 +        if (rest > 0.0001f) Spacer(Modifier.weight(rest))
 +    }
@@ -42391,10 +42402,10 @@ index 0000000..2af84d1
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPlan.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPlan.kt
 new file mode 100644
-index 0000000..0c011c7
+index 0000000..b1818ee
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPlan.kt
-@@ -0,0 +1,438 @@
+@@ -0,0 +1,442 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.foundation.background
@@ -42621,14 +42632,15 @@ index 0000000..0c011c7
 +}
 +
 +@Composable
-+private fun PlanProgress(fraction: Float, color: Color) {
++private fun PlanProgress(fraction: Float, color: Color, track: Color = Color.White) {
 +    val shown = animatedFill(fraction, 700)
 +    Spacer(Modifier.height(6.dp))
-+    // Track stays white, fill green (red in the last 3 days, set by callers);
-+    // thin outline keeps the white track visible on a white card.
++    // Fill green (red in the last 3 days, set by callers); track is white on
++    // the plan page, and flips inside the More inset (black in light mode,
++    // white in dark) so it always stands out from the inner card.
 +    Box(
 +        Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))
-+            .background(Color.White)
++            .background(track)
 +            .border(1.dp, G.thinBorder, RoundedCornerShape(4.dp))
 +    ) {
 +        Box(Modifier.fillMaxHeight().fillMaxWidth(shown).clip(RoundedCornerShape(4.dp)).background(color))
@@ -42650,7 +42662,7 @@ index 0000000..0c011c7
 +private fun DaysLeftChip(left: Int) {
 +    GChip(
 +        if (left == 1) "1 day left" else "$left days left",
-+        (if (left <= 3) G.Danger else G.Mint).copy(alpha = 0.18f),
++        (if (left <= 3) G.Danger else G.Mint).copy(alpha = 0.22f),
 +        if (left <= 3) G.Danger else G.Mint, 12.sp
 +    )
 +}
@@ -42733,11 +42745,12 @@ index 0000000..0c011c7
 +            }
 +            if (status != null && showPlan) {
 +                Spacer(Modifier.height(16.dp))
-+                // Inset plan panel (unchanged dark gold, white text)
-+                GOnHero { Row(
++                // Inset plan panel: opposite of the outer card (white with
++                // black text in light, black with white text in dark).
++                GOnOpposite { Row(
 +                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-+                        .background(Brush.linearGradient(G.goldSoftColors))
-+                        .border(1.dp, G.GoldB.copy(alpha = .35f), RoundedCornerShape(18.dp))
++                        .background(G.inverseOnBox)
++                        .border(1.dp, G.thinBorder, RoundedCornerShape(18.dp))
 +                        .let {
 +                            val insetClick = if (!cloudConnected) onClick else onPlanClick
 +                            if (insetClick != null) it.gClickable(
@@ -42779,7 +42792,8 @@ index 0000000..0c011c7
 +                                    val total = (exp - start).coerceAtLeast(1)
 +                                    PlanProgress(
 +                                        ((exp - now).toFloat() / total).coerceIn(0f, 1f),
-+                                        if (gDaysLeft(exp, now) <= 3) G.Danger else G.Mint
++                                        if (gDaysLeft(exp, now) <= 3) G.Danger else G.Mint,
++                                        track = G.inverseBox
 +                                    )
 +                                    if (gDaysLeft(exp, now) <= 3 && onRenew != null) {
 +                                        Spacer(Modifier.height(10.dp))
@@ -42798,7 +42812,8 @@ index 0000000..0c011c7
 +                                // Same long thin time-to-expiry bar as a paid plan.
 +                                PlanProgress(
 +                                    trialFraction(status, until, now),
-+                                    if (gDaysLeft(until, now) <= 3) G.Danger else G.Mint
++                                    if (gDaysLeft(until, now) <= 3) G.Danger else G.Mint,
++                                    track = G.inverseBox
 +                                )
 +                            }
 +                            !status.planExpired -> {
@@ -43293,7 +43308,7 @@ index 0000000..20e7e5f
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt
 new file mode 100644
-index 0000000..f63f918
+index 0000000..0f4d2cd
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt
 @@ -0,0 +1,653 @@
@@ -43476,7 +43491,7 @@ index 0000000..f63f918
 +                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(G.heroText.copy(alpha = .14f)).padding(horizontal = 12.dp, vertical = 9.dp),
 +                    verticalAlignment = Alignment.CenterVertically
 +                ) {
-+                    Box(Modifier.size(8.dp).clip(CircleShape).background(if (backupOn) G.Mint else G.Amber))
++                    Box(Modifier.size(8.dp).clip(CircleShape).background(if (backupOn) G.Mint else G.Danger))
 +                    Spacer(Modifier.width(8.dp))
 +                    GText(backupLine, 14.sp, color = G.text, maxLines = 1)
 +                }
@@ -43562,7 +43577,7 @@ index 0000000..f63f918
 +                GIcons.Telegram, Color.White, size = 38.dp, shape = RoundedCornerShape(13.dp),
 +                iconSize = 20.dp,
 +                background = Brush.linearGradient(listOf(G.inverseOnBox, G.inverseOnBox)),
-+                iconColor = G.inverseBox
++                iconColor = G.FolderBlue
 +            )
 +            Spacer(Modifier.weight(1f))
 +            if (planBadge != null) planBadge()
@@ -43570,23 +43585,23 @@ index 0000000..f63f918
 +        }
 +        Spacer(Modifier.height(13.dp))
 +        Row(verticalAlignment = Alignment.CenterVertically) {
-+            GText(tr("TELEGRAM ক্লাউড", "TELEGRAM CLOUD"), 11.sp, FontWeight.Bold, color = G.muted, maxLines = 1)
++            GText(tr("TELEGRAM ক্লাউড", "TELEGRAM CLOUD"), 11.sp, FontWeight.ExtraBold, color = G.inverseOnBox, maxLines = 1)
 +            Spacer(Modifier.weight(1f))
 +            if (planBadge != null) GText(tr("সীমা নেই", "No limit"), 11.sp, FontWeight.Bold, color = G.inverseOnBox, maxLines = 1)
 +        }
 +        Spacer(Modifier.height(3.dp))
 +        GText(size, 27.sp, FontWeight.ExtraBold, maxLines = 1)
 +        Spacer(Modifier.height(2.dp))
-+        GText(filesLine, 12.sp, color = G.muted, maxLines = 1)
++        GText(filesLine, 13.sp, FontWeight.Bold, color = G.inverseOnBox, maxLines = 1)
 +        Spacer(Modifier.weight(1f))
 +        Spacer(Modifier.height(11.dp))
 +        GMiniFooter {
-+            Box(Modifier.size(8.dp).clip(CircleShape).background(if (backupOn) G.Mint else G.Amber))
++            Box(Modifier.size(8.dp).clip(CircleShape).background(if (backupOn) G.Mint else G.Danger))
 +            Spacer(Modifier.width(6.dp))
 +            GText(
 +                backupLine ?: tr("ক্লাউডে নিরাপদ", "Safe in your cloud"),
 +                12.sp, FontWeight.SemiBold,
-+                color = if (backupLine == null) G.muted else if (backupOn) G.Mint else G.Ochre,
++                color = if (backupLine == null) G.muted else if (backupOn) G.Mint else G.Danger,
 +                maxLines = 1
 +            )
 +        }
@@ -43621,11 +43636,11 @@ index 0000000..f63f918
 +            GChip("$percentUsed%", G.inverseOnBox.copy(alpha = .18f), G.inverseOnBox, 11.sp)
 +        }
 +        Spacer(Modifier.height(13.dp))
-+        GText(tr("ফোনের স্টোরেজ", "PHONE STORAGE"), 11.sp, FontWeight.Bold, color = G.muted, maxLines = 1)
++        GText(tr("ফোনের স্টোরেজ", "PHONE STORAGE"), 11.sp, FontWeight.ExtraBold, color = G.inverseOnBox, maxLines = 1)
 +        Spacer(Modifier.height(3.dp))
 +        GText(usedOfTotal, 27.sp, FontWeight.ExtraBold, maxLines = 1)
 +        Spacer(Modifier.height(2.dp))
-+        GText(freeLine, 12.sp, color = G.muted, maxLines = 1)
++        GText(freeLine, 13.sp, FontWeight.Bold, color = G.inverseOnBox, maxLines = 1)
 +        Spacer(Modifier.weight(1f))
 +        Spacer(Modifier.height(11.dp))
 +        GMiniFooter { GSegmentBar(segments) }
@@ -46538,7 +46553,7 @@ index 0000000..af3ca08
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
-index ab17ce8..7dfc0cc 100644
+index ab17ce8..3ed180e 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
 @@ -1,12 +1,59 @@
@@ -46835,7 +46850,7 @@ index ab17ce8..7dfc0cc 100644
 +                                    backupOn -> tr("ব্যাকআপ চালু", "Backup on") + (state.lastBackupAt?.let { " · " + gAgo(it) } ?: "")
 +                                    else -> tr("ব্যাকআপ বন্ধ", "Backup off")
 +                                },
-+                                backupOn = backupOn,
++                                backupOn = backupOn || state.activeBackup != null,
 +                                onClick = onOpenAllFiles,
 +                                planBadge = when {
 +                                    proStatus.isPro || proStatus.freeForever -> {
