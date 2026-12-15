@@ -39477,10 +39477,10 @@ index 8809874..678d4d9 100644
                  overflow = TextOverflow.Ellipsis
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
 new file mode 100644
-index 0000000..5e06b78
+index 0000000..7047d34
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
-@@ -0,0 +1,585 @@
+@@ -0,0 +1,599 @@
 +package com.drdisagree.teledrive.presentation.gallery
 +
 +import androidx.compose.foundation.background
@@ -39879,18 +39879,32 @@ index 0000000..5e06b78
 +                Spacer(Modifier.height(12.dp))
 +                var downloadOff by remember(file.path) { mutableStateOf(true) }
 +                var approval by remember(file.path) { mutableStateOf(false) }
-+                Row(verticalAlignment = Alignment.CenterVertically) {
-+                    GText("Download off", 14.sp, FontWeight.SemiBold, color = Color.White, modifier = Modifier.weight(1f))
-+                    androidx.compose.material3.Switch(checked = downloadOff, onCheckedChange = { downloadOff = it })
++                Column(
++                    Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
++                        .background(Color(0xFF1C1C1E)).padding(16.dp)
++                ) {
++                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().height(48.dp)) {
++                        GText("Download off", 15.sp, FontWeight.SemiBold, color = Color.White, modifier = Modifier.weight(1f))
++                        androidx.compose.material3.Switch(checked = downloadOff, onCheckedChange = { downloadOff = it })
++                    }
++                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().height(48.dp)) {
++                        GText("Approval needed", 15.sp, FontWeight.SemiBold, color = Color.White, modifier = Modifier.weight(1f))
++                        androidx.compose.material3.Switch(checked = approval, onCheckedChange = { approval = it })
++                    }
++                    Spacer(Modifier.height(12.dp))
++                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
++                        Box(
++                            Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(26.dp)).background(Color.White)
++                                .gClickable(role = Role.Button) { storage?.share(file) },
++                            contentAlignment = Alignment.Center
++                        ) { GText("Copy link", 15.sp, FontWeight.Bold, color = Color.Black) }
++                        Box(
++                            Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(26.dp)).background(Color(0xFF2C2C2E))
++                                .gClickable(role = Role.Button) { storage?.share(file) },
++                            contentAlignment = Alignment.Center
++                        ) { GText("Share", 15.sp, FontWeight.Bold, color = Color.White) }
++                    }
 +                }
-+                Row(verticalAlignment = Alignment.CenterVertically) {
-+                    GText("Approval needed", 14.sp, FontWeight.SemiBold, color = Color.White, modifier = Modifier.weight(1f))
-+                    androidx.compose.material3.Switch(checked = approval, onCheckedChange = { approval = it })
-+                }
-+                Spacer(Modifier.height(8.dp))
-+                GButton("Copy link", onClick = { storage?.share(file) })
-+                Spacer(Modifier.height(8.dp))
-+                GButton("Share this photo", onClick = { storage?.share(file) })
 +            }
 +        }
 +    }
