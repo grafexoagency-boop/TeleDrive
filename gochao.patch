@@ -61219,7 +61219,7 @@ index 322276a..a9a0358 100644
              onValueChange = { onChange(it.toInt()) },
              valueRange = range.first.toFloat()..range.last.toFloat(),
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-index 3e7f4de..11ada67 100644
+index 3e7f4de..0eb61a9 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 @@ -1,169 +1,905 @@
@@ -61860,9 +61860,9 @@ index 3e7f4de..11ada67 100644
              .fillMaxWidth()
 -            .clickable(role = Role.Button, onClick = onClick)
 -            .padding(horizontal = 16.dp, vertical = 14.dp),
-+            .clip(RoundedCornerShape(20.dp))
++            .clip(RoundedCornerShape(28.dp))
 +            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha=0.55f), RoundedCornerShape(20.dp))
++            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha=0.55f), RoundedCornerShape(28.dp))
 +            .gClickable(role = Role.Button, onClick = onClick)
 +            .padding(16.dp),
          verticalAlignment = Alignment.CenterVertically
@@ -61964,8 +61964,8 @@ index 3e7f4de..11ada67 100644
 +private fun IconTile(icon: ImageVector, tint: Color) {
 +    Box(
 +        modifier = Modifier
-+            .size(42.dp)
-+            .clip(RoundedCornerShape(14.dp))
++            .size(46.dp)
++            .clip(androidx.compose.foundation.shape.CircleShape)
 +            .background(if (G.isDark) Color(0xFF2A2A34) else Color(0xFFEEF1F5)),
 +        contentAlignment = Alignment.Center
 +    ) {
