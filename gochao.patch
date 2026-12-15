@@ -16674,7 +16674,7 @@ index 4bb3198..3f413bc 100644
  
 diff --git a/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PeopleFaces.android.kt b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PeopleFaces.android.kt
 new file mode 100644
-index 0000000..dbfa7ba
+index 0000000..13d9931
 --- /dev/null
 +++ b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PeopleFaces.android.kt
 @@ -0,0 +1,59 @@
@@ -16697,7 +16697,7 @@ index 0000000..dbfa7ba
 +actual suspend fun groupPhotosByFace(photos: List<PhoneFile>): List<List<PhoneFile>> =
 +    withContext(Dispatchers.Default) {
 +        val groups = mutableListOf<FaceGroup>()
-+        for (photo in photos.take(400)) {
++        for (photo in photos.take(120)) {
 +            val decoded = runCatching {
 +                val opts = BitmapFactory.Options().apply { inSampleSize = 8 }
 +                BitmapFactory.decodeFile(photo.path, opts)
@@ -43413,7 +43413,7 @@ index 418e5a7..ac9cdd2 100644
                          onValueChange = { name = it },
                          label = { Text(stringResource(Res.string.common_folder_name)) },
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderRow.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderRow.kt
-index b91a97f..2a957d4 100644
+index b91a97f..0599a7e 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderRow.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderRow.kt
 @@ -1,5 +1,8 @@
@@ -43438,7 +43438,7 @@ index b91a97f..2a957d4 100644
                  .size(if (compact) 38.dp else 48.dp)
                  .clip(MaterialTheme.shapes.medium)
 -                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-+                .background(if (G.isDark) Color(0xFF2A2A34) else Color(0xFFE9E8E4)),
++                .background(if (G.isDark) Color(0xFF2A2A34) else Color(0xFFFFFFFF)),
              contentAlignment = Alignment.Center
          ) {
              Icon(
@@ -44483,7 +44483,7 @@ index 8809874..678d4d9 100644
                  overflow = TextOverflow.Ellipsis
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
 new file mode 100644
-index 0000000..8b20775
+index 0000000..686fc8e
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
 @@ -0,0 +1,626 @@
@@ -44722,7 +44722,7 @@ index 0000000..8b20775
 +    ) {
 +        Box(
 +            Modifier.size(76.dp).clip(RoundedCornerShape(24.dp))
-+                .background(if (G.isDark) Color(0xFF2A2A34) else Color(0xFFE9E8E4)),
++                .background(if (G.isDark) Color(0xFF2A2A34) else Color(0xFFFFFFFF)),
 +            contentAlignment = Alignment.Center
 +        ) {
 +            Icon(GIcons.Cloud, null, tint = if (G.isDark) Color.White else Color(0xFF0A0A0A), modifier = Modifier.size(38.dp))
@@ -45264,7 +45264,7 @@ index 0000000..c979db4
 +expect suspend fun groupPhotosByFace(photos: List<PhoneFile>): List<List<PhoneFile>>
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 new file mode 100644
-index 0000000..96df7f0
+index 0000000..a88e767
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 @@ -0,0 +1,1108 @@
@@ -45738,7 +45738,7 @@ index 0000000..96df7f0
 +    // Telegram plane) keep their gradient.
 +    val tileBg: Modifier = when {
 +        background != null -> Modifier.background(background)
-+        else -> Modifier.background(if (G.isDark) Color(0xFF2A2A34) else Color(0xFFE9E8E4))
++        else -> Modifier.background(if (G.isDark) Color(0xFF2A2A34) else Color(0xFFFFFFFF))
 +    }
 +    val tint: Color = when {
 +        background != null -> iconColor
@@ -45759,7 +45759,7 @@ index 0000000..96df7f0
 +        modifier = Modifier
 +            .size(size)
 +            .clip(G.TileShape)
-+            .background(if (G.isDark) Color(0xFF2A2A34) else Color(0xFFE9E8E4))
++            .background(if (G.isDark) Color(0xFF2A2A34) else Color(0xFFFFFFFF))
 +            .gClickable(role = Role.Button, onClick = onClick),
 +        contentAlignment = Alignment.Center
 +    ) {
@@ -45808,11 +45808,11 @@ index 0000000..96df7f0
 +    val hero = LocalGHero.current
 +    Box(
 +        Modifier.size(size).clip(CircleShape)
-+            .background(Color(0xFFE9E8E4))
++            .background(Color.Black)
 +            .border(1.5.dp, borderColor ?: if (G.isDark) Color.White else Color.Black, CircleShape),
 +        contentAlignment = Alignment.Center
 +    ) {
-+        GText(initials, (size.value * 0.36f).sp, FontWeight.Bold, color = Color.Black)
++        GText(initials, (size.value * 0.36f).sp, FontWeight.Bold, color = Color.White)
 +    }
 +}
 +
@@ -45827,7 +45827,7 @@ index 0000000..96df7f0
 +    val silhouette = Color.Black
 +    Box(
 +        Modifier.size(size).clip(CircleShape)
-+            .background(Color(0xFFE9E8E4))
++            .background(Color(0xFFFFFFFF))
 +            .border(1.5.dp, borderColor ?: if (G.isDark) Color.White else Color.Black, CircleShape)
 +    ) {
 +        Canvas(Modifier.fillMaxSize()) {
@@ -54978,7 +54978,7 @@ index 0000000..2f61274
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneScreens.kt
 new file mode 100644
-index 0000000..0015718
+index 0000000..5c8ab2b
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneScreens.kt
 @@ -0,0 +1,940 @@
@@ -55628,7 +55628,7 @@ index 0000000..0015718
 +            modifier = Modifier
 +                .size(40.dp)
 +                .clip(RoundedCornerShape(12.dp))
-+                .background(if (G.isDark) Color(0xFF2A2A34) else Color(0xFFE9E8E4)),
++                .background(if (G.isDark) Color(0xFF2A2A34) else Color(0xFFFFFFFF)),
 +            contentAlignment = Alignment.Center
 +        ) {
 +            Icon(icon, null, tint = if (G.isDark) Color.White else Color(0xFF0A0A0A), modifier = Modifier.size(22.dp))
@@ -55664,7 +55664,7 @@ index 0000000..0015718
 +                            modifier = Modifier
 +                                .size(38.dp)
 +                                .clip(RoundedCornerShape(12.dp))
-+                                .background(if (G.isDark) Color(0xFF2A2A34) else Color(0xFFE9E8E4)),
++                                .background(if (G.isDark) Color(0xFF2A2A34) else Color(0xFFFFFFFF)),
 +                            contentAlignment = Alignment.Center
 +                        ) {
 +                            Icon(category.icon, null, tint = if (G.isDark) Color.White else Color(0xFF0A0A0A), modifier = Modifier.size(20.dp))
@@ -55750,7 +55750,7 @@ index 0000000..0015718
 +            modifier = Modifier
 +                .size(40.dp)
 +                .clip(RoundedCornerShape(12.dp))
-+                .background(if (G.isDark) Color(0xFF2A2A34) else Color(0xFFE9E8E4)),
++                .background(if (G.isDark) Color(0xFF2A2A34) else Color(0xFFFFFFFF)),
 +            contentAlignment = Alignment.Center
 +        ) {
 +            Icon(icon, null, tint = if (G.isDark) Color.White else Color(0xFF0A0A0A), modifier = Modifier.size(22.dp))
@@ -60193,7 +60193,7 @@ index 322276a..a9a0358 100644
              onValueChange = { onChange(it.toInt()) },
              valueRange = range.first.toFloat()..range.last.toFloat(),
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-index 3e7f4de..f81e777 100644
+index 3e7f4de..afda1d4 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 @@ -1,169 +1,910 @@
@@ -60944,7 +60944,7 @@ index 3e7f4de..f81e777 100644
 +        modifier = Modifier
 +            .size(42.dp)
 +            .clip(RoundedCornerShape(14.dp))
-+            .background(if (G.isDark) Color(0xFF2A2A34) else Color(0xFFE9E8E4)),
++            .background(if (G.isDark) Color(0xFF2A2A34) else Color(0xFFFFFFFF)),
 +        contentAlignment = Alignment.Center
 +    ) {
 +        Icon(icon, null, tint = if (G.isDark) Color.White else Color(0xFF0A0A0A), modifier = Modifier.size(22.dp))
@@ -62487,7 +62487,7 @@ index 0000000..2034594
 +    return null
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
-index b6aa9f1..cf1e770 100644
+index b6aa9f1..75a7b6c 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
 @@ -1,9 +1,15 @@
@@ -62613,11 +62613,11 @@ index b6aa9f1..cf1e770 100644
 +            tertiaryContainer = Color(0xFFD9F5EA), onTertiaryContainer = Color(0xFF0B4A38),
 +            background = Color(0xFFE5E9EF), onBackground = Color(0xFF111216),
 +            surface = Color(0xFFFFFFFF), onSurface = Color(0xFF111216),
-+            surfaceVariant = Color(0xFFE9E8E4), onSurfaceVariant = Color(0xFF74777D),
++            surfaceVariant = Color(0xFFFFFFFF), onSurfaceVariant = Color(0xFF74777D),
 +            surfaceContainerLowest = Color.White,
 +            surfaceContainerLow = Color(0xFFE5E9EF),
 +            surfaceContainer = Color(0xFFE5E9EF),
-+            surfaceContainerHigh = Color(0xFFE9E8E4),
++            surfaceContainerHigh = Color(0xFFFFFFFF),
 +            surfaceContainerHighest = Color(0xFFDFE6F1),
 +            outline = Color(0xFF8A93A8), outlineVariant = Color(0xFFE2E8F2),
 +            surfaceTint = Color.White,
