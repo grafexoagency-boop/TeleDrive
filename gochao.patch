@@ -4868,6 +4868,19 @@ index c36a501..54021b8 100644
                          !locked &&
                          !inPipMode &&
                          !decoderFailed &&
+diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PlayerControls.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PlayerControls.kt
+index e8f192d..a78d819 100644
+--- a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PlayerControls.kt
++++ b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PlayerControls.kt
+@@ -419,7 +419,7 @@ fun PlayerControls(
+                         )
+                     )
+                     .navigationBarsPadding()
+-                    .padding(horizontal = 20.dp, vertical = 12.dp)
++                    .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 110.dp)
+             ) {
+                 if (audioOnly) {
+                     TransportRow(
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt
 index 3d826d3..a3629cc 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt
