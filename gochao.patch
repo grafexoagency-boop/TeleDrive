@@ -37724,7 +37724,7 @@ index e75c27d..7a80cd2 100644
                          onValueChange = { label = it },
                          label = { Text(stringResource(Res.string.channels_drive_name)) },
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt
-index 02e818b..5230b97 100644
+index 02e818b..682987f 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt
 @@ -1,5 +1,9 @@
@@ -37782,7 +37782,16 @@ index 02e818b..5230b97 100644
      val files = viewModel.files.collectAsLazyPagingItems()
      val folders by viewModel.folders.collectAsStateWithLifecycle()
      val selection by viewModel.selection.collectAsStateWithLifecycle()
-@@ -109,46 +122,49 @@ fun CollectionScreen(
+@@ -91,6 +104,8 @@ fun CollectionScreen(
+     val missingCount by viewModel.missingCount.collectAsStateWithLifecycle()
+     val offline = viewModel.type == CollectionType.AVAILABLE_OFFLINE
+     var confirmTrash by remember { mutableStateOf(false) }
++    var everLoaded by remember { mutableStateOf(false) }
++    androidx.compose.runtime.LaunchedEffect(files.isInitialLoad) { if (!files.isInitialLoad) everLoaded = true }
+ 
+     AppBackHandler(enabled = selectionMode) { viewModel.clearSelection() }
+ 
+@@ -109,46 +124,49 @@ fun CollectionScreen(
      }
  
      val listState = rememberLazyListState()
@@ -37861,7 +37870,7 @@ index 02e818b..5230b97 100644
                              Row(verticalAlignment = Alignment.CenterVertically) {
                                  AnimatedVisibility(
                                      visible = !selectionMode && missingCount > 0,
-@@ -200,7 +216,6 @@ fun CollectionScreen(
+@@ -200,13 +218,12 @@ fun CollectionScreen(
                                      }
                                  }
                              }
@@ -37869,7 +37878,14 @@ index 02e818b..5230b97 100644
                      }
                  }
              )
-@@ -216,7 +231,7 @@ fun CollectionScreen(
+         }
+     ) { padding ->
+-        if (files.isInitialLoad) {
++        if (files.isInitialLoad && !everLoaded) {
+             CollectionSkeleton(
+                 columns = 1,
+                 contentPadding = PaddingValues(
+@@ -216,7 +233,7 @@ fun CollectionScreen(
                      bottom = 8.dp + padding.calculateBottomPadding()
                  )
              )
@@ -37878,7 +37894,7 @@ index 02e818b..5230b97 100644
          }
          if (files.itemCount == 0 && folders.isEmpty()) {
              EmptyState(
-@@ -228,7 +243,7 @@ fun CollectionScreen(
+@@ -228,7 +245,7 @@ fun CollectionScreen(
                  description = stringResource(viewModel.type.emptyMessageRes),
                  modifier = Modifier.padding(padding)
              )
@@ -37887,7 +37903,7 @@ index 02e818b..5230b97 100644
          }
          val dragSelect = rememberDragSelect(
              listState = listState,
-@@ -268,7 +283,7 @@ fun CollectionScreen(
+@@ -268,7 +285,7 @@ fun CollectionScreen(
              onBack = onBack,
              onClear = if (selectionMode) viewModel::clearSelection else null
          )
