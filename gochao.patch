@@ -61344,10 +61344,10 @@ index 322276a..a9a0358 100644
              onValueChange = { onChange(it.toInt()) },
              valueRange = range.first.toFloat()..range.last.toFloat(),
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-index 3e7f4de..1d2db40 100644
+index 3e7f4de..1d9f19e 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-@@ -1,169 +1,899 @@
+@@ -1,169 +1,897 @@
  package com.drdisagree.teledrive.presentation.settings
  
 +import com.drdisagree.teledrive.presentation.gochao.gSwitchColors
@@ -61846,10 +61846,8 @@ index 3e7f4de..1d2db40 100644
 +                        subtitle = "Extra options for power users",
 +                    onClick = { onOpenSection(SettingsSectionType.ADVANCED) }
 +                )
-+            }
++                Divider()
 +
-+            // সাহায্য
-+            Group(stringResource(Res.string.gset_grp_help)) {
 +                LinkItem(
 +                    Icons.Filled.SupportAgent, G.TgBlue, stringResource(Res.string.gset_help_contact),
 +                        subtitle = "About Megh Drive and how to reach us",
@@ -62016,7 +62014,7 @@ index 3e7f4de..1d2db40 100644
 +                fontWeight = FontWeight.SemiBold,
 +                maxLines = 1,
 +                overflow = TextOverflow.Ellipsis
-+            )
+             )
 +            Row(verticalAlignment = Alignment.CenterVertically) {
 +                Box(
 +                    Modifier
@@ -62038,7 +62036,10 @@ index 3e7f4de..1d2db40 100644
 +        if (badge != null) {
 +            Spacer(Modifier.width(8.dp))
 +            badge()
-+        }
+         }
+-        Spacer(Modifier.width(16.dp))
+-        Column(modifier = Modifier.weight(1f)) {
+-            Text(stringResource(section.titleRes), style = MaterialTheme.typography.bodyLarge)
 +    }
 +}
 +
@@ -62108,14 +62109,17 @@ index 3e7f4de..1d2db40 100644
 +        IconTile(icon, tint)
 +        Spacer(Modifier.width(14.dp))
 +        Column(Modifier.weight(1f)) {
-+            Text(
+             Text(
+-                text = stringResource(section.subtitleRes),
+-                style = MaterialTheme.typography.bodySmall,
+-                color = MaterialTheme.colorScheme.onSurfaceVariant
 +                title,
 +                style = MaterialTheme.typography.bodyLarge,
 +                fontWeight = FontWeight.SemiBold,
 +                color = MaterialTheme.colorScheme.onSurface,
 +                maxLines = 1,
 +                overflow = TextOverflow.Ellipsis
-             )
++            )
 +            if (subtitle != null) {
 +                Text(
 +                    subtitle,
@@ -62125,19 +62129,13 @@ index 3e7f4de..1d2db40 100644
 +                    overflow = TextOverflow.Ellipsis
 +                )
 +            }
-         }
--        Spacer(Modifier.width(16.dp))
--        Column(modifier = Modifier.weight(1f)) {
--            Text(stringResource(section.titleRes), style = MaterialTheme.typography.bodyLarge)
++        }
 +        if (pro) {
 +            ProBadge()
 +            Spacer(Modifier.width(6.dp))
 +        }
 +        if (value != null) {
-             Text(
--                text = stringResource(section.subtitleRes),
--                style = MaterialTheme.typography.bodySmall,
--                color = MaterialTheme.colorScheme.onSurfaceVariant
++            Text(
 +                value,
 +                style = MaterialTheme.typography.bodyMedium,
 +                color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -62154,26 +62152,10 @@ index 3e7f4de..1d2db40 100644
 +            null,
 +            tint = MaterialTheme.colorScheme.onSurfaceVariant,
 +            modifier = Modifier.size(20.dp)
-         )
-     }
- }
- 
--private val SECTION_GROUPS = listOf(
--    listOf(SettingsSectionType.ACCOUNT, SettingsSectionType.BACKUP, SettingsSectionType.STORAGE),
--    listOf(
--        SettingsSectionType.APPEARANCE,
--        SettingsSectionType.PLAYBACK,
--        SettingsSectionType.NOTIFICATIONS
--    ),
--    listOf(
--        SettingsSectionType.SECURITY,
--        SettingsSectionType.PERMISSIONS,
--        SettingsSectionType.ADVANCED
--    ),
--    listOf(SettingsSectionType.ABOUT)
--)
--
--private val GROUP_GAP = 16.dp
++        )
++    }
++}
++
 +@Composable
 +private fun SwitchItem(
 +    icon: ImageVector,
@@ -62268,10 +62250,26 @@ index 3e7f4de..1d2db40 100644
 +            maxLines = 2,
 +            softWrap = true,
 +            modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp)
-+        )
-+    }
-+}
-+
+         )
+     }
+ }
+ 
+-private val SECTION_GROUPS = listOf(
+-    listOf(SettingsSectionType.ACCOUNT, SettingsSectionType.BACKUP, SettingsSectionType.STORAGE),
+-    listOf(
+-        SettingsSectionType.APPEARANCE,
+-        SettingsSectionType.PLAYBACK,
+-        SettingsSectionType.NOTIFICATIONS
+-    ),
+-    listOf(
+-        SettingsSectionType.SECURITY,
+-        SettingsSectionType.PERMISSIONS,
+-        SettingsSectionType.ADVANCED
+-    ),
+-    listOf(SettingsSectionType.ABOUT)
+-)
+-
+-private val GROUP_GAP = 16.dp
 +/** Big in-app tutorial player: no scroll, a cross (✕) to close. */
 +@Composable
 +private fun TutorialPlayerDialog(label: String, videoId: String, onDismiss: () -> Unit) {
