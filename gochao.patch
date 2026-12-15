@@ -46386,7 +46386,7 @@ index 0000000..5846634
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 new file mode 100644
-index 0000000..860019a
+index 0000000..1982961
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 @@ -0,0 +1,1114 @@
@@ -46647,7 +46647,7 @@ index 0000000..860019a
 +
 +    @get:Composable val bg: Color get() = MaterialTheme.colorScheme.background
 +    @get:Composable val bgBrush: Brush get() = if (isDark) Brush.verticalGradient(listOf(bg, bg))
-+        else Brush.verticalGradient(listOf(Color(0xFFF0F1F5), Color(0xFFE2E8EE), Color(0xFFC3CED9)))
++        else Brush.verticalGradient(listOf(Color(0xFFE8ECF1), Color(0xFFDCE2E9), Color(0xFFC6CED8)))
 +    @get:Composable val card: Color get() = MaterialTheme.colorScheme.surfaceContainerLowest
 +    @get:Composable val border: Color get() = MaterialTheme.colorScheme.outlineVariant
 +    @get:Composable val chip: Color get() = MaterialTheme.colorScheme.surfaceContainerHigh
@@ -63751,7 +63751,7 @@ index 0000000..2034594
 +    return null
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
-index b6aa9f1..cb4c539 100644
+index b6aa9f1..a9a45da 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
 @@ -1,9 +1,15 @@
@@ -63875,12 +63875,12 @@ index b6aa9f1..cb4c539 100644
 +            secondaryContainer = Color(0xFFE8EDF5), onSecondaryContainer = Color.Black,
 +            tertiary = Color(0xFF0E8A66), onTertiary = Color.White,
 +            tertiaryContainer = Color(0xFFD9F5EA), onTertiaryContainer = Color(0xFF0B4A38),
-+            background = Color(0xFFF0F1F5), onBackground = Color(0xFF111216),
-+            surface = Color(0xFFFFFFFF), onSurface = Color(0xFF111216),
++            background = Color(0xFFE8ECF1), onBackground = Color(0xFF111318),
++            surface = Color(0xFFFFFFFF), onSurface = Color(0xFF111318),
 +            surfaceVariant = Color(0xFFFFFFFF), onSurfaceVariant = Color(0xFF74777D),
 +            surfaceContainerLowest = Color.White,
-+            surfaceContainerLow = Color(0xFFF0F1F5),
-+            surfaceContainer = Color(0xFFF0F1F5),
++            surfaceContainerLow = Color(0xFFE8ECF1),
++            surfaceContainer = Color(0xFFE8ECF1),
 +            surfaceContainerHigh = Color(0xFFFFFFFF),
 +            surfaceContainerHighest = Color(0xFFDFE6F1),
 +            outline = Color(0xFF8A93A8), outlineVariant = Color(0xFFE2E8F2),
@@ -63943,7 +63943,7 @@ index b6aa9f1..cb4c539 100644
 +            secondaryContainer = Color(0xFF3D3D3D), onSecondaryContainer = Color.White,
 +            tertiary = Color(0xFF9E9E9E), onTertiary = Color(0xFF111111),
 +            tertiaryContainer = Color(0xFF474747), onTertiaryContainer = Color.White,
-+            background = Color(0xFFF0F1F5), onBackground = Color(0xFF111111),
++            background = Color(0xFFE8ECF1), onBackground = Color(0xFF111111),
 +            surface = Color(0xFF111111), onSurface = Color.White,
 +            surfaceVariant = Color(0xFF262626), onSurfaceVariant = Color(0xFF9E9E9E),
 +            surfaceContainerLowest = Color(0xFF111111),
