@@ -39361,7 +39361,7 @@ new file mode 100644
 index 0000000..d5eaa98
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
-@@ -0,0 +1,450 @@
+@@ -0,0 +1,482 @@
 +package com.drdisagree.teledrive.presentation.gallery
 +
 +import androidx.compose.foundation.background
@@ -39656,6 +39656,7 @@ index 0000000..d5eaa98
 +    val storage = LocalPhoneStorage.current
 +    var files by remember(filter) { mutableStateOf(PhoneGalleryCache.cached(filter)) }
 +    var hasAccess by remember { mutableStateOf(storage?.hasAccess() == true) }
++    var viewing by remember { mutableStateOf<PhoneFile?>(null) }
 +    // Re-check after returning from the system permission screen.
 +    var resumeTick by remember { mutableIntStateOf(0) }
 +    val lifecycleOwner = LocalLifecycleOwner.current
@@ -39727,7 +39728,38 @@ index 0000000..d5eaa98
 +            verticalArrangement = Arrangement.spacedBy(8.dp)
 +        ) {
 +            items(list, key = { it.path }) { file ->
-+                PhoneGalleryTile(file) { storage.open(file) }
++                PhoneGalleryTile(file) {
++                    if (file.mimeType.startsWith("image/")) viewing = file else storage.open(file)
++                }
++            }
++        }
++    }
++
++    viewing?.let { file ->
++        androidx.compose.ui.window.Dialog(
++            onDismissRequest = { viewing = null },
++            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
++        ) {
++            Column(
++                Modifier.fillMaxWidth().padding(horizontal = 8.dp)
++                    .clip(RoundedCornerShape(24.dp)).background(Color.Black).padding(16.dp)
++            ) {
++                Row(verticalAlignment = Alignment.CenterVertically) {
++                    GText(file.name, 15.sp, FontWeight.Bold, color = Color.White, maxLines = 1, modifier = Modifier.weight(1f))
++                    Box(
++                        Modifier.size(40.dp).clip(CircleShape).background(Color.White)
++                            .gClickable(role = Role.Button) { viewing = null },
++                        contentAlignment = Alignment.Center
++                    ) { GText("✕", 18.sp, FontWeight.Bold, color = Color.Black) }
++                }
++                Spacer(Modifier.height(12.dp))
++                AsyncImage(
++                    model = File(file.path), contentDescription = file.name,
++                    contentScale = ContentScale.Fit,
++                    modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp))
++                )
++                Spacer(Modifier.height(12.dp))
++                GButton("Share this photo", onClick = { storage?.share(file) })
 +            }
 +        }
 +    }
