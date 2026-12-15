@@ -39702,7 +39702,7 @@ index 0000000..f5793b5
 +}
 diff --git a/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/RenderGochaoScreens.kt b/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/RenderGochaoScreens.kt
 new file mode 100644
-index 0000000..4395c2c
+index 0000000..353b648
 --- /dev/null
 +++ b/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/RenderGochaoScreens.kt
 @@ -0,0 +1,969 @@
@@ -39763,7 +39763,7 @@ index 0000000..4395c2c
 +        Locale.setDefault(Locale.forLanguageTag("bn"))
 +        val scene = ImageComposeScene(width = 1170, height = 2550, density = Density(3f)) {
 +            TeleDriveTheme(darkTheme = dark) {
-+                Column(Modifier.fillMaxSize().background(G.bg)) {
++                Column(Modifier.fillMaxSize().background(G.bgBrush)) {
 +                    Row(Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically) {
 +                        GText("9:41", 15.sp, FontWeight.SemiBold, modifier = Modifier.weight(1f))
 +                        GText("100%", 15.sp, FontWeight.SemiBold)
@@ -39850,7 +39850,7 @@ index 0000000..4395c2c
 +
 +    @Test
 +    fun pro() = render("app-4-pro") {
-+        Box(Modifier.fillMaxSize().background(G.bg)) {
++        Box(Modifier.fillMaxSize().background(G.bgBrush)) {
 +            GGlow(G.Amber, 0.08f, 300.dp, 0.22f)
 +            Column(Modifier.padding(horizontal = 20.dp)) {
 +                GProHeader {}
@@ -39903,7 +39903,7 @@ index 0000000..4395c2c
 +        val keys = setOf("auto_backup", "app_lock", "vault", "big_files", "fast_upload", "cleanup", "duplicates", "scanner", "music", "themes", "recycle_bin")
 +        val scene = ImageComposeScene(width = 1170, height = 5800, density = Density(3f)) {
 +            TeleDriveTheme(darkTheme = false) {
-+                Box(Modifier.fillMaxSize().background(G.bg)) {
++                Box(Modifier.fillMaxSize().background(G.bgBrush)) {
 +                    GGlow(G.Amber, 0.04f, 320.dp, 0.22f)
 +                    Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)) {
 +                        Spacer(Modifier.height(30.dp))
@@ -39926,7 +39926,7 @@ index 0000000..4395c2c
 +    private fun tall(name: String, h: Int, content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) {
 +        val scene = ImageComposeScene(width = 1170, height = h, density = Density(3f)) {
 +            TeleDriveTheme(darkTheme = false) {
-+                Box(Modifier.fillMaxSize().background(G.bg)) { content() }
++                Box(Modifier.fillMaxSize().background(G.bgBrush)) { content() }
 +            }
 +        }
 +        repeat(3) { scene.render(it * 16_000_000L) }
@@ -40138,7 +40138,7 @@ index 0000000..4395c2c
 +        Locale.setDefault(Locale.forLanguageTag("en"))
 +        val scene = ImageComposeScene(width = 1170, height = h, density = Density(3f)) {
 +            TeleDriveTheme(darkTheme = dark) {
-+                Box(Modifier.fillMaxSize().background(G.bg)) { content() }
++                Box(Modifier.fillMaxSize().background(G.bgBrush)) { content() }
 +            }
 +        }
 +        repeat(3) { scene.render(it * 16_000_000L) }
@@ -40677,7 +40677,7 @@ index 0000000..4395c2c
 +}
 diff --git a/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/ThemeBarRender.kt b/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/ThemeBarRender.kt
 new file mode 100644
-index 0000000..a14331c
+index 0000000..b275bde
 --- /dev/null
 +++ b/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/ThemeBarRender.kt
 @@ -0,0 +1,629 @@
@@ -40725,7 +40725,7 @@ index 0000000..a14331c
 +        Locale.setDefault(Locale.forLanguageTag("en"))
 +        val scene = ImageComposeScene(width = 1170, height = h, density = Density(3f)) {
 +            TeleDriveTheme(darkTheme = dark, themeColor = theme, pureBlack = pureBlack) {
-+                Box(Modifier.fillMaxSize().background(G.bg)) { content() }
++                Box(Modifier.fillMaxSize().background(G.bgBrush)) { content() }
 +            }
 +        }
 +        repeat(3) { scene.render(it * 16_000_000L) }
@@ -42364,7 +42364,7 @@ index 0000000..6f408e7
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLockUi.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLockUi.kt
 new file mode 100644
-index 0000000..2b2dab8
+index 0000000..618aee4
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLockUi.kt
 @@ -0,0 +1,861 @@
@@ -42547,7 +42547,7 @@ index 0000000..2b2dab8
 +    subtitle: String = if (kind == GochaoLock.Kind.PIN) "Enter your Megh Drive PIN" else "Enter your Megh Drive password",
 +    forgotLabel: String = if (kind == GochaoLock.Kind.PIN) "Forgot PIN?" else "Forgot password?"
 +) {
-+    Box(Modifier.fillMaxSize().background(G.bg).safeDrawingPadding().imePadding()) {
++    Box(Modifier.fillMaxSize().background(G.bgBrush).safeDrawingPadding().imePadding()) {
 +        Column(
 +            Modifier.fillMaxSize().padding(horizontal = 28.dp),
 +            horizontalAlignment = Alignment.CenterHorizontally
@@ -42818,7 +42818,7 @@ index 0000000..2b2dab8
 +    onOpenTelegram: (() -> Unit)? = null
 +) {
 +    Column(
-+        Modifier.fillMaxSize().background(G.bg).safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp)
++        Modifier.fillMaxSize().background(G.bgBrush).safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp)
 +    ) {
 +        Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
 +            GText("Back", 16.sp, FontWeight.SemiBold, color = G.TgBlue,
@@ -43057,7 +43057,7 @@ index 0000000..2b2dab8
 +) {
 +    val isPin = kind == GochaoLock.Kind.PIN
 +    Column(
-+        Modifier.fillMaxSize().background(G.bg).safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp)
++        Modifier.fillMaxSize().background(G.bgBrush).safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp)
 +    ) {
 +        Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
 +            if (step != SetupStep.RECOVERY) GText("Cancel", 16.sp, FontWeight.SemiBold, color = G.TgBlue,
@@ -43226,7 +43226,7 @@ index 0000000..2b2dab8
 +        onDismissRequest = onDismiss,
 +        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
 +    ) {
-+        Box(Modifier.fillMaxSize().background(G.bg)) { content() }
++        Box(Modifier.fillMaxSize().background(G.bgBrush)) { content() }
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/LockScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/LockScreen.kt
@@ -45149,7 +45149,7 @@ index 8809874..678d4d9 100644
                  overflow = TextOverflow.Ellipsis
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
 new file mode 100644
-index 0000000..5aded5d
+index 0000000..3b20b52
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
 @@ -0,0 +1,578 @@
@@ -45280,7 +45280,7 @@ index 0000000..5aded5d
 +    Column(
 +        Modifier
 +            .fillMaxSize()
-+            .background(G.bg)
++            .background(G.bgBrush)
 +            .windowInsetsPadding(WindowInsets.statusBars)
 +    ) {
 +        Column(Modifier.padding(horizontal = 20.dp)) {
@@ -45642,7 +45642,7 @@ index 0000000..5aded5d
 +        groups = groupPhotosByFace(photos)
 +    }
 +    Column(
-+        Modifier.fillMaxSize().background(G.bg).windowInsetsPadding(WindowInsets.statusBars)
++        Modifier.fillMaxSize().background(G.bgBrush).windowInsetsPadding(WindowInsets.statusBars)
 +            .padding(horizontal = 20.dp)
 +    ) {
 +        Spacer(Modifier.height(10.dp))
@@ -46266,10 +46266,10 @@ index 0000000..5846634
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 new file mode 100644
-index 0000000..98f562d
+index 0000000..06c0d15
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
-@@ -0,0 +1,1110 @@
+@@ -0,0 +1,1112 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.animateContentSize
@@ -46525,6 +46525,8 @@ index 0000000..98f562d
 +    val ButtonShape = RoundedCornerShape(14.dp)
 +
 +    @get:Composable val bg: Color get() = MaterialTheme.colorScheme.background
++    @get:Composable val bgBrush: Brush get() = if (isDark) Brush.verticalGradient(listOf(bg, bg))
++        else Brush.verticalGradient(listOf(Color(0xFFE7EAF0), Color(0xFFDCE3EB), Color(0xFFBEC9D2)))
 +    @get:Composable val card: Color get() = MaterialTheme.colorScheme.surfaceContainerLowest
 +    @get:Composable val border: Color get() = MaterialTheme.colorScheme.outlineVariant
 +    @get:Composable val chip: Color get() = MaterialTheme.colorScheme.surfaceContainerHigh
@@ -47382,7 +47384,7 @@ index 0000000..98f562d
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDevices.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDevices.kt
 new file mode 100644
-index 0000000..00dd71b
+index 0000000..5cb8fff
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDevices.kt
 @@ -0,0 +1,218 @@
@@ -47514,7 +47516,7 @@ index 0000000..00dd71b
 +    onTerminateAll: () -> Unit
 +) {
 +    Column(
-+        Modifier.fillMaxSize().background(G.bg).statusBarsPadding().verticalScroll(rememberScrollState())
++        Modifier.fillMaxSize().background(G.bgBrush).statusBarsPadding().verticalScroll(rememberScrollState())
 +            .padding(horizontal = 20.dp, vertical = 12.dp),
 +        verticalArrangement = Arrangement.spacedBy(12.dp)
 +    ) {
@@ -47606,7 +47608,7 @@ index 0000000..00dd71b
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoInbox.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoInbox.kt
 new file mode 100644
-index 0000000..dede9c1
+index 0000000..038150c
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoInbox.kt
 @@ -0,0 +1,243 @@
@@ -47794,7 +47796,7 @@ index 0000000..dede9c1
 +    onTap: (GNotif) -> Unit
 +) {
 +    Column(
-+        Modifier.fillMaxSize().background(G.bg).statusBarsPadding().verticalScroll(rememberScrollState())
++        Modifier.fillMaxSize().background(G.bgBrush).statusBarsPadding().verticalScroll(rememberScrollState())
 +            .padding(horizontal = 20.dp, vertical = 12.dp),
 +        verticalArrangement = Arrangement.spacedBy(12.dp)
 +    ) {
@@ -49612,7 +49614,7 @@ index 0000000..20e7e5f
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt
 new file mode 100644
-index 0000000..73aba6a
+index 0000000..37e79a1
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt
 @@ -0,0 +1,674 @@
@@ -49704,7 +49706,7 @@ index 0000000..73aba6a
 +    modifier: Modifier = Modifier,
 +    content: @Composable () -> Unit
 +) {
-+    Box(modifier.fillMaxSize().background(G.bg)) {
++    Box(modifier.fillMaxSize().background(G.bgBrush)) {
 +        Column(
 +            Modifier
 +                .fillMaxSize()
@@ -49975,7 +49977,7 @@ index 0000000..73aba6a
 +/** ২. Cloud tab when Telegram is not connected. */
 +@Composable
 +fun GCloudConnectContent(bottomInset: Dp, onConnect: () -> Unit) {
-+    Box(Modifier.fillMaxSize().background(G.bg)) {
++    Box(Modifier.fillMaxSize().background(G.bgBrush)) {
 +        GGlow(G.TgBlue, 0.36f, 300.dp, 0.16f)
 +        Column(
 +            Modifier
@@ -50919,7 +50921,7 @@ index 0000000..b9f1e83
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt
 new file mode 100644
-index 0000000..e8a69e3
+index 0000000..8d70f3b
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt
 @@ -0,0 +1,158 @@
@@ -51031,7 +51033,7 @@ index 0000000..e8a69e3
 +    }
 +
 +    Column(
-+        Modifier.fillMaxSize().background(G.bg)
++        Modifier.fillMaxSize().background(G.bgBrush)
 +            .windowInsetsPadding(WindowInsets.statusBars)
 +            .padding(horizontal = 28.dp, vertical = 40.dp),
 +        horizontalAlignment = Alignment.CenterHorizontally,
@@ -51083,7 +51085,7 @@ index 0000000..e8a69e3
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/PhoneTransferScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/PhoneTransferScreen.kt
 new file mode 100644
-index 0000000..23ae766
+index 0000000..9b54304
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/PhoneTransferScreen.kt
 @@ -0,0 +1,898 @@
@@ -51224,7 +51226,7 @@ index 0000000..23ae766
 +    DisposableEffect(Unit) { onDispose { state.reset(keepMode = false) } }
 +
 +    Column(
-+        Modifier.fillMaxSize().background(G.bg).statusBarsPadding().navigationBarsPadding()
++        Modifier.fillMaxSize().background(G.bgBrush).statusBarsPadding().navigationBarsPadding()
 +            .verticalScroll(rememberScrollState())
 +            .padding(horizontal = 16.dp, vertical = 10.dp),
 +        verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -51987,7 +51989,7 @@ index 0000000..23ae766
 +private class TransferFailed(message: String) : Exception(message)
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/ReferralScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/ReferralScreen.kt
 new file mode 100644
-index 0000000..5664562
+index 0000000..1ca90bf
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/ReferralScreen.kt
 @@ -0,0 +1,513 @@
@@ -52093,7 +52095,7 @@ index 0000000..5664562
 +        // Switched off in the panel: no referral content at all, just back.
 +        // (If the panel was just switched on, the background refresh above
 +        // flips this to the full screen by itself.)
-+        Box(Modifier.fillMaxSize().background(G.bg).statusBarsPadding().padding(start = 16.dp, top = 14.dp)) {
++        Box(Modifier.fillMaxSize().background(G.bgBrush).statusBarsPadding().padding(start = 16.dp, top = 14.dp)) {
 +            GRoundButton(GIcons.Back, size = 40.dp, contentDescription = "Back", onClick = onBack)
 +        }
 +        return
@@ -52105,7 +52107,7 @@ index 0000000..5664562
 +    val friendDays = status.referralFriendDays
 +    val rewardDays = status.referralRewardDays
 +
-+    Box(Modifier.fillMaxSize().background(G.bg).statusBarsPadding()) {
++    Box(Modifier.fillMaxSize().background(G.bgBrush).statusBarsPadding()) {
 +        Column(
 +            Modifier.fillMaxSize().verticalScroll(scrollState)
 +                .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -61290,7 +61292,7 @@ index 322276a..a9a0358 100644
              onValueChange = { onChange(it.toInt()) },
              valueRange = range.first.toFloat()..range.last.toFloat(),
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-index 3e7f4de..af7843a 100644
+index 3e7f4de..04913a4 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 @@ -1,169 +1,905 @@
@@ -61504,7 +61506,7 @@ index 3e7f4de..af7843a 100644
 +        if (!value || !proStatus.locked(feature)) action() else onOpenPro()
 +    }
 +
-+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
++    Box(Modifier.fillMaxSize().background(G.bgBrush)) {
 +        Column(
 +            modifier = Modifier
 +                .fillMaxSize()
