@@ -39366,7 +39366,7 @@ new file mode 100644
 index 0000000..d5eaa98
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
-@@ -0,0 +1,586 @@
+@@ -0,0 +1,585 @@
 +package com.drdisagree.teledrive.presentation.gallery
 +
 +import androidx.compose.foundation.background
@@ -39750,12 +39750,11 @@ index 0000000..d5eaa98
 +                Modifier.fillMaxSize().background(Color.Black).padding(16.dp)
 +            ) {
 +                Row(verticalAlignment = Alignment.CenterVertically) {
-+                    GText(file.name, 15.sp, FontWeight.Bold, color = Color.White, maxLines = 1, modifier = Modifier.weight(1f))
-+                    Box(
-+                        Modifier.size(40.dp).clip(CircleShape).background(Color.White)
-+                            .gClickable(role = Role.Button) { viewing = null },
-+                        contentAlignment = Alignment.Center
-+                    ) { GText("✕", 18.sp, FontWeight.Bold, color = Color.Black) }
++                    GText("←", 24.sp, FontWeight.Bold, color = Color.White,
++                        modifier = Modifier.gClickable(role = Role.Button) { viewing = null }.padding(end = 12.dp))
++                    GText(file.name, 16.sp, FontWeight.Medium, color = Color.White, maxLines = 1, modifier = Modifier.weight(1f))
++                    GText("ⓘ", 20.sp, color = Color.White, modifier = Modifier.padding(horizontal = 10.dp))
++                    GText("⋮", 22.sp, FontWeight.Bold, color = Color.White)
 +                }
 +                Spacer(Modifier.height(12.dp))
 +                AsyncImage(
