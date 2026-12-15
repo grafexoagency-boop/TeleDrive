@@ -16674,7 +16674,7 @@ index 4bb3198..3f413bc 100644
  
 diff --git a/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PeopleFaces.android.kt b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PeopleFaces.android.kt
 new file mode 100644
-index 0000000..065b0d5
+index 0000000..dbfa7ba
 --- /dev/null
 +++ b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PeopleFaces.android.kt
 @@ -0,0 +1,59 @@
@@ -16697,9 +16697,9 @@ index 0000000..065b0d5
 +actual suspend fun groupPhotosByFace(photos: List<PhoneFile>): List<List<PhoneFile>> =
 +    withContext(Dispatchers.Default) {
 +        val groups = mutableListOf<FaceGroup>()
-+        for (photo in photos) {
++        for (photo in photos.take(400)) {
 +            val decoded = runCatching {
-+                val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
++                val opts = BitmapFactory.Options().apply { inSampleSize = 8 }
 +                BitmapFactory.decodeFile(photo.path, opts)
 +            }.getOrNull() ?: continue
 +            val bitmap = if (decoded.config == Bitmap.Config.RGB_565) decoded
