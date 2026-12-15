@@ -49666,7 +49666,7 @@ index 0000000..20e7e5f
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt
 new file mode 100644
-index 0000000..37e79a1
+index 0000000..691e9fc
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt
 @@ -0,0 +1,674 @@
@@ -49965,9 +49965,9 @@ index 0000000..37e79a1
 +        // Label gets its own full line; "No limit" sits beside the file count
 +        // below, so the two can never collide ("TELEGRAM CLOUDNo li…").
 +        GText(tr("TELEGRAM ক্লাউড", "TELEGRAM CLOUD"), 11.sp, FontWeight.ExtraBold, color = G.inverseOnBox, maxLines = 1)
-+        Spacer(Modifier.height(3.dp))
++        Spacer(Modifier.height(7.dp))
 +        GStorageNumber(size)
-+        Spacer(Modifier.height(2.dp))
++        Spacer(Modifier.height(6.dp))
 +        GText(
 +            if (planBadge != null) filesLine + " · " + tr("সীমা নেই", "No limit") else filesLine,
 +            13.sp, FontWeight.Bold, color = G.inverseOnBox, maxLines = 1
@@ -50016,9 +50016,9 @@ index 0000000..37e79a1
 +        }
 +        Spacer(Modifier.height(18.dp))
 +        GText(tr("ফোনের স্টোরেজ", "PHONE STORAGE"), 11.sp, FontWeight.ExtraBold, color = G.inverseOnBox, maxLines = 1)
-+        Spacer(Modifier.height(3.dp))
++        Spacer(Modifier.height(7.dp))
 +        GStorageNumber(usedOfTotal)
-+        Spacer(Modifier.height(2.dp))
++        Spacer(Modifier.height(6.dp))
 +        GText(freeLine, 13.sp, FontWeight.Bold, color = G.inverseOnBox, maxLines = 1)
 +        Spacer(Modifier.weight(1f))
 +        Spacer(Modifier.height(11.dp))
@@ -50310,7 +50310,7 @@ index 0000000..37e79a1
 +            Box(Modifier.fillMaxWidth().height(7.dp).clip(CircleShape).background(G.chip)) {
 +                Box(
 +                    Modifier.fillMaxHeight().fillMaxWidth(progress.coerceIn(0.02f, 1f))
-+                        .clip(CircleShape).background(Brush.horizontalGradient(listOf(Color(0xFF2BB660), Color(0xFF229ED9))))
++                        .clip(CircleShape).background(Brush.horizontalGradient(listOf(Color(0xFFE53935), Color(0xFFB92450))))
 +                )
 +            }
 +            if (progressLine != null) {
