@@ -48607,7 +48607,7 @@ index 0000000..20e7e5f
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt
 new file mode 100644
-index 0000000..abdf623
+index 0000000..45b2bb5
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt
 @@ -0,0 +1,653 @@
@@ -48839,7 +48839,7 @@ index 0000000..abdf623
 +            .border(1.dp, G.thinBorder, shape)
 +            .gClickable(role = Role.Button, onClick = onClick)
 +    ) {
-+        GOnInverse { Column(Modifier.fillMaxHeight().padding(15.dp), content = content) }
++        GOnInverse { Column(Modifier.fillMaxHeight().padding(18.dp), content = content) }
 +    }
 +}
 +
@@ -48882,7 +48882,7 @@ index 0000000..abdf623
 +            if (planBadge != null) planBadge()
 +            else GChip(tr("সীমা নেই", "No limit"), G.inverseOnBox.copy(alpha = .18f), G.inverseOnBox, 11.sp)
 +        }
-+        Spacer(Modifier.height(13.dp))
++        Spacer(Modifier.height(18.dp))
 +        Row(verticalAlignment = Alignment.CenterVertically) {
 +            GText(tr("TELEGRAM ক্লাউড", "TELEGRAM CLOUD"), 11.sp, FontWeight.ExtraBold, color = G.inverseOnBox, maxLines = 1)
 +            Spacer(Modifier.weight(1f))
@@ -48934,7 +48934,7 @@ index 0000000..abdf623
 +            Spacer(Modifier.weight(1f))
 +            GChip("$percentUsed%", G.inverseOnBox.copy(alpha = .18f), G.inverseOnBox, 11.sp)
 +        }
-+        Spacer(Modifier.height(13.dp))
++        Spacer(Modifier.height(18.dp))
 +        GText(tr("ফোনের স্টোরেজ", "PHONE STORAGE"), 11.sp, FontWeight.ExtraBold, color = G.inverseOnBox, maxLines = 1)
 +        Spacer(Modifier.height(3.dp))
 +        GText(usedOfTotal, 20.sp, FontWeight.ExtraBold, maxLines = 1)
