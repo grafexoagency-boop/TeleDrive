@@ -43164,7 +43164,7 @@ new file mode 100644
 index 0000000..20bb94e
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoProfile.kt
-@@ -0,0 +1,118 @@
+@@ -0,0 +1,121 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.foundation.background
@@ -43214,11 +43214,14 @@ index 0000000..20bb94e
 +        if (!connected) { profile = GTelegramProfile(null, null); return@LaunchedEffect }
 +        val user = withContext(Dispatchers.IO) { runCatching { client.getCurrentUser() }.getOrNull() }
 +        profile = GTelegramProfile(user, profile.photo)
-+        var small = withContext(Dispatchers.IO) { runCatching { client.getProfilePhotoPath(false) }.getOrNull() }
-+        if (small == null) {
-+            // TDLib may not have loaded the full user yet right after login; try once more.
-+            kotlinx.coroutines.delay(2500)
-+            small = withContext(Dispatchers.IO) { runCatching { client.getProfilePhotoPath(false) }.getOrNull() }
++        var small: String? = null
++        // TDLib may not have loaded the full user yet; keep retrying briefly
++        // so the real Telegram photo replaces the initials.
++        repeat(6) {
++            if (small == null) {
++                small = withContext(Dispatchers.IO) { runCatching { client.getProfilePhotoPath(false) }.getOrNull() }
++                if (small == null) kotlinx.coroutines.delay(2500)
++            }
 +        }
 +        profile = GTelegramProfile(user, small)
 +        if (big) profile = GTelegramProfile(
