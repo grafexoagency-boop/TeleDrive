@@ -46117,7 +46117,7 @@ index 0000000..91f5815
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 new file mode 100644
-index 0000000..7d2218e
+index 0000000..c9d4f18
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 @@ -0,0 +1,1109 @@
@@ -46768,11 +46768,11 @@ index 0000000..7d2218e
 +    val shown = animatedFill(fraction.coerceIn(0f, 1f))
 +    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
 +        Canvas(Modifier.size(size)) {
-+            val stroke = this.size.minDimension * 13f / 120f
++            val stroke = this.size.minDimension * 10f / 120f
 +            val inset = this.size.minDimension * 10f / 120f
 +            val arcSize = Size(this.size.width - inset * 2, this.size.height - inset * 2)
 +            val topLeft = Offset(inset, inset)
-+            drawArc(Color.Black.copy(alpha = 0.07f), 0f, 360f, false, Offset(inset, inset + stroke * 0.16f), arcSize, style = Stroke(stroke))
++            drawArc(Color.Black.copy(alpha = 0.05f), 0f, 360f, false, Offset(inset, inset + stroke * 0.16f), arcSize, style = Stroke(stroke))
 +            drawArc(track, 0f, 360f, false, topLeft, arcSize, style = Stroke(stroke))
 +            drawArc(
 +                Brush.linearGradient(listOf(arcA, arcB)),
