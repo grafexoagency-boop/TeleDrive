@@ -40031,13 +40031,13 @@ index 0000000..b2f500d
 +    // the default theme; Black & white and every accent colour remap every
 +    // token, so changing theme recolours cards, tiles, chips, buttons, the
 +    // bottom bar and every page — nothing keeps the old colours.
-+    private val RawTgBlue = Color(0xFF2AABEE)
++    private val RawTgBlue = Color(0xFF229ED9)
 +    private val RawViolet = Color(0xFF7B6CFF)
 +    private val RawCardBlue = Color(0xFF1E96E0)
 +    private val RawCardViolet = Color(0xFF6A5BFF)
 +    private val RawPink = Color(0xFFFF6B8B)
 +    private val RawRose = Color(0xFFE5486D)
-+    private val RawGreen = Color(0xFF22C493)
++    private val RawGreen = Color(0xFF2BB660)
 +    private val RawMint = Color(0xFF14A877)
 +    private val RawAmber = Color(0xFFF5A623)
 +    private val RawOchre = Color(0xFFE0920F)
@@ -40093,7 +40093,7 @@ index 0000000..b2f500d
 +
 +    @get:Composable val TgBlue: Color get() = pick(RawTgBlue, monoInk, MaterialTheme.colorScheme.primary)
 +    /** Folder icons are always blue, in light and dark mode alike. */
-+    val FolderBlue: Color = Color(0xFF2AABEE)
++    val FolderBlue: Color = Color(0xFF229ED9)
 +    @get:Composable val Violet: Color get() = pick(RawViolet, mid, MaterialTheme.colorScheme.tertiary)
 +    @get:Composable val CardBlue: Color get() = pick(RawCardBlue, monoInk, MaterialTheme.colorScheme.primary)
 +    @get:Composable val CardViolet: Color get() = pick(RawCardViolet, mid, MaterialTheme.colorScheme.tertiary)
@@ -40160,7 +40160,7 @@ index 0000000..b2f500d
 +        get() {
 +            return when (LocalMeghThemeKind.current) {
 +                MeghThemeKind.MEGH -> if (isDark) listOf(Color(0xFF0E2A44), Color(0xFF1B1B40))
-+                    else listOf(Color(0xFF14365E), Color(0xFF2A2A6E))
++                    else listOf(Color.Black, Color.Black)
 +                MeghThemeKind.MONO -> if (isDark) listOf(Color.White, Color(0xFFE8E8E8))
 +                    else listOf(Color(0xFF111111), Color(0xFF262626))
 +            }
@@ -40169,7 +40169,7 @@ index 0000000..b2f500d
 +        get() {
 +            return when (LocalMeghThemeKind.current) {
 +                MeghThemeKind.MEGH -> if (isDark) listOf(Color(0xFF211C47), Color(0xFF33182B))
-+                    else listOf(Color(0xFF2A2A6E), Color(0xFF4A1E3C))
++                    else listOf(Color.Black, Color.Black)
 +                MeghThemeKind.MONO -> if (isDark) listOf(Color.White, Color(0xFFE8E8E8))
 +                    else listOf(Color(0xFF111111), Color(0xFF262626))
 +            }
@@ -57247,13 +57247,13 @@ index b6aa9f1..36d77c2 100644
 +            secondaryContainer = Color(0xFFE8EDF5), onSecondaryContainer = Color.Black,
 +            tertiary = Color(0xFF0E8A66), onTertiary = Color.White,
 +            tertiaryContainer = Color(0xFFD9F5EA), onTertiaryContainer = Color(0xFF0B4A38),
-+            background = Color.White, onBackground = Color(0xFF121726),
-+            surface = Color.White, onSurface = Color(0xFF121726),
-+            surfaceVariant = Color(0xFFEEF2F8), onSurfaceVariant = Color(0xFF5F6572),
++            background = Color(0xFFF3F1ED), onBackground = Color(0xFF0A0A0A),
++            surface = Color.White, onSurface = Color(0xFF0A0A0A),
++            surfaceVariant = Color(0xFFE9E8E4), onSurfaceVariant = Color(0xFF888888),
 +            surfaceContainerLowest = Color.White,
-+            surfaceContainerLow = Color(0xFFF7F9FC),
-+            surfaceContainer = Color(0xFFF1F4F9),
-+            surfaceContainerHigh = Color(0xFFE8EDF5),
++            surfaceContainerLow = Color(0xFFF3F1ED),
++            surfaceContainer = Color(0xFFF3F1ED),
++            surfaceContainerHigh = Color(0xFFE9E8E4),
 +            surfaceContainerHighest = Color(0xFFDFE6F1),
 +            outline = Color(0xFF8A93A8), outlineVariant = Color(0xFFE2E8F2),
 +            surfaceTint = Color.White,
