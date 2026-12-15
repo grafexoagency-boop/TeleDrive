@@ -47101,7 +47101,8 @@ index ab17ce8..3ed180e 100644
 @@ -397,80 +558,55 @@ fun HomeScreen(
                  }
                  if (false && state.showRecentSection && state.recentFiles.isNotEmpty()) {
-                     item(key = "recent") {
+-                if (state.showRecentSection && state.recentFiles.isNotEmpty()) {
++                if (false && state.showRecentSection && state.recentFiles.isNotEmpty()) {
 -                        Column(Modifier.animateItem()) {
 -                            SectionHeader(stringResource(Res.string.home_section_recent))
 -                            Spacer(Modifier.height(8.dp))
