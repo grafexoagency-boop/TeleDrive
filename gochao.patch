@@ -46185,7 +46185,7 @@ index 0000000..5846634
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 new file mode 100644
-index 0000000..1d5c030
+index 0000000..985bb00
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 @@ -0,0 +1,1109 @@
@@ -46830,7 +46830,7 @@ index 0000000..1d5c030
 +fun GStorageRing(fraction: Float, label: String, size: Dp = 104.dp) {
 +    // On the card: bright arc (pure white in mono light, pure black in mono
 +    // dark) over a faint track, so the filled part is unmistakable.
-+    val track = if (G.isMono) G.text.copy(alpha = 0.18f) else G.chip
++    val track = if (G.isDark) Color(0xFF2E3238) else Color(0xFFE1E5EA)
 +    val arcA = if (G.isDark) Color.White else Color.Black
 +    val arcB = if (G.isDark) Color.White else Color.Black
 +    val shown = animatedFill(fraction.coerceIn(0f, 1f))
