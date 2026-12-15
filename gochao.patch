@@ -61290,7 +61290,7 @@ index 322276a..a9a0358 100644
              onValueChange = { onChange(it.toInt()) },
              valueRange = range.first.toFloat()..range.last.toFloat(),
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-index 3e7f4de..120099c 100644
+index 3e7f4de..af7843a 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 @@ -1,169 +1,905 @@
@@ -62035,7 +62035,7 @@ index 3e7f4de..120099c 100644
 +private fun IconTile(icon: ImageVector, tint: Color) {
 +    Box(
 +        modifier = Modifier
-+            .size(34.dp)
++            .size(46.dp)
 +            .clip(RoundedCornerShape(10.dp))
 +            .background(Color.Transparent),
 +        contentAlignment = Alignment.Center
