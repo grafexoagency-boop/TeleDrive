@@ -39366,7 +39366,7 @@ new file mode 100644
 index 0000000..d5eaa98
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
-@@ -0,0 +1,573 @@
+@@ -0,0 +1,574 @@
 +package com.drdisagree.teledrive.presentation.gallery
 +
 +import androidx.compose.foundation.background
@@ -39383,6 +39383,7 @@ index 0000000..d5eaa98
 +import androidx.compose.foundation.layout.aspectRatio
 +import androidx.compose.foundation.layout.fillMaxSize
 +import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.fillMaxHeight
 +import androidx.compose.foundation.layout.height
 +import androidx.compose.foundation.layout.padding
 +import androidx.compose.foundation.layout.size
@@ -39761,7 +39762,7 @@ index 0000000..d5eaa98
 +                AsyncImage(
 +                    model = File(file.path), contentDescription = file.name,
 +                    contentScale = ContentScale.Fit,
-+                    modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp))
++                    modifier = Modifier.fillMaxWidth().fillMaxHeight(0.72f).clip(RoundedCornerShape(16.dp))
 +                )
 +                Spacer(Modifier.height(12.dp))
 +                GButton("Share this photo", onClick = { storage?.share(file) })
