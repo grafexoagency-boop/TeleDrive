@@ -40496,11 +40496,11 @@ index 0000000..b2f500d
 +    val hero = LocalGHero.current
 +    Box(
 +        Modifier.size(size).clip(CircleShape)
-+            .background(if (hero) Brush.linearGradient(listOf(G.heroText, G.heroText)) else G.accentGradient)
++            .background(Color(0xFFE9E8E4))
 +            .border(1.5.dp, borderColor ?: if (G.isDark) Color.White else Color.Black, CircleShape),
 +        contentAlignment = Alignment.Center
 +    ) {
-+        GText(initials, (size.value * 0.36f).sp, FontWeight.Bold, color = if (hero) G.heroChipFg else if (G.isMonoDark) Color.Black else Color.White)
++        GText(initials, (size.value * 0.36f).sp, FontWeight.Bold, color = Color.Black)
 +    }
 +}
 +
@@ -40512,10 +40512,10 @@ index 0000000..b2f500d
 +@Composable
 +fun GPlaceholderAvatar(size: Dp = 42.dp, borderColor: Color? = null) {
 +    val hero = LocalGHero.current
-+    val silhouette = when { hero -> G.heroChipFg; G.isMonoDark -> Color.Black; else -> Color.White }
++    val silhouette = Color.Black
 +    Box(
 +        Modifier.size(size).clip(CircleShape)
-+            .background(if (hero) Brush.linearGradient(listOf(G.heroText, G.heroText)) else G.accentGradient)
++            .background(Color(0xFFE9E8E4))
 +            .border(1.5.dp, borderColor ?: if (G.isDark) Color.White else Color.Black, CircleShape)
 +    ) {
 +        Canvas(Modifier.fillMaxSize()) {
