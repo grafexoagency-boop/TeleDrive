@@ -40424,13 +40424,11 @@ index 0000000..b2f500d
 +    // Telegram plane) keep their gradient.
 +    val tileBg: Modifier = when {
 +        background != null -> Modifier.background(background)
-+        else -> Modifier.background(G.inverseBox)
++        else -> Modifier.background(if (G.isDark) Color(0xFF2A2A34) else Color(0xFFE9E8E4))
 +    }
 +    val tint: Color = when {
-+        // Folder icons stay blue; every other icon keeps the inverse rule.
-+        icon.name.contains("folder", ignoreCase = true) -> G.FolderBlue
 +        background != null -> iconColor
-+        else -> G.inverseOnBox
++        else -> if (G.isDark) Color.White else Color(0xFF0A0A0A)
 +    }
 +    Box(
 +        modifier = Modifier.size(size).clip(shape).then(tileBg),
@@ -40447,11 +40445,11 @@ index 0000000..b2f500d
 +        modifier = Modifier
 +            .size(size)
 +            .clip(G.TileShape)
-+            .background(G.inverseBox)
++            .background(if (G.isDark) Color(0xFF2A2A34) else Color(0xFFE9E8E4))
 +            .gClickable(role = Role.Button, onClick = onClick),
 +        contentAlignment = Alignment.Center
 +    ) {
-+        Icon(icon, contentDescription = contentDescription, tint = G.inverseOnBox, modifier = Modifier.size(22.dp))
++        Icon(icon, contentDescription = contentDescription, tint = if (G.isDark) Color.White else Color(0xFF0A0A0A), modifier = Modifier.size(22.dp))
 +    }
 +}
 +
