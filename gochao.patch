@@ -39747,8 +39747,7 @@ index 0000000..d5eaa98
 +            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
 +        ) {
 +            Column(
-+                Modifier.fillMaxWidth().padding(horizontal = 8.dp)
-+                    .clip(RoundedCornerShape(24.dp)).background(Color.Black).padding(16.dp)
++                Modifier.fillMaxSize().background(Color.Black).padding(16.dp)
 +            ) {
 +                Row(verticalAlignment = Alignment.CenterVertically) {
 +                    GText(file.name, 15.sp, FontWeight.Bold, color = Color.White, maxLines = 1, modifier = Modifier.weight(1f))
@@ -39762,7 +39761,7 @@ index 0000000..d5eaa98
 +                AsyncImage(
 +                    model = File(file.path), contentDescription = file.name,
 +                    contentScale = ContentScale.Fit,
-+                    modifier = Modifier.fillMaxWidth().fillMaxHeight(0.72f).clip(RoundedCornerShape(16.dp))
++                    modifier = Modifier.fillMaxWidth().weight(1f)
 +                )
 +                Spacer(Modifier.height(12.dp))
 +                var downloadOff by remember(file.path) { mutableStateOf(true) }
