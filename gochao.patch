@@ -55,13 +55,14 @@ index 8562ea8..5c983f4 100644
          }
      }
  }
-@@ -142,6 +152,11 @@ dependencies {
+@@ -142,6 +152,12 @@ dependencies {
      implementation(libs.androidx.room.paging)
  
      implementation(libs.androidx.work.runtime.ktx)
 +    implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0")
 +    // QR scanning for phone-to-phone transfer (system scanner UI, no camera permission).
 +    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
++    implementation("com.google.android.gms:play-services-mlkit-face-detection:17.1.0")
 +    // Gochao: instant push (initialised manually from BrandConfig, no google-services.json).
 +    implementation("com.google.firebase:firebase-messaging:24.1.2")
      implementation(libs.androidx.datastore.preferences)
@@ -34688,8 +34689,8 @@ index 0000000..57302ab
 +            GCategoryGrid(
 +                listOf(
 +                    GCategory(GIcons.Image, G.Pink, "Gallery", "All your photos & videos") {},
-+                    GCategory(GIcons.Download, G.Green, "Offline files", "Saved on this phone") {},
-+                    GCategory(GIcons.Package, G.Ochre, "Archived", "Put away, not deleted") {},
++                    GCategory(com.drdisagree.teledrive.presentation.gochao.GIcons.Download, G.Green, "Offline files", "Saved on this phone") {},
++                    GCategory(com.drdisagree.teledrive.presentation.gochao.GIcons.Package, G.Ochre, "Archived", "Put away, not deleted") {},
 +                    GCategory(GIcons.Lock, G.Violet, "Hidden", "Only you can see these") {},
 +                    GCategory(GIcons.Sync, G.TgBlue, "Transfer history", "Uploads & downloads") {}
 +                )
@@ -34895,8 +34896,8 @@ index 0000000..57302ab
 +            GCategoryGrid(
 +                listOf(
 +                    GCategory(GIcons.Image, G.Pink, "Gallery", "All your photos & videos") {},
-+                    GCategory(GIcons.Download, G.Green, "Offline files", "Saved on this phone") {},
-+                    GCategory(GIcons.Package, G.Ochre, "Archived", "Put away, not deleted") {},
++                    GCategory(com.drdisagree.teledrive.presentation.gochao.GIcons.Download, G.Green, "Offline files", "Saved on this phone") {},
++                    GCategory(com.drdisagree.teledrive.presentation.gochao.GIcons.Package, G.Ochre, "Archived", "Put away, not deleted") {},
 +                    GCategory(GIcons.Lock, G.Violet, "Hidden", "Only you can see these") {},
 +                    GCategory(GIcons.Sync, G.TgBlue, "Transfer history", "Uploads & downloads") {}
 +                )
@@ -39365,7 +39366,7 @@ new file mode 100644
 index 0000000..d5eaa98
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
-@@ -0,0 +1,482 @@
+@@ -0,0 +1,573 @@
 +package com.drdisagree.teledrive.presentation.gallery
 +
 +import androidx.compose.foundation.background
@@ -39844,6 +39845,97 @@ index 0000000..d5eaa98
 +                    .padding(horizontal = 7.dp, vertical = 2.dp)
 +            ) {
 +                GText(Formatters.bytes(file.bytes), 10.sp, color = Color.White, maxLines = 1)
++            }
++        }
++    }
++}
++/** People: photos grouped by face. Phone Gallery or Cloud Gallery inside. */
++@Composable
++fun PeopleScreen(cloudConnected: Boolean, onBack: () -> Unit) {
++    var source by rememberSaveable { mutableStateOf(GallerySource.PHONE) }
++    val storage = LocalPhoneStorage.current
++    var groups by remember { mutableStateOf<List<List<PhoneFile>>?>(null) }
++    var openGroup by remember { mutableStateOf<List<PhoneFile>?>(null) }
++    LaunchedEffect(source, storage) {
++        if (source != GallerySource.PHONE || storage == null || !storage.hasAccess()) return@LaunchedEffect
++        if (groups != null) return@LaunchedEffect
++        val photos = withContext(Dispatchers.IO) {
++            runCatching { storage.files(PhoneCategory.IMAGES, limit = 300) }.getOrDefault(emptyList())
++        }
++        groups = groupPhotosByFace(photos)
++    }
++    Column(
++        Modifier.fillMaxSize().background(G.bg).windowInsetsPadding(WindowInsets.statusBars)
++            .padding(horizontal = 20.dp)
++    ) {
++        Spacer(Modifier.height(10.dp))
++        Row(verticalAlignment = Alignment.CenterVertically) {
++            Box(
++                Modifier.size(40.dp).clip(CircleShape).background(G.chip)
++                    .gClickable(role = Role.Button, onClick = if (openGroup != null) ({ openGroup = null }) else onBack),
++                contentAlignment = Alignment.Center
++            ) { GText("‹", 24.sp, FontWeight.Bold, color = G.cardText) }
++            Spacer(Modifier.size(12.dp))
++            Column {
++                GText("People", 26.sp, FontWeight.ExtraBold)
++                GText("Photos grouped by face", 14.sp, color = G.muted)
++            }
++        }
++        Spacer(Modifier.height(16.dp))
++        SourceToggle(source) { source = it; openGroup = null }
++        Spacer(Modifier.height(16.dp))
++        when {
++            source == GallerySource.CLOUD -> EmptyPane(
++                if (cloudConnected) "Cloud photos are grouped after they are downloaded to this phone. Phone Gallery grouping is ready now."
++                else "Connect Telegram first, then your cloud photos can be grouped by face."
++            )
++            storage == null || !storage.hasAccess() -> Column(
++                Modifier.fillMaxSize().padding(horizontal = 12.dp),
++                horizontalAlignment = Alignment.CenterHorizontally,
++                verticalArrangement = Arrangement.Center
++            ) {
++                GText("Allow access to your phone files", 18.sp, FontWeight.Bold)
++                Spacer(Modifier.height(16.dp))
++                GButton("Allow access", onClick = { storage?.requestAccess() })
++            }
++            openGroup != null -> LazyVerticalGrid(
++                columns = GridCells.Fixed(3),
++                contentPadding = PaddingValues(bottom = 24.dp),
++                horizontalArrangement = Arrangement.spacedBy(8.dp),
++                verticalArrangement = Arrangement.spacedBy(8.dp)
++            ) {
++                items(openGroup!!, key = { it.path }) { file ->
++                    PhoneGalleryTile(file) { storage.open(file) }
++                }
++            }
++            groups == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
++                Column(horizontalAlignment = Alignment.CenterHorizontally) {
++                    CircularProgressIndicator(color = G.TgBlue)
++                    Spacer(Modifier.height(14.dp))
++                    GText("Finding faces in your photos…", 15.sp, color = G.muted)
++                }
++            }
++            groups!!.isEmpty() -> EmptyPane("No faces found in your phone photos yet.")
++            else -> LazyVerticalGrid(
++                columns = GridCells.Fixed(3),
++                contentPadding = PaddingValues(bottom = 24.dp),
++                horizontalArrangement = Arrangement.spacedBy(12.dp),
++                verticalArrangement = Arrangement.spacedBy(16.dp)
++            ) {
++                items(groups!!, key = { it.first().path }) { group ->
++                    Column(
++                        horizontalAlignment = Alignment.CenterHorizontally,
++                        modifier = Modifier.gClickable(role = Role.Button) { openGroup = group }
++                    ) {
++                        AsyncImage(
++                            model = File(group.first().path), contentDescription = null,
++                            contentScale = ContentScale.Crop,
++                            modifier = Modifier.size(92.dp).clip(CircleShape).background(G.chip)
++                        )
++                        Spacer(Modifier.height(6.dp))
++                        GText("${group.size} photos", 13.sp, FontWeight.SemiBold, color = G.cardText)
++                    }
++                }
 +            }
 +        }
 +    }
@@ -46658,11 +46750,12 @@ index ab17ce8..3ed180e 100644
  import androidx.compose.foundation.clickable
  import androidx.compose.foundation.focusable
  import androidx.compose.foundation.layout.Arrangement
-@@ -36,6 +83,7 @@ import androidx.compose.material.icons.filled.Delete
+@@ -36,6 +83,8 @@ import androidx.compose.material.icons.filled.Delete
  import androidx.compose.material.icons.filled.Folder
  import androidx.compose.material.icons.filled.Lock
  import androidx.compose.material.icons.filled.SwapVert
 +import androidx.compose.material.icons.filled.PhotoLibrary
++import androidx.compose.material.icons.filled.Face
  import androidx.compose.material.icons.outlined.ErrorOutline
  import androidx.compose.material3.Button
  import androidx.compose.material3.ButtonDefaults
@@ -46683,7 +46776,7 @@ index ab17ce8..3ed180e 100644
  import androidx.lifecycle.Lifecycle
  import androidx.lifecycle.LifecycleEventObserver
  import androidx.lifecycle.compose.LocalLifecycleOwner
-@@ -186,8 +237,33 @@ fun HomeScreen(
+@@ -186,8 +237,34 @@ fun HomeScreen(
      onOpenCategory: (FileCategory) -> Unit,
      onOpenBackupSettings: () -> Unit,
      onOpenSecuritySettings: () -> Unit,
@@ -46693,6 +46786,7 @@ index ab17ce8..3ed180e 100644
 +    onOpenStorageSettings: () -> Unit = {},
 +    onOpenTransfer: () -> Unit = {},
 +    onOpenGallery: () -> Unit = {},
++    onOpenPeople: () -> Unit = {},
 +    onOpenPhoneFiles: () -> Unit = {},
 +    onOpenSearch: () -> Unit = onOpenAllFiles,
 +    onUpload: () -> Unit = onOpenAllFiles,
@@ -47111,23 +47205,25 @@ index ab17ce8..3ed180e 100644
                          CollectionLinks(
                              showArchived = state.showArchivedSection,
                              showHidden = state.showHiddenSection,
-@@ -478,7 +614,8 @@ fun HomeScreen(
+@@ -478,7 +614,9 @@ fun HomeScreen(
                              offlineBytes = state.offlineBytes,
                              onOpenCollection = onOpenCollection,
                              onOpenTransfers = onOpenTransfers,
 -                            onOpenTrash = onOpenTrash
 +                            onOpenTrash = onOpenTrash,
-+                            onOpenGallery = onOpenGallery
++                            onOpenGallery = onOpenGallery,
++                            onOpenPeople = onOpenPeople
                          )
                      }
                  }
-@@ -496,53 +633,61 @@ private fun CollectionLinks(
+@@ -496,53 +633,70 @@ private fun CollectionLinks(
      offlineBytes: Long,
      onOpenCollection: (CollectionType) -> Unit,
      onOpenTransfers: () -> Unit,
 -    onOpenTrash: () -> Unit
 +    onOpenTrash: () -> Unit,
-+    onOpenGallery: () -> Unit = {}
++    onOpenGallery: () -> Unit = {},
++    onOpenPeople: () -> Unit = {}
  ) {
 -    GroupedList(horizontalPadding = 0.dp) {
 +    val colors = mapOf(
@@ -47143,6 +47239,14 @@ index ab17ce8..3ed180e 100644
 +                stringResource(Res.string.nav_gallery),
 +                stringResource(Res.string.home_gallery_subtitle),
 +                onOpenGallery
++            )
++        )
++        add(
++            GCategory(
++                Icons.Filled.Face, G.Violet,
++                "People",
++                "Photos grouped by face",
++                onOpenPeople
 +            )
 +        )
          CollectionType.entries.forEach { collection ->
@@ -47815,7 +47919,7 @@ index ee6c34d..3887c85 100644
          enterTransition = {
              val tab = tabSwitch.forward
              when {
-@@ -85,14 +143,54 @@ fun AppNavHost(
+@@ -85,14 +143,55 @@ fun AppNavHost(
                  onOpenProxy = { navController.navigateOnce(Route.Proxy) },
                  onFinished = {
                      navController.navigateOnce(Route.Home) {
@@ -47861,6 +47965,7 @@ index ee6c34d..3887c85 100644
 +                            TopLevelDestination.GALLERY
 +                        )
 +                    },
++                    onOpenPeople = { navController.navigateOnce(Route.People) },
 +                    onOpenPhoneFiles = {
 +                        navigateTopLevel(
 +                            navController,
@@ -47973,7 +48078,7 @@ index ee6c34d..3887c85 100644
          }
          composable<Route.Preview>(
              enterTransition = { NavigationTransitions.previewEnter() },
-@@ -229,12 +359,69 @@ fun AppNavHost(
+@@ -229,12 +359,75 @@ fun AppNavHost(
          composable<Route.Trash> {
              TrashScreen(onBack = { navController.popBackStackOnce() })
          }
@@ -48005,6 +48110,12 @@ index ee6c34d..3887c85 100644
 +            com.drdisagree.teledrive.presentation.gochao.ReferralScreen(
 +                onBack = { navController.popBackStackOnce() },
 +                onOpenPro = { navController.navigateOnce(Route.Pro) }
++            )
++        }
++        composable<Route.People> {
++            com.drdisagree.teledrive.presentation.gallery.PeopleScreen(
++                cloudConnected = cloudConnected,
++                onBack = { navController.popBackStackOnce() }
 +            )
 +        }
 +        composable<Route.PhoneTransfer> {
@@ -48243,7 +48354,7 @@ index 797ee50..4ac949f 100644
      ) : Route
  
      @Serializable
-@@ -48,6 +50,24 @@ sealed interface Route {
+@@ -48,6 +50,27 @@ sealed interface Route {
      @Serializable
      data class Search(val category: String? = null) : Route
  
@@ -48264,6 +48375,9 @@ index 797ee50..4ac949f 100644
 +
 +    @Serializable
 +    data object Duplicates : Route
++
++    @Serializable
++    data object People : Route
 +
      @Serializable
      data object Trash : Route
@@ -55189,13 +55303,13 @@ index 3e7f4de..2d60022 100644
 +            val scope = androidx.compose.runtime.rememberCoroutineScope()
 +            Group("Library") {
 +                LinkItem(
-+                    GIcons.Package, G.Ochre, "Archived",
++                    com.drdisagree.teledrive.presentation.gochao.GIcons.Package, G.Ochre, "Archived",
 +                    subtitle = "Put away, not deleted",
 +                    onClick = onOpenArchived
 +                )
 +                Divider()
 +                LinkItem(
-+                    GIcons.Download, G.Green, "Offline files",
++                    com.drdisagree.teledrive.presentation.gochao.GIcons.Download, G.Green, "Offline files",
 +                    subtitle = "Saved on this phone",
 +                    onClick = onOpenOffline
 +                )
@@ -58158,3 +58272,102 @@ index 0000000..9ec0e46
 +        }
 +    }
 +}
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PeopleFaces.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PeopleFaces.kt
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PeopleFaces.kt
+@@ -0,0 +1,6 @@
++package com.drdisagree.teledrive.presentation.gallery
++
++import com.drdisagree.teledrive.presentation.platform.PhoneFile
++
++/** Groups photos by the faces in them, on this device. Largest group first. */
++expect suspend fun groupPhotosByFace(photos: List<PhoneFile>): List<List<PhoneFile>>
+diff --git a/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PeopleFaces.desktop.kt b/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PeopleFaces.desktop.kt
+new file mode 100644
+index 0000000..2222222
+--- /dev/null
++++ b/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PeopleFaces.desktop.kt
+@@ -0,0 +1,5 @@
++package com.drdisagree.teledrive.presentation.gallery
++
++import com.drdisagree.teledrive.presentation.platform.PhoneFile
++
++actual suspend fun groupPhotosByFace(photos: List<PhoneFile>): List<List<PhoneFile>> = emptyList()
+diff --git a/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PeopleFaces.android.kt b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PeopleFaces.android.kt
+new file mode 100644
+index 0000000..3333333
+--- /dev/null
++++ b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PeopleFaces.android.kt
+@@ -0,0 +1,70 @@
++package com.drdisagree.teledrive.presentation.gallery
++
++import android.graphics.BitmapFactory
++import com.drdisagree.teledrive.presentation.platform.PhoneFile
++import com.google.mlkit.vision.common.InputImage
++import com.google.mlkit.vision.face.FaceDetection
++import com.google.mlkit.vision.face.FaceDetectorOptions
++import com.google.mlkit.vision.face.FaceLandmark
++import kotlin.coroutines.resume
++import kotlin.math.sqrt
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.suspendCancellableCoroutine
++import kotlinx.coroutines.withContext
++
++private class FaceGroup(val feature: FloatArray) {
++    val photos = mutableListOf<PhoneFile>()
++}
++
++actual suspend fun groupPhotosByFace(photos: List<PhoneFile>): List<List<PhoneFile>> =
++    withContext(Dispatchers.Default) {
++        val options = FaceDetectorOptions.Builder()
++            .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
++            .setLandmarkMode(FaceDetectorOptions.LANDMARK_MODE_ALL)
++            .build()
++        val detector = FaceDetection.getClient(options)
++        val groups = mutableListOf<FaceGroup>()
++        try {
++            for (photo in photos) {
++                val bitmap = runCatching {
++                    val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
++                    BitmapFactory.decodeFile(photo.path, opts)
++                }.getOrNull() ?: continue
++                val faces = suspendCancellableCoroutine { cont ->
++                    detector.process(InputImage.fromBitmap(bitmap, 0))
++                        .addOnSuccessListener { cont.resume(it) }
++                        .addOnFailureListener { cont.resume(emptyList()) }
++                }
++                for (face in faces) {
++                    val box = face.boundingBox
++                    if (box.width() <= 0 || box.height() <= 0) continue
++                    val points = listOf(
++                        FaceLandmark.LEFT_EYE, FaceLandmark.RIGHT_EYE, FaceLandmark.NOSE_BASE,
++                        FaceLandmark.MOUTH_LEFT, FaceLandmark.MOUTH_RIGHT, FaceLandmark.MOUTH_BOTTOM
++                    ).map { face.getLandmark(it)?.position }
++                    if (points.any { it == null }) continue
++                    val feature = FloatArray(points.size * 2)
++                    points.forEachIndexed { i, p ->
++                        feature[i * 2] = (p!!.x - box.left) / box.width()
++                        feature[i * 2 + 1] = (p.y - box.top) / box.height()
++                    }
++                    var best: FaceGroup? = null
++                    var bestDist = Float.MAX_VALUE
++                    for (group in groups) {
++                        var sum = 0f
++                        for (i in feature.indices) {
++                            val d = feature[i] - group.feature[i]
++                            sum += d * d
++                        }
++                        val dist = sqrt(sum)
++                        if (dist < bestDist) { bestDist = dist; best = group }
++                    }
++                    val target = if (best != null && bestDist < 0.35f) best else FaceGroup(feature).also { groups.add(it) }
++                    if (photo !in target.photos) target.photos.add(photo)
++                }
++            }
++        } finally {
++            detector.close()
++        }
++        groups.map { it.photos.toList() }.filter { it.isNotEmpty() }.sortedByDescending { it.size }
++    }
