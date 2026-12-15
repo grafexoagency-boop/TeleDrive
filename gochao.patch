@@ -55189,10 +55189,10 @@ index 322276a..a9a0358 100644
              onValueChange = { onChange(it.toInt()) },
              valueRange = range.first.toFloat()..range.last.toFloat(),
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-index 3e7f4de..d9f392d 100644
+index 3e7f4de..0bbb560 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-@@ -1,169 +1,900 @@
+@@ -1,169 +1,909 @@
  package com.drdisagree.teledrive.presentation.settings
  
 +import com.drdisagree.teledrive.presentation.gochao.gSwitchColors
@@ -55669,13 +55669,13 @@ index 3e7f4de..d9f392d 100644
 +                        subtitle = "Find the same file saved more than once",
 +                        pro = proStatus.locked(ProFeature.DUPLICATES),
 +                        onClick = onOpenDuplicates
-+                    )
+                     )
 +                    Divider()
 +                    LinkItem(
 +                        Icons.Filled.Delete, G.Rose, "Recycle Bin",
 +                        subtitle = "Deleted files wait here before they are gone",
 +                        onClick = onOpenTrash
-                     )
++                    )
 +                }
 +            }
 +
@@ -55863,7 +55863,7 @@ index 3e7f4de..d9f392d 100644
 +                fontWeight = FontWeight.SemiBold,
 +                maxLines = 1,
 +                overflow = TextOverflow.Ellipsis
-+            )
+             )
 +            Row(verticalAlignment = Alignment.CenterVertically) {
 +                Box(
 +                    Modifier
@@ -55970,7 +55970,7 @@ index 3e7f4de..d9f392d 100644
 +                color = MaterialTheme.colorScheme.onSurface,
 +                maxLines = 1,
 +                overflow = TextOverflow.Ellipsis
-             )
++            )
 +            if (subtitle != null) {
 +                Text(
 +                    subtitle,
@@ -56172,19 +56172,28 @@ index 3e7f4de..d9f392d 100644
 +                }
 +            }
 +            Spacer(Modifier.height(14.dp))
-+            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(16.dp)).background(Color.Black)) {
-+                TutorialPlayer(videoId = videoId, modifier = Modifier.fillMaxSize())
-+                var loading by remember(videoId) { mutableStateOf(true) }
-+                androidx.compose.runtime.LaunchedEffect(videoId) { kotlinx.coroutines.delay(6000); loading = false }
-+                if (loading) {
++            var playing by remember(videoId) { mutableStateOf(false) }
++            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(16.dp)).background(Color(0xFF1C1C1E))) {
++                if (playing) {
++                    TutorialPlayer(videoId = videoId, modifier = Modifier.fillMaxSize())
++                } else {
 +                    coil3.compose.AsyncImage(
-+                        model = "https://i.ytimg.com/vi/$videoId/hqdefault.jpg",
++                        model = "https://img.youtube.com/vi/$videoId/hqdefault.jpg",
 +                        contentDescription = label,
 +                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
 +                        modifier = Modifier.fillMaxSize()
 +                    )
-+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
-+                        androidx.compose.material3.CircularProgressIndicator(color = Color.White)
++                    Box(
++                        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.30f))
++                            .gClickable(role = Role.Button) { playing = true },
++                        contentAlignment = Alignment.Center
++                    ) {
++                        Box(
++                            Modifier.size(72.dp).clip(CircleShape).background(Color(0xFFFF0000)),
++                            contentAlignment = Alignment.Center
++                        ) {
++                            Text("▶", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
++                        }
 +                    }
 +                }
 +            }
