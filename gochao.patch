@@ -50891,7 +50891,7 @@ index 0000000..4ee8518
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoShortcuts.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoShortcuts.kt
 new file mode 100644
-index 0000000..b9f1e83
+index 0000000..24c31c9
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoShortcuts.kt
 @@ -0,0 +1,130 @@
@@ -50973,8 +50973,8 @@ index 0000000..b9f1e83
 +    val settings = koinInject<com.drdisagree.teledrive.domain.repository.SettingsRepository>()
 +    val days by remember(settings) { settings.preferences.map { it.trashAutoClearDays } }.collectAsState(initial = 30)
 +    GCard(padding = PaddingValues(vertical = 4.dp)) {
-+        GShortcutRow(GIcons.Star, G.Amber, "Starred",
-+            if (starred == 0) "Star files to find them fast" else itemsLabel(starred), onOpenStarred)
++        GShortcutRow(GIcons.Star, G.Amber, "Favorites",
++            if (starred == 0) "Favorite files to find them fast" else itemsLabel(starred), onOpenStarred)
 +        HorizontalDivider(Modifier.padding(start = 72.dp), color = G.border)
 +        GShortcutRow(GIcons.Trash, G.Danger, "Recycle Bin",
 +            (if (trashed == 0) "Empty" else itemsLabel(trashed)) + (if (days > 0) " · cleared after $days days" else ""), onOpenTrash)
@@ -51005,7 +51005,7 @@ index 0000000..b9f1e83
 +fun GCloudChips(onOpenStarred: () -> Unit, onOpenTrash: () -> Unit, modifier: Modifier = Modifier) {
 +    val (starred, trashed) = rememberShortcutCounts()
 +    Row(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-+        GPillChip(GIcons.Star, G.Amber, if (starred > 0) "Starred · $starred" else "Starred", onOpenStarred)
++        GPillChip(GIcons.Star, G.Amber, if (starred > 0) "Favorites · $starred" else "Favorites", onOpenStarred)
 +        GPillChip(GIcons.Trash, G.Danger, if (trashed > 0) "Recycle Bin · $trashed" else "Recycle Bin", onOpenTrash)
 +    }
 +}
