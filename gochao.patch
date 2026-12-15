@@ -53015,7 +53015,7 @@ index 0000000..af3ca08
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
-index ab17ce8..736f1e5 100644
+index ab17ce8..5afa8f7 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
 @@ -1,12 +1,59 @@
@@ -53265,11 +53265,22 @@ index ab17ce8..736f1e5 100644
                              PermissionWarningCard(
                                  missing = state.missingPermissions,
                                  onGrant = {
-@@ -339,9 +399,113 @@ fun HomeScreen(
+@@ -339,32 +399,117 @@ fun HomeScreen(
                          }
                      }
                  }
 -                if (capabilities.supportsAutoBackup) {
+-                    item(key = "backup") {
+-                        Column(Modifier.animateItem()) {
+-                            BackupCard(
+-                                state = state,
+-                                scanning = scanning,
+-                                onChooseFolders = onOpenBackupSettings,
+-                                onScanNow = viewModel::scanNow,
+-                                onBackUpPending = viewModel::backUpPending,
+-                                onPause = viewModel::pauseBackup,
+-                                onResume = viewModel::resumeBackup,
+-                                onCancel = { confirmCancelBackup = it }
 +                if (showUpdateCard) {
 +                    item(key = "app-update") {
 +                        Column(Modifier.animateItem(fadeInSpec = null, placementSpec = null, fadeOutSpec = null)) {
@@ -53294,10 +53305,10 @@ index ab17ce8..736f1e5 100644
 +                                    onOpenPro()
 +                                },
 +                                onDismiss = { showDailyPromo = false }
-+                            )
-+                        }
-+                    }
-+                }
+                             )
+                         }
+                     }
+                 }
 +                item(key = "hero") {
 +                    Column(Modifier.animateItem(fadeInSpec = null, placementSpec = null, fadeOutSpec = null)) {
 +                        val backupOn = capabilities.supportsAutoBackup && state.autoBackupEnabled && !proStatus.locked(ProFeature.AUTO_BACKUP)
@@ -53371,18 +53382,6 @@ index ab17ce8..736f1e5 100644
 +                        }
 +                    }
 +                }
-+                if (capabilities.supportsAutoBackup && !proStatus.locked(ProFeature.AUTO_BACKUP) &&
-+                    (state.activeBackup != null || state.backupHold != null || !state.backupFoldersSelected ||
-+                        state.failedCount > 0 || state.pendingCount > 0)
-+                ) {
-                     item(key = "backup") {
--                        Column(Modifier.animateItem()) {
-+                        Column(Modifier.animateItem(fadeInSpec = null, placementSpec = null, fadeOutSpec = null)) {
-                             BackupCard(
-                                 state = state,
-                                 scanning = scanning,
-@@ -357,14 +521,14 @@ fun HomeScreen(
-                 }
                  if (pendingSync.visible) {
                      item(key = "pending-sync") {
 -                        Column(Modifier.animateItem()) {
@@ -53398,7 +53397,7 @@ index ab17ce8..736f1e5 100644
                              SectionHeader(stringResource(Res.string.home_section_favorites))
                              Spacer(Modifier.height(8.dp))
                              Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-@@ -373,14 +537,14 @@ fun HomeScreen(
+@@ -373,14 +518,14 @@ fun HomeScreen(
                                          modifier = Modifier
                                              .fillMaxWidth()
                                              .clip(MaterialTheme.shapes.medium)
@@ -53415,7 +53414,7 @@ index ab17ce8..736f1e5 100644
                                          )
                                          Spacer(Modifier.width(12.dp))
                                          Text(
-@@ -395,82 +559,8 @@ fun HomeScreen(
+@@ -395,82 +540,8 @@ fun HomeScreen(
                          }
                      }
                  }
@@ -53499,7 +53498,7 @@ index ab17ce8..736f1e5 100644
                          CollectionLinks(
                              showArchived = state.showArchivedSection,
                              showHidden = state.showHiddenSection,
-@@ -478,7 +568,9 @@ fun HomeScreen(
+@@ -478,10 +549,31 @@ fun HomeScreen(
                              offlineBytes = state.offlineBytes,
                              onOpenCollection = onOpenCollection,
                              onOpenTransfers = onOpenTransfers,
@@ -53510,6 +53509,28 @@ index ab17ce8..736f1e5 100644
                          )
                      }
                  }
++                if (capabilities.supportsAutoBackup && !proStatus.locked(ProFeature.AUTO_BACKUP) &&
++                    (state.activeBackup != null || state.backupHold != null || !state.backupFoldersSelected ||
++                        state.failedCount > 0 || state.pendingCount > 0)
++                ) {
++                    item(key = "backup") {
++                        Column(Modifier.animateItem(fadeInSpec = null, placementSpec = null, fadeOutSpec = null)) {
++                            BackupCard(
++                                state = state,
++                                scanning = scanning,
++                                onChooseFolders = onOpenBackupSettings,
++                                onScanNow = viewModel::scanNow,
++                                onBackUpPending = viewModel::backUpPending,
++                                onPause = viewModel::pauseBackup,
++                                onResume = viewModel::resumeBackup,
++                                onCancel = { confirmCancelBackup = it }
++                            )
++                        }
++                    }
++                }
+             }
+             VerticalScrollbar(homeListState, PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding()))
+         }
 @@ -496,53 +588,68 @@ private fun CollectionLinks(
      offlineBytes: Long,
      onOpenCollection: (CollectionType) -> Unit,
@@ -53594,7 +53615,8 @@ index ab17ce8..736f1e5 100644
                      stringResource(Res.string.home_transfer_history_subtitle)
                  },
 -                onClick = onOpenTransfers
--            )
++                onOpenTransfers
+             )
 -        }
 -        add {
 -            CollectionRow(
@@ -53602,8 +53624,7 @@ index ab17ce8..736f1e5 100644
 -                title = stringResource(Res.string.trash),
 -                subtitle = stringResource(Res.string.home_deleted_files_kept_removal),
 -                onClick = onOpenTrash
-+                onOpenTransfers
-             )
+-            )
 -        }
 +        )
 +    }
@@ -53724,18 +53745,7 @@ index ab17ce8..736f1e5 100644
 -                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
 -                    )
 -                }
-+    val session = state.activeBackup
-+    val paused = session?.status == BackupSessionStatus.PAUSED
-+    val autoOffPaused = paused && !state.autoBackupEnabled &&
-+        session?.trigger != com.drdisagree.teledrive.domain.model.BackupTrigger.MANUAL
-+    val title = when {
-+        autoOffPaused -> stringResource(Res.string.home_backup_auto_off)
-+        session?.status == BackupSessionStatus.RUNNING -> stringResource(
-+            when (state.backupHold) {
-+                BackupHold.CHARGER -> Res.string.home_backup_waiting_charger
-+                BackupHold.WIFI -> Res.string.home_backup_waiting_wifi
-+                null -> Res.string.home_backing_up
-             }
+-            }
 -            var lastSession by remember { mutableStateOf(state.activeBackup) }
 -            state.activeBackup?.let { lastSession = it }
 -            AnimatedVisibility(
@@ -53810,7 +53820,18 @@ index ab17ce8..736f1e5 100644
 -                    Spacer(Modifier.height(12.dp))
 -                    LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
 -                }
--            }
++    val session = state.activeBackup
++    val paused = session?.status == BackupSessionStatus.PAUSED
++    val autoOffPaused = paused && !state.autoBackupEnabled &&
++        session?.trigger != com.drdisagree.teledrive.domain.model.BackupTrigger.MANUAL
++    val title = when {
++        autoOffPaused -> stringResource(Res.string.home_backup_auto_off)
++        session?.status == BackupSessionStatus.RUNNING -> stringResource(
++            when (state.backupHold) {
++                BackupHold.CHARGER -> Res.string.home_backup_waiting_charger
++                BackupHold.WIFI -> Res.string.home_backup_waiting_wifi
++                null -> Res.string.home_backing_up
+             }
 -            AnimatedVisibility(
 -                visible = state.activeBackup == null,
 -                enter = fadeIn() + expandVertically(),
