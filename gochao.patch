@@ -47703,10 +47703,10 @@ index 0000000..2af84d1
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPlan.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPlan.kt
 new file mode 100644
-index 0000000..804d105
+index 0000000..ab7d27b
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPlan.kt
-@@ -0,0 +1,416 @@
+@@ -0,0 +1,417 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.foundation.background
@@ -48033,6 +48033,7 @@ index 0000000..804d105
 +                        lineHeight = 14.sp
 +                    )
 +                }
++            }
 +            if (status != null && showPlan) {
 +                Spacer(Modifier.height(16.dp))
 +                // Inset plan panel: opposite of the outer card (white with
