@@ -40766,7 +40766,7 @@ index 0000000..b2f500d
 +                                .gClickable(role = Role.Tab) { onSelect(i) },
 +                            contentAlignment = Alignment.Center
 +                        ) {
-+                            GTabIcon(icon, label, G.NavIdle, 22.dp)
++                            GTabIcon(icon, label, if (label == "Gallery") Color(0xFF0B3D91) else G.NavIdle, 22.dp)
 +                        }
 +                    }
 +                }
