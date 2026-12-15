@@ -17095,6 +17095,35 @@ index 0000000..9f66426
 +        }
 +        groups.map { it.photos.toList() }.filter { it.isNotEmpty() }.sortedByDescending { it.size }
 +    }
+diff --git a/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhoneVideoPlayer.android.kt b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhoneVideoPlayer.android.kt
+new file mode 100644
+index 0000000..5e3b276
+--- /dev/null
++++ b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhoneVideoPlayer.android.kt
+@@ -0,0 +1,23 @@
++package com.drdisagree.teledrive.presentation.gallery
++
++import android.widget.MediaController
++import android.widget.VideoView
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.viewinterop.AndroidView
++
++@Composable
++actual fun PhoneVideoPlayer(path: String, modifier: Modifier) {
++    AndroidView(
++        factory = { context ->
++            VideoView(context).apply {
++                setVideoPath(path)
++                val controller = MediaController(context)
++                controller.setAnchorView(this)
++                setMediaController(controller)
++                setOnPreparedListener { it.start() }
++            }
++        },
++        modifier = modifier
++    )
++}
 diff --git a/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.android.kt b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.android.kt
 new file mode 100644
 index 0000000..6c5dbbc
@@ -39120,7 +39149,7 @@ index 499825c..0000000
 -    </string-array>
 -</resources>
 diff --git a/ui/src/commonMain/composeResources/values/strings.xml b/ui/src/commonMain/composeResources/values/strings.xml
-index 69f9ac5..9bc89e5 100644
+index 69f9ac5..cd92fd4 100644
 --- a/ui/src/commonMain/composeResources/values/strings.xml
 +++ b/ui/src/commonMain/composeResources/values/strings.xml
 @@ -1,6 +1,6 @@
@@ -39515,11 +39544,11 @@ index 69f9ac5..9bc89e5 100644
 +    <string name="gset_title">More</string>
 +    <string name="gset_grp_backup">Backup</string>
 +    <string name="gset_grp_security">Security</string>
-+    <string name="gset_grp_look">Look &amp; feel</string>
++    <string name="gset_grp_look">Theme</string>
 +    <string name="gset_grp_storage">Storage</string>
 +    <string name="gset_grp_sub">Subscription</string>
 +    <string name="gset_grp_help">Help</string>
-+    <string name="gset_grp_other">More settings</string>
++    <string name="gset_grp_other">Advanced</string>
 +    <string name="gset_auto_backup">Auto backup</string>
 +    <string name="gset_backup_folders">Backup folders</string>
 +    <string name="gset_folders_count">%1$d</string>
@@ -39557,6 +39586,22 @@ index 0000000..95e84e2
 +import com.drdisagree.teledrive.presentation.platform.PhoneFile
 +
 +actual suspend fun groupPhotosByFace(photos: List<PhoneFile>): List<List<PhoneFile>> = emptyList()
+diff --git a/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhoneVideoPlayer.desktop.kt b/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhoneVideoPlayer.desktop.kt
+new file mode 100644
+index 0000000..a224149
+--- /dev/null
++++ b/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhoneVideoPlayer.desktop.kt
+@@ -0,0 +1,10 @@
++package com.drdisagree.teledrive.presentation.gallery
++
++import androidx.compose.foundation.layout.Box
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Modifier
++
++@Composable
++actual fun PhoneVideoPlayer(path: String, modifier: Modifier) {
++    Box(modifier)
++}
 diff --git a/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.desktop.kt b/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.desktop.kt
 new file mode 100644
 index 0000000..f5793b5
@@ -45023,7 +45068,7 @@ index 8809874..678d4d9 100644
                  overflow = TextOverflow.Ellipsis
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
 new file mode 100644
-index 0000000..2c5e7f5
+index 0000000..5aded5d
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
 @@ -0,0 +1,578 @@
@@ -45397,7 +45442,7 @@ index 0000000..2c5e7f5
 +        ) {
 +            items(list, key = { it.path }) { file ->
 +                PhoneGalleryTile(file) {
-+                    if (file.mimeType.startsWith("image/")) viewing = file else storage.open(file)
++                    if (file.mimeType.startsWith("image/") || file.mimeType.startsWith("video/")) viewing = file else storage.open(file)
 +                }
 +            }
 +        }
@@ -45754,12 +45799,26 @@ index 0000000..c979db4
 +
 +/** Groups photos by the faces in them, on this device. Largest group first. */
 +expect suspend fun groupPhotosByFace(photos: List<PhoneFile>): List<List<PhoneFile>>
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhoneVideoPlayer.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhoneVideoPlayer.kt
+new file mode 100644
+index 0000000..648bc19
+--- /dev/null
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhoneVideoPlayer.kt
+@@ -0,0 +1,8 @@
++package com.drdisagree.teledrive.presentation.gallery
++
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Modifier
++
++/** Plays a phone video inside the app (never opens another app). */
++@Composable
++expect fun PhoneVideoPlayer(path: String, modifier: Modifier = Modifier)
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhotoViewer.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhotoViewer.kt
 new file mode 100644
-index 0000000..91f5815
+index 0000000..5846634
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhotoViewer.kt
-@@ -0,0 +1,360 @@
+@@ -0,0 +1,364 @@
 +package com.drdisagree.teledrive.presentation.gallery
 +
 +import androidx.compose.foundation.background
@@ -46074,11 +46133,15 @@ index 0000000..91f5815
 +            },
 +            onDelete = { confirmDelete = true }
 +        ) {
-+            AsyncImage(
-+                model = File(file.path), contentDescription = file.name,
-+                contentScale = ContentScale.Fit,
-+                modifier = Modifier.fillMaxSize()
-+            )
++            if (file.mimeType.startsWith("video/")) {
++                PhoneVideoPlayer(file.path, Modifier.fillMaxSize())
++            } else {
++                AsyncImage(
++                    model = File(file.path), contentDescription = file.name,
++                    contentScale = ContentScale.Fit,
++                    modifier = Modifier.fillMaxSize()
++                )
++            }
 +        }
 +    }
 +
@@ -61145,7 +61208,7 @@ index 322276a..a9a0358 100644
              onValueChange = { onChange(it.toInt()) },
              valueRange = range.first.toFloat()..range.last.toFloat(),
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-index 3e7f4de..1ce8b50 100644
+index 3e7f4de..f2910a2 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 @@ -1,169 +1,896 @@
@@ -61486,6 +61549,37 @@ index 3e7f4de..1ce8b50 100644
 -                    if (!capabilities.supportsAutoBackup) add(SettingsSectionType.BACKUP)
 -                    if (!capabilities.requiresPermissions) add(SettingsSectionType.PERMISSIONS)
 +            }
++            // Refer & Earn — only while the panel switch is on.
++            if (proStatus.referralEnabled) {
++                Group("Refer & Earn") {
++                    LinkItem(
++                        Icons.Filled.CardGiftcard, G.Mint, "Refer & Earn",
++                        subtitle = when {
++                            proStatus.referralClaimable > 0 ->
++                                "Reward ready — claim ${proStatus.referralRewardDays} days of Pro"
++                            proStatus.referralCount > 0 ->
++                                "${proStatus.referralCount} friend(s) joined with your code"
++                            else ->
++                                "Friend gets ${proStatus.referralFriendDays} days free · " +
++                                    "you get ${proStatus.referralRewardDays} after " +
++                                    "${proStatus.referralFriendsNeeded} friends"
++                        },
++                        value = if (proStatus.referralClaimable > 0) "Claim" else null,
++                        onClick = onOpenReferral
++                    )
+                 }
+-                SECTION_GROUPS
+-                    .map { group -> group.filterNot { it in hiddenSections } }
+-                    .filter { it.isNotEmpty() }
+-                    .forEachIndexed { index, group ->
+-                        if (index > 0) Spacer(Modifier.height(GROUP_GAP))
+-                        SettingsGroup {
+-                            group.forEach { section ->
+-                                add { SectionRow(section = section, onClick = { onOpenSection(section) }) }
+-                            }
+-                        }
++            }
++
 +            Group("Library") {
 +                LinkItem(
 +                    com.drdisagree.teledrive.presentation.gochao.GIcons.Package, G.Ochre, "Archived",
@@ -61501,29 +61595,6 @@ index 3e7f4de..1ce8b50 100644
 +            }
 +
 +
-+
-+            // ব্যাকআপ: one single Backup option here; auto backup, folders,
-+            // schedule and rules all live inside the Backup page.
-+            if (cloudConnected && capabilities.supportsAutoBackup) {
-+                Group(stringResource(Res.string.gset_grp_backup)) {
-+                    LinkItem(
-+                        Icons.Filled.Autorenew, G.Mint, stringResource(Res.string.gset_grp_backup),
-+                        subtitle = "Auto backup, folders and schedule — all in one place",
-+                        value = stringResource(Res.string.gset_folders_count, backupFolders.size),
-+                        pro = proStatus.locked(ProFeature.AUTO_BACKUP),
-+                        onClick = { onOpenSection(SettingsSectionType.BACKUP) }
-+                    )
-                 }
--                SECTION_GROUPS
--                    .map { group -> group.filterNot { it in hiddenSections } }
--                    .filter { it.isNotEmpty() }
--                    .forEachIndexed { index, group ->
--                        if (index > 0) Spacer(Modifier.height(GROUP_GAP))
--                        SettingsGroup {
--                            group.forEach { section ->
--                                add { SectionRow(section = section, onClick = { onOpenSection(section) }) }
--                            }
-+            }
 +
 +            // নিরাপত্তা
 +            Group(stringResource(Res.string.gset_grp_security)) {
@@ -61549,43 +61620,6 @@ index 3e7f4de..1ce8b50 100644
 +                        subtitle = "A locked place for your private files",
 +                        pro = proStatus.locked(ProFeature.VAULT),
 +                        onClick = { if (proStatus.locked(ProFeature.VAULT)) onOpenPro() else onOpenVault() }
-+                    )
-+                }
-+            }
-+
-+            // দেখতে কেমন
-+            Group(stringResource(Res.string.gset_grp_look)) {
-+                LinkItem(
-+                    Icons.Filled.Palette, G.TgBlue, stringResource(Res.string.gset_theme),
-+                        subtitle = "Light and dark",
-+                    value = stringResource(
-+                        when (prefs.theme) {
-+                            AppTheme.LIGHT -> Res.string.gtheme_light
-+                            AppTheme.DARK -> Res.string.gtheme_dark
-+                            AppTheme.SYSTEM -> Res.string.gtheme_system
-                         }
-+                    ),
-+                    onClick = { onOpenSection(SettingsSectionType.APPEARANCE) }
-+                )
-+            }
-+
-+            // Refer & Earn — only while the panel switch is on.
-+            if (proStatus.referralEnabled) {
-+                Group("Refer & Earn") {
-+                    LinkItem(
-+                        Icons.Filled.CardGiftcard, G.Mint, "Refer & Earn",
-+                        subtitle = when {
-+                            proStatus.referralClaimable > 0 ->
-+                                "Reward ready — claim ${proStatus.referralRewardDays} days of Pro"
-+                            proStatus.referralCount > 0 ->
-+                                "${proStatus.referralCount} friend(s) joined with your code"
-+                            else ->
-+                                "Friend gets ${proStatus.referralFriendDays} days free · " +
-+                                    "you get ${proStatus.referralRewardDays} after " +
-+                                    "${proStatus.referralFriendsNeeded} friends"
-+                        },
-+                        value = if (proStatus.referralClaimable > 0) "Claim" else null,
-+                        onClick = onOpenReferral
 +                    )
 +                }
 +            }
@@ -61618,14 +61652,44 @@ index 3e7f4de..1ce8b50 100644
 +                        subtitle = "Find the same file saved more than once",
 +                        pro = proStatus.locked(ProFeature.DUPLICATES),
 +                        onClick = onOpenDuplicates
-                     )
++                    )
 +                    Divider()
 +                    LinkItem(
 +                        Icons.Filled.Delete, G.Rose, "Recycle Bin",
 +                        subtitle = "Deleted files wait here before they are gone",
 +                        onClick = onOpenTrash
+                     )
++                }
++            }
++
++            // ব্যাকআপ: one single Backup option here; auto backup, folders,
++            // schedule and rules all live inside the Backup page.
++            if (cloudConnected && capabilities.supportsAutoBackup) {
++                Group(stringResource(Res.string.gset_grp_backup)) {
++                    LinkItem(
++                        Icons.Filled.Autorenew, G.Mint, stringResource(Res.string.gset_grp_backup),
++                        subtitle = "Auto backup, folders and schedule — all in one place",
++                        value = stringResource(Res.string.gset_folders_count, backupFolders.size),
++                        pro = proStatus.locked(ProFeature.AUTO_BACKUP),
++                        onClick = { onOpenSection(SettingsSectionType.BACKUP) }
 +                    )
 +                }
++            }
++
++            // দেখতে কেমন
++            Group(stringResource(Res.string.gset_grp_look)) {
++                LinkItem(
++                    Icons.Filled.Palette, G.TgBlue, stringResource(Res.string.gset_theme),
++                        subtitle = "Light and dark",
++                    value = stringResource(
++                        when (prefs.theme) {
++                            AppTheme.LIGHT -> Res.string.gtheme_light
++                            AppTheme.DARK -> Res.string.gtheme_dark
++                            AppTheme.SYSTEM -> Res.string.gtheme_system
++                        }
++                    ),
++                    onClick = { onOpenSection(SettingsSectionType.APPEARANCE) }
++                )
 +            }
 +
 +            // অন্যান্য: keeps every older detail page reachable
@@ -61634,9 +61698,8 @@ index 3e7f4de..1ce8b50 100644
 +                    SettingsSectionType.ADVANCED.icon, G.muted, stringResource(SettingsSectionType.ADVANCED.titleRes),
 +                        subtitle = "Extra options for power users",
 +                    onClick = { onOpenSection(SettingsSectionType.ADVANCED) }
-                 )
-             }
--            VerticalScrollbar(scrollState, PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding()))
++                )
++            }
 +
 +            // সাহায্য
 +            Group(stringResource(Res.string.gset_grp_help)) {
@@ -61666,8 +61729,9 @@ index 3e7f4de..1ce8b50 100644
 +                            else -> updater.check(manual = true)
 +                        }
 +                    }
-+                )
-+            }
+                 )
+             }
+-            VerticalScrollbar(scrollState, PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding()))
 +
 +            if (cloudConnected) {
 +                Spacer(Modifier.height(20.dp))
@@ -61923,14 +61987,14 @@ index 3e7f4de..1ce8b50 100644
 +                    overflow = TextOverflow.Ellipsis
 +                )
 +            }
++        }
++        if (pro) {
++            ProBadge()
++            Spacer(Modifier.width(6.dp))
          }
 -        Spacer(Modifier.width(16.dp))
 -        Column(modifier = Modifier.weight(1f)) {
 -            Text(stringResource(section.titleRes), style = MaterialTheme.typography.bodyLarge)
-+        if (pro) {
-+            ProBadge()
-+            Spacer(Modifier.width(6.dp))
-+        }
 +        if (value != null) {
              Text(
 -                text = stringResource(section.subtitleRes),
@@ -61952,26 +62016,10 @@ index 3e7f4de..1ce8b50 100644
 +            null,
 +            tint = MaterialTheme.colorScheme.onSurfaceVariant,
 +            modifier = Modifier.size(20.dp)
-         )
-     }
- }
- 
--private val SECTION_GROUPS = listOf(
--    listOf(SettingsSectionType.ACCOUNT, SettingsSectionType.BACKUP, SettingsSectionType.STORAGE),
--    listOf(
--        SettingsSectionType.APPEARANCE,
--        SettingsSectionType.PLAYBACK,
--        SettingsSectionType.NOTIFICATIONS
--    ),
--    listOf(
--        SettingsSectionType.SECURITY,
--        SettingsSectionType.PERMISSIONS,
--        SettingsSectionType.ADVANCED
--    ),
--    listOf(SettingsSectionType.ABOUT)
--)
--
--private val GROUP_GAP = 16.dp
++        )
++    }
++}
++
 +@Composable
 +private fun SwitchItem(
 +    icon: ImageVector,
@@ -62066,10 +62114,26 @@ index 3e7f4de..1ce8b50 100644
 +            maxLines = 2,
 +            softWrap = true,
 +            modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp)
-+        )
-+    }
-+}
-+
+         )
+     }
+ }
+ 
+-private val SECTION_GROUPS = listOf(
+-    listOf(SettingsSectionType.ACCOUNT, SettingsSectionType.BACKUP, SettingsSectionType.STORAGE),
+-    listOf(
+-        SettingsSectionType.APPEARANCE,
+-        SettingsSectionType.PLAYBACK,
+-        SettingsSectionType.NOTIFICATIONS
+-    ),
+-    listOf(
+-        SettingsSectionType.SECURITY,
+-        SettingsSectionType.PERMISSIONS,
+-        SettingsSectionType.ADVANCED
+-    ),
+-    listOf(SettingsSectionType.ABOUT)
+-)
+-
+-private val GROUP_GAP = 16.dp
 +/** Big in-app tutorial player: no scroll, a cross (✕) to close. */
 +@Composable
 +private fun TutorialPlayerDialog(label: String, videoId: String, onDismiss: () -> Unit) {
