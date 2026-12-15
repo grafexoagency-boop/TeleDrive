@@ -43514,6 +43514,21 @@ index 02e818b..879c6e9 100644
              LazyColumn(
                  state = listState,
                  modifier = Modifier
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionViewModel.kt
+index 09b45c2..e41c4c9 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionViewModel.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionViewModel.kt
+@@ -65,8 +65,8 @@ class CollectionViewModel(
+         availableOfflineOnly = type == CollectionType.AVAILABLE_OFFLINE,
+         hiddenOnly = type == CollectionType.HIDDEN,
+         archivedOnly = type == CollectionType.ARCHIVED,
+-        showHidden = type == CollectionType.HIDDEN,
+-        showArchived = type == CollectionType.ARCHIVED,
++        showHidden = type == CollectionType.HIDDEN || type == CollectionType.FAVORITES,
++        showArchived = type == CollectionType.ARCHIVED || type == CollectionType.FAVORITES,
+         sortField = FileSortField.DATE_ADDED,
+         sortDirection = SortDirection.DESCENDING
+     )
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/OfflineFileStatus.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/OfflineFileStatus.kt
 index cc9762c..ef8f650 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/OfflineFileStatus.kt
