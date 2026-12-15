@@ -43545,10 +43545,10 @@ index cc9762c..ef8f650 100644
  
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/VaultGate.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/VaultGate.kt
 new file mode 100644
-index 0000000..71ac8f9
+index 0000000..e619c9f
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/VaultGate.kt
-@@ -0,0 +1,155 @@
+@@ -0,0 +1,167 @@
 +package com.drdisagree.teledrive.presentation.collection
 +
 +import androidx.compose.foundation.layout.Arrangement
@@ -43568,6 +43568,7 @@ index 0000000..71ac8f9
 +import androidx.compose.material.icons.Icons
 +import androidx.compose.material.icons.automirrored.filled.ArrowBack
 +import androidx.compose.material.icons.filled.Lock
++import androidx.compose.material.icons.filled.Visibility
 +import androidx.compose.material.icons.filled.VisibilityOff
 +import androidx.compose.material3.Button
 +import androidx.compose.material3.ButtonDefaults
@@ -43618,6 +43619,7 @@ index 0000000..71ac8f9
 +    var repeated by remember { mutableStateOf("") }
 +    var error by remember { mutableStateOf<String?>(null) }
 +    var working by remember { mutableStateOf(false) }
++    var showPassword by remember { mutableStateOf(false) }
 +
 +    Scaffold(
 +        topBar = {
@@ -43657,7 +43659,12 @@ index 0000000..71ac8f9
 +                    value = entry, onValueChange = { entry = it; error = null },
 +                    label = { Text("Password") }, singleLine = true,
 +                    leadingIcon = { Icon(Icons.Filled.Lock, null) },
-+                    visualTransformation = PasswordVisualTransformation(),
++                    visualTransformation = if (showPassword) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation(),
++                    trailingIcon = {
++                        IconButton(onClick = { showPassword = !showPassword }) {
++                            Icon(if (showPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, null)
++                        }
++                    },
 +                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
 +                    modifier = Modifier.fillMaxWidth()
 +                )
@@ -43668,7 +43675,12 @@ index 0000000..71ac8f9
 +                        value = repeated, onValueChange = { repeated = it; error = null },
 +                        label = { Text("Repeat password") }, singleLine = true,
 +                        leadingIcon = { Icon(Icons.Filled.Lock, null) },
-+                        visualTransformation = PasswordVisualTransformation(),
++                        visualTransformation = if (showPassword) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation(),
++                    trailingIcon = {
++                        IconButton(onClick = { showPassword = !showPassword }) {
++                            Icon(if (showPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, null)
++                        }
++                    },
 +                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
 +                        modifier = Modifier.fillMaxWidth()
 +                    )
