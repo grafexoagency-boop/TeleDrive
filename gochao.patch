@@ -61290,7 +61290,7 @@ index 322276a..a9a0358 100644
              onValueChange = { onChange(it.toInt()) },
              valueRange = range.first.toFloat()..range.last.toFloat(),
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-index 3e7f4de..0eb61a9 100644
+index 3e7f4de..120099c 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 @@ -1,169 +1,905 @@
@@ -61931,9 +61931,9 @@ index 3e7f4de..0eb61a9 100644
              .fillMaxWidth()
 -            .clickable(role = Role.Button, onClick = onClick)
 -            .padding(horizontal = 16.dp, vertical = 14.dp),
-+            .clip(RoundedCornerShape(28.dp))
++            .clip(RoundedCornerShape(18.dp))
 +            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha=0.55f), RoundedCornerShape(28.dp))
++            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha=0.55f), RoundedCornerShape(18.dp))
 +            .gClickable(role = Role.Button, onClick = onClick)
 +            .padding(16.dp),
          verticalAlignment = Alignment.CenterVertically
@@ -62024,7 +62024,7 @@ index 3e7f4de..0eb61a9 100644
 +private fun Divider() {
 +    Box(
 +        Modifier
-+            .padding(start = 70.dp, end = 16.dp)
++            .padding(start = 16.dp, end = 16.dp)
 +            .fillMaxWidth()
 +            .height(1.dp)
 +            .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
@@ -62035,9 +62035,9 @@ index 3e7f4de..0eb61a9 100644
 +private fun IconTile(icon: ImageVector, tint: Color) {
 +    Box(
 +        modifier = Modifier
-+            .size(46.dp)
-+            .clip(androidx.compose.foundation.shape.CircleShape)
-+            .background(if (G.isDark) Color(0xFF2A2A34) else Color(0xFFEEF1F5)),
++            .size(34.dp)
++            .clip(RoundedCornerShape(10.dp))
++            .background(Color.Transparent),
 +        contentAlignment = Alignment.Center
 +    ) {
 +        Icon(icon, null, tint = if (G.isDark) Color.White else Color(0xFF0A0A0A), modifier = Modifier.size(22.dp))
@@ -62058,7 +62058,7 @@ index 3e7f4de..0eb61a9 100644
 +        modifier = Modifier
 +            .fillMaxWidth()
 +            .gClickable(role = Role.Button, onClick = onClick)
-+            .padding(horizontal = 14.dp, vertical = 11.dp),
++            .padding(horizontal = 16.dp, vertical = 13.dp),
 +        verticalAlignment = Alignment.CenterVertically
 +    ) {
 +        IconTile(icon, tint)
@@ -63615,7 +63615,7 @@ index 0000000..2034594
 +    return null
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
-index b6aa9f1..75a7b6c 100644
+index b6aa9f1..fbff290 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
 @@ -1,9 +1,15 @@
@@ -63739,12 +63739,12 @@ index b6aa9f1..75a7b6c 100644
 +            secondaryContainer = Color(0xFFE8EDF5), onSecondaryContainer = Color.Black,
 +            tertiary = Color(0xFF0E8A66), onTertiary = Color.White,
 +            tertiaryContainer = Color(0xFFD9F5EA), onTertiaryContainer = Color(0xFF0B4A38),
-+            background = Color(0xFFE5E9EF), onBackground = Color(0xFF111216),
++            background = Color(0xFFDCE3EB), onBackground = Color(0xFF111216),
 +            surface = Color(0xFFFFFFFF), onSurface = Color(0xFF111216),
 +            surfaceVariant = Color(0xFFFFFFFF), onSurfaceVariant = Color(0xFF74777D),
 +            surfaceContainerLowest = Color.White,
-+            surfaceContainerLow = Color(0xFFE5E9EF),
-+            surfaceContainer = Color(0xFFE5E9EF),
++            surfaceContainerLow = Color(0xFFDCE3EB),
++            surfaceContainer = Color(0xFFDCE3EB),
 +            surfaceContainerHigh = Color(0xFFFFFFFF),
 +            surfaceContainerHighest = Color(0xFFDFE6F1),
 +            outline = Color(0xFF8A93A8), outlineVariant = Color(0xFFE2E8F2),
