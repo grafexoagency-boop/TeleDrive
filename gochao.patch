@@ -41883,7 +41883,7 @@ index 0000000..fbb6346
 +            }
 +        ) {
 +            MeghMark(
-+                width = 160.dp,
++                width = 120.dp,
 +                cloudProgress = cloudP,
 +                mProgress = mP
 +            )
@@ -41893,7 +41893,7 @@ index 0000000..fbb6346
 +                    withStyle(SpanStyle(color = MeghLogo.Navy)) { append("Megh") }
 +                    withStyle(SpanStyle(color = MeghLogo.Blue)) { append(" Drive") }
 +                },
-+                fontSize = 40.sp,
++                fontSize = 34.sp,
 +                fontWeight = FontWeight.Bold,
 +                letterSpacing = (-0.5).sp,
 +                modifier = Modifier.graphicsLayer {
