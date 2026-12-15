@@ -44483,10 +44483,10 @@ index 8809874..678d4d9 100644
                  overflow = TextOverflow.Ellipsis
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
 new file mode 100644
-index 0000000..4734f2b
+index 0000000..2317ae3
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
-@@ -0,0 +1,623 @@
+@@ -0,0 +1,626 @@
 +package com.drdisagree.teledrive.presentation.gallery
 +
 +import androidx.compose.foundation.background
@@ -44887,6 +44887,7 @@ index 0000000..4734f2b
 +                Spacer(Modifier.height(12.dp))
 +                var downloadOff by remember(file.path) { mutableStateOf(true) }
 +                var approval by remember(file.path) { mutableStateOf(false) }
++                var showMore by remember(file.path) { mutableStateOf(false) }
 +                var linkBusy by remember(file.path) { mutableStateOf(false) }
 +                var linkMsg by remember(file.path) { mutableStateOf<String?>(null) }
 +                val shareLinks = org.koin.compose.koinInject<com.drdisagree.teledrive.presentation.pro.ShareLinks>()
@@ -44909,20 +44910,22 @@ index 0000000..4734f2b
 +                    Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
 +                        .background(Color(0xFF1C1C1E)).padding(horizontal = 16.dp, vertical = 8.dp)
 +                ) {
-+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().height(40.dp)) {
-+                        GText("Download off", 15.sp, FontWeight.SemiBold, color = Color.White, modifier = Modifier.weight(1f))
-+                        androidx.compose.material3.Switch(checked = downloadOff, onCheckedChange = { downloadOff = it })
++                    if (showMore) {
++                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().height(40.dp)) {
++                            GText("Download off", 15.sp, FontWeight.SemiBold, color = Color.White, modifier = Modifier.weight(1f))
++                            androidx.compose.material3.Switch(checked = downloadOff, onCheckedChange = { downloadOff = it })
++                        }
++                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().height(40.dp)) {
++                            GText("Approval needed", 15.sp, FontWeight.SemiBold, color = Color.White, modifier = Modifier.weight(1f))
++                            androidx.compose.material3.Switch(checked = approval, onCheckedChange = { approval = it })
++                        }
++                        Spacer(Modifier.height(12.dp))
 +                    }
-+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().height(40.dp)) {
-+                        GText("Approval needed", 15.sp, FontWeight.SemiBold, color = Color.White, modifier = Modifier.weight(1f))
-+                        androidx.compose.material3.Switch(checked = approval, onCheckedChange = { approval = it })
-+                    }
-+                    Spacer(Modifier.height(12.dp))
 +                    Row(horizontalArrangement = Arrangement.SpaceEvenly, modifier = Modifier.fillMaxWidth()) {
 +                        listOf("🔗" to "Copy link", "↗" to "Share", "♡" to "Favorite", "🗑" to "Delete", "⋮" to "More").forEach { (icon, label) ->
 +                            Column(
 +                                horizontalAlignment = Alignment.CenterHorizontally,
-+                                modifier = Modifier.gClickable(role = Role.Button) { if (label == "Copy link") copyLink() else storage?.share(file) }.padding(horizontal = 8.dp, vertical = 4.dp)
++                                modifier = Modifier.gClickable(role = Role.Button) { when (label) { "Copy link" -> copyLink(); "More" -> showMore = !showMore; else -> storage?.share(file) } }.padding(horizontal = 8.dp, vertical = 4.dp)
 +                            ) {
 +                                GText(icon, 22.sp, color = Color.White)
 +                                Spacer(Modifier.height(4.dp))
