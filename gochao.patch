@@ -48607,7 +48607,7 @@ index 0000000..20e7e5f
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt
 new file mode 100644
-index 0000000..8141782
+index 0000000..4beca90
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt
 @@ -0,0 +1,653 @@
@@ -48889,7 +48889,7 @@ index 0000000..8141782
 +            if (planBadge != null) GText(tr("সীমা নেই", "No limit"), 11.sp, FontWeight.Bold, color = G.inverseOnBox, maxLines = 1)
 +        }
 +        Spacer(Modifier.height(3.dp))
-+        GText(size, 27.sp, FontWeight.ExtraBold, maxLines = 1)
++        GText(size, 24.sp, FontWeight.ExtraBold, maxLines = 1)
 +        Spacer(Modifier.height(2.dp))
 +        GText(filesLine, 13.sp, FontWeight.Bold, color = G.inverseOnBox, maxLines = 1)
 +        Spacer(Modifier.weight(1f))
@@ -48937,7 +48937,7 @@ index 0000000..8141782
 +        Spacer(Modifier.height(13.dp))
 +        GText(tr("ফোনের স্টোরেজ", "PHONE STORAGE"), 11.sp, FontWeight.ExtraBold, color = G.inverseOnBox, maxLines = 1)
 +        Spacer(Modifier.height(3.dp))
-+        GText(usedOfTotal, 27.sp, FontWeight.ExtraBold, maxLines = 1)
++        GText(usedOfTotal, 22.sp, FontWeight.ExtraBold, maxLines = 1)
 +        Spacer(Modifier.height(2.dp))
 +        GText(freeLine, 13.sp, FontWeight.Bold, color = G.inverseOnBox, maxLines = 1)
 +        Spacer(Modifier.weight(1f))
