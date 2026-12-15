@@ -46117,7 +46117,7 @@ index 0000000..91f5815
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 new file mode 100644
-index 0000000..c9d4f18
+index 0000000..1d5c030
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 @@ -0,0 +1,1109 @@
@@ -47223,7 +47223,7 @@ index 0000000..c9d4f18
 +        title = title?.let { { GOnCard { it() } } },
 +        text = text?.let { { GOnCard { it() } } },
 +        properties = properties,
-+        containerColor = G.card,
++        containerColor = if (G.isDark) Color(0xFF17191D) else Color.White,
 +        titleContentColor = G.cardText,
 +        textContentColor = G.cardText,
 +        shape = RoundedCornerShape(24.dp),
