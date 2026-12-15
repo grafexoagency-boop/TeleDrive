@@ -39366,7 +39366,7 @@ new file mode 100644
 index 0000000..d5eaa98
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
-@@ -0,0 +1,574 @@
+@@ -0,0 +1,587 @@
 +package com.drdisagree.teledrive.presentation.gallery
 +
 +import androidx.compose.foundation.background
@@ -39765,6 +39765,19 @@ index 0000000..d5eaa98
 +                    modifier = Modifier.fillMaxWidth().fillMaxHeight(0.72f).clip(RoundedCornerShape(16.dp))
 +                )
 +                Spacer(Modifier.height(12.dp))
++                var downloadOff by remember(file.path) { mutableStateOf(true) }
++                var approval by remember(file.path) { mutableStateOf(false) }
++                Row(verticalAlignment = Alignment.CenterVertically) {
++                    GText("Download off", 14.sp, FontWeight.SemiBold, color = Color.White, modifier = Modifier.weight(1f))
++                    androidx.compose.material3.Switch(checked = downloadOff, onCheckedChange = { downloadOff = it })
++                }
++                Row(verticalAlignment = Alignment.CenterVertically) {
++                    GText("Approval needed", 14.sp, FontWeight.SemiBold, color = Color.White, modifier = Modifier.weight(1f))
++                    androidx.compose.material3.Switch(checked = approval, onCheckedChange = { approval = it })
++                }
++                Spacer(Modifier.height(8.dp))
++                GButton("Copy link", onClick = { storage?.share(file) })
++                Spacer(Modifier.height(8.dp))
 +                GButton("Share this photo", onClick = { storage?.share(file) })
 +            }
 +        }
