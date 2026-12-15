@@ -48608,7 +48608,7 @@ index 0000000..20e7e5f
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt
 new file mode 100644
-index 0000000..45b2bb5
+index 0000000..1e25a61
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt
 @@ -0,0 +1,653 @@
@@ -48840,7 +48840,7 @@ index 0000000..45b2bb5
 +            .border(1.dp, G.thinBorder, shape)
 +            .gClickable(role = Role.Button, onClick = onClick)
 +    ) {
-+        GOnInverse { Column(Modifier.fillMaxHeight().padding(18.dp), content = content) }
++        GOnInverse { Column(Modifier.fillMaxHeight().padding(14.dp), content = content) }
 +    }
 +}
 +
@@ -48890,7 +48890,7 @@ index 0000000..45b2bb5
 +            if (planBadge != null) GText(tr("সীমা নেই", "No limit"), 11.sp, FontWeight.Bold, color = G.inverseOnBox, maxLines = 1)
 +        }
 +        Spacer(Modifier.height(3.dp))
-+        GText(size, 24.sp, FontWeight.ExtraBold, maxLines = 1)
++        GText(size, 22.sp, FontWeight.ExtraBold, maxLines = 1)
 +        Spacer(Modifier.height(2.dp))
 +        GText(filesLine, 13.sp, FontWeight.Bold, color = G.inverseOnBox, maxLines = 1)
 +        Spacer(Modifier.weight(1f))
@@ -48938,7 +48938,7 @@ index 0000000..45b2bb5
 +        Spacer(Modifier.height(18.dp))
 +        GText(tr("ফোনের স্টোরেজ", "PHONE STORAGE"), 11.sp, FontWeight.ExtraBold, color = G.inverseOnBox, maxLines = 1)
 +        Spacer(Modifier.height(3.dp))
-+        GText(usedOfTotal, 20.sp, FontWeight.ExtraBold, maxLines = 1)
++        GText(usedOfTotal, 19.sp, FontWeight.ExtraBold, maxLines = 1)
 +        Spacer(Modifier.height(2.dp))
 +        GText(freeLine, 13.sp, FontWeight.Bold, color = G.inverseOnBox, maxLines = 1)
 +        Spacer(Modifier.weight(1f))
