@@ -39477,10 +39477,10 @@ index 8809874..678d4d9 100644
                  overflow = TextOverflow.Ellipsis
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
 new file mode 100644
-index 0000000..7047d34
+index 0000000..0227d9f
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
-@@ -0,0 +1,599 @@
+@@ -0,0 +1,623 @@
 +package com.drdisagree.teledrive.presentation.gallery
 +
 +import androidx.compose.foundation.background
@@ -39547,6 +39547,8 @@ index 0000000..7047d34
 +import java.io.File
 +import kotlinx.coroutines.Dispatchers
 +import kotlinx.coroutines.withContext
++import kotlinx.coroutines.launch
++import androidx.compose.runtime.rememberCoroutineScope
 +
 +/** Where the gallery is looking: this phone, or the Telegram cloud drive. */
 +private enum class GallerySource { PHONE, CLOUD }
@@ -39879,6 +39881,24 @@ index 0000000..7047d34
 +                Spacer(Modifier.height(12.dp))
 +                var downloadOff by remember(file.path) { mutableStateOf(true) }
 +                var approval by remember(file.path) { mutableStateOf(false) }
++                var linkBusy by remember(file.path) { mutableStateOf(false) }
++                var linkMsg by remember(file.path) { mutableStateOf<String?>(null) }
++                val shareLinks = org.koin.compose.koinInject<com.drdisagree.teledrive.presentation.pro.ShareLinks>()
++                val copier = com.drdisagree.teledrive.presentation.platform.LocalTextCopier.current
++                val scope = rememberCoroutineScope()
++                fun copyLink() {
++                    if (linkBusy) return
++                    linkBusy = true; linkMsg = "Creating link…"
++                    scope.launch {
++                        when (val r = shareLinks.createFromLocal(file.path, file.name, file.mimeType, downloadOff)) {
++                            is com.drdisagree.teledrive.presentation.pro.ShareLinks.Result.Ok -> {
++                                copier.copy(r.url); linkMsg = "Link copied: " + r.url
++                            }
++                            is com.drdisagree.teledrive.presentation.pro.ShareLinks.Result.Error -> linkMsg = r.message
++                        }
++                        linkBusy = false
++                    }
++                }
 +                Column(
 +                    Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
 +                        .background(Color(0xFF1C1C1E)).padding(16.dp)
@@ -39892,17 +39912,21 @@ index 0000000..7047d34
 +                        androidx.compose.material3.Switch(checked = approval, onCheckedChange = { approval = it })
 +                    }
 +                    Spacer(Modifier.height(12.dp))
-+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-+                        Box(
-+                            Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(26.dp)).background(Color.White)
-+                                .gClickable(role = Role.Button) { storage?.share(file) },
-+                            contentAlignment = Alignment.Center
-+                        ) { GText("Copy link", 15.sp, FontWeight.Bold, color = Color.Black) }
-+                        Box(
-+                            Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(26.dp)).background(Color(0xFF2C2C2E))
-+                                .gClickable(role = Role.Button) { storage?.share(file) },
-+                            contentAlignment = Alignment.Center
-+                        ) { GText("Share", 15.sp, FontWeight.Bold, color = Color.White) }
++                    Row(horizontalArrangement = Arrangement.SpaceEvenly, modifier = Modifier.fillMaxWidth()) {
++                        listOf("🔗" to "Copy link", "↗" to "Share", "♡" to "Favorite", "🗑" to "Delete", "⋮" to "More").forEach { (icon, label) ->
++                            Column(
++                                horizontalAlignment = Alignment.CenterHorizontally,
++                                modifier = Modifier.gClickable(role = Role.Button) { if (label == "Copy link") copyLink() else storage?.share(file) }.padding(horizontal = 8.dp, vertical = 4.dp)
++                            ) {
++                                GText(icon, 22.sp, color = Color.White)
++                                Spacer(Modifier.height(4.dp))
++                                GText(label, 12.sp, FontWeight.Medium, color = Color.White)
++                            }
++                        }
++                    }
++                    linkMsg?.let {
++                        Spacer(Modifier.height(10.dp))
++                        GText(it, 13.sp, FontWeight.Medium, color = Color.White, maxLines = 2)
 +                    }
 +                }
 +            }
@@ -53896,10 +53920,10 @@ index 0000000..2f8a7c1
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ShareLinks.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ShareLinks.kt
 new file mode 100644
-index 0000000..a6416e7
+index 0000000..19f2c8a
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ShareLinks.kt
-@@ -0,0 +1,102 @@
+@@ -0,0 +1,126 @@
 +package com.drdisagree.teledrive.presentation.pro
 +
 +import androidx.datastore.core.DataStore
@@ -53913,6 +53937,8 @@ index 0000000..a6416e7
 +import kotlinx.coroutines.flow.Flow
 +import kotlinx.coroutines.flow.first
 +import kotlinx.coroutines.flow.map
++import kotlinx.coroutines.flow.last
++import com.drdisagree.teledrive.core.telegram.TelegramUploadEvent
 +import kotlinx.serialization.Serializable
 +import kotlinx.serialization.json.Json
 +
@@ -53972,6 +53998,28 @@ index 0000000..a6416e7
 +            Result.Error(e.message)
 +        } catch (e: Exception) {
 +            Result.Error("Couldn't create the link. Check your internet and try again.")
++        }
++    }
++
++    /** Upload a phone file straight to the share channel and return its public link. */
++    suspend fun createFromLocal(path: String, name: String, mimeType: String, previewOnly: Boolean = false): Result {
++        val key = "local:" + path
++        links.first()[key]?.let { if (it.previewOnly == previewOnly) return Result.Ok(it.url) }
++        return try {
++            val prefs = dataStore.data.first()
++            val chatKey = if (previewOnly) SHARE_CHAT_PROTECTED else SHARE_CHAT
++            val chatId = telegramClient.ensurePublicShareChat(prefs[chatKey], previewOnly)
++            if (prefs[chatKey] != chatId) dataStore.edit { it[chatKey] = chatId }
++            val done = telegramClient.uploadDocument(chatId, path, name, mimeType, name + "\nShared with Megh Drive").last()
++            val doc = (done as? TelegramUploadEvent.Completed)?.document
++                ?: return Result.Error("Upload didn't finish. Try again.")
++            val url = telegramClient.publicMessageLink(chatId, doc.messageId)
++            save { list -> list.filterNot { it.fileId == key } + Link(key, chatId, doc.messageId, url, System.currentTimeMillis(), previewOnly) }
++            Result.Ok(url)
++        } catch (e: TelegramException) {
++            Result.Error(e.message)
++        } catch (e: Exception) {
++            Result.Error("Couldn't create the link. Connect Telegram, check internet and try again.")
 +        }
 +    }
 +
