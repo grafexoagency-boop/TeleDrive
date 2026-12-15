@@ -48607,7 +48607,7 @@ index 0000000..20e7e5f
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt
 new file mode 100644
-index 0000000..4beca90
+index 0000000..abdf623
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt
 @@ -0,0 +1,653 @@
@@ -48937,7 +48937,7 @@ index 0000000..4beca90
 +        Spacer(Modifier.height(13.dp))
 +        GText(tr("ফোনের স্টোরেজ", "PHONE STORAGE"), 11.sp, FontWeight.ExtraBold, color = G.inverseOnBox, maxLines = 1)
 +        Spacer(Modifier.height(3.dp))
-+        GText(usedOfTotal, 22.sp, FontWeight.ExtraBold, maxLines = 1)
++        GText(usedOfTotal, 20.sp, FontWeight.ExtraBold, maxLines = 1)
 +        Spacer(Modifier.height(2.dp))
 +        GText(freeLine, 13.sp, FontWeight.Bold, color = G.inverseOnBox, maxLines = 1)
 +        Spacer(Modifier.weight(1f))
@@ -60193,10 +60193,10 @@ index 322276a..a9a0358 100644
              onValueChange = { onChange(it.toInt()) },
              valueRange = range.first.toFloat()..range.last.toFloat(),
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-index 3e7f4de..d4de29f 100644
+index 3e7f4de..f81e777 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-@@ -1,169 +1,909 @@
+@@ -1,169 +1,910 @@
  package com.drdisagree.teledrive.presentation.settings
  
 +import com.drdisagree.teledrive.presentation.gochao.gSwitchColors
@@ -60466,20 +60466,6 @@ index 3e7f4de..d4de29f 100644
 +            val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
 +            val copier = com.drdisagree.teledrive.presentation.platform.LocalTextCopier.current
 +            val scope = androidx.compose.runtime.rememberCoroutineScope()
-+            Group("Library") {
-+                LinkItem(
-+                    com.drdisagree.teledrive.presentation.gochao.GIcons.Package, G.Ochre, "Archived",
-+                    subtitle = "Put away, not deleted",
-+                    onClick = onOpenArchived
-+                )
-+                Divider()
-+                LinkItem(
-+                    com.drdisagree.teledrive.presentation.gochao.GIcons.Download, G.Green, "Offline files",
-+                    subtitle = "Saved on this phone",
-+                    onClick = onOpenOffline
-+                )
-+            }
-+
 +            Group("Account and website") {
 +                if (cloudConnected) {
 +                    val accountId = tgProfile.user?.id
@@ -60548,6 +60534,21 @@ index 3e7f4de..d4de29f 100644
 -                    if (!capabilities.supportsAutoBackup) add(SettingsSectionType.BACKUP)
 -                    if (!capabilities.requiresPermissions) add(SettingsSectionType.PERMISSIONS)
 +            }
++            Group("Library") {
++                LinkItem(
++                    com.drdisagree.teledrive.presentation.gochao.GIcons.Package, G.Ochre, "Archived",
++                    subtitle = "Put away, not deleted",
++                    onClick = onOpenArchived
++                )
++                Divider()
++                LinkItem(
++                    com.drdisagree.teledrive.presentation.gochao.GIcons.Download, G.Green, "Offline files",
++                    subtitle = "Saved on this phone",
++                    onClick = onOpenOffline
++                )
++            }
++
++
 +
 +            // ব্যাকআপ: one single Backup option here; auto backup, folders,
 +            // schedule and rules all live inside the Backup page.
@@ -60673,13 +60674,13 @@ index 3e7f4de..d4de29f 100644
 +                        subtitle = "Find the same file saved more than once",
 +                        pro = proStatus.locked(ProFeature.DUPLICATES),
 +                        onClick = onOpenDuplicates
-                     )
++                    )
 +                    Divider()
 +                    LinkItem(
 +                        Icons.Filled.Delete, G.Rose, "Recycle Bin",
 +                        subtitle = "Deleted files wait here before they are gone",
 +                        onClick = onOpenTrash
-+                    )
+                     )
 +                }
 +            }
 +
@@ -60889,7 +60890,10 @@ index 3e7f4de..d4de29f 100644
 +        if (badge != null) {
 +            Spacer(Modifier.width(8.dp))
 +            badge()
-+        }
+         }
+-        Spacer(Modifier.width(16.dp))
+-        Column(modifier = Modifier.weight(1f)) {
+-            Text(stringResource(section.titleRes), style = MaterialTheme.typography.bodyLarge)
 +    }
 +}
 +
@@ -60967,7 +60971,10 @@ index 3e7f4de..d4de29f 100644
 +        IconTile(icon, tint)
 +        Spacer(Modifier.width(14.dp))
 +        Column(Modifier.weight(1f)) {
-+            Text(
+             Text(
+-                text = stringResource(section.subtitleRes),
+-                style = MaterialTheme.typography.bodySmall,
+-                color = MaterialTheme.colorScheme.onSurfaceVariant
 +                title,
 +                style = MaterialTheme.typography.bodyLarge,
 +                fontWeight = FontWeight.SemiBold,
@@ -60988,15 +60995,9 @@ index 3e7f4de..d4de29f 100644
 +        if (pro) {
 +            ProBadge()
 +            Spacer(Modifier.width(6.dp))
-         }
--        Spacer(Modifier.width(16.dp))
--        Column(modifier = Modifier.weight(1f)) {
--            Text(stringResource(section.titleRes), style = MaterialTheme.typography.bodyLarge)
++        }
 +        if (value != null) {
-             Text(
--                text = stringResource(section.subtitleRes),
--                style = MaterialTheme.typography.bodySmall,
--                color = MaterialTheme.colorScheme.onSurfaceVariant
++            Text(
 +                value,
 +                style = MaterialTheme.typography.bodyMedium,
 +                color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -61013,10 +61014,26 @@ index 3e7f4de..d4de29f 100644
 +            null,
 +            tint = MaterialTheme.colorScheme.onSurfaceVariant,
 +            modifier = Modifier.size(20.dp)
-+        )
-+    }
-+}
-+
+         )
+     }
+ }
+ 
+-private val SECTION_GROUPS = listOf(
+-    listOf(SettingsSectionType.ACCOUNT, SettingsSectionType.BACKUP, SettingsSectionType.STORAGE),
+-    listOf(
+-        SettingsSectionType.APPEARANCE,
+-        SettingsSectionType.PLAYBACK,
+-        SettingsSectionType.NOTIFICATIONS
+-    ),
+-    listOf(
+-        SettingsSectionType.SECURITY,
+-        SettingsSectionType.PERMISSIONS,
+-        SettingsSectionType.ADVANCED
+-    ),
+-    listOf(SettingsSectionType.ABOUT)
+-)
+-
+-private val GROUP_GAP = 16.dp
 +@Composable
 +private fun SwitchItem(
 +    icon: ImageVector,
@@ -61111,26 +61128,10 @@ index 3e7f4de..d4de29f 100644
 +            maxLines = 2,
 +            softWrap = true,
 +            modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp)
-         )
-     }
- }
- 
--private val SECTION_GROUPS = listOf(
--    listOf(SettingsSectionType.ACCOUNT, SettingsSectionType.BACKUP, SettingsSectionType.STORAGE),
--    listOf(
--        SettingsSectionType.APPEARANCE,
--        SettingsSectionType.PLAYBACK,
--        SettingsSectionType.NOTIFICATIONS
--    ),
--    listOf(
--        SettingsSectionType.SECURITY,
--        SettingsSectionType.PERMISSIONS,
--        SettingsSectionType.ADVANCED
--    ),
--    listOf(SettingsSectionType.ABOUT)
--)
--
--private val GROUP_GAP = 16.dp
++        )
++    }
++}
++
 +/** Big in-app tutorial player: no scroll, a cross (✕) to close. */
 +@Composable
 +private fun TutorialPlayerDialog(label: String, videoId: String, onDismiss: () -> Unit) {
