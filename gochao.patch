@@ -46807,7 +46807,7 @@ index 0000000..af3ca08
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
-index ab17ce8..87368e7 100644
+index ab17ce8..546cbfa 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
 @@ -1,12 +1,59 @@
@@ -47206,7 +47206,7 @@ index ab17ce8..87368e7 100644
                                          )
                                          Spacer(Modifier.width(12.dp))
                                          Text(
-@@ -395,82 +558,9 @@ fun HomeScreen(
+@@ -395,82 +558,8 @@ fun HomeScreen(
                          }
                      }
                  }
@@ -47283,14 +47283,14 @@ index ab17ce8..87368e7 100644
 -                            )
 -                        }
 -                    }
-                 }
+-                }
                  item(key = "collections") {
 -                    Column(Modifier.animateItem()) {
 +                    Column(Modifier.animateItem(fadeInSpec = null, placementSpec = null, fadeOutSpec = null)) {
                          CollectionLinks(
                              showArchived = state.showArchivedSection,
                              showHidden = state.showHiddenSection,
-@@ -478,7 +568,9 @@ fun HomeScreen(
+@@ -478,7 +567,9 @@ fun HomeScreen(
                              offlineBytes = state.offlineBytes,
                              onOpenCollection = onOpenCollection,
                              onOpenTransfers = onOpenTransfers,
@@ -47301,7 +47301,7 @@ index ab17ce8..87368e7 100644
                          )
                      }
                  }
-@@ -496,53 +588,68 @@ private fun CollectionLinks(
+@@ -496,53 +587,68 @@ private fun CollectionLinks(
      offlineBytes: Long,
      onOpenCollection: (CollectionType) -> Unit,
      onOpenTransfers: () -> Unit,
@@ -47403,7 +47403,7 @@ index ab17ce8..87368e7 100644
      }
  }
  
-@@ -599,7 +706,7 @@ private fun CollectionRow(
+@@ -599,7 +705,7 @@ private fun CollectionRow(
      Row(
          modifier = Modifier
              .fillMaxWidth()
@@ -47412,7 +47412,7 @@ index ab17ce8..87368e7 100644
              .padding(horizontal = 16.dp, vertical = 12.dp),
          verticalAlignment = Alignment.CenterVertically
      ) {
-@@ -630,7 +737,6 @@ private fun SectionHeader(title: String) {
+@@ -630,7 +736,6 @@ private fun SectionHeader(title: String) {
      )
  }
  
@@ -47420,7 +47420,7 @@ index ab17ce8..87368e7 100644
  @Composable
  private fun BackupCard(
      state: HomeUiState,
-@@ -642,212 +748,104 @@ private fun BackupCard(
+@@ -642,212 +747,104 @@ private fun BackupCard(
      onResume: (String) -> Unit,
      onCancel: (String) -> Unit
  ) {
@@ -47729,7 +47729,7 @@ index ab17ce8..87368e7 100644
      }
  }
  
-@@ -922,7 +920,7 @@ private fun StorageCard(
+@@ -922,7 +919,7 @@ private fun StorageCard(
              Column(
                  modifier = Modifier
                      .fillMaxWidth()
@@ -47738,7 +47738,7 @@ index ab17ce8..87368e7 100644
                      .semantics(mergeDescendants = true) {}
                      .padding(horizontal = 20.dp, vertical = 12.dp)
              ) {
-@@ -1002,7 +1000,7 @@ private fun StorageLegend(
+@@ -1002,7 +999,7 @@ private fun StorageLegend(
              Row(
                  modifier = Modifier
                      .fillMaxWidth()
@@ -47747,7 +47747,7 @@ index ab17ce8..87368e7 100644
                      .semantics(mergeDescendants = true) {}
                      .padding(horizontal = 20.dp, vertical = LEGEND_ROW_GAP),
                  verticalAlignment = Alignment.CenterVertically
-@@ -1090,3 +1088,75 @@ private val BAR_GAP = 3.dp
+@@ -1090,3 +1087,75 @@ private val BAR_GAP = 3.dp
  private val LEGEND_ICON = 20.dp
  private const val MIN_SLICE = 0.02f
  private val LEGEND_ROW_GAP = 12.dp
