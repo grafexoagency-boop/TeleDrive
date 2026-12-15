@@ -40722,9 +40722,10 @@ index 0000000..b2f500d
 +    Box(
 +        modifier
 +            .fillMaxWidth()
++            .background(Brush.verticalGradient(listOf(Color.Transparent, MaterialTheme.colorScheme.background.copy(alpha = 0.92f), MaterialTheme.colorScheme.background)))
 +            .windowInsetsPadding(WindowInsets.navigationBars)
 +            .padding(horizontal = 16.dp)
-+            .padding(top = 10.dp, bottom = 10.dp)
++            .padding(top = 28.dp, bottom = 10.dp)
 +    ) {
 +        Row(
 +            Modifier
