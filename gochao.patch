@@ -61435,10 +61435,10 @@ index 322276a..a9a0358 100644
              onValueChange = { onChange(it.toInt()) },
              valueRange = range.first.toFloat()..range.last.toFloat(),
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-index 3e7f4de..1d9f19e 100644
+index 3e7f4de..14d7867 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-@@ -1,169 +1,897 @@
+@@ -1,169 +1,893 @@
  package com.drdisagree.teledrive.presentation.settings
  
 +import com.drdisagree.teledrive.presentation.gochao.gSwitchColors
@@ -61851,7 +61851,7 @@ index 3e7f4de..1d9f19e 100644
 +                        SettingsSectionType.SECURITY.icon, G.Violet, stringResource(SettingsSectionType.SECURITY.titleRes),
 +                        subtitle = "PIN, fingerprint and private vault",
 +                        onClick = { onOpenSection(SettingsSectionType.SECURITY) }
-                     )
++                    )
 +                }
 +                if (cloudConnected) {
 +                    Divider()
@@ -61860,7 +61860,7 @@ index 3e7f4de..1d9f19e 100644
 +                        subtitle = "A locked place for your private files",
 +                        pro = proStatus.locked(ProFeature.VAULT),
 +                        onClick = { if (proStatus.locked(ProFeature.VAULT)) onOpenPro() else onOpenVault() }
-+                    )
+                     )
 +                }
 +            }
 +
@@ -61881,7 +61881,7 @@ index 3e7f4de..1d9f19e 100644
 +                    onClick = {
 +                        if (proStatus.locked(ProFeature.CLEANUP)) onOpenPro() else onOpenStorage()
 +                    }
-+                )
+                 )
 +                if (cloudConnected) {
 +                    Divider()
 +                    LinkItem(
@@ -61910,11 +61910,7 @@ index 3e7f4de..1d9f19e 100644
 +                        pro = proStatus.locked(ProFeature.AUTO_BACKUP),
 +                        onClick = { onOpenSection(SettingsSectionType.BACKUP) }
 +                    )
-+                }
-+            }
-+
-+            // দেখতে কেমন
-+            Group(stringResource(Res.string.gset_grp_look)) {
++                    Divider()
 +                LinkItem(
 +                    Icons.Filled.Palette, G.TgBlue, stringResource(Res.string.gset_theme),
 +                        subtitle = "Light and dark",
@@ -61926,9 +61922,8 @@ index 3e7f4de..1d9f19e 100644
 +                        }
 +                    ),
 +                    onClick = { onOpenSection(SettingsSectionType.APPEARANCE) }
-                 )
-             }
--            VerticalScrollbar(scrollState, PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding()))
++                )
++            }
 +
 +            // অন্যান্য: keeps every older detail page reachable
 +            Group(stringResource(Res.string.gset_grp_other)) {
@@ -61989,7 +61984,8 @@ index 3e7f4de..1d9f19e 100644
 +                        fontWeight = FontWeight.SemiBold
 +                    )
 +                }
-+            }
+             }
+-            VerticalScrollbar(scrollState, PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding()))
 +
 +            Spacer(Modifier.height(18.dp))
 +            Text(
@@ -62105,7 +62101,7 @@ index 3e7f4de..1d9f19e 100644
 +                fontWeight = FontWeight.SemiBold,
 +                maxLines = 1,
 +                overflow = TextOverflow.Ellipsis
-             )
++            )
 +            Row(verticalAlignment = Alignment.CenterVertically) {
 +                Box(
 +                    Modifier
@@ -62127,10 +62123,7 @@ index 3e7f4de..1d9f19e 100644
 +        if (badge != null) {
 +            Spacer(Modifier.width(8.dp))
 +            badge()
-         }
--        Spacer(Modifier.width(16.dp))
--        Column(modifier = Modifier.weight(1f)) {
--            Text(stringResource(section.titleRes), style = MaterialTheme.typography.bodyLarge)
++        }
 +    }
 +}
 +
@@ -62200,17 +62193,14 @@ index 3e7f4de..1d9f19e 100644
 +        IconTile(icon, tint)
 +        Spacer(Modifier.width(14.dp))
 +        Column(Modifier.weight(1f)) {
-             Text(
--                text = stringResource(section.subtitleRes),
--                style = MaterialTheme.typography.bodySmall,
--                color = MaterialTheme.colorScheme.onSurfaceVariant
++            Text(
 +                title,
 +                style = MaterialTheme.typography.bodyLarge,
 +                fontWeight = FontWeight.SemiBold,
 +                color = MaterialTheme.colorScheme.onSurface,
 +                maxLines = 1,
 +                overflow = TextOverflow.Ellipsis
-+            )
+             )
 +            if (subtitle != null) {
 +                Text(
 +                    subtitle,
@@ -62224,9 +62214,15 @@ index 3e7f4de..1d9f19e 100644
 +        if (pro) {
 +            ProBadge()
 +            Spacer(Modifier.width(6.dp))
-+        }
+         }
+-        Spacer(Modifier.width(16.dp))
+-        Column(modifier = Modifier.weight(1f)) {
+-            Text(stringResource(section.titleRes), style = MaterialTheme.typography.bodyLarge)
 +        if (value != null) {
-+            Text(
+             Text(
+-                text = stringResource(section.subtitleRes),
+-                style = MaterialTheme.typography.bodySmall,
+-                color = MaterialTheme.colorScheme.onSurfaceVariant
 +                value,
 +                style = MaterialTheme.typography.bodyMedium,
 +                color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -62243,10 +62239,26 @@ index 3e7f4de..1d9f19e 100644
 +            null,
 +            tint = MaterialTheme.colorScheme.onSurfaceVariant,
 +            modifier = Modifier.size(20.dp)
-+        )
-+    }
-+}
-+
+         )
+     }
+ }
+ 
+-private val SECTION_GROUPS = listOf(
+-    listOf(SettingsSectionType.ACCOUNT, SettingsSectionType.BACKUP, SettingsSectionType.STORAGE),
+-    listOf(
+-        SettingsSectionType.APPEARANCE,
+-        SettingsSectionType.PLAYBACK,
+-        SettingsSectionType.NOTIFICATIONS
+-    ),
+-    listOf(
+-        SettingsSectionType.SECURITY,
+-        SettingsSectionType.PERMISSIONS,
+-        SettingsSectionType.ADVANCED
+-    ),
+-    listOf(SettingsSectionType.ABOUT)
+-)
+-
+-private val GROUP_GAP = 16.dp
 +@Composable
 +private fun SwitchItem(
 +    icon: ImageVector,
@@ -62341,26 +62353,10 @@ index 3e7f4de..1d9f19e 100644
 +            maxLines = 2,
 +            softWrap = true,
 +            modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp)
-         )
-     }
- }
- 
--private val SECTION_GROUPS = listOf(
--    listOf(SettingsSectionType.ACCOUNT, SettingsSectionType.BACKUP, SettingsSectionType.STORAGE),
--    listOf(
--        SettingsSectionType.APPEARANCE,
--        SettingsSectionType.PLAYBACK,
--        SettingsSectionType.NOTIFICATIONS
--    ),
--    listOf(
--        SettingsSectionType.SECURITY,
--        SettingsSectionType.PERMISSIONS,
--        SettingsSectionType.ADVANCED
--    ),
--    listOf(SettingsSectionType.ABOUT)
--)
--
--private val GROUP_GAP = 16.dp
++        )
++    }
++}
++
 +/** Big in-app tutorial player: no scroll, a cross (✕) to close. */
 +@Composable
 +private fun TutorialPlayerDialog(label: String, videoId: String, onDismiss: () -> Unit) {
