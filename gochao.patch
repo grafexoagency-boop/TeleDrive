@@ -43545,10 +43545,10 @@ index cc9762c..ef8f650 100644
  
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/VaultGate.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/VaultGate.kt
 new file mode 100644
-index 0000000..e619c9f
+index 0000000..232f7aa
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/VaultGate.kt
-@@ -0,0 +1,167 @@
+@@ -0,0 +1,208 @@
 +package com.drdisagree.teledrive.presentation.collection
 +
 +import androidx.compose.foundation.layout.Arrangement
@@ -43620,6 +43620,9 @@ index 0000000..e619c9f
 +    var error by remember { mutableStateOf<String?>(null) }
 +    var working by remember { mutableStateOf(false) }
 +    var showPassword by remember { mutableStateOf(false) }
++    var forgot by remember { mutableStateOf(false) }
++    var code by remember { mutableStateOf("") }
++    var codeOk by remember { mutableStateOf(false) }
 +
 +    Scaffold(
 +        topBar = {
@@ -43711,6 +43714,44 @@ index 0000000..e619c9f
 +                    modifier = Modifier.fillMaxWidth().height(52.dp)
 +                ) {
 +                    Text(if (hasPassword == true) "Unlock" else "Set password", fontWeight = FontWeight.SemiBold)
++                }
++                if (hasPassword == true && !forgot) {
++                    Spacer(Modifier.height(12.dp))
++                    androidx.compose.material3.TextButton(onClick = {
++                        forgot = true
++                        scope.launch { error = lock.sendResetCode() ?: "Code sent to Telegram Saved Messages." }
++                    }) { Text("Forgot password?") }
++                }
++                if (forgot && !codeOk) {
++                    Spacer(Modifier.height(12.dp))
++                    OutlinedTextField(
++                        colors = gTextFieldColors(), shape = RoundedCornerShape(16.dp),
++                        value = code, onValueChange = { code = it },
++                        label = { Text("Telegram code") }, singleLine = true,
++                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
++                        modifier = Modifier.fillMaxWidth()
++                    )
++                    Spacer(Modifier.height(10.dp))
++                    Button(
++                        colors = ButtonDefaults.buttonColors(containerColor = G.inverseBox, contentColor = G.inverseOnBox),
++                        shape = RoundedCornerShape(16.dp),
++                        enabled = code.length >= 6,
++                        onClick = { scope.launch {
++                            if (lock.checkResetCode(code)) { codeOk = true; entry = ""; error = "Now set a new password above, then tap Unlock." }
++                            else error = "Wrong or expired code."
++                        } },
++                        modifier = Modifier.fillMaxWidth().height(48.dp)
++                    ) { Text("Verify code") }
++                }
++                if (codeOk) {
++                    Spacer(Modifier.height(10.dp))
++                    Button(
++                        colors = ButtonDefaults.buttonColors(containerColor = G.inverseBox, contentColor = G.inverseOnBox),
++                        shape = RoundedCornerShape(16.dp),
++                        enabled = entry.length >= 4,
++                        onClick = { scope.launch { lock.setVaultPassword(entry); onUnlocked() } },
++                        modifier = Modifier.fillMaxWidth().height(48.dp)
++                    ) { Text("Set new password") }
 +                }
 +            }
 +        }
