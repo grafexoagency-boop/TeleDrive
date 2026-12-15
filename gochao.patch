@@ -61208,10 +61208,10 @@ index 322276a..a9a0358 100644
              onValueChange = { onChange(it.toInt()) },
              valueRange = range.first.toFloat()..range.last.toFloat(),
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-index 3e7f4de..9321a30 100644
+index 3e7f4de..204e42a 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-@@ -1,169 +1,888 @@
+@@ -1,169 +1,905 @@
  package com.drdisagree.teledrive.presentation.settings
  
 +import com.drdisagree.teledrive.presentation.gochao.gSwitchColors
@@ -61275,6 +61275,8 @@ index 3e7f4de..9321a30 100644
 +import androidx.compose.material3.Switch
  import androidx.compose.material3.Text
 -import androidx.compose.material3.TopAppBar
++import androidx.compose.material3.TextButton
++import androidx.compose.material.icons.filled.PlayCircle
  import androidx.compose.runtime.Composable
 +import androidx.compose.runtime.collectAsState
  import androidx.compose.runtime.getValue
@@ -61494,9 +61496,33 @@ index 3e7f4de..9321a30 100644
 +                                scope.launch { snackbarHostState.showSnackbar("Account ID copied") }
                              }
                          }
+-                    }
+-                }
+-            )
+-        }
+-    ) { padding ->
+-        Box {
+-            Column(
+-                modifier = Modifier
+-                    .fillMaxSize()
+-                    .verticalScroll(scrollState)
+-            ) {
+-                Spacer(Modifier.height(padding.calculateTopPadding() + 8.dp))
+-                val capabilities = LocalPlatformCapabilities.current
+-                val hiddenSections = buildSet {
+-                    if (!capabilities.supportsAutoBackup) add(SettingsSectionType.BACKUP)
+-                    if (!capabilities.requiresPermissions) add(SettingsSectionType.PERMISSIONS)
 +                    )
 +                    Divider()
-+                }
+                 }
+-                SECTION_GROUPS
+-                    .map { group -> group.filterNot { it in hiddenSections } }
+-                    .filter { it.isNotEmpty() }
+-                    .forEachIndexed { index, group ->
+-                        if (index > 0) Spacer(Modifier.height(GROUP_GAP))
+-                        SettingsGroup {
+-                            group.forEach { section ->
+-                                add { SectionRow(section = section, onClick = { onOpenSection(section) }) }
 +                LinkItem(
 +                    Icons.Filled.Language, G.Mint, "Visit our website",
 +                    subtitle = if (proStatus.websiteUrl.endsWith("buy.html"))
@@ -61512,42 +61538,46 @@ index 3e7f4de..9321a30 100644
 +            tutorialPlaying?.let { (label, videoId) ->
 +                TutorialPlayerDialog(label, videoId) { tutorialPlaying = null }
 +            }
-+            if (proStatus.tutorialEnabled) Group("Tutorial videos") {
-+                Row(
-+                    Modifier.fillMaxWidth().padding(12.dp),
-+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-+                ) {
-+                    TutorialCard(
-+                        "Bangla tutorial", proStatus.tutorialBnUrl, proStatus.tutorialBnThumb,
-+                        Modifier.weight(1f)
-+                    ) {
-+                        val id = youtubeVideoId(proStatus.tutorialBnUrl)
-+                        if (id != null) tutorialPlaying = "Bangla tutorial" to id
-+                        else scope.launch { snackbarHostState.showSnackbar("Bangla tutorial coming soon") }
-+                    }
-+                    TutorialCard(
-+                        "English tutorial", proStatus.tutorialEnUrl, proStatus.tutorialEnThumb,
-+                        Modifier.weight(1f)
-+                    ) {
-+                        val id = youtubeVideoId(proStatus.tutorialEnUrl)
-+                        if (id != null) tutorialPlaying = "English tutorial" to id
-+                        else scope.launch { snackbarHostState.showSnackbar("English tutorial coming soon") }
++            var tutorialOpen by remember { mutableStateOf(false) }
++            if (tutorialOpen) {
++                com.drdisagree.teledrive.presentation.gochao.GAlertDialog(
++                    onDismissRequest = { tutorialOpen = false },
++                    title = { Text("Tutorial videos") },
++                    text = {
++                        Column {
++                            TutorialCard(
++                                "Bangla tutorial", proStatus.tutorialBnUrl, proStatus.tutorialBnThumb,
++                                Modifier.fillMaxWidth()
++                            ) {
++                                val id = youtubeVideoId(proStatus.tutorialBnUrl)
++                                if (id != null) { tutorialOpen = false; tutorialPlaying = "Bangla tutorial" to id }
++                                else scope.launch { snackbarHostState.showSnackbar("Bangla tutorial coming soon") }
++                            }
++                            Spacer(Modifier.height(12.dp))
++                            TutorialCard(
++                                "English tutorial", proStatus.tutorialEnUrl, proStatus.tutorialEnThumb,
++                                Modifier.fillMaxWidth()
++                            ) {
++                                val id = youtubeVideoId(proStatus.tutorialEnUrl)
++                                if (id != null) { tutorialOpen = false; tutorialPlaying = "English tutorial" to id }
++                                else scope.launch { snackbarHostState.showSnackbar("English tutorial coming soon") }
+                             }
+                         }
++                    },
++                    confirmButton = {
++                        TextButton(onClick = { tutorialOpen = false }) { Text("Close") }
                      }
-                 }
--            )
--        }
--    ) { padding ->
--        Box {
--            Column(
--                modifier = Modifier
--                    .fillMaxSize()
--                    .verticalScroll(scrollState)
--            ) {
--                Spacer(Modifier.height(padding.calculateTopPadding() + 8.dp))
--                val capabilities = LocalPlatformCapabilities.current
--                val hiddenSections = buildSet {
--                    if (!capabilities.supportsAutoBackup) add(SettingsSectionType.BACKUP)
--                    if (!capabilities.requiresPermissions) add(SettingsSectionType.PERMISSIONS)
+-                Spacer(
+-                    Modifier.height(
+-                        24.dp + padding.calculateBottomPadding() + LocalBottomBarInset.current
++                )
++            }
++            if (proStatus.tutorialEnabled) Group("Tutorial videos") {
++                LinkItem(
++                    Icons.Filled.PlayCircle, G.Rose, "Tutorial videos",
++                    subtitle = "Watch how to use Megh Drive",
++                    onClick = { tutorialOpen = true }
++                )
 +            }
 +            // Refer & Earn — only while the panel switch is on.
 +            if (proStatus.referralEnabled) {
@@ -61566,18 +61596,8 @@ index 3e7f4de..9321a30 100644
 +                        },
 +                        value = if (proStatus.referralClaimable > 0) "Claim" else null,
 +                        onClick = onOpenReferral
-+                    )
-                 }
--                SECTION_GROUPS
--                    .map { group -> group.filterNot { it in hiddenSections } }
--                    .filter { it.isNotEmpty() }
--                    .forEachIndexed { index, group ->
--                        if (index > 0) Spacer(Modifier.height(GROUP_GAP))
--                        SettingsGroup {
--                            group.forEach { section ->
--                                add { SectionRow(section = section, onClick = { onOpenSection(section) }) }
--                            }
--                        }
+                     )
++                }
 +            }
 +
 +            Group("Library") {
@@ -61591,8 +61611,9 @@ index 3e7f4de..9321a30 100644
 +                    com.drdisagree.teledrive.presentation.gochao.GIcons.Download, G.Green, "Offline files",
 +                    subtitle = "Saved on this phone",
 +                    onClick = onOpenOffline
-+                )
-+            }
+                 )
+             }
+-            VerticalScrollbar(scrollState, PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding()))
 +
 +
 +
@@ -61640,10 +61661,7 @@ index 3e7f4de..9321a30 100644
 +                    pro = proStatus.locked(ProFeature.CLEANUP),
 +                    onClick = {
 +                        if (proStatus.locked(ProFeature.CLEANUP)) onOpenPro() else onOpenStorage()
-                     }
--                Spacer(
--                    Modifier.height(
--                        24.dp + padding.calculateBottomPadding() + LocalBottomBarInset.current
++                    }
 +                )
 +                if (cloudConnected) {
 +                    Divider()
@@ -61658,7 +61676,7 @@ index 3e7f4de..9321a30 100644
 +                        Icons.Filled.Delete, G.Rose, "Recycle Bin",
 +                        subtitle = "Deleted files wait here before they are gone",
 +                        onClick = onOpenTrash
-                     )
++                    )
 +                }
 +            }
 +
@@ -61729,9 +61747,8 @@ index 3e7f4de..9321a30 100644
 +                            else -> updater.check(manual = true)
 +                        }
 +                    }
-                 )
-             }
--            VerticalScrollbar(scrollState, PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding()))
++                )
++            }
 +
 +            if (cloudConnected) {
 +                Spacer(Modifier.height(20.dp))
@@ -61892,7 +61909,10 @@ index 3e7f4de..9321a30 100644
 +        if (badge != null) {
 +            Spacer(Modifier.width(8.dp))
 +            badge()
-+        }
+         }
+-        Spacer(Modifier.width(16.dp))
+-        Column(modifier = Modifier.weight(1f)) {
+-            Text(stringResource(section.titleRes), style = MaterialTheme.typography.bodyLarge)
 +    }
 +}
 +
@@ -61962,7 +61982,10 @@ index 3e7f4de..9321a30 100644
 +        IconTile(icon, tint)
 +        Spacer(Modifier.width(14.dp))
 +        Column(Modifier.weight(1f)) {
-+            Text(
+             Text(
+-                text = stringResource(section.subtitleRes),
+-                style = MaterialTheme.typography.bodySmall,
+-                color = MaterialTheme.colorScheme.onSurfaceVariant
 +                title,
 +                style = MaterialTheme.typography.bodyLarge,
 +                fontWeight = FontWeight.SemiBold,
@@ -61983,15 +62006,9 @@ index 3e7f4de..9321a30 100644
 +        if (pro) {
 +            ProBadge()
 +            Spacer(Modifier.width(6.dp))
-         }
--        Spacer(Modifier.width(16.dp))
--        Column(modifier = Modifier.weight(1f)) {
--            Text(stringResource(section.titleRes), style = MaterialTheme.typography.bodyLarge)
++        }
 +        if (value != null) {
-             Text(
--                text = stringResource(section.subtitleRes),
--                style = MaterialTheme.typography.bodySmall,
--                color = MaterialTheme.colorScheme.onSurfaceVariant
++            Text(
 +                value,
 +                style = MaterialTheme.typography.bodyMedium,
 +                color = MaterialTheme.colorScheme.onSurfaceVariant,
