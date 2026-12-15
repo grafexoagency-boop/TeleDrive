@@ -42409,7 +42409,7 @@ new file mode 100644
 index 0000000..b1818ee
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPlan.kt
-@@ -0,0 +1,442 @@
+@@ -0,0 +1,427 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.foundation.background
@@ -42789,16 +42789,8 @@ index 0000000..b1818ee
 +                                    GText(gStackedPlanLabel(status), 16.sp, FontWeight.ExtraBold, modifier = Modifier.weight(1f), maxLines = 1)
 +                                    if (exp != null) DaysLeftChip(gDaysLeft(exp, now))
 +                                }
-+                                status.startedAt?.let { PlanTimeLine("Started", gDateTime(it)) }
 +                                PlanTimeLine("Ends", exp?.let(::gDateTime) ?: "Never")
 +                                if (exp != null) {
-+                                    val start = status.startedAt ?: (exp - 30 * DAY)
-+                                    val total = (exp - start).coerceAtLeast(1)
-+                                    PlanProgress(
-+                                        ((exp - now).toFloat() / total).coerceIn(0f, 1f),
-+                                        if (gDaysLeft(exp, now) <= 3) G.Danger else G.Mint,
-+                                        track = G.inverseBox
-+                                    )
 +                                    if (gDaysLeft(exp, now) <= 3 && onRenew != null) {
 +                                        Spacer(Modifier.height(10.dp))
 +                                        GButton("Renew", brush = G.goldGradient, textColor = G.GoldText, onClick = onRenew)
@@ -42811,14 +42803,7 @@ index 0000000..b1818ee
 +                                    GText("Pro free trial", 16.sp, FontWeight.ExtraBold, modifier = Modifier.weight(1f), maxLines = 1)
 +                                    DaysLeftChip(gDaysLeft(until, now))
 +                                }
-+                                status.trialStartedAt?.let { PlanTimeLine("Started", gDateTime(it)) }
 +                                PlanTimeLine("Ends", gDateTime(until))
-+                                // Same long thin time-to-expiry bar as a paid plan.
-+                                PlanProgress(
-+                                    trialFraction(status, until, now),
-+                                    if (gDaysLeft(until, now) <= 3) G.Danger else G.Mint,
-+                                    track = G.inverseBox
-+                                )
 +                            }
 +                            !status.planExpired -> {
 +                                GText("Try Pro free", 16.sp, FontWeight.ExtraBold)
