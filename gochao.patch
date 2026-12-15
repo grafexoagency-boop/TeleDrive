@@ -61208,10 +61208,10 @@ index 322276a..a9a0358 100644
              onValueChange = { onChange(it.toInt()) },
              valueRange = range.first.toFloat()..range.last.toFloat(),
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-index 3e7f4de..f2910a2 100644
+index 3e7f4de..9321a30 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-@@ -1,169 +1,896 @@
+@@ -1,169 +1,888 @@
  package com.drdisagree.teledrive.presentation.settings
  
 +import com.drdisagree.teledrive.presentation.gochao.gSwitchColors
@@ -61907,15 +61907,7 @@ index 3e7f4de..f2910a2 100644
 +
 +@Composable
 +private fun Group(title: String, content: @Composable () -> Unit) {
-+    Text(
-+        title.uppercase(),
-+        style = MaterialTheme.typography.labelMedium.copy(
-+            letterSpacing = 1.6.sp
-+        ),
-+        fontWeight = FontWeight.Bold,
-+        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.62f),
-+        modifier = Modifier.padding(start = 6.dp, top = 24.dp, bottom = 9.dp)
-+    )
++    Spacer(Modifier.height(10.dp))
 +    Column(
 +        modifier = Modifier
 +            .fillMaxWidth()
