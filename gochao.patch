@@ -55829,7 +55829,7 @@ index 3e7f4de..2d60022 100644
 +            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(16.dp)).background(Color.Black)) {
 +                TutorialPlayer(videoId = videoId, modifier = Modifier.fillMaxSize())
 +                var loading by remember(videoId) { mutableStateOf(true) }
-+                LaunchedEffect(videoId) { kotlinx.coroutines.delay(3000); loading = false }
++                androidx.compose.runtime.LaunchedEffect(videoId) { kotlinx.coroutines.delay(3000); loading = false }
 +                if (loading) {
 +                    coil3.compose.AsyncImage(
 +                        model = "https://i.ytimg.com/vi/$videoId/hqdefault.jpg",
