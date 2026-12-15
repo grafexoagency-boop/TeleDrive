@@ -4814,7 +4814,7 @@ index df1f15f..65d0dc1 100644
      }
  }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/MediaPlayer.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/MediaPlayer.kt
-index c36a501..657c7e4 100644
+index c36a501..7ced787 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/MediaPlayer.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/MediaPlayer.kt
 @@ -122,9 +122,11 @@ fun MediaPlayer(
@@ -4841,6 +4841,15 @@ index c36a501..657c7e4 100644
              override fun onVideoSizeChanged(videoSize: VideoSize) {
                  sized = videoSize.width > 0 && videoSize.height > 0
                  videoRatio = videoSize.toRational()
+@@ -379,7 +385,7 @@ fun MediaPlayer(
+                 AndroidView(
+                     factory = { viewContext ->
+                         createPlayerView(viewContext, glass).apply {
+-                            useController = false
++                            useController = true
+                             this.player = player
+                             setBackgroundColor(Color.TRANSPARENT)
+                             setShutterBackgroundColor(Color.TRANSPARENT)
 @@ -406,7 +412,7 @@ fun MediaPlayer(
                  AsyncImage(
                      model = ThumbnailModel(fileId),
@@ -17097,10 +17106,10 @@ index 0000000..9f66426
 +    }
 diff --git a/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhoneVideoPlayer.android.kt b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhoneVideoPlayer.android.kt
 new file mode 100644
-index 0000000..5e3b276
+index 0000000..737160a
 --- /dev/null
 +++ b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhoneVideoPlayer.android.kt
-@@ -0,0 +1,23 @@
+@@ -0,0 +1,24 @@
 +package com.drdisagree.teledrive.presentation.gallery
 +
 +import android.widget.MediaController
@@ -17118,7 +17127,8 @@ index 0000000..5e3b276
 +                val controller = MediaController(context)
 +                controller.setAnchorView(this)
 +                setMediaController(controller)
-+                setOnPreparedListener { it.start() }
++                setOnPreparedListener { it.start(); controller.show(0) }
++                setOnClickListener { if (controller.isShowing) controller.hide() else controller.show(0) }
 +            }
 +        },
 +        modifier = modifier
