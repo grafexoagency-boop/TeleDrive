@@ -2105,10 +2105,10 @@ index 0000000..f16de04
 +}
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/push/GochaoPush.kt b/android/src/main/java/com/drdisagree/teledrive/core/push/GochaoPush.kt
 new file mode 100644
-index 0000000..9e1c20d
+index 0000000..0798c23
 --- /dev/null
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/push/GochaoPush.kt
-@@ -0,0 +1,243 @@
+@@ -0,0 +1,247 @@
 +package com.drdisagree.teledrive.core.push
 +
 +import android.content.Context
@@ -2167,14 +2167,18 @@ index 0000000..9e1c20d
 +
 +    private fun initFirebase(context: Context): Boolean {
 +        if (!GochaoPushConfig.enabled) return false
++        val apiKey = GochaoPushConfig.apiKey ?: return false
++        val projectId = GochaoPushConfig.projectId ?: return false
++        val appId = GochaoPushConfig.appId ?: return false
++        val senderId = GochaoPushConfig.senderId ?: return false
 +        if (FirebaseApp.getApps(context).isEmpty()) {
 +            FirebaseApp.initializeApp(
 +                context,
 +                FirebaseOptions.Builder()
-+                    .setApiKey(GochaoPushConfig.apiKey!!)
-+                    .setProjectId(GochaoPushConfig.projectId!!)
-+                    .setApplicationId(GochaoPushConfig.appId!!)
-+                    .setGcmSenderId(GochaoPushConfig.senderId!!)
++                    .setApiKey(apiKey)
++                    .setProjectId(projectId)
++                    .setApplicationId(appId)
++                    .setGcmSenderId(senderId)
 +                    .build()
 +            )
 +        }
@@ -2242,7 +2246,7 @@ index 0000000..9e1c20d
 +                    "approved" -> events += Event(
 +                        "approved_${p.trxId}", "approved", "Megh Drive Pro is active",
 +                        if (status.hasPaidPlan && status.expiresAt != null)
-+                            "Your Megh Drive Pro (${gPlanName(status.plan ?: p.plan)}) is active until ${gDate(status.expiresAt!!)}."
++                            "Your Megh Drive Pro (${gPlanName(status.plan ?: p.plan)}) is active until ${gDate(status.expiresAt ?: 0L)}."
 +                        else "Your payment was approved. Megh Drive Pro is now active.",
 +                        "pro"
 +                    )
@@ -2353,7 +2357,7 @@ index 0000000..9e1c20d
 +    override fun onNewToken(token: String) = Unit
 +}
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/telegram/TdLibTelegramClient.kt b/android/src/main/java/com/drdisagree/teledrive/core/telegram/TdLibTelegramClient.kt
-index 86eb36e..4d3d4f9 100644
+index 86eb36e..af44c6b 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/telegram/TdLibTelegramClient.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/telegram/TdLibTelegramClient.kt
 @@ -384,6 +384,58 @@ class TdLibTelegramClient(
@@ -2415,15 +2419,50 @@ index 86eb36e..4d3d4f9 100644
      private val storageChatMutex = Mutex()
  
      /** Replaces every TDLib proxy, so one removed here cannot keep being used. */
-@@ -617,6 +669,88 @@ class TdLibTelegramClient(
+@@ -617,6 +669,123 @@ class TdLibTelegramClient(
          return downloaded.local?.path?.takeIf { it.isNotEmpty() && File(it).exists() }
      }
  
 +    override suspend fun sendToSavedMessages(text: String) {
++        // Every other account call waits for the session to be Ready first; this
++        // one did not, so on a cold start GetMe/CreatePrivateChat could fail (or
++        // queue) while the UI still claimed the code was on its way. SendMessage
++        // also only queues the message locally — success here used to mean
++        // "queued", not "delivered", so a failed send looked like a sent code.
++        // Wait for TDLib's send result and throw unless it really landed.
++        awaitAuthorized()
 +        val me = send<TdApi.User>(TdApi.GetMe())
 +        val chat = send<TdApi.Chat>(TdApi.CreatePrivateChat(me.id, false))
 +        val content = TdApi.InputMessageText(TdApi.FormattedText(text, emptyArray()), null, false)
-+        send(TdApi.SendMessage(chat.id, null, null, null, null, content))
++        val subscribed = CompletableDeferred<Unit>()
++        val pendingMessageId = CompletableDeferred<Long>()
++        val outcome = coroutineScope {
++            val result = async {
++                withTimeoutOrNull(COPY_TIMEOUT_MS.milliseconds) {
++                    updates.onSubscription { subscribed.complete(Unit) }.first { update ->
++                        val pendingId = pendingMessageId.await()
++                        (update is TdApi.UpdateMessageSendSucceeded &&
++                                update.oldMessageId == pendingId) ||
++                                (update is TdApi.UpdateMessageSendFailed &&
++                                        update.oldMessageId == pendingId)
++                    }
++                }
++            }
++            subscribed.await()
++            val pending: TdApi.Message =
++                send(TdApi.SendMessage(chat.id, null, null, null, null, content))
++            pendingMessageId.complete(pending.id)
++            result.await()
++        }
++        when (outcome) {
++            is TdApi.UpdateMessageSendSucceeded -> Unit
++            is TdApi.UpdateMessageSendFailed ->
++                throw TelegramException.from(outcome.error.code, outcome.error.message)
++            else -> throw TelegramException(
++                REQUEST_TIMEOUT_CODE,
++                "Telegram did not confirm the message was sent"
++            )
++        }
 +    }
 +
 +    override suspend fun activeSessions(): List<com.drdisagree.teledrive.core.telegram.TelegramSessionInfo> {
@@ -2504,7 +2543,7 @@ index 86eb36e..4d3d4f9 100644
      override suspend fun chatExists(chatId: Long): Boolean? = try {
          awaitAuthorized()
          val chat = send<TdApi.Chat>(TdApi.GetChat(chatId))
-@@ -646,13 +780,15 @@ class TdLibTelegramClient(
+@@ -646,13 +815,15 @@ class TdLibTelegramClient(
      private fun driveTitle(label: String): String {
          val trimmed = label.trim()
              .removePrefix(STORAGE_CHAT_TITLE)
@@ -2521,7 +2560,7 @@ index 86eb36e..4d3d4f9 100644
  
      private suspend fun awaitAuthorized() {
          if (_authState.value == TelegramAuthState.Ready) return
-@@ -665,40 +801,102 @@ class TdLibTelegramClient(
+@@ -665,40 +836,102 @@ class TdLibTelegramClient(
       * Also adopts an own private channel with the drive title whose description never took, and
       * writes the marker back.
       */
@@ -2639,7 +2678,7 @@ index 86eb36e..4d3d4f9 100644
                  StorageChannel(
                      chatId = chatId,
                      title = chat.title,
-@@ -706,13 +904,12 @@ class TdLibTelegramClient(
+@@ -706,13 +939,12 @@ class TdLibTelegramClient(
                      documentCount = documentCount(chatId)
                  )
              }.getOrNull()
@@ -2656,7 +2695,7 @@ index 86eb36e..4d3d4f9 100644
      }.getOrDefault(0)
  
      private suspend fun searchCount(chatId: Long, query: String): Int = send(
-@@ -734,7 +931,7 @@ class TdLibTelegramClient(
+@@ -734,7 +966,7 @@ class TdLibTelegramClient(
          val type = chat.type as? TdApi.ChatTypeSupergroup ?: return@runCatching false
          if (!type.isChannel) return@runCatching false
          val fullInfo = send(TdApi.GetSupergroupFullInfo(type.supergroupId))
@@ -2665,7 +2704,7 @@ index 86eb36e..4d3d4f9 100644
          if (!isDriveTitle(chat.title)) return@runCatching false
          if (!isOwnPrivateChannel(type.supergroupId)) return@runCatching false
          writeMarker(chatId, fullInfo.description)
-@@ -749,7 +946,7 @@ class TdLibTelegramClient(
+@@ -749,7 +981,7 @@ class TdLibTelegramClient(
      }.getOrDefault(false)
  
      private suspend fun writeMarker(chatId: Long, description: String) {
@@ -2674,7 +2713,7 @@ index 86eb36e..4d3d4f9 100644
          val updated = if (description.isBlank()) {
              STORAGE_CHAT_MARKER
          } else {
-@@ -765,87 +962,70 @@ class TdLibTelegramClient(
+@@ -765,87 +997,70 @@ class TdLibTelegramClient(
       * sign in.
       */
      private suspend fun findStorageChat(): Long? {
@@ -2798,7 +2837,16 @@ index 86eb36e..4d3d4f9 100644
                  val type = chat.type as? TdApi.ChatTypeSupergroup ?: return@runCatching null
                  if (!type.isChannel) return@runCatching null
                  if (!isOwnPrivateChannel(type.supergroupId)) return@runCatching null
-@@ -1401,6 +1581,7 @@ class TdLibTelegramClient(
+@@ -1251,7 +1466,7 @@ class TdLibTelegramClient(
+         send<TdApi.Ok>(TdApi.CloseChat(chatId))
+     }
+ 
+-    private fun TdApi.MessageContent.captionText(): String? = when (this) {
++    private fun TdApi.MessageContent?.captionText(): String? = when (this) {
+         is TdApi.MessageDocument -> caption?.text
+         is TdApi.MessageAudio -> caption?.text
+         is TdApi.MessageVideo -> caption?.text
+@@ -1401,6 +1616,7 @@ class TdLibTelegramClient(
          private const val DISCOVERY_RETRY_MS = 1_500L
          private const val AUTH_WAIT_MS = 30_000L
          private const val CHAT_SEARCH_LIMIT = 50
@@ -2806,7 +2854,7 @@ index 86eb36e..4d3d4f9 100644
          private const val CHAT_LIST_SETTLE_MS = 150L
          private const val CHAT_LIST_PAGE = 100
          private const val CHAT_LIST_LIMIT = 1_000
-@@ -1415,10 +1596,18 @@ class TdLibTelegramClient(
+@@ -1415,10 +1631,18 @@ class TdLibTelegramClient(
          private const val PHOTO_UPDATE_WAIT_MS = 15_000L
          private const val PHOTO_UPDATE_POLL_MS = 500L
          private const val MAX_LABEL_LENGTH = 48
@@ -3642,10 +3690,10 @@ index b44641b..743c714 100644
  }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidPhoneStorage.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidPhoneStorage.kt
 new file mode 100644
-index 0000000..8a53991
+index 0000000..bb5418d
 --- /dev/null
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidPhoneStorage.kt
-@@ -0,0 +1,267 @@
+@@ -0,0 +1,292 @@
 +package com.drdisagree.teledrive.presentation.platform
 +
 +import android.Manifest
@@ -3819,6 +3867,31 @@ index 0000000..8a53991
 +                Intent.createChooser(send, file.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 +            )
 +        }
++    }
++
++    override fun delete(file: PhoneFile): Boolean {
++        val target = File(file.path)
++        // MediaStore first so galleries drop it at once; with all-files
++        // access the file itself can then be removed directly. Without that
++        // access Android may refuse — report that honestly instead of
++        // pretending the photo is gone.
++        runCatching {
++            context.contentResolver.delete(
++                MediaStore.Files.getContentUri("external"),
++                "${MediaStore.Files.FileColumns.DATA} = ?",
++                arrayOf(file.path)
++            )
++        }
++        if (!target.exists()) return true
++        val removed = runCatching { target.delete() }.getOrDefault(false)
++        if (removed) {
++            runCatching {
++                android.media.MediaScannerConnection.scanFile(
++                    context, arrayOf(file.path), null, null
++                )
++            }
++        }
++        return removed && !target.exists()
 +    }
 +
 +    private fun uriFor(file: PhoneFile) = runCatching {
@@ -4078,7 +4151,7 @@ index 0000000..599c3fd
 +    }
 +}.getOrNull()
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidPlatformProviders.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidPlatformProviders.kt
-index 1ef0b46..1289d58 100644
+index 1ef0b46..a89f2c0 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidPlatformProviders.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidPlatformProviders.kt
 @@ -1,20 +1,62 @@
@@ -4305,7 +4378,7 @@ index 1ef0b46..1289d58 100644
          }
      }
  
-@@ -197,6 +362,10 @@ fun ProvidePlatformActions(content: @Composable () -> Unit) {
+@@ -197,25 +362,114 @@ fun ProvidePlatformActions(content: @Composable () -> Unit) {
          }
      }
  
@@ -4316,7 +4389,14 @@ index 1ef0b46..1289d58 100644
      val standardFolders = remember {
          StandardBackupFolder.entries.map { StandardFolderOption(it.labelRes, it.path) }
      }
-@@ -208,14 +377,97 @@ fun ProvidePlatformActions(content: @Composable () -> Unit) {
+     val appIcon: @Composable (Modifier) -> Unit = { modifier ->
++        // The adaptive-icon XML (R.mipmap.ic_launcher) renders as a blank
++        // white box through Coil; the foreground vector is the actual mark.
+         AsyncImage(
+-            model = R.mipmap.ic_launcher,
++            model = R.drawable.ic_launcher_foreground,
+             contentDescription = null,
+             modifier = modifier
          )
      }
  
@@ -4414,7 +4494,7 @@ index 1ef0b46..1289d58 100644
          LocalTelegramLinkOpener provides telegramLinkOpener,
          LocalFolderPicker provides folderPicker,
          LocalFilePicker provides filePicker,
-@@ -226,19 +478,39 @@ fun ProvidePlatformActions(content: @Composable () -> Unit) {
+@@ -226,19 +480,39 @@ fun ProvidePlatformActions(content: @Composable () -> Unit) {
          LocalPermissionRequester provides permissionRequester,
          LocalSystemScreens provides systemScreens,
          LocalDeviceOwnerGate provides deviceOwnerGate,
@@ -4455,7 +4535,7 @@ index 1ef0b46..1289d58 100644
              ) {
                  FileSystemFolderPickerDialog(
                      rootPath = externalStorageRoot,
-@@ -282,3 +554,239 @@ fun ProvidePlatformActions(content: @Composable () -> Unit) {
+@@ -282,3 +556,239 @@ fun ProvidePlatformActions(content: @Composable () -> Unit) {
  }
  
  private const val PICKED_IMAGES_DIR = "picked-images"
@@ -4720,6 +4800,19 @@ index 4f9c993..4e183df 100644
 +        )
 +    }
  }
+diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/platform/LauncherIconSwitcher.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/platform/LauncherIconSwitcher.kt
+index df1f15f..65d0dc1 100644
+--- a/android/src/main/java/com/drdisagree/teledrive/presentation/platform/LauncherIconSwitcher.kt
++++ b/android/src/main/java/com/drdisagree/teledrive/presentation/platform/LauncherIconSwitcher.kt
+@@ -46,6 +46,7 @@ object LauncherIconSwitcher {
+ 
+     private fun aliasName(icon: LauncherIcon): String {
+         val suffix = icon.name.lowercase().replaceFirstChar { it.uppercase() }
+-        return "${MainActivity::class.java.`package`!!.name}.LauncherIcon$suffix"
++        val pkg = MainActivity::class.java.`package`?.name ?: "com.ritom.gochaocloud"
++        return "$pkg.LauncherIcon$suffix"
+     }
+ }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/MediaPlayer.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/MediaPlayer.kt
 index c36a501..83b5a29 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/MediaPlayer.kt
@@ -4749,7 +4842,7 @@ index c36a501..83b5a29 100644
                  sized = videoSize.width > 0 && videoSize.height > 0
                  videoRatio = videoSize.toRational()
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt
-index 3d826d3..49e0d13 100644
+index 3d826d3..f5f9f91 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt
 @@ -1,5 +1,10 @@
@@ -4763,7 +4856,15 @@ index 3d826d3..49e0d13 100644
  import com.drdisagree.teledrive.presentation.components.glass.rememberGlassBackdrop
  import com.drdisagree.teledrive.presentation.components.glass.glassSource
  import com.drdisagree.teledrive.presentation.components.glass.LocalLiquidGlass
-@@ -206,6 +211,12 @@ fun PreviewScreen(
+@@ -44,6 +49,7 @@ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.PaddingValues
+ import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.Spacer
+ import androidx.compose.foundation.layout.WindowInsets
+ import androidx.compose.foundation.layout.asPaddingValues
+ import androidx.compose.foundation.layout.fillMaxSize
+@@ -206,6 +212,12 @@ fun PreviewScreen(
      val state by viewModel.uiState.collectAsStateWithLifecycle()
      val infoTarget by viewModel.infoTarget.collectAsStateWithLifecycle()
      val backgroundPlayback by viewModel.backgroundPlayback.collectAsStateWithLifecycle()
@@ -4776,7 +4877,47 @@ index 3d826d3..49e0d13 100644
      val preferredAudioLanguage by viewModel.preferredAudioLanguage.collectAsStateWithLifecycle()
      val preferredSubtitleLanguage by
      viewModel.preferredSubtitleLanguage.collectAsStateWithLifecycle()
-@@ -380,7 +391,17 @@ fun PreviewScreen(
+@@ -221,6 +233,13 @@ fun PreviewScreen(
+     var renameTarget by remember { mutableStateOf<DriveFile?>(null) }
+     var deleteTarget by remember { mutableStateOf<DriveFile?>(null) }
+     var showOverflow by remember { mutableStateOf(false) }
++    // Cloud photo viewer state: same chrome and panel as Phone Gallery.
++    var viewerMessage by remember { mutableStateOf<String?>(null) }
++    var viewerMore by remember { mutableStateOf(false) }
++    var viewerDownloadOff by remember { mutableStateOf(true) }
++    var viewerLinkBusy by remember { mutableStateOf(false) }
++    val shareLinks = koinInject<com.drdisagree.teledrive.presentation.pro.ShareLinks>()
++    val textCopier = com.drdisagree.teledrive.presentation.platform.LocalTextCopier.current
+ 
+     val deleteConsentLauncher = rememberLauncherForActivityResult(
+         ActivityResultContracts.StartIntentSenderForResult()
+@@ -258,6 +277,12 @@ fun PreviewScreen(
+         .collectAsStateWithLifecycle(initialValue = pagedFile)
+     val currentFile = liveFile ?: pagedFile
+ 
++    val isPhoto = currentFile.category == FileCategory.IMAGE
++    LaunchedEffect(currentFile.id) {
++        viewerMessage = null
++        viewerMore = false
++        viewerLinkBusy = false
++    }
+     val immersive = currentFile.category == FileCategory.IMAGE ||
+             currentFile.category == FileCategory.VIDEO
+     var chromeVisible by remember { mutableStateOf(true) }
+@@ -322,7 +347,11 @@ fun PreviewScreen(
+                 modifier = Modifier
+                     .fillMaxSize()
+                     .glassSource(previewBackdrop)
+-                    .background(MaterialTheme.colorScheme.surfaceContainerLowest)
++                    // Photos open on the same black stage as Phone Gallery.
++                    .background(
++                        if (isPhoto) androidx.compose.ui.graphics.Color.Black
++                        else MaterialTheme.colorScheme.surfaceContainerLowest
++                    )
+                     .focusRequester(stageFocus)
+                     .onFocusChanged { stageFocused = it.isFocused }
+                     .onKeyEvent { event ->
+@@ -380,12 +409,23 @@ fun PreviewScreen(
                      onPreferredSubtitleLanguage = viewModel::setPreferredSubtitleLanguage,
                      onToggleChrome = { chromeVisible = !chromeVisible },
                      onChromeRequested = { visible -> chromeVisible = visible },
@@ -4795,22 +4936,117 @@ index 3d826d3..49e0d13 100644
                  )
              }
  
-@@ -591,13 +612,7 @@ fun PreviewScreen(
+             AnimatedVisibility(
+-                visible = chromeShown,
++                // Photos use the Phone Gallery viewer chrome below instead.
++                visible = chromeShown && !isPhoto,
+                 enter = slideInVertically { height -> -height } + fadeIn(),
+                 exit = slideOutVertically { height -> -height } + fadeOut(),
+                 modifier = Modifier
+@@ -591,13 +631,97 @@ fun PreviewScreen(
                                  }
                              }
                          },
 -                        colors = TopAppBarDefaults.topAppBarColors(
 -                            containerColor = if (previewBackdrop != null) {
 -                                Color.Transparent
--                            } else {
--                                MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
--                            }
--                        )
 +                        colors = glassAwareTopAppBarColors()
++                    )
++                }
++            }
++
++            // Cloud photo: exactly the Phone Gallery viewer — same top bar,
++            // same bottom panel — wired to the real cloud actions.
++            if (isPhoto && chromeShown) {
++                Column(
++                    Modifier.fillMaxSize()
++                        .padding(horizontal = 8.dp, vertical = 12.dp)
++                ) {
++                    com.drdisagree.teledrive.presentation.gallery.GPhotoViewerTopBar(
++                        title = currentFile.name,
++                        onBack = onBack,
++                        onInfo = { viewModel.showInfo(currentFile) },
++                        onOverflow = { viewerMore = !viewerMore }
++                    )
++                    Spacer(Modifier.weight(1f))
++                    com.drdisagree.teledrive.presentation.gallery.GPhotoViewerBottomPanel(
++                        message = viewerMessage,
++                        showMore = viewerMore,
++                        onToggleMore = { viewerMore = !viewerMore },
++                        moreContent = {
++                            com.drdisagree.teledrive.presentation.gallery.GViewerSwitchRow(
++                                "Download off", viewerDownloadOff
++                            ) { viewerDownloadOff = it }
++                            if (currentFile.hasRemoteCopy && !currentFile.hasLocalCopy) {
++                                com.drdisagree.teledrive.presentation.gallery.GViewerMoreRow("Download") {
++                                    viewModel.download(currentFile)
++                                    viewerMessage = "Downloading…"
++                                }
++                            }
++                            if (!currentFile.hasRemoteCopy) {
++                                com.drdisagree.teledrive.presentation.gallery.GViewerMoreRow("Upload") {
++                                    viewModel.upload(currentFile)
++                                    viewerMessage = "Uploading…"
++                                }
++                            }
++                            if (currentFile.hasRemoteCopy && currentFile.hasLocalCopy) {
++                                com.drdisagree.teledrive.presentation.gallery.GViewerMoreRow("Free up space") {
++                                    viewModel.freeUpSpace(currentFile)
++                                }
++                            }
++                            com.drdisagree.teledrive.presentation.gallery.GViewerMoreRow(
++                                if (currentFile.isHidden) "Unhide" else "Hide"
++                            ) { viewModel.setHidden(currentFile, !currentFile.isHidden) }
++                            com.drdisagree.teledrive.presentation.gallery.GViewerMoreRow(
++                                if (currentFile.isArchived) "Unarchive" else "Archive"
++                            ) { viewModel.setArchived(currentFile, !currentFile.isArchived) }
++                            com.drdisagree.teledrive.presentation.gallery.GViewerMoreRow("Rename") {
++                                renameTarget = currentFile
++                            }
++                        },
++                        onCopyLink = {
++                            if (!viewerLinkBusy) {
++                                viewerLinkBusy = true
++                                viewerMessage = "Creating link…"
++                                val target = currentFile
++                                val previewOnly = viewerDownloadOff
++                                playScope.launch {
++                                    when (val r = shareLinks.create(target, previewOnly)) {
++                                        is com.drdisagree.teledrive.presentation.pro.ShareLinks.Result.Ok -> {
++                                            textCopier.copy(r.url)
++                                            viewerMessage = "Link copied: " + r.url
++                                        }
++                                        is com.drdisagree.teledrive.presentation.pro.ShareLinks.Result.Error ->
++                                            viewerMessage = r.message
++                                    }
++                                    viewerLinkBusy = false
++                                }
++                            }
++                        },
++                        onShare = {
++                            if (currentFile.hasLocalCopy) {
++                                shareFile(context, currentFile, shareChooserTitle)
+                             } else {
+-                                MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
++                                viewModel.download(currentFile)
++                                viewerMessage = "Downloading first — tap Share again when it's ready."
+                             }
+-                        )
++                        },
++                        favorite = currentFile.isFavorite,
++                        onFavorite = {
++                            viewModel.setFavorite(currentFile, !currentFile.isFavorite)
++                            viewerMessage = if (currentFile.isFavorite) {
++                                "Removed from favorites"
++                            } else {
++                                "Added to favorites"
++                            }
++                        },
++                        onDelete = { deleteTarget = currentFile }
                      )
                  }
              }
-@@ -655,7 +670,8 @@ private fun PreviewPage(
+@@ -655,7 +779,8 @@ private fun PreviewPage(
      loadLinkMetadata: suspend (String) -> LinkMetadata?,
      playerSession: PlayerSession,
      storedTextScale: Float,
@@ -4820,7 +5056,7 @@ index 3d826d3..49e0d13 100644
  ) {
      // One state for the screen's life: re-creating it on save would leave the gesture writing to a
      // state nothing renders.
-@@ -747,7 +763,8 @@ private fun PreviewPage(
+@@ -747,7 +872,8 @@ private fun PreviewPage(
                  onPreferredAudioLanguage = onPreferredAudioLanguage,
                  onPreferredSubtitleLanguage = onPreferredSubtitleLanguage,
                  onControlsVisibilityChanged = onChromeRequested,
@@ -16592,7 +16828,7 @@ index cc359e6..ffe220a 100644
       * A marker like .nomedia says how a gallery indexes a folder, not whether its contents matter,
       * so only the item itself is hidden.
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/ChannelRepositoryImpl.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/ChannelRepositoryImpl.kt
-index 52c294d..1721df5 100644
+index 52c294d..6284bc5 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/ChannelRepositoryImpl.kt
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/ChannelRepositoryImpl.kt
 @@ -101,7 +101,11 @@ class ChannelRepositoryImpl(
@@ -16608,7 +16844,18 @@ index 52c294d..1721df5 100644
                      return@withTimeoutOrNull pass
                  }
                  if (attempt < DISCOVERY_ATTEMPTS - 1) delay(DISCOVERY_RETRY_MS.milliseconds)
-@@ -350,10 +354,10 @@ class ChannelRepositoryImpl(
+@@ -160,7 +164,9 @@ class ChannelRepositoryImpl(
+         )
+         seedDefaultsOnce(created.chatId)
+         SafeLog.d(TAG, "Registered a new drive channel")
+-        AppResult.Success(channelDao.byId(created.chatId)!!.toDomain(activeId = null))
++        val saved = channelDao.byId(created.chatId)
++            ?: return AppResult.Failure(AppError.NotFound)
++        AppResult.Success(saved.toDomain(activeId = null))
+     }
+ 
+     override suspend fun switchTo(chatId: Long, index: Boolean): AppResult<Unit> {
+@@ -350,10 +356,10 @@ class ChannelRepositoryImpl(
      private companion object {
          const val TAG = "ChannelRepository"
          const val PHOTO_DIR = "drive-photos"
@@ -16660,6 +16907,39 @@ index b5a3c57..00a46dc 100644
              localPath = existing?.localPath?.takeIf { staleNote == null },
              contentHash = manifest?.contentHash ?: existing?.contentHash,
              chatId = document.chatId,
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/TrashRepositoryImpl.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/TrashRepositoryImpl.kt
+index 40c8d9c..bd2366b 100644
+--- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/TrashRepositoryImpl.kt
++++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/TrashRepositoryImpl.kt
+@@ -184,18 +184,21 @@ class TrashRepositoryImpl(
+         val parts = ids.chunked(SQL_BATCH).flatMap { filePartDao.partsOfAll(it) }
+         val sharedIcons = iconsKeptElsewhere(entities)
+         val remoteByChat = (
+-                entities
+-                    .filter { it.chatId != null && it.messageId != null }
+-                    .map { it.chatId!! to it.messageId!! } +
+-                        parts
+-                            .filter { it.chatId != null && it.messageId != null }
+-                            .map { it.chatId!! to it.messageId!! } +
++                entities.mapNotNull { e ->
++                    val chat = e.chatId; val msg = e.messageId
++                    if (chat != null && msg != null) chat to msg else null
++                } +
++                        parts.mapNotNull { e ->
++                            val chat = e.chatId; val msg = e.messageId
++                            if (chat != null && msg != null) chat to msg else null
++                        } +
+                         entities
+                             .filter { it.chatId != null && it.iconFileId != null }
+                             .filter { it.iconFileId !in sharedIcons }
+                             .mapNotNull { entity ->
+                                 val iconMsgId = entity.iconFileId?.let(PreviewUploader::messageIdOf)
+-                                if (iconMsgId != null) entity.chatId!! to iconMsgId else null
++                                val chat = entity.chatId
++                                if (iconMsgId != null && chat != null) chat to iconMsgId else null
+                             }
+                 )
+             .distinct()
 diff --git a/ui/build.gradle.kts b/ui/build.gradle.kts
 index 4bb3198..3f413bc 100644
 --- a/ui/build.gradle.kts
@@ -16674,10 +16954,10 @@ index 4bb3198..3f413bc 100644
  
 diff --git a/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PeopleFaces.android.kt b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PeopleFaces.android.kt
 new file mode 100644
-index 0000000..13d9931
+index 0000000..9f66426
 --- /dev/null
 +++ b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PeopleFaces.android.kt
-@@ -0,0 +1,59 @@
+@@ -0,0 +1,128 @@
 +package com.drdisagree.teledrive.presentation.gallery
 +
 +import android.graphics.Bitmap
@@ -16685,6 +16965,7 @@ index 0000000..13d9931
 +import android.graphics.PointF
 +import android.media.FaceDetector
 +import com.drdisagree.teledrive.presentation.platform.PhoneFile
++import kotlin.math.abs
 +import kotlin.math.sqrt
 +import kotlinx.coroutines.Dispatchers
 +import kotlinx.coroutines.withContext
@@ -16693,46 +16974,114 @@ index 0000000..13d9931
 +    val photos = mutableListOf<PhoneFile>()
 +}
 +
++/**
++ * Path/name fragments that are never a camera photo of a person: screenshots,
++ * screen recordings' stills, and document/ID scans. A face printed on an ID
++ * card or shown inside a screenshot must not create a People group.
++ */
++private val NON_PHOTO_MARKERS = listOf(
++    "/screenshots/", "/screenshot/", "screenshot_", "screenshot-",
++    "/screenrecord", "screen_record", "/recordings/",
++    "/documents/", "/document/", "/scans/", "/scan/", "scan_", "scanned",
++    "nid", "passport", "driving_licen", "license_card",
++    "id_card", "idcard", "birth_certificate", "certificate"
++)
++
++private fun looksLikeNonPhoto(path: String, name: String): Boolean {
++    val hay = (path + "/" + name).lowercase().replace('\\', '/')
++    return NON_PHOTO_MARKERS.any { it in hay }
++}
++
++/**
++ * People grouping with the platform [FaceDetector]. It is a crude detector —
++ * nowhere near Google Photos — so every face must clear real thresholds
++ * before it counts: high confidence, eyes far enough apart relative to the
++ * image (a face printed small on a document or inside a screenshot fails
++ * this), a sane face box inside the frame, and a near-frontal pose. Photos
++ * from screenshot/document folders are skipped outright.
++ */
 +@Suppress("DEPRECATION")
 +actual suspend fun groupPhotosByFace(photos: List<PhoneFile>): List<List<PhoneFile>> =
 +    withContext(Dispatchers.Default) {
 +        val groups = mutableListOf<FaceGroup>()
-+        for (photo in photos.take(120)) {
++        val candidates = photos
++            .filter { it.mimeType.startsWith("image/") }
++            .filterNot { looksLikeNonPhoto(it.path, it.name) }
++            .take(120)
++        for (photo in candidates) {
++            // Decode near a fixed working size instead of a fixed sample of 8:
++            // a 12 MP photo at /8 is ~500 px wide, where the small printed
++            // face on an ID card still registers. ~640 px keeps real faces
++            // large while the relative-size thresholds below do the rejecting.
++            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
++            BitmapFactory.decodeFile(photo.path, bounds)
++            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) continue
++            // Extreme aspect ratios are screenshots, banners and document
++            // strips, not camera photos of people.
++            val aspect = bounds.outWidth.toFloat() / bounds.outHeight.toFloat()
++            if (aspect < 0.4f || aspect > 2.5f) continue
++            var sample = 1
++            while (bounds.outWidth / (sample * 2) >= 640 && bounds.outHeight / (sample * 2) >= 480) {
++                sample *= 2
++            }
 +            val decoded = runCatching {
-+                val opts = BitmapFactory.Options().apply { inSampleSize = 8 }
++                val opts = BitmapFactory.Options().apply { inSampleSize = sample }
 +                BitmapFactory.decodeFile(photo.path, opts)
 +            }.getOrNull() ?: continue
 +            val bitmap = if (decoded.config == Bitmap.Config.RGB_565) decoded
 +                else decoded.copy(Bitmap.Config.RGB_565, false) ?: continue
-+            val faces = arrayOfNulls<FaceDetector.Face>(5)
-+            val count = runCatching {
-+                FaceDetector(bitmap.width, bitmap.height, 5).findFaces(bitmap, faces)
-+            }.getOrDefault(0)
-+            for (i in 0 until count) {
-+                val face = faces[i] ?: continue
-+                val mid = PointF()
-+                face.getMidPoint(mid)
-+                val feature = floatArrayOf(
-+                    face.eyesDistance() / bitmap.width,
-+                    mid.x / bitmap.width,
-+                    mid.y / bitmap.height,
-+                    face.pose(FaceDetector.Face.EULER_Y) / 45f,
-+                    face.pose(FaceDetector.Face.EULER_Z) / 45f
-+                )
-+                var best: FaceGroup? = null
-+                var bestDist = Float.MAX_VALUE
-+                for (group in groups) {
-+                    var sum = 0f
-+                    for (j in feature.indices) {
-+                        val d = feature[j] - group.feature[j]
-+                        sum += d * d
++            try {
++                val faces = arrayOfNulls<FaceDetector.Face>(5)
++                val count = runCatching {
++                    FaceDetector(bitmap.width, bitmap.height, 5).findFaces(bitmap, faces)
++                }.getOrDefault(0)
++                for (i in 0 until count) {
++                    val face = faces[i] ?: continue
++                    // Confidence: the detector's own certainty. Weak hits on
++                    // text, icons and document photos sit well below this.
++                    if (face.confidence() < 0.55f) continue
++                    val eyes = face.eyesDistance()
++                    // Face size relative to the frame: eyes at least ~9% of
++                    // the image width (≈ a face ~1/5 of the frame wide).
++                    // Printed ID photos and faces inside screenshots are
++                    // far smaller than that.
++                    if (eyes < bitmap.width * 0.09f) continue
++                    if (eyes < 24f) continue
++                    // Near-frontal only; steep poses are mostly false hits.
++                    if (abs(face.pose(FaceDetector.Face.EULER_Y)) > 35f) continue
++                    if (abs(face.pose(FaceDetector.Face.EULER_Z)) > 35f) continue
++                    val mid = PointF()
++                    face.getMidPoint(mid)
++                    // The whole face must sit inside the frame, not clipped
++                    // at an edge the way a partial screenshot face is.
++                    val halfFace = eyes * 1.1f
++                    if (mid.x - halfFace < 0f || mid.x + halfFace > bitmap.width) continue
++                    if (mid.y - halfFace * 1.3f < 0f || mid.y + halfFace * 1.3f > bitmap.height) continue
++                    val feature = floatArrayOf(
++                        eyes / bitmap.width,
++                        mid.x / bitmap.width,
++                        mid.y / bitmap.height,
++                        face.pose(FaceDetector.Face.EULER_Y) / 45f,
++                        face.pose(FaceDetector.Face.EULER_Z) / 45f
++                    )
++                    var best: FaceGroup? = null
++                    var bestDist = Float.MAX_VALUE
++                    for (group in groups) {
++                        var sum = 0f
++                        for (j in feature.indices) {
++                            val d = feature[j] - group.feature[j]
++                            sum += d * d
++                        }
++                        val dist = sqrt(sum)
++                        if (dist < bestDist) { bestDist = dist; best = group }
 +                    }
-+                    val dist = sqrt(sum)
-+                    if (dist < bestDist) { bestDist = dist; best = group }
++                    val target = if (best != null && bestDist < 0.30f) best
++                        else FaceGroup(feature).also { groups.add(it) }
++                    if (photo !in target.photos) target.photos.add(photo)
 +                }
-+                val target = if (best != null && bestDist < 0.30f) best
-+                    else FaceGroup(feature).also { groups.add(it) }
-+                if (photo !in target.photos) target.photos.add(photo)
++            } finally {
++                if (bitmap !== decoded) decoded.recycle()
++                bitmap.recycle()
 +            }
 +        }
 +        groups.map { it.photos.toList() }.filter { it.isNotEmpty() }.sortedByDescending { it.size }
@@ -41541,10 +41890,10 @@ index e90ad9e..e9169fc 100644
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLock.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLock.kt
 new file mode 100644
-index 0000000..5f2d888
+index 0000000..c3dc218
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLock.kt
-@@ -0,0 +1,262 @@
+@@ -0,0 +1,285 @@
 +package com.drdisagree.teledrive.presentation.applock
 +
 +import androidx.datastore.core.DataStore
@@ -41735,8 +42084,13 @@ index 0000000..5f2d888
 +    suspend fun ensureRecoveryCode(replace: Boolean = false): Recovery {
 +        val prefs = settingsRepository.preferences.first()
 +        if (prefs.keyBackupCreated && !replace) {
-+            return dataStore.data.first()[RECOVERY]?.let { Recovery.Created(it, sentToTelegram = true) }
-+                ?: Recovery.AlreadyExists
++            val existing = dataStore.data.first()[RECOVERY]
++                ?: return Recovery.AlreadyExists
++            // A backup exists and we still hold its code: actually (re)send it.
++            // This used to report sentToTelegram = true without sending, so if
++            // the first send had failed the user waited for a code that was
++            // never coming, and turning encryption on again sent nothing.
++            return Recovery.Created(existing, sendRecoveryToTelegram(existing))
 +        }
 +        val code = newRecoveryCode()
 +        return when (val r = keyBackupRepository.createBackup(code.toCharArray(), "Saved in Telegram → Saved Messages")) {
@@ -41751,17 +42105,34 @@ index 0000000..5f2d888
 +        }
 +    }
 +
-+    /** Called when the user sets their own passphrase, so the old auto code is no longer shown. */
-+    suspend fun forgetRecoveryCode() = dataStore.edit { it.remove(RECOVERY) }
++    /**
++     * True when turning encryption on needs no code screen: a key backup exists
++     * and either it is sealed with the user's own passphrase (no auto code) or
++     * the auto code was already confirmed delivered to Saved Messages.
++     */
++    suspend fun encryptionReadyWithoutCode(): Boolean {
++        if (!settingsRepository.preferences.first().keyBackupCreated) return false
++        val p = dataStore.data.first()
++        return p[RECOVERY] == null || p[RECOVERY_SENT] == true
++    }
 +
-+    /** Sends (or re-sends) the recovery code to Saved Messages. */
-+    suspend fun sendRecoveryToTelegram(code: String): Boolean = runCatching {
-+        telegramClient.sendToSavedMessages(
-+            "Megh Drive vault recovery code:\n$code\n\n" +
-+                    "Keep this message. You need this code to open your encrypted files on a new phone " +
-+                    "or to reset your Megh Drive PIN. Never share it with anyone."
-+        )
-+    }.isSuccess
++    /** Called when the user sets their own passphrase, so the old auto code is no longer shown. */
++    suspend fun forgetRecoveryCode() = dataStore.edit {
++        it.remove(RECOVERY); it.remove(RECOVERY_SENT)
++    }
++
++    /** Sends (or re-sends) the recovery code to Saved Messages; true only once Telegram confirms. */
++    suspend fun sendRecoveryToTelegram(code: String): Boolean {
++        val sent = runCatching {
++            telegramClient.sendToSavedMessages(
++                "Megh Drive vault recovery code:\n$code\n\n" +
++                        "Keep this message. You need this code to open your encrypted files on a new phone " +
++                        "or to reset your Megh Drive PIN. Never share it with anyone."
++            )
++        }.isSuccess
++        if (sent) dataStore.edit { it[RECOVERY_SENT] = true }
++        return sent
++    }
 +
 +    fun newRecoveryCode(): String =
 +        (0 until 4).joinToString("-") { (0 until 5).map { ALPHABET[random.nextInt(ALPHABET.length)] }.joinToString("") }
@@ -41805,14 +42176,15 @@ index 0000000..5f2d888
 +        private val RESET_EXP = longPreferencesKey("gochao_reset_exp")
 +        private val RESET_TRIES = intPreferencesKey("gochao_reset_tries")
 +        private val RECOVERY = stringPreferencesKey("gochao_recovery_code")
++        private val RECOVERY_SENT = booleanPreferencesKey("gochao_recovery_sent")
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLockUi.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLockUi.kt
 new file mode 100644
-index 0000000..2bec3b2
+index 0000000..2b2dab8
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLockUi.kt
-@@ -0,0 +1,830 @@
+@@ -0,0 +1,861 @@
 +package com.drdisagree.teledrive.presentation.applock
 +
 +import com.drdisagree.teledrive.presentation.gochao.progressColor
@@ -42390,6 +42762,7 @@ index 0000000..2bec3b2
 +    var busy by remember { mutableStateOf(false) }
 +    var recovery by remember { mutableStateOf<GochaoLock.Recovery?>(null) }
 +    var copied by remember { mutableStateOf(false) }
++    var resending by remember { mutableStateOf(false) }
 +
 +    fun afterSaved() {
 +        if (biometric.available()) step = SetupStep.BIOMETRIC else finishBio(lock, scope, false, offerRecovery,
@@ -42430,7 +42803,18 @@ index 0000000..2bec3b2
 +            }
 +        },
 +        onBio = { bio = it },
-+        onCopy = { (recovery as? GochaoLock.Recovery.Created)?.let { copier.copy(it.code); copied = true } }
++        onCopy = { (recovery as? GochaoLock.Recovery.Created)?.let { copier.copy(it.code); copied = true } },
++        resending = resending,
++        onResend = {
++            val created = recovery as? GochaoLock.Recovery.Created
++            if (created != null && !resending) {
++                resending = true
++                scope.launch {
++                    recovery = created.copy(sentToTelegram = lock.sendRecoveryToTelegram(created.code))
++                    resending = false
++                }
++            }
++        }
 +    )
 +}
 +
@@ -42484,7 +42868,9 @@ index 0000000..2bec3b2
 +    onNext: () -> Unit = {},
 +    onBio: (Boolean) -> Unit = {},
 +    onCopy: () -> Unit = {},
-+    onOpenTelegram: (() -> Unit)? = null
++    onOpenTelegram: (() -> Unit)? = null,
++    onResend: (() -> Unit)? = null,
++    resending: Boolean = false
 +) {
 +    val isPin = kind == GochaoLock.Kind.PIN
 +    Column(
@@ -42571,7 +42957,11 @@ index 0000000..2bec3b2
 +                            onOpenTelegram = onOpenTelegram
 +                        )
 +                    } else {
-+                        GText("We couldn't send it to Telegram right now. Copy it and keep it somewhere safe.", 13.5.sp, color = G.Danger, lineHeight = 19.sp)
++                        GText("We couldn't send it to Telegram right now. Check your internet and that Telegram is connected in Megh Drive, then send again — or copy the code and keep it somewhere safe.", 13.5.sp, color = G.Danger, lineHeight = 19.sp)
++                        if (onResend != null) {
++                            Spacer(Modifier.height(12.dp))
++                            GOutlineButton(if (resending) "Sending…" else "Send to Telegram again", GIcons.Telegram, G.TgBlue, onClick = { if (!resending) onResend() })
++                        }
 +                    }
 +                    Spacer(Modifier.height(18.dp))
 +                    GButton("Done", onClick = onNext)
@@ -42618,6 +43008,8 @@ index 0000000..2bec3b2
 +    val copier = LocalTextCopier.current
 +    var recovery by remember { mutableStateOf<GochaoLock.Recovery?>(null) }
 +    var copied by remember { mutableStateOf(false) }
++    var resending by remember { mutableStateOf(false) }
++    val scope = rememberCoroutineScope()
 +    LaunchedEffect(Unit) {
 +        when (val r = lock.ensureRecoveryCode()) {
 +            is GochaoLock.Recovery.Created -> recovery = r
@@ -42629,7 +43021,18 @@ index 0000000..2bec3b2
 +        title = "", step = SetupStep.RECOVERY, kind = GochaoLock.Kind.PIN, first = "", second = "", error = null,
 +        bio = false, busy = recovery == null, recovery = recovery, copied = copied,
 +        onNext = { onResult(true, null) },
-+        onCopy = { (recovery as? GochaoLock.Recovery.Created)?.let { copier.copy(it.code); copied = true } }
++        onCopy = { (recovery as? GochaoLock.Recovery.Created)?.let { copier.copy(it.code); copied = true } },
++        resending = resending,
++        onResend = {
++            val created = recovery as? GochaoLock.Recovery.Created
++            if (created != null && !resending) {
++                resending = true
++                scope.launch {
++                    recovery = created.copy(sentToTelegram = lock.sendRecoveryToTelegram(created.code))
++                    resending = false
++                }
++            }
++        }
 +    )
 +}
 +
@@ -44483,10 +44886,10 @@ index 8809874..678d4d9 100644
                  overflow = TextOverflow.Ellipsis
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
 new file mode 100644
-index 0000000..686fc8e
+index 0000000..2c5e7f5
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
-@@ -0,0 +1,626 @@
+@@ -0,0 +1,578 @@
 +package com.drdisagree.teledrive.presentation.gallery
 +
 +import androidx.compose.foundation.background
@@ -44864,82 +45267,19 @@ index 0000000..686fc8e
 +    }
 +
 +    viewing?.let { file ->
-+        androidx.compose.ui.window.Dialog(
-+            onDismissRequest = { viewing = null },
-+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
-+        ) {
-+            Column(
-+                Modifier.fillMaxSize().background(Color.Black).padding(horizontal = 8.dp, vertical = 12.dp)
-+            ) {
-+                Row(verticalAlignment = Alignment.CenterVertically) {
-+                    GText("←", 24.sp, FontWeight.Bold, color = Color.White,
-+                        modifier = Modifier.gClickable(role = Role.Button) { viewing = null }.padding(end = 12.dp))
-+                    GText(file.name, 16.sp, FontWeight.Medium, color = Color.White, maxLines = 1, modifier = Modifier.weight(1f))
-+                    GText("ⓘ", 20.sp, color = Color.White, modifier = Modifier.padding(horizontal = 10.dp))
-+                    GText("⋮", 22.sp, FontWeight.Bold, color = Color.White)
++        PhonePhotoViewerDialog(
++            file = file,
++            storage = storage,
++            onDismiss = { viewing = null },
++            onDeleted = { deleted ->
++                for ((category, list) in PhoneGalleryCache.byCategory) {
++                    PhoneGalleryCache.byCategory[category] =
++                        list.filterNot { it.path == deleted.path }
 +                }
-+                Spacer(Modifier.height(12.dp))
-+                AsyncImage(
-+                    model = File(file.path), contentDescription = file.name,
-+                    contentScale = ContentScale.Fit,
-+                    modifier = Modifier.fillMaxWidth().weight(1f)
-+                )
-+                Spacer(Modifier.height(12.dp))
-+                var downloadOff by remember(file.path) { mutableStateOf(true) }
-+                var approval by remember(file.path) { mutableStateOf(false) }
-+                var showMore by remember(file.path) { mutableStateOf(false) }
-+                var linkBusy by remember(file.path) { mutableStateOf(false) }
-+                var linkMsg by remember(file.path) { mutableStateOf<String?>(null) }
-+                val shareLinks = org.koin.compose.koinInject<com.drdisagree.teledrive.presentation.pro.ShareLinks>()
-+                val copier = com.drdisagree.teledrive.presentation.platform.LocalTextCopier.current
-+                val scope = rememberCoroutineScope()
-+                fun copyLink() {
-+                    if (linkBusy) return
-+                    linkBusy = true; linkMsg = "Creating link…"
-+                    scope.launch {
-+                        when (val r = shareLinks.createFromLocal(file.path, file.name, file.mimeType, downloadOff)) {
-+                            is com.drdisagree.teledrive.presentation.pro.ShareLinks.Result.Ok -> {
-+                                copier.copy(r.url); linkMsg = "Link copied: " + r.url
-+                            }
-+                            is com.drdisagree.teledrive.presentation.pro.ShareLinks.Result.Error -> linkMsg = r.message
-+                        }
-+                        linkBusy = false
-+                    }
-+                }
-+                Column(
-+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-+                        .background(Color(0xFF1C1C1E)).padding(horizontal = 16.dp, vertical = 8.dp)
-+                ) {
-+                    if (showMore) {
-+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().height(40.dp)) {
-+                            GText("Download off", 15.sp, FontWeight.SemiBold, color = Color.White, modifier = Modifier.weight(1f))
-+                            androidx.compose.material3.Switch(checked = downloadOff, onCheckedChange = { downloadOff = it })
-+                        }
-+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().height(40.dp)) {
-+                            GText("Approval needed", 15.sp, FontWeight.SemiBold, color = Color.White, modifier = Modifier.weight(1f))
-+                            androidx.compose.material3.Switch(checked = approval, onCheckedChange = { approval = it })
-+                        }
-+                        Spacer(Modifier.height(12.dp))
-+                    }
-+                    Row(horizontalArrangement = Arrangement.SpaceEvenly, modifier = Modifier.fillMaxWidth()) {
-+                        listOf(com.drdisagree.teledrive.presentation.gochao.GIcons.Link to "Copy link", com.drdisagree.teledrive.presentation.gochao.GIcons.Share to "Share", com.drdisagree.teledrive.presentation.gochao.GIcons.Heart to "Favorite", com.drdisagree.teledrive.presentation.gochao.GIcons.Trash to "Delete", com.drdisagree.teledrive.presentation.gochao.GIcons.MoreDots to "More").forEach { (icon, label) ->
-+                            Column(
-+                                horizontalAlignment = Alignment.CenterHorizontally,
-+                                modifier = Modifier.gClickable(role = Role.Button) { when (label) { "Copy link" -> copyLink(); "More" -> showMore = !showMore; else -> storage?.share(file) } }.padding(horizontal = 8.dp, vertical = 4.dp)
-+                            ) {
-+                                androidx.compose.material3.Icon(icon, label, tint = Color.White, modifier = Modifier.size(24.dp))
-+                                Spacer(Modifier.height(4.dp))
-+                                GText(label, 12.sp, FontWeight.Medium, color = Color.White)
-+                            }
-+                        }
-+                    }
-+                    linkMsg?.let {
-+                        Spacer(Modifier.height(10.dp))
-+                        GText(it, 13.sp, FontWeight.Medium, color = Color.White, maxLines = 2)
-+                    }
-+                }
++                files = files?.filterNot { it.path == deleted.path }
++                viewing = null
 +            }
-+        }
++        )
 +    }
 +}
 +
@@ -45029,6 +45369,7 @@ index 0000000..686fc8e
 +    val storage = LocalPhoneStorage.current
 +    var groups by remember { mutableStateOf<List<List<PhoneFile>>?>(null) }
 +    var openGroup by remember { mutableStateOf<List<PhoneFile>?>(null) }
++    var viewing by remember { mutableStateOf<PhoneFile?>(null) }
 +    LaunchedEffect(source, storage) {
 +        if (source != GallerySource.PHONE || storage == null || !storage.hasAccess()) return@LaunchedEffect
 +        if (groups != null) return@LaunchedEffect
@@ -45077,8 +45418,9 @@ index 0000000..686fc8e
 +                horizontalArrangement = Arrangement.spacedBy(8.dp),
 +                verticalArrangement = Arrangement.spacedBy(8.dp)
 +            ) {
-+                items(openGroup!!, key = { it.path }) { file ->
-+                    PhoneGalleryTile(file) { storage.open(file) }
++                items(openGroup.orEmpty(), key = { it.path }) { file ->
++                    // Same full-screen viewer as Phone Gallery, not an external app.
++                    PhoneGalleryTile(file) { viewing = file }
 +                }
 +            }
 +            groups == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -45088,14 +45430,14 @@ index 0000000..686fc8e
 +                    GText("Finding faces in your photos…", 15.sp, color = G.muted)
 +                }
 +            }
-+            groups!!.isEmpty() -> EmptyPane("No faces found in your phone photos yet.")
++            groups.isNullOrEmpty() -> EmptyPane("No faces found in your phone photos yet.")
 +            else -> LazyVerticalGrid(
 +                columns = GridCells.Fixed(3),
 +                contentPadding = PaddingValues(bottom = 24.dp),
 +                horizontalArrangement = Arrangement.spacedBy(12.dp),
 +                verticalArrangement = Arrangement.spacedBy(16.dp)
 +            ) {
-+                items(groups!!, key = { it.first().path }) { group ->
++                items(groups.orEmpty(), key = { it.first().path }) { group ->
 +                    Column(
 +                        horizontalAlignment = Alignment.CenterHorizontally,
 +                        modifier = Modifier.gClickable(role = Role.Button) { openGroup = group }
@@ -45111,6 +45453,19 @@ index 0000000..686fc8e
 +                }
 +            }
 +        }
++    }
++    viewing?.let { file ->
++        PhonePhotoViewerDialog(
++            file = file,
++            storage = storage,
++            onDismiss = { viewing = null },
++            onDeleted = { deleted ->
++                openGroup = openGroup?.filterNot { it.path == deleted.path }
++                groups = groups?.map { g -> g.filterNot { it.path == deleted.path } }
++                    ?.filter { it.isNotEmpty() }
++                viewing = null
++            }
++        )
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryScreen.kt
@@ -45262,6 +45617,358 @@ index 0000000..c979db4
 +
 +/** Groups photos by the faces in them, on this device. Largest group first. */
 +expect suspend fun groupPhotosByFace(photos: List<PhoneFile>): List<List<PhoneFile>>
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhotoViewer.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhotoViewer.kt
+new file mode 100644
+index 0000000..276c581
+--- /dev/null
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhotoViewer.kt
+@@ -0,0 +1,346 @@
++package com.drdisagree.teledrive.presentation.gallery
++
++import androidx.compose.foundation.background
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.BoxScope
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.ColumnScope
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.Spacer
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material3.Icon
++import androidx.compose.material3.Switch
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.LaunchedEffect
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.rememberCoroutineScope
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.layout.ContentScale
++import androidx.compose.ui.semantics.Role
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
++import androidx.datastore.core.DataStore
++import androidx.datastore.preferences.core.Preferences
++import androidx.datastore.preferences.core.edit
++import androidx.datastore.preferences.core.stringSetPreferencesKey
++import coil3.compose.AsyncImage
++import com.drdisagree.teledrive.presentation.common.Formatters
++import com.drdisagree.teledrive.presentation.gochao.G
++import com.drdisagree.teledrive.presentation.gochao.GIcons
++import com.drdisagree.teledrive.presentation.gochao.GText
++import com.drdisagree.teledrive.presentation.gochao.gClickable
++import com.drdisagree.teledrive.presentation.platform.LocalTextCopier
++import com.drdisagree.teledrive.presentation.platform.PhoneFile
++import com.drdisagree.teledrive.presentation.platform.PhoneStorage
++import com.drdisagree.teledrive.presentation.pro.ShareLinks
++import java.io.File
++import kotlinx.coroutines.flow.first
++import kotlinx.coroutines.launch
++import org.koin.compose.koinInject
++
++/**
++ * The one full-screen photo viewer for the whole app — Phone Gallery, Cloud
++ * Gallery and every other place a photo opens use this exact chrome: black
++ * stage, top bar (back, name, info, overflow) and the bottom panel
++ * (Copy link · Share · Favorite · Delete · More). Callers wire the actions
++ * to their real implementations; nothing here is decorative.
++ */
++@Composable
++fun GPhotoViewer(
++    title: String,
++    onBack: () -> Unit,
++    onInfo: (() -> Unit)? = null,
++    onOverflow: (() -> Unit)? = null,
++    message: String? = null,
++    showMore: Boolean = false,
++    onToggleMore: () -> Unit = {},
++    moreContent: @Composable ColumnScope.() -> Unit = {},
++    onCopyLink: () -> Unit,
++    onShare: () -> Unit,
++    favorite: Boolean,
++    onFavorite: () -> Unit,
++    onDelete: () -> Unit,
++    modifier: Modifier = Modifier,
++    content: @Composable BoxScope.() -> Unit
++) {
++    Column(
++        modifier.fillMaxSize().background(Color.Black)
++            .padding(horizontal = 8.dp, vertical = 12.dp)
++    ) {
++        GPhotoViewerTopBar(title, onBack, onInfo, onOverflow)
++        Spacer(Modifier.height(12.dp))
++        Box(Modifier.fillMaxWidth().weight(1f), content = content)
++        Spacer(Modifier.height(12.dp))
++        GPhotoViewerBottomPanel(
++            message, showMore, onToggleMore, moreContent,
++            onCopyLink, onShare, favorite, onFavorite, onDelete
++        )
++    }
++}
++
++/** Viewer top bar: back, name, info, overflow — identical on phone and cloud. */
++@Composable
++fun GPhotoViewerTopBar(
++    title: String,
++    onBack: () -> Unit,
++    onInfo: (() -> Unit)? = null,
++    onOverflow: (() -> Unit)? = null,
++    modifier: Modifier = Modifier
++) {
++    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
++        GText(
++            "←", 24.sp, FontWeight.Bold, color = Color.White,
++            modifier = Modifier.gClickable(role = Role.Button, onClick = onBack)
++                .padding(end = 12.dp)
++        )
++        GText(
++            title, 16.sp, FontWeight.Medium, color = Color.White, maxLines = 1,
++            modifier = Modifier.weight(1f)
++        )
++        if (onInfo != null) {
++            GText(
++                "ⓘ", 20.sp, color = Color.White,
++                modifier = Modifier.gClickable(role = Role.Button, onClick = onInfo)
++                    .padding(horizontal = 10.dp)
++            )
++        }
++        if (onOverflow != null) {
++            GText(
++                "⋮", 22.sp, FontWeight.Bold, color = Color.White,
++                modifier = Modifier.gClickable(role = Role.Button, onClick = onOverflow)
++                    .padding(horizontal = 6.dp)
++            )
++        }
++    }
++}
++
++/** Viewer bottom panel: Copy link · Share · Favorite · Delete · More. */
++@Composable
++fun GPhotoViewerBottomPanel(
++    message: String? = null,
++    showMore: Boolean = false,
++    onToggleMore: () -> Unit = {},
++    moreContent: @Composable ColumnScope.() -> Unit = {},
++    onCopyLink: () -> Unit,
++    onShare: () -> Unit,
++    favorite: Boolean,
++    onFavorite: () -> Unit,
++    onDelete: () -> Unit,
++    modifier: Modifier = Modifier
++) {
++    Column(
++        modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
++            .background(Color(0xFF1C1C1E)).padding(horizontal = 16.dp, vertical = 8.dp)
++    ) {
++        if (showMore) {
++            moreContent()
++            Spacer(Modifier.height(12.dp))
++        }
++        Row(
++            horizontalArrangement = Arrangement.SpaceEvenly,
++            modifier = Modifier.fillMaxWidth()
++        ) {
++            ViewerAction(GIcons.Link, "Copy link", Color.White, onCopyLink)
++            ViewerAction(GIcons.Share, "Share", Color.White, onShare)
++            ViewerAction(
++                GIcons.Heart, "Favorite",
++                if (favorite) G.Rose else Color.White, onFavorite
++            )
++            ViewerAction(GIcons.Trash, "Delete", Color.White, onDelete)
++            ViewerAction(GIcons.MoreDots, "More", Color.White, onToggleMore)
++        }
++        if (message != null) {
++            Spacer(Modifier.height(10.dp))
++            GText(message, 13.sp, FontWeight.Medium, color = Color.White, maxLines = 2)
++        }
++    }
++}
++
++@Composable
++private fun ViewerAction(
++    icon: androidx.compose.ui.graphics.vector.ImageVector,
++    label: String,
++    tint: Color,
++    onClick: () -> Unit
++) {
++    Column(
++        horizontalAlignment = Alignment.CenterHorizontally,
++        modifier = Modifier.gClickable(role = Role.Button, onClick = onClick)
++            .padding(horizontal = 8.dp, vertical = 4.dp)
++    ) {
++        Icon(icon, label, tint = tint, modifier = Modifier.size(24.dp))
++        Spacer(Modifier.height(4.dp))
++        GText(label, 12.sp, FontWeight.Medium, color = Color.White)
++    }
++}
++
++/** A labelled switch row inside the viewer's More panel. */
++@Composable
++fun GViewerSwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
++    Row(
++        verticalAlignment = Alignment.CenterVertically,
++        modifier = Modifier.fillMaxWidth().height(40.dp)
++    ) {
++        GText(label, 15.sp, FontWeight.SemiBold, color = Color.White, modifier = Modifier.weight(1f))
++        Switch(checked = checked, onCheckedChange = onChange)
++    }
++}
++
++/** A tappable row inside the viewer's More panel. */
++@Composable
++fun GViewerMoreRow(label: String, danger: Boolean = false, onClick: () -> Unit) {
++    Row(
++        verticalAlignment = Alignment.CenterVertically,
++        modifier = Modifier.fillMaxWidth().height(44.dp)
++            .gClickable(role = Role.Button, onClick = onClick)
++    ) {
++        GText(
++            label, 15.sp, FontWeight.SemiBold,
++            color = if (danger) G.Rose else Color.White,
++            modifier = Modifier.weight(1f)
++        )
++    }
++}
++
++private val PHONE_FAVORITES = stringSetPreferencesKey("gochao_phone_favorites")
++
++/**
++ * Phone Gallery photo viewer (also used from People and the phone category
++ * lists, so a phone photo opens the same way everywhere). Favorite is kept
++ * on this phone; Delete really deletes the file after a confirm.
++ */
++@Composable
++fun PhonePhotoViewerDialog(
++    file: PhoneFile,
++    storage: PhoneStorage?,
++    onDismiss: () -> Unit,
++    onDeleted: (PhoneFile) -> Unit = {}
++) {
++    var downloadOff by remember(file.path) { mutableStateOf(true) }
++    var showMore by remember(file.path) { mutableStateOf(false) }
++    var linkBusy by remember(file.path) { mutableStateOf(false) }
++    var message by remember(file.path) { mutableStateOf<String?>(null) }
++    var favorite by remember(file.path) { mutableStateOf(false) }
++    var confirmDelete by remember(file.path) { mutableStateOf(false) }
++    val shareLinks = koinInject<ShareLinks>()
++    val dataStore = koinInject<DataStore<Preferences>>()
++    val copier = LocalTextCopier.current
++    val scope = rememberCoroutineScope()
++
++    LaunchedEffect(file.path) {
++        favorite = runCatching {
++            dataStore.data.first()[PHONE_FAVORITES]?.contains(file.path) == true
++        }.getOrDefault(false)
++    }
++
++    fun copyLink() {
++        if (linkBusy) return
++        linkBusy = true; message = "Creating link…"
++        scope.launch {
++            when (val r = shareLinks.createFromLocal(file.path, file.name, file.mimeType, downloadOff)) {
++                is ShareLinks.Result.Ok -> {
++                    copier.copy(r.url); message = "Link copied: " + r.url
++                }
++                is ShareLinks.Result.Error -> message = r.message
++            }
++            linkBusy = false
++        }
++    }
++
++    androidx.compose.ui.window.Dialog(
++        onDismissRequest = onDismiss,
++        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
++    ) {
++        GPhotoViewer(
++            title = file.name,
++            onBack = onDismiss,
++            onInfo = {
++                message = file.name + " · " + Formatters.bytes(file.bytes) +
++                        "\n" + file.path
++            },
++            message = message,
++            showMore = showMore,
++            onToggleMore = { showMore = !showMore },
++            moreContent = {
++                GViewerSwitchRow("Download off", downloadOff) { downloadOff = it }
++                GViewerMoreRow("Open in another app") { storage?.open(file) }
++            },
++            onCopyLink = { copyLink() },
++            onShare = { storage?.share(file) },
++            favorite = favorite,
++            onFavorite = {
++                val next = !favorite
++                favorite = next
++                message = if (next) "Added to favorites on this phone"
++                    else "Removed from favorites"
++                scope.launch {
++                    runCatching {
++                        dataStore.edit { prefs ->
++                            val current = prefs[PHONE_FAVORITES].orEmpty()
++                            prefs[PHONE_FAVORITES] =
++                                if (next) current + file.path else current - file.path
++                        }
++                    }
++                }
++            },
++            onDelete = { confirmDelete = true }
++        ) {
++            AsyncImage(
++                model = File(file.path), contentDescription = file.name,
++                contentScale = ContentScale.Fit,
++                modifier = Modifier.fillMaxSize()
++            )
++        }
++    }
++
++    if (confirmDelete) {
++        androidx.compose.material3.AlertDialog(
++            onDismissRequest = { confirmDelete = false },
++            title = { GText("Delete this photo?", 18.sp, FontWeight.Bold) },
++            text = {
++                GText(
++                    "\"${file.name}\" will be deleted from this phone. " +
++                            "A copy already backed up to your cloud stays there.",
++                    14.sp, color = G.muted
++                )
++            },
++            confirmButton = {
++                GText(
++                    "Delete", 15.sp, FontWeight.Bold, color = G.Danger,
++                    modifier = Modifier.gClickable(role = Role.Button) {
++                        confirmDelete = false
++                        val deleted = storage?.delete(file) == true
++                        if (deleted) {
++                            onDeleted(file)
++                            onDismiss()
++                        } else {
++                            message = "Couldn't delete this photo. Android may need " +
++                                    "file access permission for Megh Drive."
++                        }
++                    }.padding(8.dp)
++                )
++            },
++            dismissButton = {
++                GText(
++                    "Cancel", 15.sp, FontWeight.SemiBold, color = G.muted,
++                    modifier = Modifier.gClickable(role = Role.Button) {
++                        confirmDelete = false
++                    }.padding(8.dp)
++                )
++            }
++        )
++    }
++}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 new file mode 100644
 index 0000000..a88e767
@@ -48608,10 +49315,10 @@ index 0000000..20e7e5f
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt
 new file mode 100644
-index 0000000..1e25a61
+index 0000000..73aba6a
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt
-@@ -0,0 +1,653 @@
+@@ -0,0 +1,674 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.foundation.background
@@ -48630,6 +49337,7 @@ index 0000000..1e25a61
 +import androidx.compose.foundation.layout.fillMaxSize
 +import androidx.compose.foundation.layout.fillMaxWidth
 +import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.heightIn
 +import androidx.compose.foundation.layout.offset
 +import androidx.compose.foundation.layout.padding
 +import androidx.compose.foundation.layout.size
@@ -48833,6 +49541,9 @@ index 0000000..1e25a61
 +    Box(
 +        modifier
 +            .fillMaxHeight()
++            // Slightly taller boxes (owner request): numbers and labels get
++            // breathing room instead of running together or truncating.
++            .heightIn(min = 202.dp)
 +            .shadow(12.dp, shape, ambientColor = accent.copy(alpha = .22f), spotColor = accent.copy(alpha = .22f))
 +            .clip(shape)
 +            // Inverse card: black with white text in light, white with black in dark.
@@ -48840,7 +49551,7 @@ index 0000000..1e25a61
 +            .border(1.dp, G.thinBorder, shape)
 +            .gClickable(role = Role.Button, onClick = onClick)
 +    ) {
-+        GOnInverse { Column(Modifier.fillMaxHeight().padding(14.dp), content = content) }
++        GOnInverse { Column(Modifier.fillMaxHeight().padding(horizontal = 12.dp, vertical = 14.dp), content = content) }
 +    }
 +}
 +
@@ -48853,6 +49564,22 @@ index 0000000..1e25a61
 +        verticalAlignment = Alignment.CenterVertically,
 +        content = content
 +    )
++}
++
++/**
++ * Big storage number that always fits the half-width card: the font steps
++ * down as the value grows ("3.6 GB" big, "124.4 / 128 GB" smaller) instead
++ * of truncating with an ellipsis.
++ */
++@Composable
++private fun GStorageNumber(text: String) {
++    val size = when {
++        text.length <= 8 -> 22.sp
++        text.length <= 11 -> 19.sp
++        text.length <= 14 -> 16.5.sp
++        else -> 15.sp
++    }
++    GText(text, size, FontWeight.ExtraBold, maxLines = 1)
 +}
 +
 +@Composable
@@ -48884,15 +49611,16 @@ index 0000000..1e25a61
 +            else GChip(tr("সীমা নেই", "No limit"), G.inverseOnBox.copy(alpha = .18f), G.inverseOnBox, 11.sp)
 +        }
 +        Spacer(Modifier.height(18.dp))
-+        Row(verticalAlignment = Alignment.CenterVertically) {
-+            GText(tr("TELEGRAM ক্লাউড", "TELEGRAM CLOUD"), 11.sp, FontWeight.ExtraBold, color = G.inverseOnBox, maxLines = 1)
-+            Spacer(Modifier.weight(1f))
-+            if (planBadge != null) GText(tr("সীমা নেই", "No limit"), 11.sp, FontWeight.Bold, color = G.inverseOnBox, maxLines = 1)
-+        }
++        // Label gets its own full line; "No limit" sits beside the file count
++        // below, so the two can never collide ("TELEGRAM CLOUDNo li…").
++        GText(tr("TELEGRAM ক্লাউড", "TELEGRAM CLOUD"), 11.sp, FontWeight.ExtraBold, color = G.inverseOnBox, maxLines = 1)
 +        Spacer(Modifier.height(3.dp))
-+        GText(size, 22.sp, FontWeight.ExtraBold, maxLines = 1)
++        GStorageNumber(size)
 +        Spacer(Modifier.height(2.dp))
-+        GText(filesLine, 13.sp, FontWeight.Bold, color = G.inverseOnBox, maxLines = 1)
++        GText(
++            if (planBadge != null) filesLine + " · " + tr("সীমা নেই", "No limit") else filesLine,
++            13.sp, FontWeight.Bold, color = G.inverseOnBox, maxLines = 1
++        )
 +        Spacer(Modifier.weight(1f))
 +        Spacer(Modifier.height(11.dp))
 +        GMiniFooter {
@@ -48938,7 +49666,7 @@ index 0000000..1e25a61
 +        Spacer(Modifier.height(18.dp))
 +        GText(tr("ফোনের স্টোরেজ", "PHONE STORAGE"), 11.sp, FontWeight.ExtraBold, color = G.inverseOnBox, maxLines = 1)
 +        Spacer(Modifier.height(3.dp))
-+        GText(usedOfTotal, 19.sp, FontWeight.ExtraBold, maxLines = 1)
++        GStorageNumber(usedOfTotal)
 +        Spacer(Modifier.height(2.dp))
 +        GText(freeLine, 13.sp, FontWeight.Bold, color = G.inverseOnBox, maxLines = 1)
 +        Spacer(Modifier.weight(1f))
@@ -51866,7 +52594,7 @@ index 0000000..af3ca08
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
-index ab17ce8..546cbfa 100644
+index ab17ce8..736f1e5 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
 @@ -1,12 +1,59 @@
@@ -52116,7 +52844,7 @@ index ab17ce8..546cbfa 100644
                              PermissionWarningCard(
                                  missing = state.missingPermissions,
                                  onGrant = {
-@@ -339,9 +399,112 @@ fun HomeScreen(
+@@ -339,9 +399,113 @@ fun HomeScreen(
                          }
                      }
                  }
@@ -52154,7 +52882,8 @@ index ab17ce8..546cbfa 100644
 +                        val backupOn = capabilities.supportsAutoBackup && state.autoBackupEnabled && !proStatus.locked(ProFeature.AUTO_BACKUP)
 +                        Row(
 +                            Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min),
-+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
++                            // Tighter gap so both storage boxes sit slightly wider.
++                            horizontalArrangement = Arrangement.spacedBy(10.dp)
 +                        ) {
 +                            GCloudMiniCard(
 +                                modifier = Modifier.weight(1f),
@@ -52231,7 +52960,7 @@ index ab17ce8..546cbfa 100644
                              BackupCard(
                                  state = state,
                                  scanning = scanning,
-@@ -357,14 +520,14 @@ fun HomeScreen(
+@@ -357,14 +521,14 @@ fun HomeScreen(
                  }
                  if (pendingSync.visible) {
                      item(key = "pending-sync") {
@@ -52248,7 +52977,7 @@ index ab17ce8..546cbfa 100644
                              SectionHeader(stringResource(Res.string.home_section_favorites))
                              Spacer(Modifier.height(8.dp))
                              Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-@@ -373,14 +536,14 @@ fun HomeScreen(
+@@ -373,14 +537,14 @@ fun HomeScreen(
                                          modifier = Modifier
                                              .fillMaxWidth()
                                              .clip(MaterialTheme.shapes.medium)
@@ -52265,7 +52994,7 @@ index ab17ce8..546cbfa 100644
                                          )
                                          Spacer(Modifier.width(12.dp))
                                          Text(
-@@ -395,82 +558,8 @@ fun HomeScreen(
+@@ -395,82 +559,8 @@ fun HomeScreen(
                          }
                      }
                  }
@@ -52349,7 +53078,7 @@ index ab17ce8..546cbfa 100644
                          CollectionLinks(
                              showArchived = state.showArchivedSection,
                              showHidden = state.showHiddenSection,
-@@ -478,7 +567,9 @@ fun HomeScreen(
+@@ -478,7 +568,9 @@ fun HomeScreen(
                              offlineBytes = state.offlineBytes,
                              onOpenCollection = onOpenCollection,
                              onOpenTransfers = onOpenTransfers,
@@ -52360,7 +53089,7 @@ index ab17ce8..546cbfa 100644
                          )
                      }
                  }
-@@ -496,53 +587,68 @@ private fun CollectionLinks(
+@@ -496,53 +588,68 @@ private fun CollectionLinks(
      offlineBytes: Long,
      onOpenCollection: (CollectionType) -> Unit,
      onOpenTransfers: () -> Unit,
@@ -52462,7 +53191,7 @@ index ab17ce8..546cbfa 100644
      }
  }
  
-@@ -599,7 +705,7 @@ private fun CollectionRow(
+@@ -599,7 +706,7 @@ private fun CollectionRow(
      Row(
          modifier = Modifier
              .fillMaxWidth()
@@ -52471,7 +53200,7 @@ index ab17ce8..546cbfa 100644
              .padding(horizontal = 16.dp, vertical = 12.dp),
          verticalAlignment = Alignment.CenterVertically
      ) {
-@@ -630,7 +736,6 @@ private fun SectionHeader(title: String) {
+@@ -630,7 +737,6 @@ private fun SectionHeader(title: String) {
      )
  }
  
@@ -52479,7 +53208,7 @@ index ab17ce8..546cbfa 100644
  @Composable
  private fun BackupCard(
      state: HomeUiState,
-@@ -642,212 +747,104 @@ private fun BackupCard(
+@@ -642,212 +748,104 @@ private fun BackupCard(
      onResume: (String) -> Unit,
      onCancel: (String) -> Unit
  ) {
@@ -52788,7 +53517,7 @@ index ab17ce8..546cbfa 100644
      }
  }
  
-@@ -922,7 +919,7 @@ private fun StorageCard(
+@@ -922,7 +920,7 @@ private fun StorageCard(
              Column(
                  modifier = Modifier
                      .fillMaxWidth()
@@ -52797,7 +53526,7 @@ index ab17ce8..546cbfa 100644
                      .semantics(mergeDescendants = true) {}
                      .padding(horizontal = 20.dp, vertical = 12.dp)
              ) {
-@@ -1002,7 +999,7 @@ private fun StorageLegend(
+@@ -1002,7 +1000,7 @@ private fun StorageLegend(
              Row(
                  modifier = Modifier
                      .fillMaxWidth()
@@ -52806,7 +53535,7 @@ index ab17ce8..546cbfa 100644
                      .semantics(mergeDescendants = true) {}
                      .padding(horizontal = 20.dp, vertical = LEGEND_ROW_GAP),
                  verticalAlignment = Alignment.CenterVertically
-@@ -1090,3 +1087,75 @@ private val BAR_GAP = 3.dp
+@@ -1090,3 +1088,75 @@ private val BAR_GAP = 3.dp
  private val LEGEND_ICON = 20.dp
  private const val MIN_SLICE = 0.02f
  private val LEGEND_ROW_GAP = 12.dp
@@ -54979,10 +55708,10 @@ index 0000000..2f61274
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneScreens.kt
 new file mode 100644
-index 0000000..5c8ab2b
+index 0000000..dffbf3d
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneScreens.kt
-@@ -0,0 +1,940 @@
+@@ -0,0 +1,957 @@
 +package com.drdisagree.teledrive.presentation.phone
 +
 +import com.drdisagree.teledrive.presentation.gochao.progressColor
@@ -55412,6 +56141,7 @@ index 0000000..5c8ab2b
 +    val storage = LocalPhoneStorage.current
 +    val type = PhoneCategory.entries.firstOrNull { it.name == category }
 +    var files by remember { mutableStateOf<List<PhoneFile>?>(null) }
++    var viewing by remember { mutableStateOf<PhoneFile?>(null) }
 +    LaunchedEffect(storage, category) {
 +        files = if (storage == null || !storage.hasAccess()) emptyList() else runCatching {
 +            if (type == null) storage.largest(60) else storage.files(type)
@@ -55468,12 +56198,28 @@ index 0000000..5c8ab2b
 +                    FileGridTile(
 +                        file = file,
 +                        category = type,
-+                        onOpen = { storage?.open(file) },
++                        // Photos open in the same full-screen viewer as
++                        // Phone Gallery; other files keep the system opener.
++                        onOpen = {
++                            if (file.mimeType.startsWith("image/")) viewing = file
++                            else storage?.open(file)
++                        },
 +                        onShare = { storage?.share(file) }
 +                    )
 +                }
 +            }
 +        }
++    }
++    viewing?.let { file ->
++        com.drdisagree.teledrive.presentation.gallery.PhonePhotoViewerDialog(
++            file = file,
++            storage = storage,
++            onDismiss = { viewing = null },
++            onDeleted = { deleted ->
++                files = files?.filterNot { it.path == deleted.path }
++                viewing = null
++            }
++        )
 +    }
 +}
 +
@@ -56028,10 +56774,10 @@ index 0000000..6b488c1
 +val LocalDocumentScanner = staticCompositionLocalOf<DocumentScanner?> { null }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/PhoneStorage.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/PhoneStorage.kt
 new file mode 100644
-index 0000000..04e12cb
+index 0000000..2a030cd
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/PhoneStorage.kt
-@@ -0,0 +1,52 @@
+@@ -0,0 +1,54 @@
 +package com.drdisagree.teledrive.presentation.platform
 +
 +import androidx.compose.runtime.staticCompositionLocalOf
@@ -56078,6 +56824,8 @@ index 0000000..04e12cb
 +    suspend fun largest(limit: Int = 30): List<PhoneFile>
 +    fun open(file: PhoneFile)
 +    fun share(file: PhoneFile)
++    /** Deletes the file from the phone. True only when it is really gone. */
++    fun delete(file: PhoneFile): Boolean = false
 +    /** The real launcher icon inside an .apk file, or null. Cached; call off the main thread. */
 +    suspend fun apkIcon(path: String): ImageBitmap? = null
 +}
@@ -58925,10 +59673,10 @@ index 0000000..2f8a7c1
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ShareLinks.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ShareLinks.kt
 new file mode 100644
-index 0000000..19f2c8a
+index 0000000..5a354b7
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ShareLinks.kt
-@@ -0,0 +1,126 @@
+@@ -0,0 +1,127 @@
 +package com.drdisagree.teledrive.presentation.pro
 +
 +import androidx.datastore.core.DataStore
@@ -58991,7 +59739,8 @@ index 0000000..19f2c8a
 +            if (prefs[chatKey] != chatId) dataStore.edit { it[chatKey] = chatId }
 +            val copy = telegramClient.copyDocument(
 +                chatId = chatId,
-+                remoteFileId = file.remoteFileId!!,
++                remoteFileId = file.remoteFileId
++                    ?: return Result.Error("Upload this file to your cloud first."),
 +                fileName = file.name,
 +                mimeType = file.mimeType,
 +                caption = file.name + "\nShared with Megh Drive"
@@ -59237,10 +59986,10 @@ index c003c46..2680942 100644
      }
      CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/AboutSection.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/AboutSection.kt
-index eff21c1..204a24c 100644
+index eff21c1..57096eb 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/AboutSection.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/AboutSection.kt
-@@ -1,5 +1,45 @@
+@@ -1,5 +1,47 @@
  package com.drdisagree.teledrive.presentation.settings
  
 +import com.drdisagree.teledrive.presentation.gochao.G
@@ -59279,14 +60028,16 @@ index eff21c1..204a24c 100644
 +import androidx.compose.material.icons.filled.Brush
 +import androidx.compose.material.icons.filled.Business
 +import androidx.compose.material.icons.filled.Email
++import androidx.compose.material.icons.filled.Language
 +import androidx.compose.material.icons.filled.PhoneAndroid
++import androidx.compose.material.icons.filled.Share
 +import androidx.compose.material3.Icon
 +import androidx.compose.ui.semantics.Role
 +import androidx.compose.ui.text.font.FontWeight
  import androidx.compose.foundation.layout.Arrangement
  import androidx.compose.foundation.layout.Column
  import androidx.compose.foundation.layout.Spacer
-@@ -8,10 +48,7 @@ import androidx.compose.foundation.layout.height
+@@ -8,10 +50,7 @@ import androidx.compose.foundation.layout.height
  import androidx.compose.foundation.layout.padding
  import androidx.compose.foundation.layout.size
  import androidx.compose.material.icons.Icons
@@ -59297,7 +60048,7 @@ index eff21c1..204a24c 100644
  import androidx.compose.material.icons.filled.Update
  import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
  import androidx.compose.material3.LoadingIndicator
-@@ -32,23 +69,17 @@ import com.drdisagree.teledrive.resources.about_auto_check_summary
+@@ -32,23 +71,17 @@ import com.drdisagree.teledrive.resources.about_auto_check_summary
  import com.drdisagree.teledrive.resources.about_check_updates
  import com.drdisagree.teledrive.resources.about_check_updates_summary
  import com.drdisagree.teledrive.resources.about_checking
@@ -59324,8 +60075,32 @@ index eff21c1..204a24c 100644
  
  @OptIn(ExperimentalMaterial3ExpressiveApi::class)
  @Composable
-@@ -71,9 +102,9 @@ fun AboutSection(state: SettingsUiState, viewModel: SettingsViewModel) {
-         )
+@@ -64,16 +97,28 @@ fun AboutSection(state: SettingsUiState, viewModel: SettingsViewModel) {
+             .fillMaxWidth()
+             .padding(horizontal = 24.dp, vertical = 16.dp)
+     ) {
+-        LocalAppIcon.current(
+-            Modifier
+-                .size(88.dp)
+-                .clip(MaterialTheme.shapes.extraLarge)
+-        )
++        // The real logo mark on its white launcher tile. (Feeding Coil the
++        // adaptive-icon XML rendered only its white background — the cut
++        // white semicircle — with no mark at all.)
++        Box(
++            modifier = Modifier
++                .size(96.dp)
++                .clip(androidx.compose.foundation.shape.RoundedCornerShape(26.dp))
++                .background(androidx.compose.ui.graphics.Color.White)
++                .border(
++                    1.dp,
++                    MaterialTheme.colorScheme.outlineVariant,
++                    androidx.compose.foundation.shape.RoundedCornerShape(26.dp)
++                ),
++            contentAlignment = Alignment.Center
++        ) {
++            com.drdisagree.teledrive.presentation.gochao.MeghMark(width = 64.dp)
++        }
          Spacer(Modifier.height(4.dp))
          Text(
 -            text = stringResource(Res.string.app_name),
@@ -59336,7 +60111,7 @@ index eff21c1..204a24c 100644
          )
          Text(
              text = stringResource(Res.string.about_version, LocalAppVersion.current),
-@@ -86,25 +117,43 @@ fun AboutSection(state: SettingsUiState, viewModel: SettingsViewModel) {
+@@ -86,25 +131,43 @@ fun AboutSection(state: SettingsUiState, viewModel: SettingsViewModel) {
              color = MaterialTheme.colorScheme.onSurfaceVariant,
              textAlign = TextAlign.Center
          )
@@ -59376,7 +60151,9 @@ index eff21c1..204a24c 100644
 +                    is UpdaterState.NeedsPermission -> stringResource(Res.string.gupd_permission_help)
 +                    is UpdaterState.Failed -> stringResource(Res.string.gupd_failed)
 +                    UpdaterState.Idle -> stringResource(Res.string.gupd_current, LocalAppVersion.current)
-+                },
+                 },
+-                onClick = { if (!checking) viewModel.checkForUpdates() },
+-                trailing = if (checking) {
 +                onClick = {
 +                    when (gState) {
 +                        is UpdaterState.Available, is UpdaterState.Failed -> updater.download()
@@ -59384,14 +60161,12 @@ index eff21c1..204a24c 100644
 +                        UpdaterState.Checking, is UpdaterState.Downloading -> Unit
 +                        else -> updater.check(manual = true)
 +                    }
-                 },
--                onClick = { if (!checking) viewModel.checkForUpdates() },
--                trailing = if (checking) {
++                },
 +                trailing = if (busy) {
                      { LoadingIndicator(modifier = Modifier.size(24.dp)) }
                  } else null
              )
-@@ -122,44 +171,119 @@ fun AboutSection(state: SettingsUiState, viewModel: SettingsViewModel) {
+@@ -122,44 +185,141 @@ fun AboutSection(state: SettingsUiState, viewModel: SettingsViewModel) {
          }
      }
  
@@ -59461,20 +60236,21 @@ index eff21c1..204a24c 100644
 +                title = AppLinks.AGENCY,
 +                subtitle = stringResource(Res.string.about_unit),
 +                icon = Icons.Filled.Brush
-             )
--        }
--        add {
--            SettingsClickRow(
--                title = stringResource(Res.string.about_donate),
--                icon = Icons.Filled.Coffee,
--                subtitle = stringResource(Res.string.about_donate_summary),
--                onClick = { urlOpener.open(AppLinks.DONATE) }
++            )
++            // Chips line up with the agency text above them
++            // (38dp icon tile + 12dp gap).
 +            Row(
-+                modifier = Modifier.padding(start = 36.dp),
++                modifier = Modifier.padding(start = 50.dp),
 +                horizontalArrangement = Arrangement.spacedBy(8.dp)
 +            ) {
-+                LinkChip(stringResource(Res.string.about_website)) { onOpen(AppLinks.AGENCY_WEBSITE) }
-+                LinkChip(stringResource(Res.string.about_facebook)) { onOpen(AppLinks.AGENCY_FACEBOOK) }
++                LinkChip(
++                    stringResource(Res.string.about_website),
++                    Icons.Filled.Language
++                ) { onOpen(AppLinks.AGENCY_WEBSITE) }
++                LinkChip(
++                    stringResource(Res.string.about_facebook),
++                    Icons.Filled.Share
++                ) { onOpen(AppLinks.AGENCY_FACEBOOK) }
 +            }
 +            TreeNode(
 +                title = AppLinks.APP_DEV,
@@ -59482,8 +60258,46 @@ index eff21c1..204a24c 100644
 +                icon = Icons.Filled.PhoneAndroid
              )
          }
+-        add {
+-            SettingsClickRow(
+-                title = stringResource(Res.string.about_donate),
+-                icon = Icons.Filled.Coffee,
+-                subtitle = stringResource(Res.string.about_donate_summary),
+-                onClick = { urlOpener.open(AppLinks.DONATE) }
 +        }
 +      }
++    }
++}
++
++@Composable
++private fun TreeNode(
++    title: String,
++    subtitle: String,
++    icon: androidx.compose.ui.graphics.vector.ImageVector,
++    strong: Boolean = false
++) {
++    Row(verticalAlignment = Alignment.CenterVertically) {
++        // Same icon tile as every settings row (38dp, 12dp corners, inverse
++        // colours) so the company card matches the rest of the app.
++        Box(
++            modifier = Modifier
++                .size(38.dp)
++                .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
++                .background(G.inverseBox),
++            contentAlignment = Alignment.Center
++        ) {
++            Icon(icon, null, modifier = Modifier.size(19.dp), tint = G.inverseOnBox)
++        }
++        Spacer(Modifier.width(12.dp))
++        Column {
++            Text(
++                title,
++                style = if (strong) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
++                fontWeight = if (strong) FontWeight.SemiBold else FontWeight.Medium,
++                maxLines = 1
+             )
++            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+         }
      }
 +}
  
@@ -59497,49 +60311,30 @@ index eff21c1..204a24c 100644
 -                urlOpener.open(available.release.pageUrl)
 -            },
 -            onDismiss = viewModel::dismissUpdate
--        )
 +@Composable
-+private fun TreeNode(
-+    title: String,
-+    subtitle: String,
++private fun LinkChip(
++    label: String,
 +    icon: androidx.compose.ui.graphics.vector.ImageVector,
-+    strong: Boolean = false
++    onClick: () -> Unit
 +) {
-+    Row(verticalAlignment = Alignment.CenterVertically) {
-+        Box(
-+            modifier = Modifier
-+                .size(28.dp)
-+                .clip(CircleShape)
-+                .background(G.inverseBox),
-+            contentAlignment = Alignment.Center
-+        ) {
-+            Icon(icon, null, modifier = Modifier.size(16.dp), tint = G.inverseOnBox)
-+        }
-+        Spacer(Modifier.width(10.dp))
-+        Column {
-+            Text(
-+                title,
-+                style = if (strong) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
-+                fontWeight = if (strong) FontWeight.SemiBold else FontWeight.Medium
-+            )
-+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-+        }
-     }
- }
-+
-+@Composable
-+private fun LinkChip(label: String, onClick: () -> Unit) {
-+    Text(
-+        label,
-+        style = MaterialTheme.typography.labelLarge,
-+        color = G.inverseOnBox,
++    Row(
++        verticalAlignment = Alignment.CenterVertically,
 +        modifier = Modifier
 +            .clip(CircleShape)
 +            .background(G.inverseBox)
 +            .gClickable(role = Role.Button, onClick = onClick)
-+            .padding(horizontal = 12.dp, vertical = 6.dp)
-+    )
-+}
++            .padding(horizontal = 12.dp, vertical = 7.dp)
++    ) {
++        Icon(icon, null, modifier = Modifier.size(15.dp), tint = G.inverseOnBox)
++        Spacer(Modifier.width(6.dp))
++        Text(
++            label,
++            style = MaterialTheme.typography.labelLarge,
++            color = G.inverseOnBox,
++            maxLines = 1
+         )
+     }
+ }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/ExclusionsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/ExclusionsScreen.kt
 index a6d05aa..d888984 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/ExclusionsScreen.kt
@@ -61207,7 +62002,7 @@ index 3e7f4de..afda1d4 100644
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
-index 3b4d0b7..b997b5f 100644
+index 3b4d0b7..f6c8bf3 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
 @@ -1,9 +1,31 @@
@@ -61703,7 +62498,7 @@ index 3b4d0b7..b997b5f 100644
          add(visible = capabilities.supportsAppLock && prefs.appLockEnabled) {
              SettingsClickRow(
                  title = stringResource(Res.string.settings_auto_lock),
-@@ -935,20 +1023,21 @@ private fun SecuritySection(state: SettingsUiState, viewModel: SettingsViewModel
+@@ -935,20 +1023,26 @@ private fun SecuritySection(state: SettingsUiState, viewModel: SettingsViewModel
                  }
              )
          }
@@ -61717,20 +62512,28 @@ index 3b4d0b7..b997b5f 100644
 +                pro = proGate.locked(ProFeature.VAULT),
                  onChange = { value ->
 -                    if (value) {
+-                        if (prefs.keyBackupCreated) {
+-                            viewModel.enableEncryption()
+-                        } else {
+-                            enablingEncryption = true
+-                            showKeyBackupDialog = true
 +                    if (value && proGate.locked(ProFeature.VAULT)) {
 +                        proGate.openPro()
 +                    } else if (value) {
-                         if (prefs.keyBackupCreated) {
-                             viewModel.enableEncryption()
-                         } else {
--                            enablingEncryption = true
--                            showKeyBackupDialog = true
-+                            // Recovery code is generated and sent to Telegram → Saved Messages automatically.
-+                            showRecovery = true
++                        // Show the recovery-code screen until a backup exists AND
++                        // its code is confirmed in Telegram → Saved Messages.
++                        // (Before, an existing backup skipped the screen and no
++                        // code was ever sent again, even if the first send failed.)
++                        lockScope.launch {
++                            if (gochaoLock.encryptionReadyWithoutCode()) {
++                                viewModel.enableEncryption()
++                            } else {
++                                showRecovery = true
++                            }
                          }
                      } else {
                          viewModel.disableEncryption()
-@@ -1039,17 +1128,11 @@ private fun KeyBackupWarning(onSetPassphrase: () -> Unit) {
+@@ -1039,17 +1133,11 @@ private fun KeyBackupWarning(onSetPassphrase: () -> Unit) {
  @Composable
  private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewModel) {
      val prefs = state.preferences
@@ -61750,7 +62553,7 @@ index 3b4d0b7..b997b5f 100644
  
      if (showThemeDialog) {
          ChoiceDialog(
-@@ -1077,200 +1160,29 @@ private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMod
+@@ -1077,200 +1165,29 @@ private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMod
          )
      }
  
@@ -61768,7 +62571,8 @@ index 3b4d0b7..b997b5f 100644
 -    }
  
 -    SettingsGroup(stringResource(Res.string.settings_language)) {
--        add {
++    SettingsGroup(stringResource(Res.string.gtheme_mode)) {
+         add {
 -            SettingsClickRow(
 -                title = stringResource(Res.string.settings_language),
 -                subtitle = when (prefs.language) {
@@ -61832,8 +62636,7 @@ index 3b4d0b7..b997b5f 100644
 -                onClick = { showThemeDialog = true }
 -            )
 -        }
-+    SettingsGroup(stringResource(Res.string.gtheme_mode)) {
-         add {
+-        add {
 -            SettingsSwitchRow(
 -                title = stringResource(Res.string.settings_pure_black),
 -                subtitle = stringResource(Res.string.settings_pure_black_summary),
@@ -61967,7 +62770,7 @@ index 3b4d0b7..b997b5f 100644
              )
          }
      }
-@@ -1279,6 +1191,7 @@ private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMod
+@@ -1279,6 +1196,7 @@ private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewMod
  @Composable
  private fun PlaybackSection(state: SettingsUiState, viewModel: SettingsViewModel) {
      val prefs = state.preferences
@@ -61975,12 +62778,13 @@ index 3b4d0b7..b997b5f 100644
      SettingsGroup {
          add {
              SettingsSwitchRow(
-@@ -1294,8 +1207,20 @@ private fun PlaybackSection(state: SettingsUiState, viewModel: SettingsViewModel
+@@ -1294,8 +1212,20 @@ private fun PlaybackSection(state: SettingsUiState, viewModel: SettingsViewModel
              SettingsSwitchRow(
                  title = stringResource(Res.string.settings_background_playback),
                  checked = prefs.backgroundPlayback,
 +                pro = proGate.locked(ProFeature.MUSIC),
-+                onChange = { value ->
+                 onChange = { value ->
+-                    viewModel.update { it.copy(backgroundPlayback = value) }
 +                    proOnly(proGate, ProFeature.MUSIC, value) { viewModel.update { it.copy(backgroundPlayback = value) } }
 +                }
 +            )
@@ -61991,13 +62795,12 @@ index 3b4d0b7..b997b5f 100644
 +                subtitle = stringResource(Res.string.settings_auto_play_next_summary),
 +                checked = prefs.autoPlayNext,
 +                pro = proGate.locked(ProFeature.MUSIC),
-                 onChange = { value ->
--                    viewModel.update { it.copy(backgroundPlayback = value) }
++                onChange = { value ->
 +                    proOnly(proGate, ProFeature.MUSIC, value) { viewModel.update { it.copy(autoPlayNext = value) } }
                  }
              )
          }
-@@ -1305,6 +1230,26 @@ private fun PlaybackSection(state: SettingsUiState, viewModel: SettingsViewModel
+@@ -1305,6 +1235,26 @@ private fun PlaybackSection(state: SettingsUiState, viewModel: SettingsViewModel
  @Composable
  private fun NotificationsSection(state: SettingsUiState, viewModel: SettingsViewModel) {
      val prefs = state.preferences
@@ -62024,7 +62827,7 @@ index 3b4d0b7..b997b5f 100644
      SettingsGroup {
          add {
              SettingsSwitchRow(
-@@ -1334,6 +1279,7 @@ private fun AdvancedSection(
+@@ -1334,6 +1284,7 @@ private fun AdvancedSection(
      onOpenProxy: () -> Unit
  ) {
      val prefs = state.preferences
@@ -62032,7 +62835,7 @@ index 3b4d0b7..b997b5f 100644
      SettingsGroup(stringResource(Res.string.settings_group_network)) {
          add {
              SettingsClickRow(
-@@ -1354,9 +1300,18 @@ private fun AdvancedSection(
+@@ -1354,9 +1305,18 @@ private fun AdvancedSection(
          }
      }
      SettingsGroup(stringResource(Res.string.settings_group_transfers)) {
@@ -62052,7 +62855,7 @@ index 3b4d0b7..b997b5f 100644
                  value = prefs.transferConcurrency,
                  range = 1..6,
                  onChange = { value ->
-@@ -1367,6 +1322,7 @@ private fun AdvancedSection(
+@@ -1367,6 +1327,7 @@ private fun AdvancedSection(
          add {
              SettingsSliderRow(
                  title = stringResource(Res.string.settings_retry_attempts),
@@ -62060,7 +62863,7 @@ index 3b4d0b7..b997b5f 100644
                  value = prefs.transferRetryCount,
                  range = 0..10,
                  onChange = { value ->
-@@ -1379,6 +1335,7 @@ private fun AdvancedSection(
+@@ -1379,6 +1340,7 @@ private fun AdvancedSection(
          add {
              SettingsSwitchRow(
                  title = stringResource(Res.string.settings_debug_logging),
@@ -62068,7 +62871,7 @@ index 3b4d0b7..b997b5f 100644
                  checked = prefs.debugLogging,
                  onChange = { value -> viewModel.update { it.copy(debugLogging = value) } }
              )
-@@ -1409,6 +1366,8 @@ private fun sizeLimitLabel(mb: Int): String =
+@@ -1409,6 +1371,8 @@ private fun sizeLimitLabel(mb: Int): String =
  
  private val lockTimeoutOptions = listOf(0, 1, 5, 10, 15, 30)
  
@@ -62077,7 +62880,7 @@ index 3b4d0b7..b997b5f 100644
  @Composable
  private fun lockTimeoutLabel(minutes: Int): String =
      labelFor(Res.array.lock_timeout_labels, lockTimeoutOptions, minutes) { "$it min" }
-@@ -1443,3 +1402,78 @@ private fun ChannelCriteria() {
+@@ -1443,3 +1407,78 @@ private fun ChannelCriteria() {
          color = MaterialTheme.colorScheme.onSurfaceVariant
      )
  }
