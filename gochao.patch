@@ -47121,7 +47121,7 @@ index ab17ce8..3ed180e 100644
                          )
                      }
                  }
-@@ -496,53 +633,60 @@ private fun CollectionLinks(
+@@ -496,53 +633,61 @@ private fun CollectionLinks(
      offlineBytes: Long,
      onOpenCollection: (CollectionType) -> Unit,
      onOpenTransfers: () -> Unit,
@@ -47147,7 +47147,8 @@ index ab17ce8..3ed180e 100644
 +        )
          CollectionType.entries.forEach { collection ->
              val visible = when (collection) {
-                 CollectionType.ARCHIVED -> showArchived
+                 CollectionType.ARCHIVED -> false // Megh Drive: moved to More
++                CollectionType.AVAILABLE_OFFLINE -> false // Megh Drive: moved to More
                  CollectionType.HIDDEN -> showHidden
 +                CollectionType.FAVORITES -> false // Megh Drive: shown in the Starred shortcut card
                  else -> true
@@ -47971,7 +47972,7 @@ index ee6c34d..3887c85 100644
          }
          composable<Route.Preview>(
              enterTransition = { NavigationTransitions.previewEnter() },
-@@ -229,12 +359,67 @@ fun AppNavHost(
+@@ -229,12 +359,69 @@ fun AppNavHost(
          composable<Route.Trash> {
              TrashScreen(onBack = { navController.popBackStackOnce() })
          }
@@ -48027,6 +48028,8 @@ index ee6c34d..3887c85 100644
 +                    onOpenTrash = { navController.navigateOnce(Route.Trash) },
 +                    onOpenReferral = { navController.navigateOnce(Route.Referral) },
 +                    onOpenTransfer = { navController.navigateOnce(Route.PhoneTransfer) },
++                    onOpenArchived = { navController.navigateOnce(Route.Collection(com.drdisagree.teledrive.presentation.collection.CollectionType.ARCHIVED.name)) },
++                    onOpenOffline = { navController.navigateOnce(Route.Collection(com.drdisagree.teledrive.presentation.collection.CollectionType.AVAILABLE_OFFLINE.name)) },
 +                    onOpenStorage = {
 +                        navController.navigateOnce(
 +                            Route.SettingsSection(SettingsSectionType.STORAGE.name)
@@ -54913,7 +54916,7 @@ diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/s
 index 3e7f4de..2d60022 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-@@ -1,169 +1,884 @@
+@@ -1,169 +1,900 @@
  package com.drdisagree.teledrive.presentation.settings
  
 +import com.drdisagree.teledrive.presentation.gochao.gSwitchColors
@@ -55091,6 +55094,8 @@ index 3e7f4de..2d60022 100644
 +    onOpenReferral: () -> Unit = {},
 +    onOpenTransfer: () -> Unit = {},
 +    onOpenStorage: () -> Unit = {},
++    onOpenArchived: () -> Unit = {},
++    onOpenOffline: () -> Unit = {},
 +    viewModel: SettingsViewModel = koinViewModel()
  ) {
 -    val scrollState = rememberScrollState()
@@ -55181,6 +55186,20 @@ index 3e7f4de..2d60022 100644
 +            val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
 +            val copier = com.drdisagree.teledrive.presentation.platform.LocalTextCopier.current
 +            val scope = androidx.compose.runtime.rememberCoroutineScope()
++            Group("Library") {
++                LinkItem(
++                    androidx.compose.material.icons.Icons.Filled.Archive, G.Ochre, "Archived",
++                    subtitle = "Put away, not deleted",
++                    onClick = onOpenArchived
++                )
++                Divider()
++                LinkItem(
++                    androidx.compose.material.icons.Icons.Filled.Download, G.Green, "Offline files",
++                    subtitle = "Saved on this phone",
++                    onClick = onOpenOffline
++                )
++            }
++
 +            Group("Account and website") {
 +                if (cloudConnected) {
 +                    val accountId = tgProfile.user?.id
