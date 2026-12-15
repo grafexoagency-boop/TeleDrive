@@ -44483,7 +44483,7 @@ index 8809874..678d4d9 100644
                  overflow = TextOverflow.Ellipsis
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
 new file mode 100644
-index 0000000..2317ae3
+index 0000000..8b20775
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
 @@ -0,0 +1,626 @@
@@ -44922,12 +44922,12 @@ index 0000000..2317ae3
 +                        Spacer(Modifier.height(12.dp))
 +                    }
 +                    Row(horizontalArrangement = Arrangement.SpaceEvenly, modifier = Modifier.fillMaxWidth()) {
-+                        listOf("🔗" to "Copy link", "↗" to "Share", "♡" to "Favorite", "🗑" to "Delete", "⋮" to "More").forEach { (icon, label) ->
++                        listOf(com.drdisagree.teledrive.presentation.gochao.GIcons.Link to "Copy link", com.drdisagree.teledrive.presentation.gochao.GIcons.Share to "Share", com.drdisagree.teledrive.presentation.gochao.GIcons.Heart to "Favorite", com.drdisagree.teledrive.presentation.gochao.GIcons.Trash to "Delete", com.drdisagree.teledrive.presentation.gochao.GIcons.MoreDots to "More").forEach { (icon, label) ->
 +                            Column(
 +                                horizontalAlignment = Alignment.CenterHorizontally,
 +                                modifier = Modifier.gClickable(role = Role.Button) { when (label) { "Copy link" -> copyLink(); "More" -> showMore = !showMore; else -> storage?.share(file) } }.padding(horizontal = 8.dp, vertical = 4.dp)
 +                            ) {
-+                                GText(icon, 22.sp, color = Color.White)
++                                androidx.compose.material3.Icon(icon, label, tint = Color.White, modifier = Modifier.size(24.dp))
 +                                Spacer(Modifier.height(4.dp))
 +                                GText(label, 12.sp, FontWeight.Medium, color = Color.White)
 +                            }
@@ -45264,10 +45264,10 @@ index 0000000..c979db4
 +expect suspend fun groupPhotosByFace(photos: List<PhoneFile>): List<List<PhoneFile>>
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 new file mode 100644
-index 0000000..4922980
+index 0000000..96df7f0
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
-@@ -0,0 +1,1104 @@
+@@ -0,0 +1,1108 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.animateContentSize
@@ -46143,6 +46143,10 @@ index 0000000..4922980
 +    val File = icon("file", "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z", "M14 2v5h6")
 +    val ChevronRight = icon("chev", "m9 18 6-6-6-6")
 +    val Back = icon("back", "M19 12H5M12 19l-7-7 7-7")
++    val Link = icon("link", "M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7", "M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7")
++    val Share = icon("share", "M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8", "m16 6-4-4-4 4", "M12 2v13")
++    val Heart = icon("heart", "M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3.4 1-4.5 2.5C10.9 4 9.3 3 7.5 3A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z")
++    val MoreDots = icon("more", circle(12f, 5f, 1f), circle(12f, 12f, 1f), circle(12f, 19f, 1f))
 +    val Star = icon("star", "M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z")
 +    val Trash = icon("trash", "M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6")
 +    val Shield = icon("shield", "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z")
