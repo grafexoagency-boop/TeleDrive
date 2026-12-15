@@ -38232,10 +38232,11 @@ diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/c
 index 36751b1..541ab35 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderGridItem.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderGridItem.kt
-@@ -1,7 +1,11 @@
+@@ -1,7 +1,12 @@
  package com.drdisagree.teledrive.presentation.components
  
 +import com.drdisagree.teledrive.presentation.gochao.gPressable
++import androidx.compose.ui.graphics.Color
 +import com.drdisagree.teledrive.presentation.gochao.G
 +
  import androidx.compose.foundation.ExperimentalFoundationApi
@@ -41763,7 +41764,7 @@ new file mode 100644
 index 0000000..3b89988
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoMotion.kt
-@@ -0,0 +1,230 @@
+@@ -0,0 +1,232 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.core.Animatable
@@ -41917,6 +41918,7 @@ index 0000000..3b89988
 +/** Gentle 1 → 1.06 → 1 pulse (Telegram rings on the Cloud connect screen). */
 +@Composable
 +fun pulse(periodMs: Int = 2200, delayMs: Int = 0, max: Float = 1.06f): Float {
++    return 1f // perf: no infinite pulse
 +    if (GMotion.reduced) return 1f
 +    val t = rememberInfiniteTransition(label = "gPulse")
 +    val v by t.animateFloat(
@@ -41939,6 +41941,7 @@ index 0000000..3b89988
 +
 +/** Subtle light sweep across a chip every few seconds (PRO chip). */
 +fun Modifier.gShimmer(periodMs: Int = 3200): Modifier = composed {
++    return@composed this // perf: no infinite shimmer
 +    if (GMotion.reduced) return@composed this
 +    val t = rememberInfiniteTransition(label = "gShimmer")
 +    val p by t.animateFloat(
