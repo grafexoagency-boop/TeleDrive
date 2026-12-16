@@ -46016,10 +46016,10 @@ index 0000000..648bc19
 +expect fun PhoneVideoPlayer(path: String, modifier: Modifier = Modifier)
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhotoViewer.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhotoViewer.kt
 new file mode 100644
-index 0000000..3a44662
+index 0000000..2a436de
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhotoViewer.kt
-@@ -0,0 +1,364 @@
+@@ -0,0 +1,365 @@
 +package com.drdisagree.teledrive.presentation.gallery
 +
 +import androidx.compose.foundation.background
@@ -46100,6 +46100,7 @@ index 0000000..3a44662
 +) {
 +    Column(
 +        modifier.fillMaxSize().background(Color.Black)
++            .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.statusBars)
 +            .padding(horizontal = 8.dp, vertical = 12.dp)
 +    ) {
 +        GPhotoViewerTopBar(title, onBack, onInfo, onOverflow)
