@@ -58806,7 +58806,7 @@ index 0000000..bea34e6
 +            if (!url.lowercase().startsWith("https://") || hasPayWord(title)) {
 +                null
 +            } else {
-+                val thumb = f.mapString("thumb").take(40_000)
++                val thumb = f.mapString("thumb").take(300_000)
 +                TutorialItem(
 +                    id = f.mapString("id").take(40).ifBlank { "t$index" },
 +                    lang = if (f.mapString("lang") == "en") "en" else "bn",
@@ -65586,7 +65586,7 @@ diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/g
 new file mode 100644
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/MeghTutorialHelpScreens.kt
-@@ -0,0 +1,549 @@
+@@ -0,0 +1,556 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.foundation.background
@@ -65778,7 +65778,8 @@ new file mode 100644
 +                )
 +            }
 +            if (overlay) {
-+                val thumbModel: Any? = remember(item.thumb, videoId) {
++                var thumbFallback by remember(item.thumb, videoId) { mutableStateOf(false) }
++                val thumbModel: Any? = remember(item.thumb, videoId, thumbFallback) {
 +                    val b64 = item.thumb.substringAfter("base64,", "")
 +                    when {
 +                        b64.isNotBlank() -> runCatching {
@@ -65786,7 +65787,12 @@ new file mode 100644
 +                            kotlin.io.encoding.Base64.Default.decode(b64)
 +                        }.getOrNull()
 +                        item.thumb.startsWith("https://") -> item.thumb
-+                        else -> videoId?.let { "https://i.ytimg.com/vi/$it/hqdefault.jpg" }
++                        else -> videoId?.let {
++                            // HD first: YouTube maxresdefault is 1280x720; some
++                            // videos lack it, then fall back to hqdefault.
++                            if (thumbFallback) "https://i.ytimg.com/vi/$it/hqdefault.jpg"
++                            else "https://i.ytimg.com/vi/$it/maxresdefault.jpg"
++                        }
 +                    }
 +                }
 +                if (thumbModel != null) {
@@ -65794,6 +65800,7 @@ new file mode 100644
 +                        model = thumbModel,
 +                        contentDescription = item.title,
 +                        contentScale = ContentScale.Crop,
++                        onError = { if (!thumbFallback) thumbFallback = true },
 +                        modifier = Modifier.fillMaxSize()
 +                    )
 +                }
