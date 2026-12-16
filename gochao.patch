@@ -5008,7 +5008,7 @@ index 3d826d3..a3629cc 100644
                  enter = slideInVertically { height -> -height } + fadeIn(),
                  exit = slideOutVertically { height -> -height } + fadeOut(),
                  modifier = Modifier
-@@ -591,13 +631,97 @@ fun PreviewScreen(
+@@ -591,13 +631,98 @@ fun PreviewScreen(
                                  }
                              }
                          },
@@ -5025,6 +5025,7 @@ index 3d826d3..a3629cc 100644
 +            if (isPhoto && chromeShown) {
 +                Column(
 +                    Modifier.fillMaxSize()
++                        .padding(WindowInsets.systemBars.asPaddingValues())
 +                        .padding(horizontal = 8.dp, vertical = 12.dp)
 +                ) {
 +                    com.drdisagree.teledrive.presentation.gallery.GPhotoViewerTopBar(
@@ -17732,31 +17733,30 @@ index 0000000..59da799
 +}.getOrNull()
 diff --git a/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PeopleFaces.android.kt b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PeopleFaces.android.kt
 new file mode 100644
-index 0000000..9f66426
 --- /dev/null
 +++ b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PeopleFaces.android.kt
-@@ -0,0 +1,128 @@
+@@ -0,0 +1,165 @@
 +package com.drdisagree.teledrive.presentation.gallery
 +
 +import android.graphics.Bitmap
 +import android.graphics.BitmapFactory
-+import android.graphics.PointF
-+import android.media.FaceDetector
++import android.graphics.Rect
 +import com.drdisagree.teledrive.presentation.platform.PhoneFile
++import com.google.mlkit.vision.common.InputImage
++import com.google.mlkit.vision.face.FaceDetection
++import com.google.mlkit.vision.face.FaceDetectorOptions
++import kotlin.coroutines.resume
 +import kotlin.math.abs
 +import kotlin.math.sqrt
 +import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.suspendCancellableCoroutine
 +import kotlinx.coroutines.withContext
 +
 +private class FaceGroup(val feature: FloatArray) {
 +    val photos = mutableListOf<PhoneFile>()
 +}
 +
-+/**
-+ * Path/name fragments that are never a camera photo of a person: screenshots,
-+ * screen recordings' stills, and document/ID scans. A face printed on an ID
-+ * card or shown inside a screenshot must not create a People group.
-+ */
++/** Screenshots/documents are never a camera photo of a person. */
 +private val NON_PHOTO_MARKERS = listOf(
 +    "/screenshots/", "/screenshot/", "screenshot_", "screenshot-",
 +    "/screenrecord", "screen_record", "/recordings/",
@@ -17770,99 +17770,136 @@ index 0000000..9f66426
 +    return NON_PHOTO_MARKERS.any { it in hay }
 +}
 +
++/** Camera folders first so the scan budget reaches real people photos. */
++private fun photoPriority(photo: PhoneFile): Int {
++    val hay = (photo.path + "/" + photo.name).lowercase()
++    return when {
++        "/dcim/" in hay || "/camera/" in hay -> 0
++        "img_" in hay || "pxl_" in hay || "dsc" in hay -> 1
++        "/whatsapp" in hay || "/telegram" in hay || "/messenger" in hay -> 3
++        else -> 2
++    }
++}
++
 +/**
-+ * People grouping with the platform [FaceDetector]. It is a crude detector —
-+ * nowhere near Google Photos — so every face must clear real thresholds
-+ * before it counts: high confidence, eyes far enough apart relative to the
-+ * image (a face printed small on a document or inside a screenshot fails
-+ * this), a sane face box inside the frame, and a near-frontal pose. Photos
-+ * from screenshot/document folders are skipped outright.
++ * Small on-device face signature: the face crop shrunk to 16x16 grey values,
++ * mean-normalised. Same person in similar light lands close; it is NOT a
++ * biometric template, never leaves the phone, and is far from Google Photos
++ * accuracy — groups are a helpful guess the user can browse, not identity.
 + */
-+@Suppress("DEPRECATION")
++private fun faceSignature(bitmap: Bitmap, box: Rect): FloatArray? {
++    val left = box.left.coerceIn(0, bitmap.width - 1)
++    val top = box.top.coerceIn(0, bitmap.height - 1)
++    val width = box.width().coerceAtMost(bitmap.width - left)
++    val height = box.height().coerceAtMost(bitmap.height - top)
++    if (width < 24 || height < 24) return null
++    val crop = Bitmap.createBitmap(bitmap, left, top, width, height)
++    val small = Bitmap.createScaledBitmap(crop, 16, 16, true)
++    val values = FloatArray(16 * 16)
++    var mean = 0f
++    for (y in 0 until 16) for (x in 0 until 16) {
++        val px = small.getPixel(x, y)
++        val grey = (android.graphics.Color.red(px) * 0.299f +
++            android.graphics.Color.green(px) * 0.587f +
++            android.graphics.Color.blue(px) * 0.114f) / 255f
++        values[y * 16 + x] = grey
++        mean += grey
++    }
++    mean /= values.size
++    var norm = 0f
++    for (i in values.indices) { values[i] -= mean; norm += values[i] * values[i] }
++    norm = sqrt(norm)
++    if (norm < 0.001f) return null
++    for (i in values.indices) values[i] /= norm
++    if (small !== crop) small.recycle()
++    crop.recycle()
++    return values
++}
++
++private fun distance(a: FloatArray, b: FloatArray): Float {
++    var sum = 0f
++    for (i in a.indices) { val d = a[i] - b[i]; sum += d * d }
++    return sqrt(sum)
++}
++
++/**
++ * People grouping with ML Kit face detection (dependency already in the app,
++ * previously unused — the old platform FaceDetector plus position/pose
++ * "clustering" grouped screenshots and split real people). Scans camera
++ * photos first, skips screenshots/documents, requires a real-sized face with
++ * landmarks, then clusters by face-crop signature. Runs fully on-device.
++ */
 +actual suspend fun groupPhotosByFace(photos: List<PhoneFile>): List<List<PhoneFile>> =
 +    withContext(Dispatchers.Default) {
-+        val groups = mutableListOf<FaceGroup>()
-+        val candidates = photos
-+            .filter { it.mimeType.startsWith("image/") }
-+            .filterNot { looksLikeNonPhoto(it.path, it.name) }
-+            .take(120)
-+        for (photo in candidates) {
-+            // Decode near a fixed working size instead of a fixed sample of 8:
-+            // a 12 MP photo at /8 is ~500 px wide, where the small printed
-+            // face on an ID card still registers. ~640 px keeps real faces
-+            // large while the relative-size thresholds below do the rejecting.
-+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-+            BitmapFactory.decodeFile(photo.path, bounds)
-+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) continue
-+            // Extreme aspect ratios are screenshots, banners and document
-+            // strips, not camera photos of people.
-+            val aspect = bounds.outWidth.toFloat() / bounds.outHeight.toFloat()
-+            if (aspect < 0.4f || aspect > 2.5f) continue
-+            var sample = 1
-+            while (bounds.outWidth / (sample * 2) >= 640 && bounds.outHeight / (sample * 2) >= 480) {
-+                sample *= 2
-+            }
-+            val decoded = runCatching {
-+                val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-+                BitmapFactory.decodeFile(photo.path, opts)
-+            }.getOrNull() ?: continue
-+            val bitmap = if (decoded.config == Bitmap.Config.RGB_565) decoded
-+                else decoded.copy(Bitmap.Config.RGB_565, false) ?: continue
-+            try {
-+                val faces = arrayOfNulls<FaceDetector.Face>(5)
-+                val count = runCatching {
-+                    FaceDetector(bitmap.width, bitmap.height, 5).findFaces(bitmap, faces)
-+                }.getOrDefault(0)
-+                for (i in 0 until count) {
-+                    val face = faces[i] ?: continue
-+                    // Confidence: the detector's own certainty. Weak hits on
-+                    // text, icons and document photos sit well below this.
-+                    if (face.confidence() < 0.55f) continue
-+                    val eyes = face.eyesDistance()
-+                    // Face size relative to the frame: eyes at least ~9% of
-+                    // the image width (≈ a face ~1/5 of the frame wide).
-+                    // Printed ID photos and faces inside screenshots are
-+                    // far smaller than that.
-+                    if (eyes < bitmap.width * 0.09f) continue
-+                    if (eyes < 24f) continue
-+                    // Near-frontal only; steep poses are mostly false hits.
-+                    if (abs(face.pose(FaceDetector.Face.EULER_Y)) > 35f) continue
-+                    if (abs(face.pose(FaceDetector.Face.EULER_Z)) > 35f) continue
-+                    val mid = PointF()
-+                    face.getMidPoint(mid)
-+                    // The whole face must sit inside the frame, not clipped
-+                    // at an edge the way a partial screenshot face is.
-+                    val halfFace = eyes * 1.1f
-+                    if (mid.x - halfFace < 0f || mid.x + halfFace > bitmap.width) continue
-+                    if (mid.y - halfFace * 1.3f < 0f || mid.y + halfFace * 1.3f > bitmap.height) continue
-+                    val feature = floatArrayOf(
-+                        eyes / bitmap.width,
-+                        mid.x / bitmap.width,
-+                        mid.y / bitmap.height,
-+                        face.pose(FaceDetector.Face.EULER_Y) / 45f,
-+                        face.pose(FaceDetector.Face.EULER_Z) / 45f
++        val detector = FaceDetection.getClient(
++            FaceDetectorOptions.Builder()
++                .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_ACCURATE)
++                .setLandmarkMode(FaceDetectorOptions.LANDMARK_MODE_ALL)
++                .setMinFaceSize(0.08f)
++                .build()
++        )
++        try {
++            val groups = mutableListOf<FaceGroup>()
++            val candidates = photos
++                .filter { it.mimeType.startsWith("image/") }
++                .filterNot { looksLikeNonPhoto(it.path, it.name) }
++                .sortedBy { photoPriority(it) }
++                .take(600)
++            for (photo in candidates) {
++                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
++                BitmapFactory.decodeFile(photo.path, bounds)
++                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) continue
++                val aspect = bounds.outWidth.toFloat() / bounds.outHeight.toFloat()
++                if (aspect < 0.4f || aspect > 2.5f) continue
++                var sample = 1
++                while (bounds.outWidth / (sample * 2) >= 800 &&
++                    bounds.outHeight / (sample * 2) >= 600
++                ) sample *= 2
++                val bitmap = runCatching {
++                    BitmapFactory.decodeFile(
++                        photo.path,
++                        BitmapFactory.Options().apply { inSampleSize = sample }
 +                    )
-+                    var best: FaceGroup? = null
-+                    var bestDist = Float.MAX_VALUE
-+                    for (group in groups) {
-+                        var sum = 0f
-+                        for (j in feature.indices) {
-+                            val d = feature[j] - group.feature[j]
-+                            sum += d * d
-+                        }
-+                        val dist = sqrt(sum)
-+                        if (dist < bestDist) { bestDist = dist; best = group }
++                }.getOrNull() ?: continue
++                try {
++                    val faces = suspendCancellableCoroutine { cont ->
++                        detector.process(InputImage.fromBitmap(bitmap, 0))
++                            .addOnSuccessListener { cont.resume(it) }
++                            .addOnFailureListener { cont.resume(emptyList()) }
 +                    }
-+                    val target = if (best != null && bestDist < 0.30f) best
-+                        else FaceGroup(feature).also { groups.add(it) }
-+                    if (photo !in target.photos) target.photos.add(photo)
++                    for (face in faces) {
++                        val box = face.boundingBox
++                        // Real face: at least ~10% of frame width, inside frame,
++                        // reasonably frontal. Avatar/screenshot faces fail this.
++                        if (box.width() < bitmap.width * 0.10f) continue
++                        if (box.left < 0 || box.top < 0 ||
++                            box.right > bitmap.width || box.bottom > bitmap.height
++                        ) continue
++                        if (abs(face.headEulerAngleY) > 40f) continue
++                        if (abs(face.headEulerAngleZ) > 40f) continue
++                        val signature = faceSignature(bitmap, box) ?: continue
++                        var best: FaceGroup? = null
++                        var bestDist = Float.MAX_VALUE
++                        for (group in groups) {
++                            val dist = distance(signature, group.feature)
++                            if (dist < bestDist) { bestDist = dist; best = group }
++                        }
++                        val target = if (best != null && bestDist < 0.85f) best
++                            else FaceGroup(signature).also { groups.add(it) }
++                        if (photo !in target.photos) target.photos.add(photo)
++                    }
++                } finally {
++                    bitmap.recycle()
 +                }
-+            } finally {
-+                if (bitmap !== decoded) decoded.recycle()
-+                bitmap.recycle()
 +            }
++            // A person shows once they have at least 2 photos; singletons are
++            // mostly false hits and would flood People with screenshots.
++            groups.map { it.photos.toList() }
++                .filter { it.size >= 2 }
++                .sortedByDescending { it.size }
++        } finally {
++            detector.close()
 +        }
-+        groups.map { it.photos.toList() }.filter { it.isNotEmpty() }.sortedByDescending { it.size }
 +    }
 diff --git a/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhoneVideoPlayer.android.kt b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhoneVideoPlayer.android.kt
 new file mode 100644
@@ -47618,7 +47655,7 @@ new file mode 100644
 index 0000000..3209f47
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
-@@ -0,0 +1,608 @@
+@@ -0,0 +1,633 @@
 +package com.drdisagree.teledrive.presentation.gallery
 +
 +import androidx.compose.foundation.background
@@ -47673,6 +47710,11 @@ index 0000000..3209f47
 +import androidx.lifecycle.compose.LocalLifecycleOwner
 +import coil3.compose.AsyncImage
 +import com.drdisagree.teledrive.domain.model.MediaAlbum
++import com.drdisagree.teledrive.domain.model.FileCategory
++import com.drdisagree.teledrive.domain.model.FileQuerySpec
++import com.drdisagree.teledrive.domain.repository.FileRepository
++import kotlinx.coroutines.flow.first
++import org.koin.compose.koinInject
 +import com.drdisagree.teledrive.presentation.common.Formatters
 +import com.drdisagree.teledrive.presentation.gochao.G
 +import com.drdisagree.teledrive.presentation.gochao.GButton
@@ -48129,11 +48171,28 @@ index 0000000..3209f47
 +    var groups by remember { mutableStateOf<List<List<PhoneFile>>?>(null) }
 +    var openGroup by remember { mutableStateOf<List<PhoneFile>?>(null) }
 +    var viewing by remember { mutableStateOf<PhoneFile?>(null) }
++    val fileRepository = koinInject<FileRepository>()
 +    LaunchedEffect(source, storage) {
-+        if (source != GallerySource.PHONE || storage == null || !storage.hasAccess()) return@LaunchedEffect
-+        if (groups != null) return@LaunchedEffect
++        groups = null
++        openGroup = null
 +        val photos = withContext(Dispatchers.IO) {
-+            runCatching { storage.files(PhoneCategory.IMAGES, limit = 300) }.getOrDefault(emptyList())
++            if (source == GallerySource.CLOUD) {
++                // Cloud People: scan cloud photos that have a copy on this
++                // phone (backed-up originals / downloaded). Photos only in
++                // Telegram cannot be face-scanned until downloaded.
++                runCatching {
++                    fileRepository.observeFiles(
++                        FileQuerySpec(categories = listOf(FileCategory.IMAGE))
++                    ).first()
++                }.getOrDefault(emptyList())
++                    .filter { !it.localPath.isNullOrBlank() && !it.isTrashed }
++                    .map { PhoneFile(it.localPath!!, it.name, it.sizeBytes, it.modifiedAt, it.mimeType) }
++            } else if (storage != null && storage.hasAccess()) {
++                runCatching { storage.files(PhoneCategory.IMAGES, limit = 1000) }
++                    .getOrDefault(emptyList())
++            } else {
++                emptyList()
++            }
 +        }
 +        groups = groupPhotosByFace(photos)
 +    }
@@ -48158,9 +48217,8 @@ index 0000000..3209f47
 +        SourceToggle(source) { source = it; openGroup = null }
 +        Spacer(Modifier.height(16.dp))
 +        when {
-+            source == GallerySource.CLOUD -> EmptyPane(
-+                if (cloudConnected) "Cloud photos are grouped after they are downloaded to this phone. Phone Gallery grouping is ready now."
-+                else "Connect Telegram first, then your cloud photos can be grouped by face."
++            source == GallerySource.CLOUD && !cloudConnected -> EmptyPane(
++                "Connect Telegram first, then your cloud photos can be grouped by face."
 +            )
 +            storage == null || !storage.hasAccess() -> Column(
 +                Modifier.fillMaxSize().padding(horizontal = 12.dp),
@@ -48189,7 +48247,11 @@ index 0000000..3209f47
 +                    GText("Finding faces in your photos…", 15.sp, color = G.muted)
 +                }
 +            }
-+            groups.isNullOrEmpty() -> EmptyPane("No faces found in your phone photos yet.")
++            groups.isNullOrEmpty() -> EmptyPane(
++                if (source == GallerySource.CLOUD)
++                    "No faces found yet. Cloud photos are scanned from the copies on this phone — download more cloud photos, then reopen People."
++                else "No faces found in your phone photos yet."
++            )
 +            else -> LazyVerticalGrid(
 +                columns = GridCells.Fixed(3),
 +                contentPadding = PaddingValues(bottom = 24.dp),
@@ -48583,7 +48645,7 @@ index 0000000..69225c9
 +    onOverflow: (() -> Unit)? = null,
 +    modifier: Modifier = Modifier
 +) {
-+    Row(modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
++    Row(modifier.fillMaxWidth().background(Color.Black).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
 +        GText(
 +            "←", 24.sp, FontWeight.Bold, color = Color.White,
 +            modifier = Modifier.gClickable(role = Role.Button, onClick = onBack)
