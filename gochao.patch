@@ -3498,56 +3498,41 @@ new file mode 100644
 index 0000000..9df39fc
 --- /dev/null
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/SplashReplay.kt
-@@ -0,0 +1,55 @@
+@@ -0,0 +1,40 @@
 +package com.drdisagree.teledrive.presentation
 +
 +import kotlinx.coroutines.flow.MutableStateFlow
 +import kotlinx.coroutines.flow.StateFlow
 +
 +/**
-+ * Opening-animation replay control.
-+ *
-+ * The logo animation plays on every real app open: cold start, tapping the
-+ * launcher icon while the process is still alive, and returning from recents.
-+ * It does NOT replay on in-flow returns — coming back from Android settings,
-+ * a file picker, Telegram, a browser, or tapping a notification/share — those
-+ * paths call [suppressNext] before leaving (or arrive as a non-launcher
-+ * intent), so the next resume is treated as a continuation, not a new open.
++ * Opening-animation control (2026-12-16 decision): the logo animation plays
++ * ONLY on a cold start — the app fully closed (removed from recents) and
++ * opened again. Returning from minimize/background/recents or tapping the
++ * launcher icon goes straight back to the page the user was on, with no
++ * animation. The cold-start play is the initial state in TeleDriveApp, so
++ * [request] deliberately does nothing now; the object stays so existing
++ * call sites keep compiling. (If Android itself kills the process, coming
++ * back from recents is a cold start and the animation plays once — normal
++ * Android behaviour.)
 + */
 +object SplashReplay {
 +
 +    private val _signal = MutableStateFlow(0)
 +
-+    /** Incremented each time the splash should play again. */
++    /** Kept for compatibility; never increments after cold start. */
 +    val signal: StateFlow<Int> = _signal
 +
-+    /** The next return to the foreground is an in-flow continuation. */
 +    @Volatile
 +    var suppressNext: Boolean = false
 +        private set
-+
-+    private var lastRequestMs = 0L
 +
 +    fun suppressNext() {
 +        suppressNext = true
 +    }
 +
-+    /**
-+     * Ask for the splash on this foregrounding. Launcher taps deliver both an
-+     * intent and a resume for the same open, so requests landing together are
-+     * collapsed into one play.
-+     */
-+    @Synchronized
-+    fun request() {
-+        suppressNext = false
-+        val now = System.currentTimeMillis()
-+        if (now - lastRequestMs < 1_500L) return
-+        lastRequestMs = now
-+        _signal.value += 1
-+    }
++    /** No replay on warm returns — see class doc. */
++    fun request() = Unit
 +
-+    /** Consume a pending suppression; true when this return must not splash. */
-+    @Synchronized
 +    fun consumeSuppression(): Boolean {
 +        val suppressed = suppressNext
 +        suppressNext = false
@@ -3558,7 +3543,7 @@ diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/applock
 index 81cfedf..1eee3df 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/applock/BiometricGate.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/applock/BiometricGate.kt
-@@ -50,3 +50,43 @@ fun requireDeviceOwner(
+@@ -50,3 +50,42 @@ fun requireDeviceOwner(
              .build()
      )
  }
@@ -3568,8 +3553,7 @@ index 81cfedf..1eee3df 100644
 +    private val activity: () -> FragmentActivity?
 +) : com.drdisagree.teledrive.presentation.platform.BiometricUnlocker {
 +
-+    private val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or
-+            BiometricManager.Authenticators.BIOMETRIC_WEAK
++    private val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG
 +
 +    override fun available(): Boolean {
 +        val host = activity() ?: return false
@@ -15677,7 +15661,6 @@ index 0000000..759a0ec
 +    ]
 +  }
 +}
-\ No newline at end of file
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/common/NotificationDestinations.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/common/NotificationDestinations.kt
 index 1effd2e..7d96db1 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/common/NotificationDestinations.kt
@@ -17224,10 +17207,13 @@ new file mode 100644
 index 0000000..6c5dbbc
 --- /dev/null
 +++ b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.android.kt
-@@ -0,0 +1,89 @@
+@@ -0,0 +1,142 @@
 +package com.drdisagree.teledrive.presentation.settings
 +
 +import android.annotation.SuppressLint
++import android.app.Activity
++import android.content.ContextWrapper
++import android.content.pm.ActivityInfo
 +import android.graphics.Color as AndroidColor
 +import android.view.View
 +import android.webkit.WebChromeClient
@@ -17236,18 +17222,26 @@ index 0000000..6c5dbbc
 +import android.webkit.WebResourceRequest
 +import android.webkit.WebViewClient
 +import androidx.compose.runtime.Composable
++import androidx.compose.runtime.DisposableEffect
++import androidx.compose.runtime.remember
 +import androidx.compose.ui.Modifier
++import androidx.compose.ui.platform.LocalContext
 +import androidx.compose.ui.viewinterop.AndroidView
 +
 +/**
 + * In-app tutorial player: ONLY the video fills the box — never the full
-+ * YouTube page (no comments, no related list, no page scroll). A bare
-+ * full-bleed iframe embed on a black page, autoplay, cross to close is
-+ * provided by the dialog around it.
++ * YouTube page. The IFrame API cues the video when [autoPlay] is false
++ * (preload behind the thumbnail) so the first tap plays instantly through
++ * [controller]: no second play button, no black loading screen.
 + */
 +@SuppressLint("SetJavaScriptEnabled")
 +@Composable
-+actual fun TutorialPlayer(videoId: String, modifier: Modifier) {
++actual fun TutorialPlayer(
++    videoId: String,
++    modifier: Modifier,
++    autoPlay: Boolean,
++    controller: TutorialPlayerController?
++) {
 +    AndroidView(
 +        modifier = modifier,
 +        factory = { context ->
@@ -17265,13 +17259,8 @@ index 0000000..6c5dbbc
 +                settings.builtInZoomControls = false
 +                settings.displayZoomControls = false
 +                settings.cacheMode = WebSettings.LOAD_DEFAULT
-+                // YouTube refuses some embeds from a "; wv" WebView UA;
-+                // present as plain Chrome so only the player loads.
-+                settings.userAgentString = settings.userAgentString
-+                    ?.replace("; wv", "")
++                settings.userAgentString = settings.userAgentString?.replace("; wv", "")
 +                webChromeClient = WebChromeClient()
-+                // Only the embed itself may load in the main frame: tapping
-+                // the video title/logo must never leave for youtube.com.
 +                webViewClient = object : WebViewClient() {
 +                    override fun shouldOverrideUrlLoading(
 +                        view: WebView?,
@@ -17288,31 +17277,78 @@ index 0000000..6c5dbbc
 +                    }
 +                }
 +                val safeId = videoId.filter { it.isLetterOrDigit() || it == '-' || it == '_' }
++                val auto = if (autoPlay) 1 else 0
 +                val html = """
 +                    <!doctype html><html><head>
 +                    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 +                    <style>
 +                      *{margin:0;padding:0;box-sizing:border-box}
 +                      html,body{width:100%;height:100%;background:#000;overflow:hidden}
-+                      iframe{position:fixed;inset:0;width:100%;height:100%;border:0;display:block;background:#000}
++                      #player{position:fixed;inset:0;width:100%;height:100%;background:#000}
++                      iframe{width:100%;height:100%;border:0;display:block;background:#000}
 +                    </style></head><body>
-+                    <iframe src="https://www.youtube-nocookie.com/embed/$safeId?autoplay=1&rel=0&playsinline=1&modestbranding=1&controls=1&fs=0&iv_load_policy=3"
-+                      allow="autoplay; encrypted-media"
-+                      referrerpolicy="strict-origin-when-cross-origin"></iframe>
++                    <div id="player"></div>
++                    <script src="https://www.youtube.com/iframe_api"></script>
++                    <script>
++                      var player=null, wantPlay=$auto;
++                      function onYouTubeIframeAPIReady(){
++                        player=new YT.Player('player',{
++                          host:'https://www.youtube-nocookie.com',
++                          videoId:'$safeId',
++                          playerVars:{autoplay:$auto,rel:0,playsinline:1,modestbranding:1,controls:1,fs:0,iv_load_policy:3,enablejsapi:1},
++                          events:{onReady:function(e){ if(wantPlay){ e.target.playVideo(); } }}
++                        });
++                      }
++                      function meghPlay(){ wantPlay=1; if(player&&player.playVideo){ player.playVideo(); } }
++                      function meghPause(){ wantPlay=0; if(player&&player.pauseVideo){ player.pauseVideo(); } }
++                    </script>
 +                    </body></html>
 +                """.trimIndent()
-+                loadDataWithBaseURL(
-+                    "https://megh-drive.pages.dev/",
-+                    html, "text/html", "utf-8", null
-+                )
++                loadDataWithBaseURL("https://megh-drive.pages.dev/", html, "text/html", "utf-8", null)
++                if (controller != null) {
++                    controller.playHandler = { evaluateJavascript("meghPlay()", null) }
++                    controller.pauseHandler = { evaluateJavascript("meghPause()", null) }
++                }
 +            }
 +        },
 +        onRelease = { webView ->
++            if (controller != null) {
++                controller.playHandler = null
++                controller.pauseHandler = null
++            }
 +            webView.stopLoading()
 +            webView.loadUrl("about:blank")
 +            webView.destroy()
 +        }
 +    )
++}
++
++@Composable
++actual fun rememberTutorialOrientation(): (Boolean) -> Unit {
++    val context = LocalContext.current
++    val activity = remember(context) {
++        var ctx: android.content.Context? = context
++        var found: Activity? = null
++        while (ctx != null && found == null) {
++            if (ctx is Activity) found = ctx
++            ctx = (ctx as? ContextWrapper)?.baseContext
++        }
++        found
++    }
++    DisposableEffect(activity) {
++        onDispose {
++            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
++        }
++    }
++    return remember(activity) {
++        { landscape: Boolean ->
++            activity?.requestedOrientation = if (landscape) {
++                ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
++            } else {
++                ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
++            }
++        }
++    }
 +}
 diff --git a/ui/src/commonMain/composeResources/drawable/ic_launcher.webp b/ui/src/commonMain/composeResources/drawable/ic_launcher.webp
 index 0c32f7e824b92d95e09061f4c12744e922fc7fe5..e51fb6069baaed8715d121c0cdfb205296cbbc05 100644
@@ -39702,7 +39738,7 @@ new file mode 100644
 index 0000000..f5793b5
 --- /dev/null
 +++ b/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.desktop.kt
-@@ -0,0 +1,19 @@
+@@ -0,0 +1,27 @@
 +package com.drdisagree.teledrive.presentation.settings
 +
 +import androidx.compose.foundation.background
@@ -39714,7 +39750,12 @@ index 0000000..f5793b5
 +import androidx.compose.ui.Modifier
 +
 +@Composable
-+actual fun TutorialPlayer(videoId: String, modifier: Modifier) {
++actual fun TutorialPlayer(
++    videoId: String,
++    modifier: Modifier,
++    autoPlay: Boolean,
++    controller: TutorialPlayerController?
++) {
 +    Box(
 +        modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh),
 +        contentAlignment = Alignment.Center
@@ -39722,6 +39763,9 @@ index 0000000..f5793b5
 +        Text("Tutorial video", color = MaterialTheme.colorScheme.onSurface)
 +    }
 +}
++
++@Composable
++actual fun rememberTutorialOrientation(): (Boolean) -> Unit = {}
 diff --git a/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/RenderGochaoScreens.kt b/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/RenderGochaoScreens.kt
 new file mode 100644
 index 0000000..353b648
@@ -42073,7 +42117,7 @@ new file mode 100644
 index 0000000..6f408e7
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLock.kt
-@@ -0,0 +1,310 @@
+@@ -0,0 +1,437 @@
 +package com.drdisagree.teledrive.presentation.applock
 +
 +import androidx.datastore.core.DataStore
@@ -42121,7 +42165,13 @@ index 0000000..6f408e7
 +        val pinLength: Int = 4,
 +        val biometric: Boolean = false,
 +        val lockoutUntil: Long = 0L,
-+        val recoveryCode: String? = null
++        val recoveryCode: String? = null,
++        /** Hidden files has its OWN fingerprint switch, separate from app lock. */
++        val vaultBiometric: Boolean = false,
++        val vaultLockoutUntil: Long = 0L,
++        /** Key backup saved to the cloud / code sent to Saved Messages. */
++        val recoveryBackedUp: Boolean = false,
++        val recoverySent: Boolean = false
 +    ) {
 +        val hasCredential: Boolean get() = kind != null
 +    }
@@ -42140,7 +42190,11 @@ index 0000000..6f408e7
 +            pinLength = p[PIN_LEN] ?: 4,
 +            biometric = p[BIO] ?: false,
 +            lockoutUntil = p[LOCKOUT] ?: 0L,
-+            recoveryCode = p[RECOVERY]
++            recoveryCode = p[RECOVERY],
++            vaultBiometric = p[VAULT_BIO] ?: false,
++            vaultLockoutUntil = p[VAULT_LOCKOUT] ?: 0L,
++            recoveryBackedUp = p[RECOVERY_BACKED_UP] ?: false,
++            recoverySent = p[RECOVERY_SENT] ?: false
 +        )
 +    }
 +
@@ -42164,11 +42218,14 @@ index 0000000..6f408e7
 +        val p = dataStore.data.first()
 +        val now = System.currentTimeMillis()
 +        (p[LOCKOUT] ?: 0L).takeIf { it > now }?.let { return Check.LockedOut(it) }
-+        val salt = p[SALT]?.let(::unb64) ?: return Check.Ok
-+        val expected = p[HASH]?.let(::unb64) ?: return Check.Ok
++        // Fail closed: a missing/corrupt hash must never unlock the app.
++        val salt = p[SALT]?.let { runCatching { unb64(it) }.getOrNull() }
++            ?: return Check.Wrong(0)
++        val expected = p[HASH]?.let { runCatching { unb64(it) }.getOrNull() }
++            ?: return Check.Wrong(0)
 +        val actual = withContext(Dispatchers.Default) { derive(secret, salt) }
 +        return if (MessageDigest.isEqual(actual, expected)) {
-+            dataStore.edit { it[FAILS] = 0; it[LOCKOUT] = 0L }
++            dataStore.edit { it[FAILS] = 0; it[LOCKOUT] = 0L; it[LOCKOUT_LEVEL] = 0 }
 +            Check.Ok
 +        } else registerFailure()
 +    }
@@ -42178,9 +42235,13 @@ index 0000000..6f408e7
 +        dataStore.edit {
 +            val fails = (it[FAILS] ?: 0) + 1
 +            if (fails >= MAX_FAILS) {
-+                val until = System.currentTimeMillis() + LOCKOUT_MS
++                // Escalating lockout: 30s, 5m, 30m, then 2h. The level only
++                // resets after a correct entry, so guessing stays slow.
++                val level = ((it[LOCKOUT_LEVEL] ?: 0) + 1).coerceAtMost(4)
++                val until = System.currentTimeMillis() + lockoutMs(level)
 +                it[FAILS] = 0
 +                it[LOCKOUT] = until
++                it[LOCKOUT_LEVEL] = level
 +                result = Check.LockedOut(until)
 +            } else {
 +                it[FAILS] = fails
@@ -42190,6 +42251,13 @@ index 0000000..6f408e7
 +        return result
 +    }
 +
++    private fun lockoutMs(level: Int): Long = when (level) {
++        1 -> 30_000L
++        2 -> 5 * 60_000L
++        3 -> 30 * 60_000L
++        else -> 2 * 60 * 60_000L
++    }
++
 +
 +    // ---- Hidden files: its own separate password, independent of the app lock ----
 +    val vaultHasPassword: Flow<Boolean> = dataStore.data.map { it[VAULT_HASH] != null }
@@ -42197,16 +42265,51 @@ index 0000000..6f408e7
 +    suspend fun setVaultPassword(secret: String) {
 +        val salt = ByteArray(16).also(random::nextBytes)
 +        val hash = withContext(Dispatchers.Default) { derive(secret, salt) }
-+        dataStore.edit { it[VAULT_SALT] = b64(salt); it[VAULT_HASH] = b64(hash) }
++        dataStore.edit {
++            it[VAULT_SALT] = b64(salt); it[VAULT_HASH] = b64(hash)
++            it[VAULT_FAILS] = 0; it[VAULT_LOCKOUT] = 0L; it[VAULT_LOCKOUT_LEVEL] = 0
++        }
 +    }
 +
-+    suspend fun verifyVaultPassword(secret: String): Boolean {
++    /** Hidden PIN check with its own escalating lockout (separate counter). */
++    suspend fun verifyVault(secret: String): Check {
 +        val p = dataStore.data.first()
-+        val salt = p[VAULT_SALT]?.let(::unb64) ?: return false
-+        val expected = p[VAULT_HASH]?.let(::unb64) ?: return false
++        val now = System.currentTimeMillis()
++        (p[VAULT_LOCKOUT] ?: 0L).takeIf { it > now }?.let { return Check.LockedOut(it) }
++        val salt = p[VAULT_SALT]?.let { runCatching { unb64(it) }.getOrNull() }
++            ?: return Check.Wrong(0)
++        val expected = p[VAULT_HASH]?.let { runCatching { unb64(it) }.getOrNull() }
++            ?: return Check.Wrong(0)
 +        val actual = withContext(Dispatchers.Default) { derive(secret, salt) }
-+        return MessageDigest.isEqual(actual, expected)
++        if (MessageDigest.isEqual(actual, expected)) {
++            dataStore.edit {
++                it[VAULT_FAILS] = 0; it[VAULT_LOCKOUT] = 0L; it[VAULT_LOCKOUT_LEVEL] = 0
++            }
++            return Check.Ok
++        }
++        var result: Check = Check.Wrong(MAX_FAILS - 1)
++        dataStore.edit {
++            val fails = (it[VAULT_FAILS] ?: 0) + 1
++            if (fails >= MAX_FAILS) {
++                val level = ((it[VAULT_LOCKOUT_LEVEL] ?: 0) + 1).coerceAtMost(4)
++                val until = System.currentTimeMillis() + lockoutMs(level)
++                it[VAULT_FAILS] = 0
++                it[VAULT_LOCKOUT] = until
++                it[VAULT_LOCKOUT_LEVEL] = level
++                result = Check.LockedOut(until)
++            } else {
++                it[VAULT_FAILS] = fails
++                result = Check.Wrong(MAX_FAILS - fails)
++            }
++        }
++        return result
 +    }
++
++    suspend fun verifyVaultPassword(secret: String): Boolean =
++        verifyVault(secret) is Check.Ok
++
++    suspend fun setVaultBiometric(enabled: Boolean) =
++        dataStore.edit { it[VAULT_BIO] = enabled }
 +
 +    suspend fun setBiometric(enabled: Boolean) = dataStore.edit { it[BIO] = enabled }
 +
@@ -42253,14 +42356,31 @@ index 0000000..6f408e7
 +        return ok
 +    }
 +
-+    /** Accepts the encryption recovery code (checked against the key backup in the storage channel). */
++    /**
++     * Checks a recovery code WITHOUT restoring (no key change side effect).
++     * Only the code this phone created is accepted here; restoring a key on
++     * a new phone is the explicit [restoreRecoveryKey] action in Security.
++     */
 +    suspend fun checkRecoveryCode(code: String): Boolean {
 +        val normalized = normalizeRecovery(code)
-+        val local = dataStore.data.first()[RECOVERY]
-+        if (local != null && normalizeRecovery(local) == normalized) return true
++        val local = dataStore.data.first()[RECOVERY] ?: return false
++        return MessageDigest.isEqual(
++            normalizeRecovery(local).toByteArray(), normalized.toByteArray()
++        )
++    }
++
++    /** Explicit Restore key: opens the sealed key backup with [code]. */
++    suspend fun restoreRecoveryKey(code: String): Boolean {
++        val normalized = normalizeRecovery(code)
 +        return when (val r = keyBackupRepository.restore(normalized.toCharArray())) {
 +            is AppResult.Success -> r.value.also { ok ->
-+                if (ok) settingsRepository.update { it.copy(keyBackupCreated = true) }
++                if (ok) {
++                    settingsRepository.update { it.copy(keyBackupCreated = true) }
++                    dataStore.edit {
++                        it[RECOVERY] = normalized
++                        it[RECOVERY_BACKED_UP] = true
++                    }
++                }
 +            }
 +            is AppResult.Failure -> false
 +        }
@@ -42279,6 +42399,43 @@ index 0000000..6f408e7
 +     * Makes sure the file key has a backup: generates a recovery code, seals the key backup with it
 +     * and sends the code to Saved Messages. Leaves an existing backup alone unless [replace].
 +     */
++    /**
++     * The recovery code, created and stored on this phone FIRST so the
++     * screen can show it instantly (no blank loading). Saving the sealed
++     * key backup and sending to Saved Messages happen afterwards and can
++     * be retried — a network/Telegram failure never blocks the code.
++     */
++    suspend fun prepareRecoveryCode(replace: Boolean = false): String {
++        val existing = dataStore.data.first()[RECOVERY]
++        if (existing != null && !replace) return existing
++        val code = newRecoveryCode()
++        dataStore.edit {
++            it[RECOVERY] = code
++            it[RECOVERY_BACKED_UP] = false
++            it[RECOVERY_SENT] = false
++        }
++        return code
++    }
++
++    /** Saves the sealed key backup for [code]; true once the cloud confirms. */
++    suspend fun saveKeyBackup(code: String): Boolean {
++        var r = keyBackupRepository.createBackup(
++            code.toCharArray(), "Saved in Telegram \u2192 Saved Messages"
++        )
++        if (r is AppResult.Failure) {
++            kotlinx.coroutines.delay(1500)
++            r = keyBackupRepository.createBackup(
++                code.toCharArray(), "Saved in Telegram \u2192 Saved Messages"
++            )
++        }
++        val ok = r is AppResult.Success
++        if (ok) {
++            settingsRepository.update { it.copy(keyBackupCreated = true) }
++            dataStore.edit { it[RECOVERY_BACKED_UP] = true }
++        }
++        return ok
++    }
++
 +    suspend fun ensureRecoveryCode(replace: Boolean = false): Recovery {
 +        val prefs = settingsRepository.preferences.first()
 +        if (prefs.keyBackupCreated && !replace) {
@@ -42299,7 +42456,7 @@ index 0000000..6f408e7
 +        return when (r) {
 +            is AppResult.Success -> {
 +                settingsRepository.update { it.copy(keyBackupCreated = true) }
-+                dataStore.edit { it[RECOVERY] = code }
++                dataStore.edit { it[RECOVERY] = code; it[RECOVERY_BACKED_UP] = true }
 +                Recovery.Created(code, sendRecoveryToTelegram(code))
 +            }
 +            is AppResult.Failure -> Recovery.Failed(
@@ -42316,12 +42473,19 @@ index 0000000..6f408e7
 +    suspend fun encryptionReadyWithoutCode(): Boolean {
 +        if (!settingsRepository.preferences.first().keyBackupCreated) return false
 +        val p = dataStore.data.first()
-+        return p[RECOVERY] == null || p[RECOVERY_SENT] == true
++        // A missing local code no longer counts as "own passphrase": the
++        // backup must be saved and the code confirmed by the user.
++        return p[RECOVERY] != null && p[RECOVERY_BACKED_UP] == true &&
++            (p[RECOVERY_SENT] == true || p[RECOVERY_CONFIRMED] == true)
 +    }
 +
 +    /** Called when the user sets their own passphrase, so the old auto code is no longer shown. */
++    /** User confirmed "I saved it" on the recovery-code screen. */
++    suspend fun confirmRecoverySaved() = dataStore.edit { it[RECOVERY_CONFIRMED] = true }
++
 +    suspend fun forgetRecoveryCode() = dataStore.edit {
 +        it.remove(RECOVERY); it.remove(RECOVERY_SENT)
++        it.remove(RECOVERY_BACKED_UP); it.remove(RECOVERY_CONFIRMED)
 +    }
 +
 +    /** Sends (or re-sends) the recovery code to Saved Messages; true only once Telegram confirms. */
@@ -42382,6 +42546,13 @@ index 0000000..6f408e7
 +        private val RECOVERY_SENT = booleanPreferencesKey("gochao_recovery_sent")
 +        private val VAULT_SALT = stringPreferencesKey("gochao_vault_salt")
 +        private val VAULT_HASH = stringPreferencesKey("gochao_vault_hash")
++        private val LOCKOUT_LEVEL = intPreferencesKey("gochao_lock_lockout_level")
++        private val VAULT_BIO = booleanPreferencesKey("gochao_vault_bio")
++        private val VAULT_FAILS = intPreferencesKey("gochao_vault_fails")
++        private val VAULT_LOCKOUT = longPreferencesKey("gochao_vault_lockout")
++        private val VAULT_LOCKOUT_LEVEL = intPreferencesKey("gochao_vault_lockout_level")
++        private val RECOVERY_BACKED_UP = booleanPreferencesKey("gochao_recovery_backed_up")
++        private val RECOVERY_CONFIRMED = booleanPreferencesKey("gochao_recovery_confirmed")
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLockUi.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLockUi.kt
@@ -42389,7 +42560,7 @@ new file mode 100644
 index 0000000..618aee4
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLockUi.kt
-@@ -0,0 +1,861 @@
+@@ -0,0 +1,885 @@
 +package com.drdisagree.teledrive.presentation.applock
 +
 +import com.drdisagree.teledrive.presentation.gochao.progressColor
@@ -43169,7 +43340,7 @@ index 0000000..618aee4
 +                        }
 +                    }
 +                    Spacer(Modifier.height(18.dp))
-+                    GButton("Done", onClick = onNext)
++                    GButton("I saved it", onClick = onNext)
 +                }
 +            }
 +        }
@@ -43206,36 +43377,60 @@ index 0000000..618aee4
 +//  Recovery code on its own (when turning on encryption)
 +// ============================================================================================
 +
-+/** Creates the recovery code (sent to Saved Messages) and shows it. [onResult] true when a key backup now exists. */
++/**
++ * Recovery code for turning on encryption (plan A, 2026-12-16): the code is
++ * created on this phone and shown IMMEDIATELY — no blank loading. Saving
++ * the sealed key backup and sending the code to Saved Messages run in the
++ * background with a visible status and Retry; a failure there never turns
++ * encryption back off. "I saved it" is what enables encryption.
++ */
 +@Composable
 +fun GRecoveryCodeScreen(onResult: (Boolean, String?) -> Unit) {
 +    val lock = koinInject<GochaoLock>()
 +    val copier = LocalTextCopier.current
-+    var recovery by remember { mutableStateOf<GochaoLock.Recovery?>(null) }
++    var code by remember { mutableStateOf<String?>(null) }
 +    var copied by remember { mutableStateOf(false) }
-+    var resending by remember { mutableStateOf(false) }
++    var backedUp by remember { mutableStateOf<Boolean?>(null) }
++    var sent by remember { mutableStateOf<Boolean?>(null) }
++    var retrying by remember { mutableStateOf(false) }
 +    val scope = rememberCoroutineScope()
-+    LaunchedEffect(Unit) {
-+        when (val r = lock.ensureRecoveryCode()) {
-+            is GochaoLock.Recovery.Created -> recovery = r
-+            GochaoLock.Recovery.AlreadyExists -> onResult(true, null)
-+            is GochaoLock.Recovery.Failed -> onResult(false, r.message)
++
++    fun saveAndSend(c: String) {
++        scope.launch {
++            backedUp = lock.saveKeyBackup(c)
++            sent = lock.sendRecoveryToTelegram(c)
++            retrying = false
 +        }
 +    }
++    LaunchedEffect(Unit) {
++        val c = lock.prepareRecoveryCode()
++        code = c
++        retrying = true
++        saveAndSend(c)
++    }
++    val recovery = code?.let { GochaoLock.Recovery.Created(it, sent == true) }
 +    GSetupContent(
-+        title = "", step = SetupStep.RECOVERY, kind = GochaoLock.Kind.PIN, first = "", second = "", error = null,
-+        bio = false, busy = recovery == null, recovery = recovery, copied = copied,
-+        onNext = { onResult(true, null) },
-+        onCopy = { (recovery as? GochaoLock.Recovery.Created)?.let { copier.copy(it.code); copied = true } },
-+        resending = resending,
++        title = "", step = SetupStep.RECOVERY, kind = GochaoLock.Kind.PIN, first = "", second = "",
++        error = when {
++            backedUp == false ->
++                "Your code is ready above. Saving it to your cloud did not finish yet — " +
++                    "encryption still turns on, and you can retry below or later in Security."
++            else -> null
++        },
++        bio = false, busy = code == null, recovery = recovery, copied = copied,
++        onNext = {
++            scope.launch { lock.confirmRecoverySaved() }
++            onResult(true, null)
++        },
++        onCopy = { code?.let { copier.copy(it); copied = true } },
++        resending = retrying,
 +        onResend = {
-+            val created = recovery as? GochaoLock.Recovery.Created
-+            if (created != null && !resending) {
-+                resending = true
-+                scope.launch {
-+                    recovery = created.copy(sentToTelegram = lock.sendRecoveryToTelegram(created.code))
-+                    resending = false
-+                }
++            val c = code
++            if (c != null && !retrying) {
++                retrying = true
++                backedUp = null
++                sent = null
++                saveAndSend(c)
 +            }
 +        }
 +    )
@@ -43366,7 +43561,7 @@ index 02e818b..879c6e9 100644
  import com.drdisagree.teledrive.presentation.components.skeleton.CollectionSkeleton
  import com.drdisagree.teledrive.presentation.preview.PreviewSequence
  import com.drdisagree.teledrive.resources.Res
-@@ -80,6 +82,17 @@ fun CollectionScreen(
+@@ -80,6 +82,18 @@ fun CollectionScreen(
      onOpenFolder: (String) -> Unit,
      viewModel: CollectionViewModel = koinViewModel()
  ) {
@@ -43376,7 +43571,8 @@ index 02e818b..879c6e9 100644
 +    // App lock can only be on with Pro (it is switched off when a plan ends), so no Pro check here:
 +    // that avoids a moment right after launch where the cached plan is not loaded yet.
 +    val vaultLocked = viewModel.type == CollectionType.HIDDEN
-+    var vaultOpen by rememberSaveable { mutableStateOf(false) }
++    var vaultOpen by remember { mutableStateOf(false) } // never saveable: leaving/background re-locks
++    val hiddenCat by viewModel.hiddenCategory.collectAsStateWithLifecycle()
 +    if (vaultLocked && !vaultOpen) {
 +        VaultGate(onUnlocked = { vaultOpen = true }, onBack = onBack)
 +        return
@@ -43487,14 +43683,17 @@ index 02e818b..879c6e9 100644
              CollectionSkeleton(
                  columns = 1,
                  contentPadding = PaddingValues(
-@@ -216,7 +233,7 @@ fun CollectionScreen(
+@@ -216,7 +233,9 @@ fun CollectionScreen(
                      bottom = 8.dp + padding.calculateBottomPadding()
                  )
              )
 -            return@GlassScaffold
 +            return@Scaffold
          }
-         if (files.itemCount == 0 && folders.isEmpty()) {
+-        if (files.itemCount == 0 && folders.isEmpty()) {
++        if (files.itemCount == 0 && folders.isEmpty() &&
++            !(viewModel.type == CollectionType.HIDDEN && hiddenCat != null)
++        ) {
              EmptyState(
 @@ -228,7 +245,7 @@ fun CollectionScreen(
                  description = stringResource(viewModel.type.emptyMessageRes),
@@ -43514,21 +43713,82 @@ index 02e818b..879c6e9 100644
              LazyColumn(
                  state = listState,
                  modifier = Modifier
+@@ -282,5 +282,13 @@ fun CollectionScreen(
+                 )
+             ) {
++                if (viewModel.type == CollectionType.HIDDEN) {
++                    item(key = "hidden-categories") {
++                        com.drdisagree.teledrive.presentation.gochao.HiddenCategoryChips(
++                            selected = hiddenCat,
++                            onSelect = viewModel::setHiddenCategory
++                        )
++                    }
++                }
+                 itemsIndexed(folders, key = { _, it -> "folder-${it.id}" }) { index, folder ->
+                     FolderRow(
+                         folder = folder,
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionViewModel.kt
 index 09b45c2..e41c4c9 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionViewModel.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionViewModel.kt
-@@ -65,8 +65,8 @@ class CollectionViewModel(
+@@ -20,6 +20,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
+ import kotlinx.coroutines.flow.SharingStarted
+ import kotlinx.coroutines.flow.StateFlow
+ import kotlinx.coroutines.flow.asStateFlow
++import kotlinx.coroutines.flow.flatMapLatest
++import kotlinx.coroutines.ExperimentalCoroutinesApi
+ import kotlinx.coroutines.flow.combine
+ import kotlinx.coroutines.flow.flowOf
+ import kotlinx.coroutines.flow.map
+@@ -45,6 +45,13 @@ class CollectionViewModel(
+     private val _allSelected = MutableStateFlow(false)
+     val allSelected: StateFlow<Boolean> = _allSelected.asStateFlow()
+ 
++    /** Hidden files category filter (All = null). */
++    val hiddenCategory = MutableStateFlow<com.drdisagree.teledrive.domain.model.FileCategory?>(null)
++
++    fun setHiddenCategory(category: com.drdisagree.teledrive.domain.model.FileCategory?) {
++        hiddenCategory.value = category
++    }
++
+     private var rangeBase: Pair<Set<String>, Set<String>>? = null
+ 
+     private val spec = FileQuerySpec(
+@@ -65,8 +73,8 @@ class CollectionViewModel(
          availableOfflineOnly = type == CollectionType.AVAILABLE_OFFLINE,
          hiddenOnly = type == CollectionType.HIDDEN,
          archivedOnly = type == CollectionType.ARCHIVED,
 -        showHidden = type == CollectionType.HIDDEN,
 -        showArchived = type == CollectionType.ARCHIVED,
-+        showHidden = type == CollectionType.HIDDEN || type == CollectionType.FAVORITES,
-+        showArchived = type == CollectionType.ARCHIVED || type == CollectionType.FAVORITES,
++        showHidden = type == CollectionType.HIDDEN,
++        showArchived = type == CollectionType.ARCHIVED,
          sortField = FileSortField.DATE_ADDED,
          sortDirection = SortDirection.DESCENDING
      )
+@@ -74,13 +82,20 @@ class CollectionViewModel(
+     val previewSequence = PreviewSequence(
+         favoritesOnly = type == CollectionType.FAVORITES,
+         availableOfflineOnly = type == CollectionType.AVAILABLE_OFFLINE,
+         hiddenOnly = type == CollectionType.HIDDEN,
+         archivedOnly = type == CollectionType.ARCHIVED,
+         sortField = FileSortField.DATE_ADDED,
+         sortDirection = SortDirection.DESCENDING
+     )
+ 
+-    val files: Flow<PagingData<DriveFile>> = fileRepository.pagedFiles(spec)
+-        .cachedIn(viewModelScope)
++    @OptIn(ExperimentalCoroutinesApi::class)
++    val files: Flow<PagingData<DriveFile>> = hiddenCategory
++        .flatMapLatest { category ->
++            fileRepository.pagedFiles(
++                if (category == null) spec
++                else spec.copy(categories = listOf(category))
++            )
++        }
++        .cachedIn(viewModelScope)
+ 
+     /** Files on their way down, keyed by id; a null progress means not started yet. */
+
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/OfflineFileStatus.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/OfflineFileStatus.kt
 index cc9762c..ef8f650 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/OfflineFileStatus.kt
@@ -43563,39 +43823,36 @@ new file mode 100644
 index 0000000..232f7aa
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/VaultGate.kt
-@@ -0,0 +1,208 @@
+@@ -0,0 +1,314 @@
 +package com.drdisagree.teledrive.presentation.collection
 +
++import androidx.compose.foundation.background
 +import androidx.compose.foundation.layout.Arrangement
 +import androidx.compose.foundation.layout.Box
 +import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.PaddingValues
++import androidx.compose.foundation.layout.Row
 +import androidx.compose.foundation.layout.Spacer
 +import androidx.compose.foundation.layout.fillMaxSize
 +import androidx.compose.foundation.layout.fillMaxWidth
 +import androidx.compose.foundation.layout.height
 +import androidx.compose.foundation.layout.imePadding
-+import androidx.compose.foundation.rememberScrollState
-+import androidx.compose.foundation.verticalScroll
 +import androidx.compose.foundation.layout.padding
 +import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.statusBarsPadding
++import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.rememberScrollState
++import androidx.compose.foundation.shape.CircleShape
 +import androidx.compose.foundation.shape.RoundedCornerShape
 +import androidx.compose.foundation.text.KeyboardOptions
++import androidx.compose.foundation.verticalScroll
 +import androidx.compose.material.icons.Icons
-+import androidx.compose.material.icons.automirrored.filled.ArrowBack
-+import androidx.compose.material.icons.filled.Lock
-+import androidx.compose.material.icons.filled.Visibility
-+import androidx.compose.material.icons.filled.VisibilityOff
-+import androidx.compose.material3.Button
-+import androidx.compose.material3.ButtonDefaults
-+import androidx.compose.material3.ExperimentalMaterial3Api
++import androidx.compose.material.icons.filled.Fingerprint
 +import androidx.compose.material3.Icon
-+import androidx.compose.material3.IconButton
-+import androidx.compose.material3.MaterialTheme
 +import androidx.compose.material3.OutlinedTextField
-+import androidx.compose.material3.Scaffold
-+import androidx.compose.material3.Text
-+import androidx.compose.material3.TopAppBar
++import androidx.compose.material3.Switch
 +import androidx.compose.runtime.Composable
++import androidx.compose.runtime.LaunchedEffect
 +import androidx.compose.runtime.collectAsState
 +import androidx.compose.runtime.getValue
 +import androidx.compose.runtime.mutableStateOf
@@ -43604,6 +43861,9 @@ index 0000000..232f7aa
 +import androidx.compose.runtime.setValue
 +import androidx.compose.ui.Alignment
 +import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.semantics.Role
 +import androidx.compose.ui.text.font.FontWeight
 +import androidx.compose.ui.text.input.KeyboardType
 +import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -43611,165 +43871,271 @@ index 0000000..232f7aa
 +import androidx.compose.ui.unit.dp
 +import androidx.compose.ui.unit.sp
 +import com.drdisagree.teledrive.presentation.applock.GochaoLock
-+import com.drdisagree.teledrive.presentation.components.glassAwareTopAppBarColors
 +import com.drdisagree.teledrive.presentation.gochao.G
++import com.drdisagree.teledrive.presentation.gochao.GButton
++import com.drdisagree.teledrive.presentation.gochao.GCard
++import com.drdisagree.teledrive.presentation.gochao.GIconTile
++import com.drdisagree.teledrive.presentation.gochao.GIcons
++import com.drdisagree.teledrive.presentation.gochao.GRoundButton
++import com.drdisagree.teledrive.presentation.gochao.GText
++import com.drdisagree.teledrive.presentation.gochao.gClickable
++import com.drdisagree.teledrive.presentation.gochao.gSwitchColors
 +import com.drdisagree.teledrive.presentation.gochao.gTextFieldColors
-+import com.drdisagree.teledrive.resources.Res
-+import com.drdisagree.teledrive.resources.common_back
++import com.drdisagree.teledrive.presentation.platform.LocalBiometricUnlocker
++import com.drdisagree.teledrive.presentation.platform.LocalTextCopier
 +import kotlinx.coroutines.launch
-+import org.jetbrains.compose.resources.stringResource
 +import org.koin.compose.koinInject
 +
 +/**
-+ * Hidden files gate: one name everywhere ("Hidden files") and its own separate
-+ * password. First visit sets the password; after that nobody gets in without it.
++ * Hidden files gate: its OWN 6-digit PIN and its OWN fingerprint switch,
++ * completely separate from the app lock. Unlocking the app never unlocks
++ * Hidden files. There is no Telegram-code reset here — only the recovery
++ * code can reset the Hidden PIN.
 + */
-+@OptIn(ExperimentalMaterial3Api::class)
 +@Composable
 +internal fun VaultGate(onUnlocked: () -> Unit, onBack: () -> Unit) {
 +    val lock = koinInject<GochaoLock>()
++    val biometric = LocalBiometricUnlocker.current
++    val copier = LocalTextCopier.current
 +    val hasPassword by lock.vaultHasPassword.collectAsState(initial = null)
++    val lockState by lock.state.collectAsState(initial = null)
 +    val scope = rememberCoroutineScope()
 +    var entry by remember { mutableStateOf("") }
 +    var repeated by remember { mutableStateOf("") }
 +    var error by remember { mutableStateOf<String?>(null) }
 +    var working by remember { mutableStateOf(false) }
-+    var showPassword by remember { mutableStateOf(false) }
++    var bioChoice by remember { mutableStateOf(false) }
++    var recoveryCode by remember { mutableStateOf<String?>(null) }
++    var copied by remember { mutableStateOf(false) }
 +    var forgot by remember { mutableStateOf(false) }
-+    var code by remember { mutableStateOf("") }
-+    var codeOk by remember { mutableStateOf(false) }
++    var resetCode by remember { mutableStateOf("") }
++    var resetOk by remember { mutableStateOf(false) }
 +
-+    Scaffold(
-+        topBar = {
-+            TopAppBar(
-+                colors = glassAwareTopAppBarColors(),
-+                title = { Text("Hidden files", fontWeight = FontWeight.SemiBold) },
-+                navigationIcon = {
-+                    IconButton(onClick = onBack) {
-+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.common_back))
-+                    }
-+                }
++    val setup = hasPassword == false
++    val bioOn = lockState?.vaultBiometric == true && biometric.available() && !setup
++
++    LaunchedEffect(bioOn) {
++        if (bioOn) {
++            biometric.prompt(
++                "Unlock Hidden files",
++                onSuccess = onUnlocked,
++                onFailed = { /* PIN stays available */ }
 +            )
 +        }
-+    ) { padding ->
-+        Box(Modifier.fillMaxSize().padding(padding).imePadding(), contentAlignment = Alignment.Center) {
-+            Column(
-+                horizontalAlignment = Alignment.CenterHorizontally,
-+                verticalArrangement = Arrangement.Center,
-+                modifier = Modifier.padding(horizontal = 32.dp).fillMaxWidth().verticalScroll(rememberScrollState())
-+            ) {
-+                Icon(Icons.Filled.VisibilityOff, null, Modifier.size(56.dp), tint = G.text)
-+                Spacer(Modifier.height(18.dp))
-+                Text(
-+                    if (hasPassword == true) "Enter your Hidden files password" else "Set a password for Hidden files",
-+                    fontSize = 20.sp, fontWeight = FontWeight.Bold, color = G.text,
-+                    textAlign = TextAlign.Center
++    }
++
++    Column(
++        Modifier.fillMaxSize()
++            .background(if (G.isDark) G.bg else Color.White)
++            .statusBarsPadding().imePadding()
++            .verticalScroll(rememberScrollState())
++            .padding(horizontal = 20.dp, vertical = 14.dp)
++    ) {
++        Row(verticalAlignment = Alignment.CenterVertically) {
++            GRoundButton(GIcons.Back, size = 40.dp, contentDescription = "Back", onClick = onBack)
++            Spacer(Modifier.width(10.dp))
++            GText("Hidden files", 20.sp, FontWeight.Bold)
++        }
++        Spacer(Modifier.height(28.dp))
++        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
++            GIconTile(GIcons.Lock, G.Violet, size = 72.dp, shape = RoundedCornerShape(22.dp), iconSize = 34.dp)
++            Spacer(Modifier.height(16.dp))
++            GText(
++                when {
++                    recoveryCode != null -> "Save your recovery code"
++                    setup -> "Create your Hidden PIN"
++                    resetOk -> "Create a new Hidden PIN"
++                    else -> "Enter your Hidden PIN"
++                },
++                21.sp, FontWeight.Bold, align = TextAlign.Center
++            )
++            Spacer(Modifier.height(8.dp))
++            GText(
++                when {
++                    recoveryCode != null ->
++                        "This code is the only way back if you forget the Hidden PIN. Keep it somewhere safe — it is not sent to Telegram."
++                    setup ->
++                        "A separate 6-digit PIN, only for Hidden files. It is different from your app lock PIN."
++                    else ->
++                        "This PIN is only for Hidden files. Unlocking the app does not unlock Hidden files."
++                },
++                13.5.sp, color = G.muted, align = TextAlign.Center, lineHeight = 19.sp
++            )
++        }
++        Spacer(Modifier.height(24.dp))
++
++        if (recoveryCode != null) {
++            GCard(Modifier.fillMaxWidth(), padding = PaddingValues(18.dp)) {
++                GText(
++                    recoveryCode!!, 21.sp, FontWeight.Bold,
++                    align = TextAlign.Center, modifier = Modifier.fillMaxWidth(), maxLines = 1
 +                )
-+                Spacer(Modifier.height(8.dp))
-+                Text(
-+                    if (hasPassword == true) "This password is only for Hidden files."
-+                    else "Only this password can open Hidden files. Keep it safe — it cannot be recovered.",
-+                    fontSize = 14.sp, color = G.muted, textAlign = TextAlign.Center
-+                )
-+                Spacer(Modifier.height(24.dp))
-+                OutlinedTextField(
-+                    colors = gTextFieldColors(), shape = RoundedCornerShape(16.dp),
-+                    value = entry, onValueChange = { entry = it; error = null },
-+                    label = { Text("Password") }, singleLine = true,
-+                    leadingIcon = { Icon(Icons.Filled.Lock, null) },
-+                    visualTransformation = if (showPassword) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation(),
-+                    trailingIcon = {
-+                        IconButton(onClick = { showPassword = !showPassword }) {
-+                            Icon(if (showPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, null)
-+                        }
-+                    },
-+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-+                    modifier = Modifier.fillMaxWidth()
-+                )
-+                if (hasPassword == false) {
-+                    Spacer(Modifier.height(12.dp))
-+                    OutlinedTextField(
-+                        colors = gTextFieldColors(), shape = RoundedCornerShape(16.dp),
-+                        value = repeated, onValueChange = { repeated = it; error = null },
-+                        label = { Text("Repeat password") }, singleLine = true,
-+                        leadingIcon = { Icon(Icons.Filled.Lock, null) },
-+                        visualTransformation = if (showPassword) androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation(),
-+                    trailingIcon = {
-+                        IconButton(onClick = { showPassword = !showPassword }) {
-+                            Icon(if (showPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, null)
-+                        }
-+                    },
-+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-+                        modifier = Modifier.fillMaxWidth()
-+                    )
++                Spacer(Modifier.height(14.dp))
++                GButton(if (copied) "Copied" else "Copy code") {
++                    copier.copy(recoveryCode!!)
++                    copied = true
 +                }
-+                error?.let {
-+                    Spacer(Modifier.height(10.dp))
-+                    Text(it, color = MaterialTheme.colorScheme.error, fontSize = 14.sp)
-+                }
-+                Spacer(Modifier.height(20.dp))
-+                Button(
-+                    colors = ButtonDefaults.buttonColors(containerColor = G.inverseBox, contentColor = G.inverseOnBox),
-+                    shape = RoundedCornerShape(16.dp),
-+                    enabled = !working && hasPassword != null && entry.length >= 4 &&
-+                        (hasPassword == true || entry == repeated),
-+                    onClick = {
-+                        working = true
-+                        scope.launch {
-+                            if (hasPassword == true) {
-+                                if (lock.verifyVaultPassword(entry)) onUnlocked()
-+                                else error = "Wrong password. Try again."
-+                            } else {
-+                                lock.setVaultPassword(entry)
-+                                onUnlocked()
-+                            }
-+                            working = false
-+                        }
-+                    },
-+                    modifier = Modifier.fillMaxWidth().height(52.dp)
-+                ) {
-+                    Text(if (hasPassword == true) "Unlock" else "Set password", fontWeight = FontWeight.SemiBold)
-+                }
-+                if (hasPassword == true && !forgot) {
-+                    Spacer(Modifier.height(12.dp))
-+                    androidx.compose.material3.TextButton(onClick = {
-+                        forgot = true
-+                        scope.launch { error = lock.sendResetCode() ?: "Code sent to Telegram Saved Messages." }
-+                    }) { Text("Forgot password?") }
-+                }
-+                if (forgot && !codeOk) {
-+                    Spacer(Modifier.height(12.dp))
-+                    OutlinedTextField(
-+                        colors = gTextFieldColors(), shape = RoundedCornerShape(16.dp),
-+                        value = code, onValueChange = { code = it },
-+                        label = { Text("Telegram code") }, singleLine = true,
-+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-+                        modifier = Modifier.fillMaxWidth()
-+                    )
-+                    Spacer(Modifier.height(10.dp))
-+                    Button(
-+                        colors = ButtonDefaults.buttonColors(containerColor = G.inverseBox, contentColor = G.inverseOnBox),
-+                        shape = RoundedCornerShape(16.dp),
-+                        enabled = code.length >= 6,
-+                        onClick = { scope.launch {
-+                            if (lock.checkResetCode(code)) { codeOk = true; entry = ""; error = "Now set a new password above, then tap Unlock." }
-+                            else error = "Wrong or expired code."
-+                        } },
-+                        modifier = Modifier.fillMaxWidth().height(48.dp)
-+                    ) { Text("Verify code") }
-+                }
-+                if (codeOk) {
-+                    Spacer(Modifier.height(10.dp))
-+                    Button(
-+                        colors = ButtonDefaults.buttonColors(containerColor = G.inverseBox, contentColor = G.inverseOnBox),
-+                        shape = RoundedCornerShape(16.dp),
-+                        enabled = entry.length >= 4,
-+                        onClick = { scope.launch { lock.setVaultPassword(entry); onUnlocked() } },
-+                        modifier = Modifier.fillMaxWidth().height(48.dp)
-+                    ) { Text("Set new password") }
++            }
++            Spacer(Modifier.height(16.dp))
++            GButton("I saved it — open Hidden files") { onUnlocked() }
++            return@Column
++        }
++
++        OutlinedTextField(
++            colors = gTextFieldColors(), shape = RoundedCornerShape(16.dp),
++            value = entry,
++            onValueChange = {
++                // New PINs are 6 digits; an older Hidden password may be
++                // longer, so unlocking accepts what was set before.
++                entry = if (setup || resetOk) it.filter(Char::isDigit).take(6) else it.take(64)
++                error = null
++            },
++            label = { GText(if (setup || resetOk) "New 6-digit PIN" else "Hidden PIN", 14.sp) },
++            singleLine = true,
++            visualTransformation = PasswordVisualTransformation(),
++            keyboardOptions = KeyboardOptions(keyboardType = if (setup || resetOk) KeyboardType.NumberPassword else KeyboardType.Password),
++            modifier = Modifier.fillMaxWidth()
++        )
++        if (setup || resetOk) {
++            Spacer(Modifier.height(12.dp))
++            OutlinedTextField(
++                colors = gTextFieldColors(), shape = RoundedCornerShape(16.dp),
++                value = repeated,
++                onValueChange = { repeated = it.filter(Char::isDigit).take(6); error = null },
++                label = { GText("Repeat PIN", 14.sp) },
++                singleLine = true,
++                visualTransformation = PasswordVisualTransformation(),
++                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
++                modifier = Modifier.fillMaxWidth()
++            )
++        }
++        if (setup && biometric.available()) {
++            Spacer(Modifier.height(14.dp))
++            GCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
++                Row(verticalAlignment = Alignment.CenterVertically) {
++                    Icon(Icons.Filled.Fingerprint, null, tint = G.Violet, modifier = Modifier.size(24.dp))
++                    Spacer(Modifier.width(12.dp))
++                    Column(Modifier.weight(1f)) {
++                        GText("Fingerprint / face unlock", 15.sp, FontWeight.SemiBold)
++                        GText("Only for Hidden files, separate from app lock", 12.sp, color = G.muted)
++                    }
++                    Switch(colors = gSwitchColors(), checked = bioChoice, onCheckedChange = { bioChoice = it })
 +                }
 +            }
 +        }
++        error?.let {
++            Spacer(Modifier.height(12.dp))
++            GText(it, 13.5.sp, FontWeight.Medium, color = G.Danger, lineHeight = 19.sp)
++        }
++        Spacer(Modifier.height(20.dp))
++        GButton(
++            when {
++                working -> "Please wait…"
++                setup -> "Create Hidden PIN"
++                resetOk -> "Save new PIN"
++                else -> "Unlock"
++            },
++            enabled = !working && hasPassword != null &&
++                (if (setup || resetOk) entry.length == 6 else entry.length >= 4) &&
++                (!(setup || resetOk) || entry == repeated)
++        ) {
++            working = true
++            scope.launch {
++                when {
++                    setup -> {
++                        lock.setVaultPassword(entry)
++                        lock.setVaultBiometric(bioChoice)
++                        // Recovery code shown on screen only — never auto-sent
++                        // to Telegram (anyone with the Telegram account could
++                        // otherwise open Hidden files).
++                        recoveryCode = lock.prepareRecoveryCode()
++                    }
++                    resetOk -> {
++                        lock.setVaultPassword(entry)
++                        onUnlocked()
++                    }
++                    else -> when (val check = lock.verifyVault(entry)) {
++                        is GochaoLock.Check.Ok -> onUnlocked()
++                        is GochaoLock.Check.Wrong ->
++                            error = if (check.attemptsLeft > 0) {
++                                "Wrong PIN. ${check.attemptsLeft} tries left before a wait."
++                            } else {
++                                "Wrong PIN."
++                            }
++                        is GochaoLock.Check.LockedOut -> {
++                            val mins = ((check.until - System.currentTimeMillis()) / 60_000L) + 1
++                            error = "Too many wrong tries. Try again in about $mins minute(s)."
++                        }
++                    }
++                }
++                working = false
++            }
++        }
++        if (bioOn) {
++            Spacer(Modifier.height(14.dp))
++            Row(
++                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
++                    .gClickable(role = Role.Button) {
++                        biometric.prompt(
++                            "Unlock Hidden files",
++                            onSuccess = onUnlocked,
++                            onFailed = { msg -> msg?.let { error = it } }
++                        )
++                    }
++                    .padding(vertical = 10.dp),
++                horizontalArrangement = Arrangement.Center,
++                verticalAlignment = Alignment.CenterVertically
++            ) {
++                Icon(Icons.Filled.Fingerprint, null, tint = G.Violet, modifier = Modifier.size(22.dp))
++                Spacer(Modifier.width(8.dp))
++                GText("Use fingerprint / face", 14.5.sp, FontWeight.SemiBold, color = G.Violet)
++            }
++        }
++        if (hasPassword == true && !forgot && !resetOk) {
++            Spacer(Modifier.height(10.dp))
++            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
++                GText(
++                    "Forgot Hidden PIN?", 14.sp, FontWeight.SemiBold, color = G.TgBlue,
++                    modifier = Modifier.clip(RoundedCornerShape(10.dp))
++                        .gClickable(role = Role.Button) { forgot = true }
++                        .padding(8.dp)
++                )
++            }
++        }
++        if (forgot && !resetOk) {
++            Spacer(Modifier.height(8.dp))
++            GText(
++                "Enter your recovery code to create a new Hidden PIN. " +
++                    "For your safety, a Telegram code cannot reset Hidden files.",
++                13.sp, color = G.muted, lineHeight = 18.sp
++            )
++            Spacer(Modifier.height(12.dp))
++            OutlinedTextField(
++                colors = gTextFieldColors(), shape = RoundedCornerShape(16.dp),
++                value = resetCode,
++                onValueChange = { resetCode = it.uppercase().take(40); error = null },
++                label = { GText("Recovery code", 14.sp) },
++                singleLine = true,
++                modifier = Modifier.fillMaxWidth()
++            )
++            Spacer(Modifier.height(12.dp))
++            GButton("Verify recovery code", enabled = resetCode.length >= 8 && !working) {
++                working = true
++                scope.launch {
++                    if (lock.checkRecoveryCode(resetCode)) {
++                        resetOk = true
++                        forgot = false
++                        entry = ""
++                        repeated = ""
++                        error = null
++                    } else {
++                        error = "That recovery code doesn't match."
++                    }
++                    working = false
++                }
++            }
++        }
++        Spacer(Modifier.height(24.dp))
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Formatters.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Formatters.kt
@@ -45078,7 +45444,7 @@ index 82d6044..cb760aa 100644
                                                  Icon(
 -                                                    Icons.Filled.CreateNewFolder,
 -                                                    contentDescription = stringResource(Res.string.files_new_folder)
-+                                                    Icons.Filled.EditNote,
++                                                    com.drdisagree.teledrive.presentation.gochao.GIcons.Note,
 +                                                    contentDescription = stringResource(Res.string.note_new)
                                                  )
                                              }
@@ -45216,6 +45582,24 @@ index 82d6044..cb760aa 100644
                              .focusHighlight(highlighted)
                      )
                  }
+@@ -449,8 +449,8 @@ fun FilesScreen(
+             if (editableNote) {
+                 add(
+                     MenuAction(
+                         label = stringResource(Res.string.note_edit_action),
+-                        icon = Icons.Filled.EditNote
++                        icon = com.drdisagree.teledrive.presentation.gochao.GIcons.Note
+                     ) { viewModel.editSelectedNote() }
+                 )
+             }
+@@ -491,6 +491,6 @@ fun FilesScreen(
+         MenuAction(
+             label = stringResource(Res.string.note_new),
+-            icon = Icons.Filled.EditNote
++            icon = com.drdisagree.teledrive.presentation.gochao.GIcons.Note
+         ) { onNewNote(state.folderId) }
+     )
+ 
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesViewModel.kt
 index b5cad2e..67b6696 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesViewModel.kt
@@ -46587,7 +46971,7 @@ new file mode 100644
 index 0000000..d1cd384
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
-@@ -0,0 +1,1114 @@
+@@ -0,0 +1,1129 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.animateContentSize
@@ -46849,6 +47233,12 @@ index 0000000..d1cd384
 +    @get:Composable val card: Color get() = MaterialTheme.colorScheme.surfaceContainerLowest
 +    @get:Composable val border: Color get() = MaterialTheme.colorScheme.outlineVariant
 +    @get:Composable val chip: Color get() = MaterialTheme.colorScheme.surfaceContainerHigh
++    /** Inner box on a card: light grey in light mode (never melts into the
++     *  white card), dark grey in dark mode — the two are opposites. */
++    @get:Composable val innerBox: Color
++        get() = if (isDark) Color(0xFF2A2E35) else Color(0xFFF2F4F7)
++    @get:Composable val innerBorder: Color
++        get() = if (isDark) Color.White.copy(alpha = 0.16f) else Color(0xFFD8DEE6)
 +    // Text follows where it sits: hero gradient, card/box, or background.
 +    // Every combination is matched so text never blends into its surface.
 +    @get:Composable val text: Color
@@ -47479,6 +47869,15 @@ index 0000000..d1cd384
 +    val Swap = icon("swap", "M4 7h13M13 3l4 4-4 4M20 17H7M11 13l-4 4 4 4")
 +    val Qr = icon("qr", rect(3f, 3f, 7f, 7f, 1f), rect(14f, 3f, 7f, 7f, 1f), rect(3f, 14f, 7f, 7f, 1f), "M14 14h3v3h-3zM21 14v.01M14 21v.01M18 18h3v3h-3z")
 +    val Gift = icon("gift", rect(3f, 8f, 18f, 4f, 1f), "M5 12v9h14v-9M12 8v13M12 8s-4.5.2-4.5-2.6C7.5 3 12 3.4 12 8zM12 8s4.5.2 4.5-2.6C16.5 3 12 3.4 12 8z")
++
++    /** Note (design A): folded paper page + writing lines + small pencil. */
++    val Note = icon(
++        "note",
++        "M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8Z",
++        "M13 3v5h4",
++        "M7.5 12h5M7.5 15.5h3.5",
++        "m14.5 20.5 4.8-4.8a1.6 1.6 0 0 1 2.3 2.3l-4.8 4.8-3 .7Z"
++    )
 +
 +    /** Filled Telegram paper plane. */
 +    val Telegram: ImageVector = ImageVector.Builder("tg", 24.dp, 24.dp, 24f, 24f).apply {
@@ -52312,13 +52711,14 @@ new file mode 100644
 index 0000000..1ca90bf
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/ReferralScreen.kt
-@@ -0,0 +1,513 @@
+@@ -0,0 +1,523 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.core.Animatable
 +import androidx.compose.animation.core.tween
 +import androidx.compose.foundation.Canvas
 +import androidx.compose.foundation.background
++import androidx.compose.foundation.border
 +import androidx.compose.foundation.layout.Arrangement
 +import androidx.compose.foundation.layout.Box
 +import androidx.compose.foundation.layout.Column
@@ -52390,6 +52790,7 @@ index 0000000..1ca90bf
 +    val sharer = LocalTextSharer.current
 +    val scope = rememberCoroutineScope()
 +
++    val cachedFriends by repository.cachedReferralFriends.collectAsStateWithLifecycle()
 +    var friends by remember { mutableStateOf<List<String>>(emptyList()) }
 +    var codeChecked by remember { mutableStateOf(false) }
 +    var copied by remember { mutableStateOf(false) }
@@ -52406,8 +52807,12 @@ index 0000000..1ca90bf
 +        if (!status.referralEnabled) return@LaunchedEffect
 +        repository.myReferralCode() // local only; fills the cache if empty
 +        codeChecked = true
-+        friends = repository.referralInfo()?.friends
-+            ?.map { it.refereeName.ifBlank { "A friend" } } ?: emptyList()
++        // Cached names show instantly; the server snapshot replaces them
++        // (count and names always come from the same snapshot).
++        val info = repository.referralInfo()
++        if (info != null) {
++            friends = info.friends.map { it.refereeName.ifBlank { "A friend" } }
++        }
 +    }
 +
 +    val scrollState = rememberScrollState()
@@ -52415,7 +52820,7 @@ index 0000000..1ca90bf
 +        // Switched off in the panel: no referral content at all, just back.
 +        // (If the panel was just switched on, the background refresh above
 +        // flips this to the full screen by itself.)
-+        Box(Modifier.fillMaxSize().background(G.bgBrush).statusBarsPadding().padding(start = 16.dp, top = 14.dp)) {
++        Box(Modifier.fillMaxSize().background(if (G.isDark) G.bg else Color.White).statusBarsPadding().padding(start = 16.dp, top = 14.dp)) {
 +            GRoundButton(GIcons.Back, size = 40.dp, contentDescription = "Back", onClick = onBack)
 +        }
 +        return
@@ -52427,7 +52832,7 @@ index 0000000..1ca90bf
 +    val friendDays = status.referralFriendDays
 +    val rewardDays = status.referralRewardDays
 +
-+    Box(Modifier.fillMaxSize().background(G.bgBrush).statusBarsPadding()) {
++    Box(Modifier.fillMaxSize().background(if (G.isDark) G.bg else Color.White).statusBarsPadding()) {
 +        Column(
 +            Modifier.fillMaxSize().verticalScroll(scrollState)
 +                .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -52514,7 +52919,7 @@ index 0000000..1ca90bf
 +                        GText("Friends joined", 15.sp, FontWeight.Bold)
 +                        GText(
 +                            if (status.referralCount == 0) "No friends yet — share your code!"
-+                            else "${status.referralCount} friend(s) joined with your code",
++                            else "${status.referralCount} ${if (status.referralCount == 1) "friend" else "friends"} joined with your code",
 +                            12.5.sp, color = G.muted
 +                        )
 +                    }
@@ -52525,9 +52930,10 @@ index 0000000..1ca90bf
 +                    repeat(needed) { i ->
 +                        Box(
 +                            Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp))
++                                .border(1.dp, G.innerBorder, RoundedCornerShape(4.dp))
 +                                .background(
 +                                    if (claimable > 0 || i < progressInCycle) G.Mint
-+                                    else G.chip
++                                    else G.innerBox
 +                                )
 +                        )
 +                    }
@@ -52582,11 +52988,12 @@ index 0000000..1ca90bf
 +                        }
 +                    }
 +                }
-+                if (friends.isNotEmpty()) {
++                val shownFriends = friends.ifEmpty { cachedFriends }
++                if (shownFriends.isNotEmpty()) {
 +                    Spacer(Modifier.height(12.dp))
 +                    GText("Joined with your code", 13.5.sp, FontWeight.Bold)
 +                    Spacer(Modifier.height(4.dp))
-+                    friends.take(10).forEach { name ->
++                    shownFriends.take(10).forEach { name ->
 +                        Row(
 +                            verticalAlignment = Alignment.CenterVertically,
 +                            modifier = Modifier.padding(vertical = 3.dp)
@@ -52596,8 +53003,8 @@ index 0000000..1ca90bf
 +                            GText(name, 13.5.sp, maxLines = 1)
 +                        }
 +                    }
-+                    if (friends.size > 10) {
-+                        GText("and ${friends.size - 10} more…", 12.5.sp, color = G.muted)
++                    if (shownFriends.size > 10) {
++                        GText("and ${shownFriends.size - 10} more…", 12.5.sp, color = G.muted)
 +                    }
 +                }
 +            }
@@ -52697,12 +53104,13 @@ index 0000000..1ca90bf
 +@Composable
 +private fun WhoGetsWhat(label: String, value: String, note: String, modifier: Modifier = Modifier) {
 +    Column(
-+        modifier.clip(RoundedCornerShape(14.dp)).background(G.chip)
++        modifier.clip(RoundedCornerShape(14.dp)).background(G.innerBox)
++            .border(1.dp, G.innerBorder, RoundedCornerShape(14.dp))
 +            .padding(horizontal = 12.dp, vertical = 10.dp)
 +    ) {
 +        GText(label, 11.5.sp, FontWeight.SemiBold, color = G.muted, maxLines = 1)
 +        Spacer(Modifier.height(2.dp))
-+        GText(value, 16.sp, FontWeight.Bold, color = G.chipFg, maxLines = 1)
++        GText(value, 16.sp, FontWeight.Bold, color = if (G.isDark) G.chipFg else Color.Black, maxLines = 1)
 +        GText(note, 12.sp, color = G.muted, maxLines = 1)
 +    }
 +}
@@ -52710,11 +53118,12 @@ index 0000000..1ca90bf
 +@Composable
 +private fun CodeBox(code: String) {
 +    Box(
-+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(G.chip)
++        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(G.innerBox)
++            .border(1.dp, G.innerBorder, RoundedCornerShape(14.dp))
 +            .padding(vertical = 12.dp),
 +        contentAlignment = Alignment.Center
 +    ) {
-+        GText(code, 22.sp, FontWeight.ExtraBold, color = G.chipFg, letterSpacing = 2.sp, maxLines = 1)
++        GText(code, 22.sp, FontWeight.ExtraBold, color = if (G.isDark) G.chipFg else Color.Black, letterSpacing = 2.sp, maxLines = 1)
 +    }
 +}
 +
@@ -52739,7 +53148,7 @@ index 0000000..1ca90bf
 +        !enabled -> Modifier.background(G.inverseBox.copy(alpha = 0.55f))
 +        brush != null -> Modifier.background(brush)
 +        dark -> Modifier.background(G.inverseBox)
-+        else -> Modifier.background(G.chip)
++        else -> Modifier.background(G.innerBox).border(1.dp, G.innerBorder, RoundedCornerShape(16.dp))
 +    }
 +    val foreground = when {
 +        !enabled -> G.inverseOnBox
@@ -57587,7 +57996,7 @@ new file mode 100644
 index 0000000..bea34e6
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProBackend.kt
-@@ -0,0 +1,763 @@
+@@ -0,0 +1,875 @@
 +package com.drdisagree.teledrive.presentation.pro
 +
 +import androidx.datastore.core.DataStore
@@ -57676,8 +58085,31 @@ index 0000000..bea34e6
 +    /** "Visit our website" target chosen in the panel: "home" or "buy"
 +     *  (mutually exclusive). While subscription is off the app always
 +     *  opens the homepage; the buy page only when subscription is on. */
-+    val websiteLinkTarget: String = "buy"
++    val websiteLinkTarget: String = "buy",
++    /** Panel tutorial list (config/app.tutorials); legacy bn/en fields above stay as fallback. */
++    val tutorials: List<TutorialItem> = emptyList(),
++    /** Help & contact (panel-editable, guarded in [ProBackend.appConfig]). */
++    val helpWhatsapp: String = "",
++    val helpEmail: String = "",
++    val helpFacebook: String = "",
++    val helpWebsite: String = "",
++    val helpAbout: String = "",
++    val helpFaq: List<HelpFaqItem> = emptyList()
 +)
++
++/** One panel tutorial video. [lang] is "bn" or "en". */
++data class TutorialItem(
++    val id: String,
++    val lang: String,
++    val title: String,
++    val url: String,
++    val thumb: String = "",
++    val duration: String = "",
++    val order: Int = 0,
++    val enabled: Boolean = true
++)
++
++data class HelpFaqItem(val question: String, val answer: String)
 +
 +/** One referrals/{refereeId} document: who brought whom. */
 +data class ReferralRow(
@@ -57809,7 +58241,15 @@ index 0000000..bea34e6
 +            tutorialEnUrl = doc.string("tutorialEnUrl").orEmpty().trim(),
 +            tutorialBnThumb = doc.string("tutorialBnThumb").orEmpty().trim(),
 +            tutorialEnThumb = doc.string("tutorialEnThumb").orEmpty().trim(),
-+            websiteLinkTarget = doc.string("websiteLinkTarget")?.takeIf { it == "home" || it == "buy" } ?: "buy"
++            websiteLinkTarget = doc.string("websiteLinkTarget")?.takeIf { it == "home" || it == "buy" } ?: "buy",
++            tutorials = doc.tutorials(),
++            helpWhatsapp = safeHelpLink(doc.string("helpWhatsapp")),
++            helpEmail = doc.string("helpEmail").orEmpty().trim().take(120)
++                .takeIf { it.matches(Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) }.orEmpty(),
++            helpFacebook = safeHelpLink(doc.string("helpFacebook")),
++            helpWebsite = safeHelpLink(doc.string("helpWebsite")),
++            helpAbout = cleanHelpText(doc.string("helpAbout"), 300),
++            helpFaq = doc.helpFaq()
 +        )
 +    }
 +
@@ -58312,7 +58752,88 @@ index 0000000..bea34e6
 +        return runCatching { Instant.parse(text).toEpochMilli() }.getOrNull()
 +    }
 +
++    // ---- Panel tutorials / help: strict guards (audit H6/M1) ----
++    // Panel text must never smuggle a payment hint or an unsafe link scheme
++    // into the app, whatever is typed in the panel.
++    private fun hasPayWord(text: String): Boolean {
++        val lower = text.lowercase()
++        return PAY_WORDS.any { it in lower }
++    }
++
++    private fun cleanHelpText(raw: String?, max: Int): String {
++        val text = raw.orEmpty().trim().take(max)
++        return if (hasPayWord(text)) "" else text
++    }
++
++    private fun safeHelpLink(raw: String?): String {
++        val v = raw.orEmpty().trim().take(300)
++        if (v.isEmpty()) return ""
++        val lower = v.lowercase()
++        val okScheme = lower.startsWith("https://") || lower.startsWith("mailto:") ||
++            lower.startsWith("tel:") || lower.startsWith("https://wa.me/")
++        if (!okScheme) return ""
++        if ("buy.html" in lower || "checkout" in lower || hasPayWord(v)) return ""
++        return v
++    }
++
++    private fun JsonObject.arrayMaps(name: String): List<JsonObject> {
++        val values = (field(name)?.get("arrayValue") as? JsonObject)
++            ?.get("values") as? JsonArray ?: return emptyList()
++        return values.mapNotNull { entry ->
++            ((entry as? JsonObject)?.get("mapValue") as? JsonObject)
++                ?.get("fields") as? JsonObject
++        }
++    }
++
++    private fun JsonObject.mapString(name: String): String =
++        ((this[name] as? JsonObject)?.get("stringValue") as? JsonPrimitive)
++            ?.contentOrNull.orEmpty()
++
++    private fun JsonObject.mapBool(name: String): Boolean? =
++        ((this[name] as? JsonObject)?.get("booleanValue") as? JsonPrimitive)
++            ?.contentOrNull?.toBooleanStrictOrNull()
++
++    private fun JsonObject.mapLong(name: String): Long? {
++        val v = this[name] as? JsonObject ?: return null
++        return (v["integerValue"] as? JsonPrimitive)?.contentOrNull?.toLongOrNull()
++            ?: (v["doubleValue"] as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull()?.toLong()
++    }
++
++    private fun JsonObject.tutorials(): List<TutorialItem> =
++        arrayMaps("tutorials").take(24).mapIndexedNotNull { index, f ->
++            val url = f.mapString("url").trim().take(300)
++            val title = f.mapString("title").trim().take(120)
++            if (!url.lowercase().startsWith("https://") || hasPayWord(title)) {
++                null
++            } else {
++                val thumb = f.mapString("thumb").take(40_000)
++                TutorialItem(
++                    id = f.mapString("id").take(40).ifBlank { "t$index" },
++                    lang = if (f.mapString("lang") == "en") "en" else "bn",
++                    title = title,
++                    url = url,
++                    thumb = thumb.takeIf {
++                        it.startsWith("data:image/") || it.lowercase().startsWith("https://")
++                    }.orEmpty(),
++                    duration = f.mapString("duration").trim().take(12),
++                    order = (f.mapLong("order") ?: index.toLong()).toInt(),
++                    enabled = f.mapBool("enabled") ?: true
++                )
++            }
++        }.filter { it.enabled }.sortedBy { it.order }
++
++    private fun JsonObject.helpFaq(): List<HelpFaqItem> =
++        arrayMaps("helpFaq").take(12).mapNotNull { f ->
++            val q = cleanHelpText(f.mapString("question"), 160)
++            val a = cleanHelpText(f.mapString("answer"), 600)
++            if (q.isBlank() || a.isBlank()) null else HelpFaqItem(q, a)
++        }
++
 +    private companion object {
++        val PAY_WORDS = listOf(
++            "bkash", "nagad", "binance", "trxid", "transaction id",
++            "send money", "pay now", "payment", "rocket", "upay"
++        )
 +        const val TIMEOUT_MS = 20_000
 +        val PAY_CONFIG_CACHE = stringPreferencesKey("gochao_pay_config_cache")
 +        val REFRESH_TOKEN = stringPreferencesKey("gochao_refresh_token")
@@ -58396,7 +58917,7 @@ new file mode 100644
 index 0000000..e744481
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProRepository.kt
-@@ -0,0 +1,807 @@
+@@ -0,0 +1,914 @@
 +package com.drdisagree.teledrive.presentation.pro
 +
 +import androidx.compose.runtime.Composable
@@ -58426,6 +58947,14 @@ index 0000000..e744481
 +import kotlinx.coroutines.launch
 +import kotlinx.coroutines.sync.Mutex
 +import kotlinx.coroutines.sync.withLock
++import kotlinx.serialization.json.Json
++import kotlinx.serialization.json.JsonArray
++import kotlinx.serialization.json.JsonObject
++import kotlinx.serialization.json.JsonPrimitive
++import kotlinx.serialization.json.buildJsonArray
++import kotlinx.serialization.json.buildJsonObject
++import kotlinx.serialization.json.contentOrNull
++import kotlinx.serialization.json.put
 +
 +/**
 + * What the app knows about the plan right now. While the owner keeps [subscriptionOn] off, every
@@ -58482,7 +59011,14 @@ index 0000000..e744481
 +    val tutorialEnThumb: String = "",
 +    /** Panel choice for "Visit our website": "home" or "buy" (one only).
 +     *  Subscription off always opens the homepage (download). */
-+    val websiteLinkTarget: String = "buy"
++    val websiteLinkTarget: String = "buy",
++    val tutorials: List<TutorialItem> = emptyList(),
++    val helpWhatsapp: String = "",
++    val helpEmail: String = "",
++    val helpFacebook: String = "",
++    val helpWebsite: String = "",
++    val helpAbout: String = "",
++    val helpFaq: List<HelpFaqItem> = emptyList()
 +) {
 +    /** Where "Visit our website" goes right now. */
 +    val websiteUrl: String
@@ -58576,6 +59112,10 @@ index 0000000..e744481
 +    private val _cachedReferralCode = MutableStateFlow<String?>(null)
 +    val cachedReferralCode: StateFlow<String?> = _cachedReferralCode.asStateFlow()
 +
++    /** Joined-friend names from the last server snapshot, shown instantly. */
++    private val _cachedReferralFriends = MutableStateFlow<List<String>>(emptyList())
++    val cachedReferralFriends: StateFlow<List<String>> = _cachedReferralFriends.asStateFlow()
++
 +    private suspend fun rememberReferralCode(telegramId: Long) {
 +        val code = referralCodeFor(telegramId)
 +        if (_cachedReferralCode.value == code) return
@@ -58591,6 +59131,7 @@ index 0000000..e744481
 +    /** Drops every account-owned cached value (plan, trial, referral), keeping panel config. */
 +    private suspend fun clearAccountCache() {
 +        _cachedReferralCode.value = null
++        _cachedReferralFriends.value = emptyList()
 +        _status.value = _status.value.copy(
 +            plan = null, expiresAt = null, startedAt = null,
 +            lastPlan = null, lastExpiresAt = null,
@@ -58607,6 +59148,7 @@ index 0000000..e744481
 +                it.remove(CACHED_TRIAL_START); it.remove(CACHED_REF_COUNT)
 +                it.remove(CACHED_REF_CLAIMED); it.remove(CACHED_REF_UNTIL)
 +                it.remove(CACHED_REF_APPLIED); it.remove(CACHED_REF_CODE)
++                it.remove(CACHED_REF_FRIENDS); it.remove(CACHED_REF_OWNER)
 +            }
 +        }
 +    }
@@ -58616,6 +59158,8 @@ index 0000000..e744481
 +            val saved = runCatching { dataStore.data.first() }.getOrNull()
 +            if (saved != null && telegramClient.authState.value !is TelegramAuthState.WaitingForPhoneNumber) {
 +                _cachedReferralCode.value = saved[CACHED_REF_CODE]?.takeIf { it.isNotBlank() }
++                _cachedReferralFriends.value = saved[CACHED_REF_FRIENDS]
++                    ?.split("\n")?.filter { it.isNotBlank() }.orEmpty()
 +            }
 +            if (saved != null && !_status.value.known) {
 +                val plan = saved[CACHED_PLAN]?.takeIf { it.isNotBlank() }
@@ -58652,7 +59196,14 @@ index 0000000..e744481
 +                    tutorialEnUrl = saved[CACHED_TUTORIAL_EN].orEmpty(),
 +                    tutorialBnThumb = saved[CACHED_TUTORIAL_BN_THUMB].orEmpty(),
 +                    tutorialEnThumb = saved[CACHED_TUTORIAL_EN_THUMB].orEmpty(),
-+                    websiteLinkTarget = saved[CACHED_WEBSITE_TARGET] ?: "buy"
++                    websiteLinkTarget = saved[CACHED_WEBSITE_TARGET] ?: "buy",
++                    tutorials = decodeTutorials(saved[CACHED_TUTORIALS]),
++                    helpWhatsapp = saved[CACHED_HELP_WHATSAPP].orEmpty(),
++                    helpEmail = saved[CACHED_HELP_EMAIL].orEmpty(),
++                    helpFacebook = saved[CACHED_HELP_FACEBOOK].orEmpty(),
++                    helpWebsite = saved[CACHED_HELP_WEBSITE].orEmpty(),
++                    helpAbout = saved[CACHED_HELP_ABOUT].orEmpty(),
++                    helpFaq = decodeFaq(saved[CACHED_HELP_FAQ])
 +                )
 +            }
 +            refresh(force = true)
@@ -58848,7 +59399,14 @@ index 0000000..e744481
 +            tutorialEnUrl = config.tutorialEnUrl,
 +            tutorialBnThumb = config.tutorialBnThumb,
 +            tutorialEnThumb = config.tutorialEnThumb,
-+            websiteLinkTarget = config.websiteLinkTarget
++            websiteLinkTarget = config.websiteLinkTarget,
++            tutorials = config.tutorials,
++            helpWhatsapp = config.helpWhatsapp,
++            helpEmail = config.helpEmail,
++            helpFacebook = config.helpFacebook,
++            helpWebsite = config.helpWebsite,
++            helpAbout = config.helpAbout,
++            helpFaq = config.helpFaq
 +        )
 +    }
 +
@@ -58885,6 +59443,13 @@ index 0000000..e744481
 +            it[CACHED_TUTORIAL_BN_THUMB] = next.tutorialBnThumb
 +            it[CACHED_TUTORIAL_EN_THUMB] = next.tutorialEnThumb
 +            it[CACHED_WEBSITE_TARGET] = next.websiteLinkTarget
++            it[CACHED_TUTORIALS] = encodeTutorials(next.tutorials)
++            it[CACHED_HELP_WHATSAPP] = next.helpWhatsapp
++            it[CACHED_HELP_EMAIL] = next.helpEmail
++            it[CACHED_HELP_FACEBOOK] = next.helpFacebook
++            it[CACHED_HELP_WEBSITE] = next.helpWebsite
++            it[CACHED_HELP_ABOUT] = next.helpAbout
++            it[CACHED_HELP_FAQ] = encodeFaq(next.helpFaq)
 +        }
 +        applyLimits(next)
 +    }
@@ -58946,8 +59511,8 @@ index 0000000..e744481
 +            instantBackupEnabled = prefs.instantBackupEnabled && !backupLocked,
 +            backgroundPlayback = prefs.backgroundPlayback && !musicLocked,
 +            autoPlayNext = prefs.autoPlayNext && !musicLocked,
-+            appLockEnabled = prefs.appLockEnabled && !status.locked(ProFeature.APP_LOCK),
-+            encryptFiles = prefs.encryptFiles && !status.locked(ProFeature.VAULT),
++            appLockEnabled = prefs.appLockEnabled, // never auto-off: existing lock stays until the user turns it off
++            encryptFiles = prefs.encryptFiles, // encrypted files must always stay openable
 +            deleteAfterUpload = prefs.deleteAfterUpload && !status.locked(ProFeature.CLEANUP),
 +            themeColor = if (status.locked(ProFeature.THEMES)) null else prefs.themeColor
 +        )
@@ -58985,6 +59550,15 @@ index 0000000..e744481
 +                friendUntil?.takeIf { it > at } ?: 0L
 +            )
 +            claimedUntil = from + claim.days * DAY_MS
++        }
++        val names = friends.map { it.refereeName.ifBlank { "A friend" }.replace("\n", " ") }
++        _cachedReferralFriends.value = names
++        runCatching {
++            dataStore.edit {
++                it[CACHED_REF_FRIENDS] = names.joinToString("\n")
++                it[CACHED_REF_OWNER] = telegramId
++                it[CACHED_REF_COUNT] = friends.size
++            }
 +        }
 +        return ReferralState(
 +            count = friends.size,
@@ -59156,6 +59730,60 @@ index 0000000..e744481
 +        val CACHED_TUTORIAL_EN_THUMB = stringPreferencesKey("gochao_tutorial_en_thumb")
 +        val CACHED_WEBSITE_TARGET = stringPreferencesKey("gochao_website_target")
 +        val CACHED_ACCOUNT = longPreferencesKey("gochao_pro_account")
++        val CACHED_REF_FRIENDS = stringPreferencesKey("gochao_ref_friends")
++        val CACHED_REF_OWNER = longPreferencesKey("gochao_ref_owner")
++        val CACHED_TUTORIALS = stringPreferencesKey("gochao_tutorials_json")
++        val CACHED_HELP_WHATSAPP = stringPreferencesKey("gochao_help_whatsapp")
++        val CACHED_HELP_EMAIL = stringPreferencesKey("gochao_help_email")
++        val CACHED_HELP_FACEBOOK = stringPreferencesKey("gochao_help_facebook")
++        val CACHED_HELP_WEBSITE = stringPreferencesKey("gochao_help_website")
++        val CACHED_HELP_ABOUT = stringPreferencesKey("gochao_help_about")
++        val CACHED_HELP_FAQ = stringPreferencesKey("gochao_help_faq_json")
++
++        private val cacheJson = Json { ignoreUnknownKeys = true }
++
++        fun encodeTutorials(items: List<TutorialItem>): String = buildJsonArray {
++            items.forEach { t ->
++                add(buildJsonObject {
++                    put("id", t.id); put("lang", t.lang); put("title", t.title)
++                    put("url", t.url); put("thumb", t.thumb)
++                    put("duration", t.duration); put("order", t.order)
++                    put("enabled", t.enabled)
++                })
++            }
++        }.toString()
++
++        fun decodeTutorials(raw: String?): List<TutorialItem> = runCatching {
++            val arr = cacheJson.parseToJsonElement(raw.orEmpty()) as? JsonArray
++                ?: return emptyList()
++            arr.mapNotNull { e ->
++                val o = e as? JsonObject ?: return@mapNotNull null
++                fun str(k: String) = (o[k] as? JsonPrimitive)?.contentOrNull.orEmpty()
++                TutorialItem(
++                    id = str("id"), lang = str("lang"), title = str("title"),
++                    url = str("url"), thumb = str("thumb"), duration = str("duration"),
++                    order = str("order").toIntOrNull() ?: 0,
++                    enabled = str("enabled") != "false"
++                )
++            }
++        }.getOrDefault(emptyList())
++
++        fun encodeFaq(items: List<HelpFaqItem>): String = buildJsonArray {
++            items.forEach { f ->
++                add(buildJsonObject { put("q", f.question); put("a", f.answer) })
++            }
++        }.toString()
++
++        fun decodeFaq(raw: String?): List<HelpFaqItem> = runCatching {
++            val arr = cacheJson.parseToJsonElement(raw.orEmpty()) as? JsonArray
++                ?: return emptyList()
++            arr.mapNotNull { e ->
++                val o = e as? JsonObject ?: return@mapNotNull null
++                val q = (o["q"] as? JsonPrimitive)?.contentOrNull.orEmpty()
++                val a = (o["a"] as? JsonPrimitive)?.contentOrNull.orEmpty()
++                if (q.isBlank() || a.isBlank()) null else HelpFaqItem(q, a)
++            }
++        }.getOrDefault(emptyList())
 +        const val MIN_REFRESH_GAP_MS = 10_000L
 +        const val FOREGROUND_POLL_MS = 300_000L
 +        const val OPEN_REPORT_GAP_MS = 30 * 60_000L
@@ -61636,7 +62264,7 @@ diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/s
 index 3e7f4de..c6a4d4a 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-@@ -1,169 +1,894 @@
+@@ -1,169 +1,879 @@
  package com.drdisagree.teledrive.presentation.settings
  
 +import com.drdisagree.teledrive.presentation.gochao.gSwitchColors
@@ -61909,6 +62537,7 @@ index 3e7f4de..c6a4d4a 100644
 +            val copier = com.drdisagree.teledrive.presentation.platform.LocalTextCopier.current
 +            val scope = androidx.compose.runtime.rememberCoroutineScope()
 +            var tutorialOpen by remember { mutableStateOf(false) }
++            var helpOpen by remember { mutableStateOf(false) }
 +            Group("Account and website") {
 +                if (cloudConnected) {
 +                    val accountId = tgProfile.user?.id
@@ -61962,7 +62591,7 @@ index 3e7f4de..c6a4d4a 100644
 +                            proStatus.referralClaimable > 0 ->
 +                                "Reward ready — claim ${proStatus.referralRewardDays} days of Pro"
 +                            proStatus.referralCount > 0 ->
-+                                "${proStatus.referralCount} friend(s) joined with your code"
++                                "${proStatus.referralCount} ${if (proStatus.referralCount == 1) "friend" else "friends"} joined with your code"
 +                            else ->
 +                                "Friend gets ${proStatus.referralFriendDays} days free · " +
 +                                    "you get ${proStatus.referralRewardDays} after " +
@@ -61982,42 +62611,29 @@ index 3e7f4de..c6a4d4a 100644
 -                                add { SectionRow(section = section, onClick = { onOpenSection(section) }) }
 +            }
 +
-+            // Tutorial videos right under Account ID / website. Panel
-+            // switch off = section completely hidden; on = panel YouTube
-+            // links, or "Coming soon" placeholders until links are added.
-+            var tutorialPlaying by remember { mutableStateOf<Pair<String, String>?>(null) }
-+            tutorialPlaying?.let { (label, videoId) ->
-+                TutorialPlayerDialog(label, videoId) { tutorialPlaying = null }
-+            }
++            // Tutorial videos: full-screen page with Bangla | English tabs.
 +            if (tutorialOpen) {
-+                com.drdisagree.teledrive.presentation.gochao.GAlertDialog(
++                androidx.compose.ui.window.Dialog(
 +                    onDismissRequest = { tutorialOpen = false },
-+                    title = { Text("Tutorial videos") },
-+                    text = {
-+                        Column {
-+                            TutorialCard(
-+                                "Bangla tutorial", proStatus.tutorialBnUrl, proStatus.tutorialBnThumb,
-+                                Modifier.fillMaxWidth()
-+                            ) {
-+                                val id = youtubeVideoId(proStatus.tutorialBnUrl)
-+                                if (id != null) { tutorialOpen = false; tutorialPlaying = "Bangla tutorial" to id }
-+                                else scope.launch { snackbarHostState.showSnackbar("Bangla tutorial coming soon") }
-+                            }
-+                            Spacer(Modifier.height(12.dp))
-+                            TutorialCard(
-+                                "English tutorial", proStatus.tutorialEnUrl, proStatus.tutorialEnThumb,
-+                                Modifier.fillMaxWidth()
-+                            ) {
-+                                val id = youtubeVideoId(proStatus.tutorialEnUrl)
-+                                if (id != null) { tutorialOpen = false; tutorialPlaying = "English tutorial" to id }
-+                                else scope.launch { snackbarHostState.showSnackbar("English tutorial coming soon") }
-                             }
-                         }
-+                    },
-+                    confirmButton = {
-+                        TextButton(onClick = { tutorialOpen = false }) { Text("Close") }
-+                    }
-+                )
++                    properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
++                ) {
++                    com.drdisagree.teledrive.presentation.gochao.MeghTutorialScreen(
++                        onBack = { tutorialOpen = false }
++                    )
++                }
++            }
+-                            }
+-                        }
++            if (helpOpen) {
++                androidx.compose.ui.window.Dialog(
++                    onDismissRequest = { helpOpen = false },
++                    properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
++                ) {
++                    com.drdisagree.teledrive.presentation.gochao.MeghHelpScreen(
++                        appVersion = LocalAppVersion.current,
++                        onBack = { helpOpen = false }
++                    )
++                }
 +            }
 +            Group("Library") {
 +                LinkItem(
@@ -62035,8 +62651,8 @@ index 3e7f4de..c6a4d4a 100644
 +
 +                if (capabilities.supportsAppLock) {
 +                    LinkItem(
-+                        Icons.Filled.Lock, G.Violet, "App lock & encryption",
-+                        subtitle = "PIN or fingerprint, and scramble files before upload",
++                        Icons.Filled.Lock, G.Violet, "Security",
++                        subtitle = "App lock, fingerprint and encrypt uploads",
 +                        value = stringResource(if (prefs.appLockEnabled || (prefs.encryptFiles && prefs.keyBackupCreated)) Res.string.gset_on else Res.string.gset_off),
 +                        pro = proStatus.locked(ProFeature.APP_LOCK),
 +                        onClick = { onOpenSection(SettingsSectionType.SECURITY) }
@@ -62053,8 +62669,7 @@ index 3e7f4de..c6a4d4a 100644
 +                    LinkItem(
 +                        Icons.Filled.VisibilityOff, G.Rose, stringResource(Res.string.gset_vault),
 +                        subtitle = "A locked place for your private files",
-+                        pro = proStatus.locked(ProFeature.VAULT),
-+                        onClick = { if (proStatus.locked(ProFeature.VAULT)) onOpenPro() else onOpenVault() }
++                        onClick = onOpenVault
 +                    )
 +                }
 +            }
@@ -62134,9 +62749,9 @@ index 3e7f4de..c6a4d4a 100644
 +                Divider()
 +
 +                LinkItem(
-+                    Icons.Filled.SupportAgent, G.TgBlue, stringResource(Res.string.gset_help_contact),
++                    Icons.Filled.SupportAgent, G.TgBlue, "Help & contact",
 +                        subtitle = "About Megh Drive and how to reach us",
-+                    onClick = { onOpenSection(SettingsSectionType.ABOUT) }
++                    onClick = { helpOpen = true }
                  )
 +                Divider()
 +                val updater = LocalAppUpdater.current
@@ -63008,7 +63623,7 @@ index 3b4d0b7..5d8bf8a 100644
                  onClick = { showTrashDialog = true }
              )
          }
-@@ -826,6 +838,14 @@ private fun StorageSection(
+@@ -826,6 +838,15 @@ private fun StorageSection(
  private fun SecuritySection(state: SettingsUiState, viewModel: SettingsViewModel) {
      val encryptionOffMessage = UiText.Resource(Res.string.settings_encryption_stays_off)
      val prefs = state.preferences
@@ -63018,20 +63633,13 @@ index 3b4d0b7..5d8bf8a 100644
 +    val lockScope = rememberCoroutineScope()
 +    var lockFlow by remember { mutableStateOf(GLockFlow.NONE) }
 +    var showRecovery by remember { mutableStateOf(false) }
++    var pendingBio by remember { mutableStateOf<Boolean?>(null) }
 +    val lockWord = if (lockState.kind == com.drdisagree.teledrive.presentation.applock.GochaoLock.Kind.PASSWORD) "password" else "PIN"
 +    val proGate = LocalProGate.current
      val deviceOwnerGate = LocalDeviceOwnerGate.current
      val keyBackupWorking by viewModel.keyBackupWorking.collectAsStateWithLifecycle()
      val lockPromptTitle = stringResource(Res.string.settings_turn_off_app_lock)
-@@ -841,6 +861,7 @@ private fun SecuritySection(state: SettingsUiState, viewModel: SettingsViewModel
-             working = keyBackupWorking,
-             onConfirm = { passphrase, hint ->
-                 showKeyBackupDialog = false
-+                lockScope.launch { gochaoLock.forgetRecoveryCode() }
-                 viewModel.backUpEncryptionKey(passphrase, hint, enablingEncryption)
-                 enablingEncryption = false
-             },
-@@ -889,16 +910,61 @@ private fun SecuritySection(state: SettingsUiState, viewModel: SettingsViewModel
+@@ -889,16 +910,73 @@ private fun SecuritySection(state: SettingsUiState, viewModel: SettingsViewModel
          )
      }
  
@@ -63048,15 +63656,27 @@ index 3b4d0b7..5d8bf8a 100644
 +                    },
 +                    onCancel = { lockFlow = GLockFlow.NONE }
 +                )
-+                GLockFlow.VERIFY_OFF, GLockFlow.VERIFY_CHANGE -> com.drdisagree.teledrive.presentation.applock.GochaoLockScreen(
-+                    title = if (lockFlow == GLockFlow.VERIFY_OFF) "Turn off app lock" else "Change $lockWord",
++                GLockFlow.VERIFY_OFF, GLockFlow.VERIFY_CHANGE, GLockFlow.VERIFY_BIO -> com.drdisagree.teledrive.presentation.applock.GochaoLockScreen(
++                    title = when (lockFlow) {
++                        GLockFlow.VERIFY_OFF -> "Turn off app lock"
++                        GLockFlow.VERIFY_BIO -> "Confirm your $lockWord"
++                        else -> "Change $lockWord"
++                    },
 +                    autoBiometric = false,
 +                    onUnlocked = {
-+                        if (lockFlow == GLockFlow.VERIFY_OFF) {
-+                            lockScope.launch { gochaoLock.clear() }
-+                            viewModel.update { it.copy(appLockEnabled = false) }
-+                            lockFlow = GLockFlow.NONE
-+                        } else lockFlow = GLockFlow.CHANGE_SETUP
++                        when (lockFlow) {
++                            GLockFlow.VERIFY_OFF -> {
++                                lockScope.launch { gochaoLock.clear() }
++                                viewModel.update { it.copy(appLockEnabled = false) }
++                                lockFlow = GLockFlow.NONE
++                            }
++                            GLockFlow.VERIFY_BIO -> {
++                                pendingBio?.let { v -> lockScope.launch { gochaoLock.setBiometric(v) } }
++                                pendingBio = null
++                                lockFlow = GLockFlow.NONE
++                            }
++                            else -> lockFlow = GLockFlow.CHANGE_SETUP
++                        }
 +                    },
 +                    onCancel = { lockFlow = GLockFlow.NONE }
 +                )
@@ -63076,7 +63696,7 @@ index 3b4d0b7..5d8bf8a 100644
 +
      val capabilities = LocalPlatformCapabilities.current
 -    SettingsGroup(stringResource(Res.string.settings_group_privacy)) {
-+    SettingsGroup("App lock & encryption") {
++    SettingsGroup("Security") {
          add(visible = capabilities.supportsAppLock) {
              SettingsSwitchRow(
                  title = stringResource(Res.string.settings_app_lock),
@@ -63120,7 +63740,7 @@ index 3b4d0b7..5d8bf8a 100644
 +                title = "Fingerprint / face unlock",
 +                subtitle = "Your $lockWord always works too",
 +                checked = lockState.biometric,
-+                onChange = { value -> lockScope.launch { gochaoLock.setBiometric(value) } }
++                onChange = { value -> pendingBio = value; lockFlow = GLockFlow.VERIFY_BIO }
 +            )
 +        }
          add(visible = capabilities.supportsAppLock && prefs.appLockEnabled) {
@@ -63161,6 +63781,40 @@ index 3b4d0b7..5d8bf8a 100644
                          }
                      } else {
                          viewModel.disableEncryption()
+@@ -960,7 +960,33 @@ private fun SecuritySection(state: SettingsUiState, viewModel: SettingsViewModel
+                     }
+                 }
+             )
+         }
++        add(visible = lockState.recoveryCode != null) {
++            SettingsClickRow(
++                title = "Recovery code",
++                subtitle = when {
++                    lockState.recoveryBackedUp && lockState.recoverySent ->
++                        "Saved in your cloud and sent to Telegram Saved Messages"
++                    lockState.recoveryBackedUp ->
++                        "Saved in your cloud. Tap to send it to Telegram Saved Messages"
++                    else ->
++                        "Not saved to your cloud yet. Tap to retry saving and sending"
++                },
++                onClick = {
++                    val code = lockState.recoveryCode
++                    if (code != null) {
++                        lockScope.launch {
++                            val saved = gochaoLock.saveKeyBackup(code)
++                            val sentNow = gochaoLock.sendRecoveryToTelegram(code)
++                            viewModel.notify(UiText.Plain(
++                                if (saved && sentNow) "Recovery code saved and sent to Telegram Saved Messages."
++                                else "Still could not finish. Check internet and Telegram, then try again."
++                            ))
++                        }
++                    }
++                }
++            )
++        }
+         add(visible = prefs.encryptFiles) {
+             SettingsClickRow(
+                 title = if (prefs.keyBackupCreated) {
 @@ -1039,17 +1133,11 @@ private fun KeyBackupWarning(onSetPassphrase: () -> Unit) {
  @Composable
  private fun AppearanceSection(state: SettingsUiState, viewModel: SettingsViewModel) {
@@ -63530,7 +64184,7 @@ index 3b4d0b7..5d8bf8a 100644
  
  private val lockTimeoutOptions = listOf(0, 1, 5, 10, 15, 30)
  
-+private enum class GLockFlow { NONE, SETUP, VERIFY_OFF, VERIFY_CHANGE, CHANGE_SETUP }
++private enum class GLockFlow { NONE, SETUP, VERIFY_OFF, VERIFY_CHANGE, CHANGE_SETUP, VERIFY_BIO }
 +
  @Composable
  private fun lockTimeoutLabel(minutes: Int): String =
@@ -63923,15 +64577,37 @@ new file mode 100644
 index 0000000..2034594
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.kt
-@@ -0,0 +1,21 @@
+@@ -0,0 +1,43 @@
 +package com.drdisagree.teledrive.presentation.settings
 +
 +import androidx.compose.runtime.Composable
 +import androidx.compose.ui.Modifier
 +
-+/** Plays a YouTube tutorial inside the app (never opens the YouTube app). */
++/** Lets the tutorial list start a preloaded (cued) player with one tap. */
++class TutorialPlayerController {
++    internal var playHandler: (() -> Unit)? = null
++    internal var pauseHandler: (() -> Unit)? = null
++    fun play() = playHandler?.invoke()
++    fun pause() = pauseHandler?.invoke()
++}
++
++/**
++ * Plays a YouTube tutorial inside the app (never opens the YouTube app).
++ * With [autoPlay] false the player is only cued (preloaded) behind the
++ * thumbnail; [controller] then starts it instantly on the first tap — no
++ * second YouTube play button, no black loading screen.
++ */
 +@Composable
-+expect fun TutorialPlayer(videoId: String, modifier: Modifier = Modifier)
++expect fun TutorialPlayer(
++    videoId: String,
++    modifier: Modifier = Modifier,
++    autoPlay: Boolean = true,
++    controller: TutorialPlayerController? = null
++)
++
++/** Rotate to landscape (true) or back to portrait (false); no-op on desktop. */
++@Composable
++expect fun rememberTutorialOrientation(): (Boolean) -> Unit
 +
 +/** Extracts the video id from any YouTube link shape the panel may hold. */
 +internal fun youtubeVideoId(url: String): String? {
@@ -64901,6 +65577,560 @@ index 0000000..9ec0e46
 +                    style = MaterialTheme.typography.bodyLarge,
 +                    color = MaterialTheme.colorScheme.onSurfaceVariant,
 +                    textAlign = TextAlign.Center
++                )
++            }
++        }
++    }
++}
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/MeghTutorialHelpScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/MeghTutorialHelpScreens.kt
+new file mode 100644
+--- /dev/null
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/MeghTutorialHelpScreens.kt
+@@ -0,0 +1,549 @@
++package com.drdisagree.teledrive.presentation.gochao
++
++import androidx.compose.foundation.background
++import androidx.compose.foundation.border
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.PaddingValues
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.Spacer
++import androidx.compose.foundation.layout.aspectRatio
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.statusBarsPadding
++import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.lazy.LazyColumn
++import androidx.compose.foundation.lazy.itemsIndexed
++import androidx.compose.foundation.lazy.rememberLazyListState
++import androidx.compose.foundation.rememberScrollState
++import androidx.compose.foundation.shape.CircleShape
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.foundation.verticalScroll
++import androidx.compose.material.icons.Icons
++import androidx.compose.material.icons.automirrored.filled.ArrowBack
++import androidx.compose.material.icons.filled.Close
++import androidx.compose.material.icons.filled.Fullscreen
++import androidx.compose.material.icons.filled.FullscreenExit
++import androidx.compose.material.icons.filled.PlayArrow
++import androidx.compose.material3.CircularProgressIndicator
++import androidx.compose.material3.Icon
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.LaunchedEffect
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.vector.ImageVector
++import androidx.compose.ui.layout.ContentScale
++import androidx.compose.ui.platform.LocalUriHandler
++import androidx.compose.ui.semantics.Role
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
++import androidx.compose.ui.window.Dialog
++import androidx.compose.ui.window.DialogProperties
++import androidx.lifecycle.compose.collectAsStateWithLifecycle
++import com.drdisagree.teledrive.presentation.platform.LocalTextCopier
++import com.drdisagree.teledrive.presentation.pro.HelpFaqItem
++import com.drdisagree.teledrive.presentation.pro.ProRepository
++import com.drdisagree.teledrive.presentation.pro.ProStatus
++import com.drdisagree.teledrive.presentation.pro.TutorialItem
++import com.drdisagree.teledrive.presentation.settings.TutorialPlayer
++import com.drdisagree.teledrive.presentation.settings.TutorialPlayerController
++import com.drdisagree.teledrive.presentation.settings.rememberTutorialOrientation
++import com.drdisagree.teledrive.presentation.settings.youtubeVideoId
++import kotlinx.coroutines.delay
++import org.koin.compose.koinInject
++
++// =====================================================================
++// 1. Tutorial videos — full-screen page, Bangla | English tabs, many
++//    panel videos, one tap plays (first two preloaded/cued).
++// =====================================================================
++
++@Composable
++fun MeghTutorialScreen(onBack: () -> Unit) {
++    val repository = koinInject<ProRepository>()
++    val status by repository.status.collectAsStateWithLifecycle()
++    val items = remember(status) { tutorialItems(status) }
++    var lang by remember { mutableStateOf(if (items.any { it.lang == "bn" }) "bn" else "en") }
++    val shown = items.filter { it.lang == lang }
++    val listState = rememberLazyListState()
++    var fullScreen by remember { mutableStateOf<TutorialItem?>(null) }
++
++    Column(
++        Modifier.fillMaxSize()
++            .background(if (G.isDark) G.bg else Color.White)
++            .statusBarsPadding()
++    ) {
++        Row(
++            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
++            verticalAlignment = Alignment.CenterVertically
++        ) {
++            GRoundButton(GIcons.Back, size = 40.dp, contentDescription = "Back", onClick = onBack)
++            Spacer(Modifier.width(10.dp))
++            Column(Modifier.weight(1f)) {
++                GText("Tutorial videos", 20.sp, FontWeight.Bold)
++                GText("Watch how to use Megh Drive", 12.5.sp, color = G.muted)
++            }
++            GIconTile(GIcons.Video, G.Rose, size = 40.dp, shape = RoundedCornerShape(12.dp), iconSize = 20.dp)
++        }
++        // Bangla | English segmented tab
++        Row(
++            Modifier.fillMaxWidth().padding(horizontal = 16.dp)
++                .clip(RoundedCornerShape(14.dp)).background(G.innerBox)
++                .border(1.dp, G.innerBorder, RoundedCornerShape(14.dp)).padding(4.dp)
++        ) {
++            listOf("bn" to "Bangla", "en" to "English").forEach { (code, label) ->
++                val on = lang == code
++                Box(
++                    Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(11.dp))
++                        .background(if (on) G.inverseBox else Color.Transparent)
++                        .gClickable(role = Role.Button) { lang = code },
++                    contentAlignment = Alignment.Center
++                ) {
++                    GText(
++                        label, 15.sp, if (on) FontWeight.Bold else FontWeight.Medium,
++                        color = if (on) G.inverseOnBox else G.muted
++                    )
++                }
++            }
++        }
++        Spacer(Modifier.height(12.dp))
++        if (shown.isEmpty()) {
++            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
++                Column(horizontalAlignment = Alignment.CenterHorizontally) {
++                    GIconTile(GIcons.Video, G.Rose, size = 64.dp, shape = RoundedCornerShape(20.dp), iconSize = 30.dp)
++                    Spacer(Modifier.height(12.dp))
++                    GText("Coming soon", 17.sp, FontWeight.Bold)
++                    GText("New tutorial videos are on the way.", 13.sp, color = G.muted)
++                }
++            }
++        } else {
++            LazyColumn(
++                state = listState,
++                modifier = Modifier.fillMaxSize(),
++                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
++                verticalArrangement = Arrangement.spacedBy(16.dp)
++            ) {
++                itemsIndexed(shown, key = { _, t -> t.id }) { index, item ->
++                    TutorialVideoCard(
++                        item = item,
++                        preload = index < 2,
++                        onFullScreen = { fullScreen = item }
++                    )
++                }
++                item { Spacer(Modifier.height(16.dp)) }
++            }
++        }
++    }
++    fullScreen?.let { item ->
++        TutorialFullScreen(item) { fullScreen = null }
++    }
++}
++
++/** Panel list first; legacy bn/en fields as fallback for old panels. */
++private fun tutorialItems(status: ProStatus): List<TutorialItem> {
++    if (status.tutorials.isNotEmpty()) return status.tutorials
++    val out = mutableListOf<TutorialItem>()
++    if (status.tutorialBnUrl.isNotBlank()) {
++        out += TutorialItem("bn1", "bn", "Bangla tutorial", status.tutorialBnUrl, status.tutorialBnThumb)
++    }
++    if (status.tutorialEnUrl.isNotBlank()) {
++        out += TutorialItem("en1", "en", "English tutorial", status.tutorialEnUrl, status.tutorialEnThumb)
++    }
++    return out
++}
++
++@Composable
++private fun TutorialVideoCard(item: TutorialItem, preload: Boolean, onFullScreen: () -> Unit) {
++    val videoId = remember(item.url) { youtubeVideoId(item.url) }
++    val controller = remember(item.id) { TutorialPlayerController() }
++    var playing by remember(item.id) { mutableStateOf(false) }
++    var overlay by remember(item.id) { mutableStateOf(true) }
++    LaunchedEffect(playing) {
++        if (playing) {
++            controller.play()
++            delay(700)
++            overlay = false
++        }
++    }
++    GCard(Modifier.fillMaxWidth(), padding = PaddingValues(10.dp)) {
++        Box(
++            Modifier.fillMaxWidth().aspectRatio(16f / 9f)
++                .clip(RoundedCornerShape(14.dp)).background(Color.Black)
++        ) {
++            if (videoId != null && (preload || playing)) {
++                TutorialPlayer(
++                    videoId = videoId,
++                    modifier = Modifier.fillMaxSize(),
++                    autoPlay = playing && !preload,
++                    controller = controller
++                )
++            }
++            if (overlay) {
++                val thumbModel: Any? = remember(item.thumb, videoId) {
++                    val b64 = item.thumb.substringAfter("base64,", "")
++                    when {
++                        b64.isNotBlank() -> runCatching {
++                            @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
++                            kotlin.io.encoding.Base64.Default.decode(b64)
++                        }.getOrNull()
++                        item.thumb.startsWith("https://") -> item.thumb
++                        else -> videoId?.let { "https://i.ytimg.com/vi/$it/hqdefault.jpg" }
++                    }
++                }
++                if (thumbModel != null) {
++                    coil3.compose.AsyncImage(
++                        model = thumbModel,
++                        contentDescription = item.title,
++                        contentScale = ContentScale.Crop,
++                        modifier = Modifier.fillMaxSize()
++                    )
++                }
++                Box(
++                    Modifier.fillMaxSize()
++                        .gClickable(role = Role.Button) { if (videoId != null) playing = true },
++                    contentAlignment = Alignment.Center
++                ) {
++                    // Small red rounded play logo with a white triangle.
++                    Box(
++                        Modifier.size(width = 56.dp, height = 40.dp)
++                            .clip(RoundedCornerShape(12.dp)).background(Color(0xFFFF0000)),
++                        contentAlignment = Alignment.Center
++                    ) {
++                        Icon(Icons.Filled.PlayArrow, "Play", tint = Color.White, modifier = Modifier.size(26.dp))
++                    }
++                }
++                if (playing) {
++                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
++                        CircularProgressIndicator(color = Color.White, modifier = Modifier.size(30.dp))
++                    }
++                }
++                if (item.duration.isNotBlank()) {
++                    Box(
++                        Modifier.align(Alignment.BottomEnd).padding(8.dp)
++                            .clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = 0.75f))
++                            .padding(horizontal = 6.dp, vertical = 2.dp)
++                    ) {
++                        GText(item.duration, 11.sp, FontWeight.SemiBold, color = Color.White)
++                    }
++                }
++            }
++            if (playing && videoId != null) {
++                Box(
++                    Modifier.align(Alignment.BottomEnd).padding(8.dp).size(38.dp)
++                        .clip(CircleShape).background(Color.Black.copy(alpha = 0.65f))
++                        .gClickable(role = Role.Button, onClick = onFullScreen),
++                    contentAlignment = Alignment.Center
++                ) {
++                    Icon(Icons.Filled.Fullscreen, "Full screen", tint = Color.White, modifier = Modifier.size(20.dp))
++                }
++            }
++        }
++        Spacer(Modifier.height(10.dp))
++        GText(
++            item.title.ifBlank { "Tutorial video" },
++            15.sp, FontWeight.SemiBold, maxLines = 2,
++            modifier = Modifier.padding(horizontal = 4.dp)
++        )
++        Spacer(Modifier.height(4.dp))
++    }
++}
++
++/** Portrait full-screen player page; rotate button goes landscape. */
++@Composable
++private fun TutorialFullScreen(item: TutorialItem, onClose: () -> Unit) {
++    val videoId = remember(item.url) { youtubeVideoId(item.url) }
++    val setOrientation = rememberTutorialOrientation()
++    var landscape by remember { mutableStateOf(false) }
++    Dialog(
++        onDismissRequest = {
++            // Back: landscape -> portrait first, then back to the list.
++            if (landscape) {
++                landscape = false
++                setOrientation(false)
++            } else {
++                onClose()
++            }
++        },
++        properties = DialogProperties(usePlatformDefaultWidth = false)
++    ) {
++        Column(Modifier.fillMaxSize().background(Color.Black).statusBarsPadding()) {
++            Row(
++                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
++                verticalAlignment = Alignment.CenterVertically
++            ) {
++                Box(
++                    Modifier.size(40.dp).clip(CircleShape).background(Color.White)
++                        .gClickable(role = Role.Button) {
++                            if (landscape) {
++                                landscape = false
++                                setOrientation(false)
++                            } else onClose()
++                        },
++                    contentAlignment = Alignment.Center
++                ) {
++                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.Black, modifier = Modifier.size(20.dp))
++                }
++                Spacer(Modifier.width(10.dp))
++                GText(
++                    item.title.ifBlank { "Tutorial video" }, 16.sp, FontWeight.Bold,
++                    color = Color.White, maxLines = 1, modifier = Modifier.weight(1f)
++                )
++                Box(
++                    Modifier.size(40.dp).clip(CircleShape).background(Color.White)
++                        .gClickable(role = Role.Button) {
++                            landscape = !landscape
++                            setOrientation(landscape)
++                        },
++                    contentAlignment = Alignment.Center
++                ) {
++                    Icon(
++                        if (landscape) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen,
++                        "Rotate", tint = Color.Black, modifier = Modifier.size(20.dp)
++                    )
++                }
++                Spacer(Modifier.width(8.dp))
++                Box(
++                    Modifier.size(40.dp).clip(CircleShape).background(Color.White)
++                        .gClickable(role = Role.Button, onClick = onClose),
++                    contentAlignment = Alignment.Center
++                ) {
++                    Icon(Icons.Filled.Close, "Close", tint = Color.Black, modifier = Modifier.size(20.dp))
++                }
++            }
++            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
++                if (videoId != null) {
++                    TutorialPlayer(
++                        videoId = videoId,
++                        modifier = if (landscape) Modifier.fillMaxSize()
++                        else Modifier.fillMaxWidth().aspectRatio(16f / 9f),
++                        autoPlay = true
++                    )
++                } else {
++                    GText("This video is not available.", 15.sp, color = Color.White)
++                }
++            }
++        }
++    }
++}
++
++// =====================================================================
++// 4. Help & contact — professional, uncluttered, panel-editable links.
++//    No payment hint anywhere (panel text is guarded in ProBackend).
++// =====================================================================
++
++@Composable
++fun MeghHelpScreen(appVersion: String, onBack: () -> Unit) {
++    val repository = koinInject<ProRepository>()
++    val status by repository.status.collectAsStateWithLifecycle()
++    val uriHandler = LocalUriHandler.current
++    val copier = LocalTextCopier.current
++    var copied by remember { mutableStateOf("") }
++    var openFaq by remember { mutableStateOf(-1) }
++
++    fun open(url: String) {
++        if (url.isNotBlank()) runCatching { uriHandler.openUri(url) }
++    }
++
++    val email = status.helpEmail.ifBlank { "grafexoagency@gmail.com" }
++    val website = status.helpWebsite.ifBlank { status.websiteUrl }
++    val faq = status.helpFaq.ifEmpty { DEFAULT_FAQ }
++
++    Column(
++        Modifier.fillMaxSize()
++            .background(if (G.isDark) G.bg else Color.White)
++            .statusBarsPadding()
++            .verticalScroll(rememberScrollState())
++            .padding(horizontal = 16.dp, vertical = 14.dp),
++        verticalArrangement = Arrangement.spacedBy(12.dp)
++    ) {
++        Row(verticalAlignment = Alignment.CenterVertically) {
++            GRoundButton(GIcons.Back, size = 40.dp, contentDescription = "Back", onClick = onBack)
++            Spacer(Modifier.width(10.dp))
++            Column(Modifier.weight(1f)) {
++                GText("Help & contact", 20.sp, FontWeight.Bold)
++                GText("We are here to help you", 12.5.sp, color = G.muted)
++            }
++        }
++        GCard(Modifier.fillMaxWidth().gEnter(0), padding = PaddingValues(18.dp)) {
++            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
++                MeghMark(width = 72.dp)
++                Spacer(Modifier.height(10.dp))
++                GText("Megh Drive", 22.sp, FontWeight.ExtraBold)
++                Spacer(Modifier.height(4.dp))
++                GText(
++                    status.helpAbout.ifBlank {
++                        "Your personal cloud in your own Telegram — photos, videos and files, safe and easy."
++                    },
++                    13.5.sp, color = G.muted, align = androidx.compose.ui.text.style.TextAlign.Center,
++                    lineHeight = 19.sp
++                )
++            }
++        }
++        GText("What you can do", 16.sp, FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
++        GCard(Modifier.fillMaxWidth().gEnter(1), padding = PaddingValues(6.dp)) {
++            HelpFeature(GIcons.Cloud, G.TgBlue, "Cloud files", "Keep files in your Telegram cloud and open them anywhere")
++            HelpFeature(GIcons.Sync, G.Mint, "Phone backup", "Back up phone photos and files automatically")
++            HelpFeature(GIcons.Swap, G.Pink, "Share it", "Send files to another phone over Wi-Fi, free")
++            HelpFeature(GIcons.Lock, G.Violet, "Hidden files", "Private files behind their own PIN")
++            HelpFeature(GIcons.Video, G.Rose, "Tutorial videos", "Short videos that show every feature")
++            HelpFeature(GIcons.Note, G.Ochre, "Notes", "Write notes and keep them with your files")
++        }
++        GText("Contact us", 16.sp, FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
++        GCard(Modifier.fillMaxWidth().gEnter(2), padding = PaddingValues(6.dp)) {
++            if (status.helpWhatsapp.isNotBlank()) {
++                HelpContact(GIcons.Chat, G.Mint, "WhatsApp", "Chat with us") { open(status.helpWhatsapp) }
++            }
++            HelpContact(GIcons.Doc, G.TgBlue, "Email", email) {
++                open("mailto:$email?subject=Megh%20Drive%20support")
++            }
++            if (status.helpFacebook.isNotBlank()) {
++                HelpContact(GIcons.Heart, G.Rose, "Facebook", "Follow Megh Drive") { open(status.helpFacebook) }
++            }
++            HelpContact(GIcons.Link, G.Violet, "Website", "megh-drive.pages.dev") { open(website) }
++            HelpContact(
++                GIcons.Copy, G.Ochre, "Copy email",
++                if (copied == email) "Copied" else "Tap to copy our email address"
++            ) {
++                copier.copy(email)
++                copied = email
++            }
++        }
++        GText("Common questions", 16.sp, FontWeight.Bold, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
++        GCard(Modifier.fillMaxWidth().gEnter(3), padding = PaddingValues(6.dp)) {
++            faq.forEachIndexed { index, item ->
++                Column(
++                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
++                        .gClickable(role = Role.Button) {
++                            openFaq = if (openFaq == index) -1 else index
++                        }
++                        .padding(horizontal = 12.dp, vertical = 12.dp)
++                ) {
++                    Row(verticalAlignment = Alignment.CenterVertically) {
++                        GText(item.question, 14.5.sp, FontWeight.SemiBold, modifier = Modifier.weight(1f))
++                        GText(if (openFaq == index) "−" else "+", 18.sp, FontWeight.Bold, color = G.muted)
++                    }
++                    if (openFaq == index) {
++                        Spacer(Modifier.height(6.dp))
++                        GText(item.answer, 13.5.sp, color = G.muted, lineHeight = 19.sp)
++                    }
++                }
++            }
++        }
++        Spacer(Modifier.height(6.dp))
++        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
++            if (appVersion.isNotBlank()) {
++                GText("Version $appVersion", 12.sp, color = G.muted)
++                Spacer(Modifier.height(2.dp))
++            }
++            GText("© Grafexo Global App Development", 12.sp, color = G.muted)
++        }
++        Spacer(Modifier.height(18.dp))
++    }
++}
++
++@Composable
++private fun HelpFeature(icon: ImageVector, color: Color, title: String, line: String) {
++    Row(
++        Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 9.dp),
++        verticalAlignment = Alignment.CenterVertically
++    ) {
++        GIconTile(icon, color, size = 40.dp, shape = RoundedCornerShape(12.dp), iconSize = 20.dp)
++        Spacer(Modifier.width(12.dp))
++        Column(Modifier.weight(1f)) {
++            GText(title, 14.5.sp, FontWeight.SemiBold)
++            GText(line, 12.5.sp, color = G.muted, lineHeight = 17.sp)
++        }
++    }
++}
++
++@Composable
++private fun HelpContact(
++    icon: ImageVector,
++    color: Color,
++    title: String,
++    line: String,
++    onClick: () -> Unit
++) {
++    Row(
++        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
++            .gClickable(role = Role.Button, onClick = onClick)
++            .padding(horizontal = 10.dp, vertical = 9.dp),
++        verticalAlignment = Alignment.CenterVertically
++    ) {
++        GIconTile(icon, color, size = 40.dp, shape = RoundedCornerShape(12.dp), iconSize = 20.dp)
++        Spacer(Modifier.width(12.dp))
++        Column(Modifier.weight(1f)) {
++            GText(title, 14.5.sp, FontWeight.SemiBold)
++            GText(line, 12.5.sp, color = G.muted, maxLines = 1)
++        }
++        Icon(GIcons.ChevronRight, null, tint = G.muted, modifier = Modifier.size(18.dp))
++    }
++}
++
++private val DEFAULT_FAQ = listOf(
++    HelpFaqItem(
++        "Do I need a Telegram account?",
++        "No. You can use your phone files without Telegram. Connect Telegram when you want cloud storage and backup."
++    ),
++    HelpFaqItem(
++        "Where do my files stay?",
++        "Cloud files stay in your own Telegram account. Megh Drive does not keep a copy on its own servers."
++    ),
++    HelpFaqItem(
++        "What are Hidden files?",
++        "A private place inside Megh Drive with its own PIN, separate from the app lock. Only that PIN opens it."
++    ),
++    HelpFaqItem(
++        "What if I lose my recovery code?",
++        "Keep the code somewhere safe. Without it, encrypted files cannot be opened on a new phone."
++    ),
++    HelpFaqItem(
++        "How do I learn the app?",
++        "Open Tutorial videos in the More tab and watch the short Bangla or English videos."
++    )
++)
++
++/** Hidden files categories: All / Photos / Videos / Documents / Audio. */
++@Composable
++fun HiddenCategoryChips(
++    selected: com.drdisagree.teledrive.domain.model.FileCategory?,
++    onSelect: (com.drdisagree.teledrive.domain.model.FileCategory?) -> Unit
++) {
++    val cats = listOf(
++        null to "All",
++        com.drdisagree.teledrive.domain.model.FileCategory.IMAGE to "Photos",
++        com.drdisagree.teledrive.domain.model.FileCategory.VIDEO to "Videos",
++        com.drdisagree.teledrive.domain.model.FileCategory.DOCUMENT to "Documents",
++        com.drdisagree.teledrive.domain.model.FileCategory.AUDIO to "Audio"
++    )
++    Row(
++        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
++        horizontalArrangement = Arrangement.spacedBy(8.dp)
++    ) {
++        cats.forEach { (cat, label) ->
++            val on = selected == cat
++            Box(
++                Modifier.clip(RoundedCornerShape(999.dp))
++                    .background(if (on) G.inverseBox else G.innerBox)
++                    .border(1.dp, G.innerBorder, RoundedCornerShape(999.dp))
++                    .gClickable(role = Role.Button) { onSelect(cat) }
++                    .padding(horizontal = 14.dp, vertical = 8.dp)
++            ) {
++                GText(
++                    label, 13.sp, if (on) FontWeight.Bold else FontWeight.Medium,
++                    color = if (on) G.inverseOnBox else G.muted, maxLines = 1
 +                )
 +            }
 +        }
