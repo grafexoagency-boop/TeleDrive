@@ -4907,7 +4907,7 @@ index e8f192d..a78d819 100644
                  if (audioOnly) {
                      TransportRow(
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt
-index 3d826d3..a3629cc 100644
+index 3d826d3..2abdb32 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt
 @@ -1,5 +1,10 @@
@@ -4929,7 +4929,15 @@ index 3d826d3..a3629cc 100644
  import androidx.compose.foundation.layout.WindowInsets
  import androidx.compose.foundation.layout.asPaddingValues
  import androidx.compose.foundation.layout.fillMaxSize
-@@ -206,6 +212,12 @@ fun PreviewScreen(
+@@ -51,6 +57,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.layout.systemBars
++import androidx.compose.foundation.layout.windowInsetsPadding
+ import androidx.compose.foundation.lazy.LazyColumn
+ import androidx.compose.foundation.lazy.items
+ import androidx.compose.foundation.pager.HorizontalPager
+@@ -206,6 +213,12 @@ fun PreviewScreen(
      val state by viewModel.uiState.collectAsStateWithLifecycle()
      val infoTarget by viewModel.infoTarget.collectAsStateWithLifecycle()
      val backgroundPlayback by viewModel.backgroundPlayback.collectAsStateWithLifecycle()
@@ -4942,7 +4950,7 @@ index 3d826d3..a3629cc 100644
      val preferredAudioLanguage by viewModel.preferredAudioLanguage.collectAsStateWithLifecycle()
      val preferredSubtitleLanguage by
      viewModel.preferredSubtitleLanguage.collectAsStateWithLifecycle()
-@@ -221,6 +233,13 @@ fun PreviewScreen(
+@@ -221,6 +234,13 @@ fun PreviewScreen(
      var renameTarget by remember { mutableStateOf<DriveFile?>(null) }
      var deleteTarget by remember { mutableStateOf<DriveFile?>(null) }
      var showOverflow by remember { mutableStateOf(false) }
@@ -4956,7 +4964,7 @@ index 3d826d3..a3629cc 100644
  
      val deleteConsentLauncher = rememberLauncherForActivityResult(
          ActivityResultContracts.StartIntentSenderForResult()
-@@ -258,6 +277,12 @@ fun PreviewScreen(
+@@ -258,6 +278,12 @@ fun PreviewScreen(
          .collectAsStateWithLifecycle(initialValue = pagedFile)
      val currentFile = liveFile ?: pagedFile
  
@@ -4969,7 +4977,7 @@ index 3d826d3..a3629cc 100644
      val immersive = currentFile.category == FileCategory.IMAGE ||
              currentFile.category == FileCategory.VIDEO
      var chromeVisible by remember { mutableStateOf(true) }
-@@ -322,7 +347,11 @@ fun PreviewScreen(
+@@ -322,7 +348,11 @@ fun PreviewScreen(
                  modifier = Modifier
                      .fillMaxSize()
                      .glassSource(previewBackdrop)
@@ -4982,7 +4990,7 @@ index 3d826d3..a3629cc 100644
                      .focusRequester(stageFocus)
                      .onFocusChanged { stageFocused = it.isFocused }
                      .onKeyEvent { event ->
-@@ -380,12 +409,23 @@ fun PreviewScreen(
+@@ -380,12 +410,23 @@ fun PreviewScreen(
                      onPreferredSubtitleLanguage = viewModel::setPreferredSubtitleLanguage,
                      onToggleChrome = { chromeVisible = !chromeVisible },
                      onChromeRequested = { visible -> chromeVisible = visible },
@@ -5008,7 +5016,7 @@ index 3d826d3..a3629cc 100644
                  enter = slideInVertically { height -> -height } + fadeIn(),
                  exit = slideOutVertically { height -> -height } + fadeOut(),
                  modifier = Modifier
-@@ -591,13 +631,98 @@ fun PreviewScreen(
+@@ -591,13 +632,98 @@ fun PreviewScreen(
                                  }
                              }
                          },
@@ -5025,8 +5033,8 @@ index 3d826d3..a3629cc 100644
 +            if (isPhoto && chromeShown) {
 +                Column(
 +                    Modifier.fillMaxSize()
-+                        .padding(WindowInsets.systemBars.asPaddingValues())
-+                        .padding(horizontal = 8.dp, vertical = 12.dp)
++                        .windowInsetsPadding(WindowInsets.systemBars)
++                        .padding(start = 8.dp, end = 8.dp, bottom = 12.dp)
 +                ) {
 +                    com.drdisagree.teledrive.presentation.gallery.GPhotoViewerTopBar(
 +                        title = currentFile.name,
@@ -5112,7 +5120,7 @@ index 3d826d3..a3629cc 100644
                      )
                  }
              }
-@@ -655,7 +779,8 @@ private fun PreviewPage(
+@@ -655,7 +781,8 @@ private fun PreviewPage(
      loadLinkMetadata: suspend (String) -> LinkMetadata?,
      playerSession: PlayerSession,
      storedTextScale: Float,
@@ -5122,7 +5130,7 @@ index 3d826d3..a3629cc 100644
  ) {
      // One state for the screen's life: re-creating it on save would leave the gesture writing to a
      // state nothing renders.
-@@ -747,7 +872,8 @@ private fun PreviewPage(
+@@ -747,7 +874,8 @@ private fun PreviewPage(
                  onPreferredAudioLanguage = onPreferredAudioLanguage,
                  onPreferredSubtitleLanguage = onPreferredSubtitleLanguage,
                  onControlsVisibilityChanged = onChromeRequested,
@@ -17577,12 +17585,10 @@ index 0000000..4ddefd0
 +    }
 +}
 diff --git a/ui/build.gradle.kts b/ui/build.gradle.kts
-index 4bb3198..3f413bc 100644
+index 4bb3198..b4f0cbe 100644
 --- a/ui/build.gradle.kts
 +++ b/ui/build.gradle.kts
-@@ -31,8 +31,12 @@ kotlin {
-         named("androidMain") {
-             dependsOn(jvmCommonMain)
+@@ -33,6 +33,10 @@ kotlin {
              dependencies {
                  implementation(libs.androidx.core.ktx)
                  implementation(libs.google.android.material)
@@ -17746,9 +17752,10 @@ index 0000000..59da799
 +}.getOrNull()
 diff --git a/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PeopleFaces.android.kt b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PeopleFaces.android.kt
 new file mode 100644
+index 0000000..b725199
 --- /dev/null
 +++ b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PeopleFaces.android.kt
-@@ -0,0 +1,165 @@
+@@ -0,0 +1,191 @@
 +package com.drdisagree.teledrive.presentation.gallery
 +
 +import android.graphics.Bitmap
@@ -17806,8 +17813,10 @@ new file mode 100644
 +    val width = box.width().coerceAtMost(bitmap.width - left)
 +    val height = box.height().coerceAtMost(bitmap.height - top)
 +    if (width < 24 || height < 24) return null
-+    val crop = Bitmap.createBitmap(bitmap, left, top, width, height)
-+    val small = Bitmap.createScaledBitmap(crop, 16, 16, true)
++    val crop = runCatching { Bitmap.createBitmap(bitmap, left, top, width, height) }
++        .getOrNull() ?: return null
++    val small = runCatching { Bitmap.createScaledBitmap(crop, 16, 16, true) }
++        .getOrNull() ?: run { crop.recycle(); return null }
 +    val values = FloatArray(16 * 16)
 +    var mean = 0f
 +    for (y in 0 until 16) for (x in 0 until 16) {
@@ -17844,20 +17853,22 @@ new file mode 100644
 + */
 +actual suspend fun groupPhotosByFace(photos: List<PhoneFile>): List<List<PhoneFile>> =
 +    withContext(Dispatchers.Default) {
-+        val detector = FaceDetection.getClient(
++        // ML Kit model may be missing/downloading on some phones: People must
++        // show its empty state, never crash the screen.
++        val detector = runCatching { FaceDetection.getClient(
 +            FaceDetectorOptions.Builder()
 +                .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_ACCURATE)
 +                .setLandmarkMode(FaceDetectorOptions.LANDMARK_MODE_ALL)
 +                .setMinFaceSize(0.08f)
 +                .build()
-+        )
++        ) }.getOrNull() ?: return@withContext emptyList()
 +        try {
 +            val groups = mutableListOf<FaceGroup>()
 +            val candidates = photos
 +                .filter { it.mimeType.startsWith("image/") }
 +                .filterNot { looksLikeNonPhoto(it.path, it.name) }
 +                .sortedBy { photoPriority(it) }
-+                .take(600)
++                .take(300)
 +            for (photo in candidates) {
 +                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
 +                BitmapFactory.decodeFile(photo.path, bounds)
@@ -17865,9 +17876,9 @@ new file mode 100644
 +                val aspect = bounds.outWidth.toFloat() / bounds.outHeight.toFloat()
 +                if (aspect < 0.4f || aspect > 2.5f) continue
 +                var sample = 1
-+                while (bounds.outWidth / (sample * 2) >= 800 &&
-+                    bounds.outHeight / (sample * 2) >= 600
-+                ) sample *= 2
++                while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 640) {
++                    sample *= 2
++                }
 +                val bitmap = runCatching {
 +                    BitmapFactory.decodeFile(
 +                        photo.path,
@@ -17876,9 +17887,19 @@ new file mode 100644
 +                }.getOrNull() ?: continue
 +                try {
 +                    val faces = suspendCancellableCoroutine { cont ->
-+                        detector.process(InputImage.fromBitmap(bitmap, 0))
-+                            .addOnSuccessListener { cont.resume(it) }
-+                            .addOnFailureListener { cont.resume(emptyList()) }
++                        // process() can throw synchronously when the ML Kit
++                        // model is unavailable; a late callback after the
++                        // user leaves People must not resume a dead
++                        // continuation (that crashed the screen).
++                        runCatching { detector.process(InputImage.fromBitmap(bitmap, 0)) }
++                            .onSuccess { task ->
++                                task.addOnSuccessListener {
++                                    if (cont.isActive) cont.resume(it)
++                                }.addOnFailureListener {
++                                    if (cont.isActive) cont.resume(emptyList())
++                                }
++                            }
++                            .onFailure { if (cont.isActive) cont.resume(emptyList()) }
 +                    }
 +                    for (face in faces) {
 +                        val box = face.boundingBox
@@ -17901,17 +17922,29 @@ new file mode 100644
 +                            else FaceGroup(signature).also { groups.add(it) }
 +                        if (photo !in target.photos) target.photos.add(photo)
 +                    }
-+                } finally {
-+                    bitmap.recycle()
++                } catch (e: kotlinx.coroutines.CancellationException) {
++                    throw e
++                } catch (e: Exception) {
++                    // One bad photo must not kill the whole People scan.
++                } catch (e: OutOfMemoryError) {
++                    // Low-memory phone: skip this photo, keep scanning small.
 +                }
++                // No bitmap.recycle(): ML Kit may still be reading it if
++                // the scan was cancelled; GC reclaims it safely.
 +            }
 +            // A person shows once they have at least 2 photos; singletons are
 +            // mostly false hits and would flood People with screenshots.
 +            groups.map { it.photos.toList() }
 +                .filter { it.size >= 2 }
 +                .sortedByDescending { it.size }
++        } catch (e: kotlinx.coroutines.CancellationException) {
++            throw e
++        } catch (e: Exception) {
++            emptyList()
++        } catch (e: OutOfMemoryError) {
++            emptyList()
 +        } finally {
-+            detector.close()
++            runCatching { detector.close() }
 +        }
 +    }
 diff --git a/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhoneVideoPlayer.android.kt b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhoneVideoPlayer.android.kt
@@ -47665,10 +47698,10 @@ index 8809874..678d4d9 100644
                  overflow = TextOverflow.Ellipsis
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
 new file mode 100644
-index 0000000..3209f47
+index 0000000..cdaf084
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
-@@ -0,0 +1,633 @@
+@@ -0,0 +1,642 @@
 +package com.drdisagree.teledrive.presentation.gallery
 +
 +import androidx.compose.foundation.background
@@ -47694,6 +47727,7 @@ index 0000000..3209f47
 +import androidx.compose.foundation.lazy.grid.GridCells
 +import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 +import androidx.compose.foundation.lazy.grid.items
++import androidx.compose.foundation.lazy.grid.itemsIndexed
 +import androidx.compose.foundation.lazy.grid.GridItemSpan
 +import com.drdisagree.teledrive.presentation.common.DayBucket
 +import androidx.compose.foundation.shape.CircleShape
@@ -48207,7 +48241,15 @@ index 0000000..3209f47
 +                emptyList()
 +            }
 +        }
-+        groups = groupPhotosByFace(photos)
++        groups = try {
++            groupPhotosByFace(photos)
++        } catch (e: kotlinx.coroutines.CancellationException) {
++            throw e
++        } catch (e: Exception) {
++            emptyList()
++        } catch (e: OutOfMemoryError) {
++            emptyList()
++        }
 +    }
 +    Column(
 +        Modifier.fillMaxSize().background(G.bgBrush).windowInsetsPadding(WindowInsets.statusBars)
@@ -48271,7 +48313,7 @@ index 0000000..3209f47
 +                horizontalArrangement = Arrangement.spacedBy(12.dp),
 +                verticalArrangement = Arrangement.spacedBy(16.dp)
 +            ) {
-+                items(groups.orEmpty(), key = { it.first().path }) { group ->
++                itemsIndexed(groups.orEmpty(), key = { index, group -> index.toString() + "#" + group.first().path }) { _, group ->
 +                    Column(
 +                        horizontalAlignment = Alignment.CenterHorizontally,
 +                        modifier = Modifier.gClickable(role = Role.Button) { openGroup = group }
@@ -48538,7 +48580,7 @@ index 0000000..648bc19
 +expect fun PhoneVideoPlayer(path: String, modifier: Modifier = Modifier)
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhotoViewer.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhotoViewer.kt
 new file mode 100644
-index 0000000..69225c9
+index 0000000..49e88ce
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhotoViewer.kt
 @@ -0,0 +1,460 @@
