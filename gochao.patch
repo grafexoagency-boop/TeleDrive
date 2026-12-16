@@ -16865,7 +16865,7 @@ index 4d13eec..91b1f06 100644
  )
  @ConstructedBy(TeleDriveDatabaseConstructor::class)
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/preferences/PreferenceKeys.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/preferences/PreferenceKeys.kt
-index ebc53af..5bb5e47 100644
+index ebc53af..7053c98 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/preferences/PreferenceKeys.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/preferences/PreferenceKeys.kt
 @@ -34,6 +34,7 @@ object PreferenceKeys {
@@ -16876,7 +16876,7 @@ index ebc53af..5bb5e47 100644
      val FOLDER_OWNERSHIP_REPAIRED = booleanPreferencesKey("folder_ownership_repaired")
  
      val THEME = stringPreferencesKey("theme")
-@@ -62,6 +63,15 @@ object PreferenceKeys {
+@@ -62,6 +63,16 @@ object PreferenceKeys {
      val PROXY_ENABLED = booleanPreferencesKey("proxy_enabled")
      val ACTIVE_PROXY_ID = stringPreferencesKey("active_proxy_id")
      val TEXT_PREVIEW_SCALE = floatPreferencesKey("text_preview_scale")
@@ -16886,13 +16886,14 @@ index ebc53af..5bb5e47 100644
 +    val PAY_CURRENCY_USD = booleanPreferencesKey("gochao_pay_currency_usd")
 +    val PAY_CURRENCY_SET = booleanPreferencesKey("gochao_pay_currency_set")
 +    val NOTIF_INBOX = stringPreferencesKey("gochao_notif_inbox")
++    val FOLDER_COLORS = stringPreferencesKey("folder_colors")
 +    val LIGHT_DEFAULT_V5 = booleanPreferencesKey("gochao_light_default_v5")
 +    val BANGLA_DEFAULT_V6 = booleanPreferencesKey("gochao_bangla_default_v6")
 +    val ENGLISH_DEFAULT_V6B = booleanPreferencesKey("gochao_english_default_v6b")
  
      val SORT_FIELD = stringPreferencesKey("sort_field")
      val SORT_DIRECTION = stringPreferencesKey("sort_direction")
-@@ -69,6 +79,9 @@ object PreferenceKeys {
+@@ -69,6 +80,9 @@ object PreferenceKeys {
      val GALLERY_SORT_DIRECTION = stringPreferencesKey("gallery_sort_direction")
  
      val BACKGROUND_PLAYBACK = booleanPreferencesKey("background_playback")
@@ -16903,7 +16904,7 @@ index ebc53af..5bb5e47 100644
      val PREFERRED_AUDIO_LANGUAGE = stringPreferencesKey("preferred_audio_language")
      val PREFERRED_SUBTITLE_LANGUAGE = stringPreferencesKey("preferred_subtitle_language")
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/repository/SettingsRepositoryImpl.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/repository/SettingsRepositoryImpl.kt
-index 8e27773..08fea4b 100644
+index 8e27773..f99d27f 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/repository/SettingsRepositoryImpl.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/repository/SettingsRepositoryImpl.kt
 @@ -8,6 +8,7 @@ import kotlin.io.encoding.Base64
@@ -16914,7 +16915,7 @@ index 8e27773..08fea4b 100644
  import com.drdisagree.teledrive.domain.model.FileSortField
  import com.drdisagree.teledrive.domain.model.ThemeColor
  import com.drdisagree.teledrive.domain.model.UserPreferences
-@@ -71,6 +72,16 @@ class SettingsRepositoryImpl(
+@@ -71,6 +72,17 @@ class SettingsRepositoryImpl(
          return UserPreferences(
              onboardingComplete = this[PreferenceKeys.ONBOARDING_COMPLETE]
                  ?: defaults.onboardingComplete,
@@ -16928,10 +16929,11 @@ index 8e27773..08fea4b 100644
 +                ?: defaults.payCurrencySet,
 +            notifInbox = this[PreferenceKeys.NOTIF_INBOX]
 +                ?: defaults.notifInbox,
++            folderColors = this[PreferenceKeys.FOLDER_COLORS] ?: defaults.folderColors,
              storageChatId = this[PreferenceKeys.STORAGE_CHAT_ID],
              autoBackupEnabled = this[PreferenceKeys.AUTO_BACKUP_ENABLED]
                  ?: defaults.autoBackupEnabled,
-@@ -106,12 +117,20 @@ class SettingsRepositoryImpl(
+@@ -106,12 +118,20 @@ class SettingsRepositoryImpl(
                  ?: defaults.folderOwnershipRepaired,
              keyBackupCreated = this[PreferenceKeys.KEY_BACKUP_CREATED]
                  ?: defaults.keyBackupCreated,
@@ -16955,7 +16957,7 @@ index 8e27773..08fea4b 100644
              themeStyle = enumOrDefault(this[PreferenceKeys.THEME_STYLE], defaults.themeStyle),
              pureBlack = this[PreferenceKeys.PURE_BLACK] ?: defaults.pureBlack,
              liquidGlass = this[PreferenceKeys.LIQUID_GLASS] ?: defaults.liquidGlass,
-@@ -163,6 +182,9 @@ class SettingsRepositoryImpl(
+@@ -163,6 +183,9 @@ class SettingsRepositoryImpl(
              ),
              backgroundPlayback = this[PreferenceKeys.BACKGROUND_PLAYBACK]
                  ?: defaults.backgroundPlayback,
@@ -16965,7 +16967,7 @@ index 8e27773..08fea4b 100644
              streamBeforeDownload = this[PreferenceKeys.STREAM_BEFORE_DOWNLOAD]
                  ?: defaults.streamBeforeDownload,
              preferredAudioLanguage = this[PreferenceKeys.PREFERRED_AUDIO_LANGUAGE]
-@@ -185,6 +207,11 @@ class SettingsRepositoryImpl(
+@@ -185,6 +208,12 @@ class SettingsRepositoryImpl(
  
      private fun androidx.datastore.preferences.core.MutablePreferences.write(prefs: UserPreferences) {
          this[PreferenceKeys.ONBOARDING_COMPLETE] = prefs.onboardingComplete
@@ -16974,10 +16976,11 @@ index 8e27773..08fea4b 100644
 +        this[PreferenceKeys.PAY_CURRENCY_USD] = prefs.payCurrencyUsd
 +        this[PreferenceKeys.PAY_CURRENCY_SET] = prefs.payCurrencySet
 +        this[PreferenceKeys.NOTIF_INBOX] = prefs.notifInbox
++        this[PreferenceKeys.FOLDER_COLORS] = prefs.folderColors
          prefs.storageChatId?.let { this[PreferenceKeys.STORAGE_CHAT_ID] = it }
              ?: remove(PreferenceKeys.STORAGE_CHAT_ID)
          this[PreferenceKeys.AUTO_BACKUP_ENABLED] = prefs.autoBackupEnabled
-@@ -207,8 +234,13 @@ class SettingsRepositoryImpl(
+@@ -207,8 +236,13 @@ class SettingsRepositoryImpl(
          this[PreferenceKeys.DELETE_AFTER_UPLOAD] = prefs.deleteAfterUpload
          this[PreferenceKeys.ENCRYPT_THUMBNAILS] = prefs.encryptThumbnails
          this[PreferenceKeys.KEY_BACKUP_CREATED] = prefs.keyBackupCreated
@@ -16991,7 +16994,7 @@ index 8e27773..08fea4b 100644
          this[PreferenceKeys.LANGUAGE] = prefs.language.code
          this[PreferenceKeys.LAUNCHER_ICON] = prefs.launcherIcon.name
          val themeColor = prefs.themeColor
-@@ -244,6 +276,9 @@ class SettingsRepositoryImpl(
+@@ -244,6 +278,9 @@ class SettingsRepositoryImpl(
          this[PreferenceKeys.GALLERY_SORT_FIELD] = prefs.gallerySortField.name
          this[PreferenceKeys.GALLERY_SORT_DIRECTION] = prefs.gallerySortDirection.name
          this[PreferenceKeys.BACKGROUND_PLAYBACK] = prefs.backgroundPlayback
@@ -17137,10 +17140,10 @@ index 42cffac..3a68a4b 100644
 +    MONO
  }
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/UserPreferences.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/UserPreferences.kt
-index 51f65c1..871085d 100644
+index 51f65c1..7163eb8 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/UserPreferences.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/UserPreferences.kt
-@@ -2,6 +2,16 @@ package com.drdisagree.teledrive.domain.model
+@@ -2,6 +2,18 @@ package com.drdisagree.teledrive.domain.model
  
  data class UserPreferences(
      val onboardingComplete: Boolean = false,
@@ -17154,10 +17157,12 @@ index 51f65c1..871085d 100644
 +    val payCurrencySet: Boolean = false,
 +    /** In-app notification inbox, serialized (see GochaoInbox). */
 +    val notifInbox: String = "",
++    /** Folder icon colors, serialized id=argb; separated by semicolons. */
++    val folderColors: String = "",
      val storageChatId: Long? = null,
  
      val autoBackupEnabled: Boolean = false,
-@@ -25,10 +35,12 @@ data class UserPreferences(
+@@ -25,10 +37,12 @@ data class UserPreferences(
      val deleteAfterUpload: Boolean = false,
      val encryptThumbnails: Boolean = false,
      val keyBackupCreated: Boolean = false,
@@ -17172,7 +17177,7 @@ index 51f65c1..871085d 100644
      val launcherIcon: LauncherIcon = LauncherIcon.CLASSIC,
      val themeColor: ThemeColor? = null,
      val themeStyle: ThemeStyle = ThemeStyle.VIBRANT,
-@@ -46,6 +58,8 @@ data class UserPreferences(
+@@ -46,6 +60,8 @@ data class UserPreferences(
      val showRecentFiles: Boolean = true,
      val linkPreviews: Boolean = true,
      val textPreviewScale: Float = 1f,
@@ -17181,7 +17186,7 @@ index 51f65c1..871085d 100644
  
      val sortField: FileSortField = FileSortField.NAME,
      val sortDirection: SortDirection = SortDirection.ASCENDING,
-@@ -53,6 +67,10 @@ data class UserPreferences(
+@@ -53,6 +69,10 @@ data class UserPreferences(
      val gallerySortDirection: SortDirection = SortDirection.DESCENDING,
  
      val backgroundPlayback: Boolean = false,
@@ -53686,7 +53691,7 @@ index c5dfc42..b566191 100644
          title = { Text(stringResource(Res.string.upload_damaged_title)) },
          text = {
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileGridItem.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileGridItem.kt
-index 2077771..20d9d85 100644
+index 2077771..d82ea7b 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileGridItem.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileGridItem.kt
 @@ -1,7 +1,17 @@
@@ -53707,7 +53712,7 @@ index 2077771..20d9d85 100644
  import androidx.compose.foundation.combinedClickable
  import androidx.compose.foundation.layout.Box
  import androidx.compose.foundation.layout.Column
-@@ -49,13 +59,16 @@ fun FileGridItem(
+@@ -49,13 +59,15 @@ fun FileGridItem(
      compact: Boolean = false,
      checked: Boolean = selected
  ) {
@@ -53718,14 +53723,14 @@ index 2077771..20d9d85 100644
 +            .clip(tileShape)
              .background(
                  if (selected) MaterialTheme.colorScheme.secondaryContainer
-                 else MaterialTheme.colorScheme.surfaceContainerLow
+-                else MaterialTheme.colorScheme.surfaceContainerLow
++                else Color.Transparent
              )
-+            .border(1.dp, G.thinBorder, tileShape)
 +            .gPressable()
              .combinedClickable(
                  onLongClickLabel = stringResource(Res.string.common_select),
                  onClick = onClick,
-@@ -79,7 +92,7 @@ fun FileGridItem(
+@@ -79,7 +91,7 @@ fun FileGridItem(
                          .align(Alignment.TopEnd)
                          .padding(6.dp)
                          .size(22.dp),
@@ -53734,7 +53739,7 @@ index 2077771..20d9d85 100644
                  )
              }
              if (file.backupState != BackupState.BACKED_UP) {
-@@ -91,12 +104,35 @@ fun FileGridItem(
+@@ -91,12 +103,35 @@ fun FileGridItem(
                          .alpha(BADGE_ALPHA)
                  )
              }
@@ -53940,7 +53945,7 @@ index d109dd4..ecd0525 100644
      ) {
          val shortestSide = minOf(maxWidth, maxHeight)
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderGridItem.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderGridItem.kt
-index 36751b1..8d73ea4 100644
+index 36751b1..ee50e03 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderGridItem.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderGridItem.kt
 @@ -1,7 +1,13 @@
@@ -53957,32 +53962,44 @@ index 36751b1..8d73ea4 100644
  import androidx.compose.foundation.combinedClickable
  import androidx.compose.foundation.layout.Box
  import androidx.compose.foundation.layout.Column
-@@ -53,7 +59,9 @@ fun FolderGridItem(
+@@ -44,16 +50,19 @@ fun FolderGridItem(
+     onClick: () -> Unit,
+     onLongClick: () -> Unit,
+     modifier: Modifier = Modifier,
+-    checked: Boolean = selected
++    checked: Boolean = selected,
++    folderColor: Color = Color(0xFF229ED9),
++    onIconClick: (() -> Unit)? = null
+ ) {
+     Column(
+         modifier = modifier
+             .clip(MaterialTheme.shapes.large)
+             .background(
                  if (selected) MaterialTheme.colorScheme.secondaryContainer
-                 else MaterialTheme.colorScheme.surfaceContainerLow
+-                else MaterialTheme.colorScheme.surfaceContainerLow
++                else Color.Transparent
              )
-+            .border(1.dp, G.thinBorder, MaterialTheme.shapes.large)
              .semantics { if (selected) this.selected = true }
 +            .gPressable()
              .combinedClickable(
                  onLongClickLabel = stringResource(Res.string.common_select),
                  onClick = onClick,
-@@ -66,11 +74,9 @@ fun FolderGridItem(
-                 .aspectRatio(1f),
-             contentAlignment = Alignment.Center
+@@ -68,9 +77,11 @@ fun FolderGridItem(
          ) {
--            Icon(
--                imageVector = Icons.Filled.Folder,
+             Icon(
+                 imageVector = Icons.Filled.Folder,
 -                contentDescription = null,
 -                modifier = Modifier.size(48.dp),
 -                tint = MaterialTheme.colorScheme.primary
-+            GRoundIcon(
-+                Icons.Filled.Folder, size = 72.dp, iconSize = 40.dp,
-+                tint = Color(0xFF229ED9)
++                contentDescription = "Change folder color",
++                tint = folderColor,
++                modifier = Modifier.size(64.dp).then(
++                    if (onIconClick != null) Modifier.combinedClickable(onClick = onIconClick, onLongClick = onLongClick) else Modifier
++                )
              )
              if (checked) {
                  Icon(
-@@ -80,7 +86,7 @@ fun FolderGridItem(
+@@ -80,7 +91,7 @@ fun FolderGridItem(
                          .align(Alignment.TopEnd)
                          .padding(6.dp)
                          .size(22.dp),
@@ -53991,7 +54008,7 @@ index 36751b1..8d73ea4 100644
                  )
              }
          }
-@@ -88,6 +94,7 @@ fun FolderGridItem(
+@@ -88,6 +99,7 @@ fun FolderGridItem(
              Row(verticalAlignment = Alignment.CenterVertically) {
                  Text(
                      text = folder.name,
@@ -54079,7 +54096,7 @@ index 418e5a7..d19df8c 100644
                          onValueChange = { name = it },
                          label = { Text(stringResource(Res.string.common_folder_name)) },
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderRow.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderRow.kt
-index b91a97f..8e97243 100644
+index b91a97f..11c7f1d 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderRow.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderRow.kt
 @@ -1,4 +1,8 @@
@@ -54091,7 +54108,18 @@ index b91a97f..8e97243 100644
  
  import androidx.compose.foundation.background
  import androidx.compose.foundation.combinedClickable
-@@ -56,6 +60,7 @@ fun FolderRow(
+@@ -44,7 +48,9 @@ fun FolderRow(
+     showFavorite: Boolean = true,
+     showAvailableOffline: Boolean = true,
+     onLongClick: () -> Unit = {},
+-    checked: Boolean = selected
++    checked: Boolean = selected,
++    folderColor: Color = Color(0xFF229ED9),
++    onIconClick: (() -> Unit)? = null
+ ) {
+     val compact = LocalCompactLayout.current
+     Row(
+@@ -56,6 +62,7 @@ fun FolderRow(
                  else Color.Transparent
              )
              .semantics { if (selected) this.selected = true }
@@ -54099,20 +54127,20 @@ index b91a97f..8e97243 100644
              .combinedClickable(
                  onLongClickLabel = stringResource(Res.string.common_select),
                  onClick = onClick,
-@@ -67,14 +72,13 @@ fun FolderRow(
+@@ -67,14 +74,13 @@ fun FolderRow(
          Box(
              modifier = Modifier
                  .size(if (compact) 38.dp else 48.dp)
 -                .clip(MaterialTheme.shapes.medium)
 -                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-+                .gRoundIconBg(),
++                .then(if (onIconClick != null) Modifier.combinedClickable(onClick = onIconClick, onLongClick = onLongClick) else Modifier),
              contentAlignment = Alignment.Center
          ) {
              Icon(
                  imageVector = Icons.Filled.Folder,
                  contentDescription = null,
 -                tint = MaterialTheme.colorScheme.primary
-+                tint = Color(0xFF229ED9)
++                tint = folderColor
              )
              if (checked) {
                  Icon(
@@ -54531,10 +54559,10 @@ index 567bdfb..200d7a5 100644
      viewModelOf(::SearchViewModel)
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/duplicates/DuplicatesScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/duplicates/DuplicatesScreen.kt
 new file mode 100644
-index 0000000..4773268
+index 0000000..bb02a5b
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/duplicates/DuplicatesScreen.kt
-@@ -0,0 +1,338 @@
+@@ -0,0 +1,337 @@
 +package com.drdisagree.teledrive.presentation.duplicates
 +import com.drdisagree.teledrive.presentation.gochao.GRoundIcon
 +
@@ -54780,7 +54808,6 @@ index 0000000..4773268
 +                    file = file,
 +                    contentDescription = file.name,
 +                    modifier = Modifier.size(52.dp)
-+                        .background(G.chip)
 +                )
 +                Spacer(Modifier.width(12.dp))
 +                Column(Modifier.weight(1f)) {
@@ -54976,7 +55003,7 @@ index 0000000..fa645fa
 +        .toList()
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
-index 82d6044..c2dd7c4 100644
+index 82d6044..8e316d8 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
 @@ -1,7 +1,15 @@
@@ -55145,15 +55172,15 @@ index 82d6044..c2dd7c4 100644
                                              }
 -                                            IconButton(onClick = { showCreateFolder = true }) {
 +                                            IconButton(onClick = { onNewNote(state.folderId) }) {
-+                                                Icon(
+                                                 Icon(
+-                                                    Icons.Filled.CreateNewFolder,
+-                                                    contentDescription = stringResource(Res.string.files_new_folder)
 +                                                    com.drdisagree.teledrive.presentation.gochao.GIcons.Note,
 +                                                    contentDescription = stringResource(Res.string.note_new)
 +                                                )
 +                                            }
 +                                            IconButton(onClick = viewModel::toggleViewMode) {
-                                                 Icon(
--                                                    Icons.Filled.CreateNewFolder,
--                                                    contentDescription = stringResource(Res.string.files_new_folder)
++                                                Icon(
 +                                                    if (state.viewMode == ViewMode.GRID) Icons.Filled.ViewList else Icons.Filled.GridView,
 +                                                    contentDescription = if (state.viewMode == ViewMode.GRID) "List view" else "Grid view"
                                                  )
@@ -55244,7 +55271,15 @@ index 82d6044..c2dd7c4 100644
              )
              .padding(horizontal = 6.dp, vertical = 4.dp)
      )
-@@ -1343,8 +1425,11 @@ private fun FilesContent(
+@@ -1225,6 +1307,7 @@ private fun FilesContent(
+     onBack: (() -> Unit)?,
+     viewModel: FilesViewModel
+ ) {
++    var colorFolder by remember { mutableStateOf<DriveFolder?>(null) }
+     val columns = if (state.viewMode == ViewMode.GRID) state.gridSize else 1
+     val keyboard = rememberKeyboardCollection(gridState, columns)
+     val itemCount = state.folders.size + files.itemCount
+@@ -1343,8 +1426,11 @@ private fun FilesContent(
          onEnd = viewModel::endRangeSelection
      )
      Box(modifier = Modifier.fillMaxSize()) {
@@ -55256,7 +55291,16 @@ index 82d6044..c2dd7c4 100644
              columns = GridCells.Fixed(columns),
              modifier = Modifier
                  .fillMaxSize()
-@@ -1398,7 +1483,7 @@ private fun FilesContent(
+@@ -1384,6 +1470,8 @@ private fun FilesContent(
+                 if (state.viewMode == ViewMode.GRID) {
+                     FolderGridItem(
+                         folder = folder,
++                        folderColor = state.folderColors[folder.id]?.let { androidx.compose.ui.graphics.Color(it) } ?: androidx.compose.ui.graphics.Color(0xFF229ED9),
++                        onIconClick = { if (!state.selectionMode) colorFolder = folder },
+                         selected = folderSelected,
+                         checked = folderSelected && ticks,
+                         onClick = {
+@@ -1398,11 +1486,13 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(index))
                              .keyboardCollectionItem(keyboard, index)
@@ -55265,7 +55309,13 @@ index 82d6044..c2dd7c4 100644
                      )
                  } else {
                      FolderRow(
-@@ -1417,7 +1502,7 @@ private fun FilesContent(
+                         folder = folder,
++                        folderColor = state.folderColors[folder.id]?.let { androidx.compose.ui.graphics.Color(it) } ?: androidx.compose.ui.graphics.Color(0xFF229ED9),
++                        onIconClick = { if (!state.selectionMode) colorFolder = folder },
+                         selected = folderSelected,
+                         checked = folderSelected && ticks,
+                         onClick = {
+@@ -1417,7 +1507,7 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(index))
                              .keyboardCollectionItem(keyboard, index)
@@ -55274,7 +55324,7 @@ index 82d6044..c2dd7c4 100644
                      )
                  }
              }
-@@ -1458,7 +1543,7 @@ private fun FilesContent(
+@@ -1458,7 +1548,7 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(state.folders.size + index))
                              .keyboardCollectionItem(keyboard, state.folders.size + index)
@@ -55283,7 +55333,7 @@ index 82d6044..c2dd7c4 100644
                              .focusHighlight(highlighted)
                      )
                  } else {
-@@ -1483,7 +1568,7 @@ private fun FilesContent(
+@@ -1483,12 +1573,40 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(state.folders.size + index))
                              .keyboardCollectionItem(keyboard, state.folders.size + index)
@@ -55292,8 +55342,53 @@ index 82d6044..c2dd7c4 100644
                              .focusHighlight(highlighted)
                      )
                  }
+             }
+         }
++colorFolder?.let { folder ->
++            val colors = listOf(0xFF229ED9L, 0xFF34C759L, 0xFFFF9500L, 0xFFFF3B30L, 0xFFAF52DEL, 0xFFFF2D55L, 0xFF5856D6L, 0xFF00C7BEL, 0xFFFFCC00L, 0xFF8E8E93L, 0xFF000000L, 0xFFFFFFFFL)
++            AlertDialog(
++                onDismissRequest = { colorFolder = null },
++                title = { Text("Folder color") },
++                text = {
++                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
++                        colors.chunked(6).forEach { rowColors ->
++                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
++                                rowColors.forEach { argb ->
++                                    Box(
++                                        Modifier.size(38.dp).clip(CircleShape)
++                                            .background(androidx.compose.ui.graphics.Color(argb))
++                                            .clickable {
++                                                viewModel.setFolderColor(folder.id, argb)
++                                                colorFolder = null
++                                            }
++                                    )
++                                }
++                            }
++                        }
++                    }
++                },
++                confirmButton = {
++                    TextButton(onClick = { colorFolder = null }) { Text(stringResource(Res.string.common_cancel)) }
++                }
++            )
++        }
+         FastScroller(
+             state = gridState,
+             modifier = Modifier
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesUiState.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesUiState.kt
+index 954f7d0..693f555 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesUiState.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesUiState.kt
+@@ -12,6 +12,7 @@ data class FilesUiState(
+     val folderName: UiText = UiText.Plain(""),
+     val breadcrumbs: List<FolderCrumb> = emptyList(),
+     val folders: List<DriveFolder> = emptyList(),
++    val folderColors: Map<String, Long> = emptyMap(),
+     val selection: Set<String> = emptySet(),
+     val folderSelection: Set<String> = emptySet(),
+     val viewMode: ViewMode = ViewMode.GRID,
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesViewModel.kt
-index b5cad2e..df5a798 100644
+index b5cad2e..e976ea8 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesViewModel.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesViewModel.kt
 @@ -36,6 +36,7 @@ import com.drdisagree.teledrive.presentation.components.zoomedIn
@@ -55325,7 +55420,38 @@ index b5cad2e..df5a798 100644
      private val _folderInfoTarget = MutableStateFlow<DriveFolder?>(null)
      val folderInfoTarget: StateFlow<DriveFolder?> = _folderInfoTarget.asStateFlow()
  
-@@ -342,6 +348,17 @@ class FilesViewModel(
+@@ -145,6 +151,19 @@ class FilesViewModel(
+     private val _refreshing = MutableStateFlow(false)
+     val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
+ 
++    fun setFolderColor(folderId: String, argb: Long) {
++        viewModelScope.launch {
++            settingsRepository.update { prefs ->
++                val colors = prefs.folderColors.split(";").mapNotNull { entry ->
++                    val parts = entry.split("=", limit = 2)
++                    if (parts.size == 2 && parts[0].isNotEmpty()) parts[0] to parts[1] else null
++                }.toMap().toMutableMap()
++                colors[folderId] = argb.toString()
++                prefs.copy(folderColors = colors.entries.joinToString(";") { "${it.key}=${it.value}" })
++            }
++        }
++    }
++
+     fun refresh() {
+         if (_refreshing.value) return
+         _refreshing.update { true }
+@@ -233,6 +252,10 @@ class FilesViewModel(
+                 ?: UiText.Resource(Res.string.files_root_name),
+             breadcrumbs = breadcrumbsFor(folder),
+             folders = folders,
++            folderColors = prefs.folderColors.split(";").mapNotNull { entry ->
++                val parts = entry.split("=", limit = 2)
++                if (parts.size == 2) parts[1].toLongOrNull()?.let { parts[0] to it } else null
++            }.toMap(),
+             selection = selected,
+             folderSelection = selectedFolders,
+             viewMode = prefs.viewMode,
+@@ -342,6 +365,17 @@ class FilesViewModel(
          rangeBase = null
      }
  
@@ -55343,7 +55469,7 @@ index b5cad2e..df5a798 100644
      fun zoomIn() = applyZoom(GridZoomLevel::zoomedIn)
  
      fun zoomOut() = applyZoom(GridZoomLevel::zoomedOut)
-@@ -510,8 +527,15 @@ class FilesViewModel(
+@@ -510,8 +544,15 @@ class FilesViewModel(
          val folderIds = folderSelection.value.toList()
          clearSelection()
          viewModelScope.launch {
@@ -55361,7 +55487,7 @@ index b5cad2e..df5a798 100644
          }
      }
  
-@@ -717,6 +741,9 @@ class FilesViewModel(
+@@ -717,6 +758,9 @@ class FilesViewModel(
          var copied = 0
          var failed = 0
          val clashes = mutableListOf<PendingImport>()
@@ -55371,7 +55497,7 @@ index b5cad2e..df5a798 100644
          for (source in sources) {
              val destination = fileRepository.resolveImportFolder(
                  source.relativeFolder,
-@@ -727,6 +754,11 @@ class FilesViewModel(
+@@ -727,6 +771,11 @@ class FilesViewModel(
                  failed++
                  continue
              }
@@ -55383,7 +55509,7 @@ index b5cad2e..df5a798 100644
              val existing = fileRepository.findDuplicate(file.path)
              if (existing != null) {
                  if (existing.folderId == destination) {
-@@ -756,6 +788,10 @@ class FilesViewModel(
+@@ -756,6 +805,10 @@ class FilesViewModel(
              _messages.tryEmit(importSummary(imported, restored, duplicates, copied, failed))
          }
          if (clashes.isNotEmpty()) _fileConflict.value = FileConflict(clashes)
@@ -55394,7 +55520,7 @@ index b5cad2e..df5a798 100644
      }
  
      private suspend fun uploadImported(file: ImportedFile, destination: String?): ImportOutcome =
-@@ -899,7 +935,7 @@ class FilesViewModel(
+@@ -899,7 +952,7 @@ class FilesViewModel(
      }
  
      companion object {
@@ -55404,7 +55530,7 @@ index b5cad2e..df5a798 100644
      }
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/AlbumCard.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/AlbumCard.kt
-index 8809874..292bc87 100644
+index 8809874..e58d39b 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/AlbumCard.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/AlbumCard.kt
 @@ -1,5 +1,7 @@
@@ -55415,7 +55541,7 @@ index 8809874..292bc87 100644
  import androidx.compose.foundation.background
  import androidx.compose.foundation.clickable
  import androidx.compose.foundation.layout.Box
-@@ -41,19 +43,19 @@ fun AlbumCard(
+@@ -41,20 +43,18 @@ fun AlbumCard(
      val albumName = album.name ?: stringResource(Res.string.album_not_in_folder)
      Column(
          modifier = modifier
@@ -55423,22 +55549,24 @@ index 8809874..292bc87 100644
 +            .clip(androidx.compose.ui.graphics.RectangleShape)
              .background(
                  if (selected) MaterialTheme.colorScheme.secondaryContainer
-                 else MaterialTheme.colorScheme.surfaceContainerLow
+-                else MaterialTheme.colorScheme.surfaceContainerLow
++                else androidx.compose.ui.graphics.Color.Transparent
              )
 -            .clickable(role = Role.Button, onClick = onClick)
+-            .padding(6.dp)
 +            .gClickable(role = Role.Button, onClick = onClick)
-             .padding(6.dp)
      ) {
          Box(
              modifier = Modifier
                  .fillMaxWidth()
                  .aspectRatio(1f)
 -                .clip(MaterialTheme.shapes.medium)
+-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
 +                .clip(androidx.compose.ui.graphics.RectangleShape)
-                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
              contentAlignment = Alignment.Center
          ) {
-@@ -77,6 +79,7 @@ fun AlbumCard(
+             val coverFileId = album.coverFileId
+@@ -77,6 +77,7 @@ fun AlbumCard(
          Column(modifier = Modifier.padding(horizontal = 2.dp, vertical = 6.dp)) {
              Text(
                  text = albumName,
@@ -55448,10 +55576,10 @@ index 8809874..292bc87 100644
                  overflow = TextOverflow.Ellipsis
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
 new file mode 100644
-index 0000000..1db4cd8
+index 0000000..beeb9cb
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
-@@ -0,0 +1,721 @@
+@@ -0,0 +1,717 @@
 +package com.drdisagree.teledrive.presentation.gallery
 +
 +import androidx.compose.foundation.background
@@ -55902,8 +56030,6 @@ index 0000000..1db4cd8
 +    Box(
 +        Modifier
 +            .aspectRatio(1f)
-+            .background(G.chip)
-+            .border(1.dp, G.thinBorder)
 +            .gClickable(role = Role.Button, onClick = onClick)
 +    ) {
 +        if (isImage || isVideo) {
@@ -56147,8 +56273,6 @@ index 0000000..1db4cd8
 +                            model = File(group.first().file.path), contentDescription = null,
 +                            contentScale = ContentScale.Crop,
 +                            modifier = Modifier.size(104.dp)
-+                                .background(G.chip)
-+                                .border(2.dp, G.thinBorder)
 +                        )
 +                        Spacer(Modifier.height(6.dp))
 +                        GText("${group.size} photos", 13.sp, FontWeight.SemiBold, color = G.cardText)
@@ -82678,7 +82802,7 @@ index 0000000..541ed46
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/telegramgroups/TelegramGroupsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/telegramgroups/TelegramGroupsScreen.kt
 new file mode 100644
-index 0000000..d21b6d9
+index 0000000..26ab2a3
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/telegramgroups/TelegramGroupsScreen.kt
 @@ -0,0 +1,819 @@
@@ -83316,7 +83440,7 @@ index 0000000..d21b6d9
 +    }
 +    val model: Any? = thumb ?: item.miniThumbnail
 +    Box(
-+        Modifier.aspectRatio(1f).background(G.chip)
++        Modifier.aspectRatio(1f)
 +            .border(
 +                if (selected) 2.dp else 1.dp,
 +                if (selected) G.TgBlue else G.thinBorder
