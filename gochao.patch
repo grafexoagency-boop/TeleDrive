@@ -57678,10 +57678,10 @@ index 0000000..ee81bc2
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 new file mode 100644
-index 0000000..83c4b9d
+index 0000000..fbf63eb
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
-@@ -0,0 +1,1229 @@
+@@ -0,0 +1,1248 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.AnimatedVisibility
@@ -58535,7 +58535,7 @@ index 0000000..83c4b9d
 +            Modifier
 +                .fillMaxWidth()
 +                .height(60.dp)
-+                .shadow(16.dp, CircleShape, clip = false, ambientColor = Color(0x26141E3C), spotColor = Color(0x26141E3C))
++                .shadow(10.dp, CircleShape, clip = false, ambientColor = Color(0x26141E3C), spotColor = Color(0x26141E3C))
 +                .background(barBg, CircleShape)
 +                .border(1.dp, G.border, CircleShape)
 +                .padding(horizontal = 8.dp),
@@ -58543,28 +58543,40 @@ index 0000000..83c4b9d
 +        ) {
 +            items.forEachIndexed { i, (icon, label) ->
 +                val active = i == selected
-+                // Premium tab motion: the pill width, fill, icon tint and
-+                // label all settle together over ~280 ms. Only the five
-+                // tab weights animate layout; everything else is layer-only.
++                // Sera tab motion, formal + smooth: pill width, fill, icon
++                // tint/lift and label settle together in one soft glide.
++                // High damping = no wobble, higher stiffness = fewer layout
++                // frames, so the bar stays buttery even at 120 Hz. Only the
++                // five tab weights animate layout; the rest is layer-only.
 +                val weight by animateFloatAsState(
 +                    targetValue = if (active) 1.9f else 0.95f,
-+                    animationSpec = spring(dampingRatio = 0.8f, stiffness = 380f),
++                    animationSpec = spring(dampingRatio = 0.94f, stiffness = 460f),
 +                    label = "gTabWeight"
 +                )
 +                val pillAlpha by animateFloatAsState(
 +                    targetValue = if (active) 1f else 0f,
-+                    animationSpec = tween(240, easing = GMotion.Easing),
++                    animationSpec = tween(200, easing = GMotion.Easing),
 +                    label = "gTabPill"
++                )
++                val pillScale by animateFloatAsState(
++                    targetValue = if (active) 1f else 0.9f,
++                    animationSpec = spring(dampingRatio = 0.9f, stiffness = 460f),
++                    label = "gTabPillScale"
 +                )
 +                val iconTint by animateColorAsState(
 +                    targetValue = if (active) G.activePillFg else G.NavIdle,
-+                    animationSpec = tween(240, easing = GMotion.Easing),
++                    animationSpec = tween(200, easing = GMotion.Easing),
 +                    label = "gTabTint"
 +                )
 +                val iconScale by animateFloatAsState(
-+                    targetValue = if (active) 1f else 0.92f,
-+                    animationSpec = spring(dampingRatio = 0.58f, stiffness = 520f),
++                    targetValue = if (active) 1.04f else 0.92f,
++                    animationSpec = spring(dampingRatio = 0.68f, stiffness = 560f),
 +                    label = "gTabIcon"
++                )
++                val iconLift by animateFloatAsState(
++                    targetValue = if (active) -2f else 0f,
++                    animationSpec = spring(dampingRatio = 0.85f, stiffness = 500f),
++                    label = "gTabLift"
 +                )
 +                Box(
 +                    Modifier.weight(weight).fillMaxHeight(),
@@ -58582,7 +58594,11 @@ index 0000000..83c4b9d
 +                        Box(
 +                            Modifier
 +                                .fillMaxSize()
-+                                .graphicsLayer { alpha = pillAlpha }
++                                .graphicsLayer {
++                                    alpha = pillAlpha
++                                    scaleX = pillScale
++                                    scaleY = pillScale
++                                }
 +                                .background(G.activePillBrush, CircleShape)
 +                        )
 +                        Row(
@@ -58590,15 +58606,18 @@ index 0000000..83c4b9d
 +                            verticalAlignment = Alignment.CenterVertically,
 +                            horizontalArrangement = Arrangement.Center
 +                        ) {
-+                            Box(Modifier.graphicsLayer { scaleX = iconScale; scaleY = iconScale }) {
++                            Box(Modifier.graphicsLayer {
++                                scaleX = iconScale; scaleY = iconScale
++                                translationY = iconLift
++                            }) {
 +                                GTabIcon(icon, label, iconTint, 20.dp)
 +                            }
 +                            AnimatedVisibility(
 +                                visible = active,
-+                                enter = expandHorizontally(spring(dampingRatio = 0.85f, stiffness = 420f)) +
-+                                    fadeIn(tween(200, easing = GMotion.Easing)),
-+                                exit = shrinkHorizontally(spring(dampingRatio = 0.9f, stiffness = 520f)) +
-+                                    fadeOut(tween(140, easing = GMotion.Easing))
++                                enter = expandHorizontally(spring(dampingRatio = 0.95f, stiffness = 500f)) +
++                                    fadeIn(tween(180, easing = GMotion.Easing)),
++                                exit = shrinkHorizontally(spring(dampingRatio = 0.95f, stiffness = 560f)) +
++                                    fadeOut(tween(120, easing = GMotion.Easing))
 +                            ) {
 +                                Row(verticalAlignment = Alignment.CenterVertically) {
 +                                    Spacer(Modifier.width(6.dp))
@@ -59616,7 +59635,7 @@ index 0000000..25e3416
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoMotion.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoMotion.kt
 new file mode 100644
-index 0000000..b660279
+index 0000000..9b519cf
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoMotion.kt
 @@ -0,0 +1,233 @@
@@ -59704,7 +59723,7 @@ index 0000000..b660279
 +    val pressed by source.collectIsPressedAsState()
 +    val scale by animateFloatAsState(
 +        targetValue = if (pressed && enabled && !GMotion.reduced) pressedScale else 1f,
-+        animationSpec = if (pressed) spring(dampingRatio = 0.9f, stiffness = 900f) else spring(dampingRatio = 0.52f, stiffness = 520f),
++        animationSpec = if (pressed) spring(dampingRatio = 0.9f, stiffness = 900f) else spring(dampingRatio = 0.64f, stiffness = 560f),
 +        label = "gPress"
 +    )
 +    this
@@ -59723,7 +59742,7 @@ index 0000000..b660279
 +    val pressed by source.collectIsPressedAsState()
 +    val scale by animateFloatAsState(
 +        if (pressed && !GMotion.reduced) pressedScale else 1f,
-+        if (pressed) spring(dampingRatio = 0.9f, stiffness = 900f) else spring(dampingRatio = 0.52f, stiffness = 520f),
++        if (pressed) spring(dampingRatio = 0.9f, stiffness = 900f) else spring(dampingRatio = 0.64f, stiffness = 560f),
 +        label = "gPressOnly"
 +    )
 +    graphicsLayer { scaleX = scale; scaleY = scale }
@@ -59739,14 +59758,14 @@ index 0000000..b660279
 +    if (!pop) return@composed this
 +    val p = remember { Animatable(0f) }
 +    LaunchedEffect(Unit) {
-+        delay((index.coerceIn(0, 6) * 16).toLong())
-+        p.animateTo(1f, spring(dampingRatio = 0.84f, stiffness = 360f))
++        delay((index.coerceIn(0, 8) * 26).toLong())
++        p.animateTo(1f, spring(dampingRatio = 0.88f, stiffness = 320f))
 +    }
 +    graphicsLayer {
 +        alpha = p.value.coerceIn(0f, 1f)
-+        // Small rise (transform only, no layout): premium settle without shake.
-+        translationY = (1f - p.value) * 26f
-+        val s = 0.985f + 0.015f * p.value
++        // Sajano rise (transform only, no layout): premium settle, no shake.
++        translationY = (1f - p.value) * 36f
++        val s = 0.982f + 0.018f * p.value
 +        scaleX = s; scaleY = s
 +    }
 +}
@@ -59837,7 +59856,7 @@ index 0000000..b660279
 +fun Modifier.gPressable(pressedScale: Float = 0.985f): Modifier = composed {
 +    if (GMotion.reduced) return@composed this
 +    var pressed by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-+    val scale by animateFloatAsState(if (pressed) pressedScale else 1f, if (pressed) spring(dampingRatio = 0.9f, stiffness = 900f) else spring(dampingRatio = 0.52f, stiffness = 520f), label = "gPressable")
++    val scale by animateFloatAsState(if (pressed) pressedScale else 1f, if (pressed) spring(dampingRatio = 0.9f, stiffness = 900f) else spring(dampingRatio = 0.64f, stiffness = 560f), label = "gPressable")
 +    this
 +        .graphicsLayer { scaleX = scale; scaleY = scale }
 +        .pointerInput(Unit) {
@@ -63092,10 +63111,10 @@ index 0000000..4d8e11e
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/MeghPremiumMotion.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/MeghPremiumMotion.kt
 new file mode 100644
-index 0000000..00e6c42
+index 0000000..106f39d
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/MeghPremiumMotion.kt
-@@ -0,0 +1,308 @@
+@@ -0,0 +1,310 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.core.Animatable
@@ -63157,13 +63176,15 @@ index 0000000..00e6c42
 +    if (!inBatch) return@composed this
 +    val p = remember { Animatable(0f) }
 +    LaunchedEffect(Unit) {
-+        delay((index.coerceIn(0, 6) * 24).toLong())
-+        p.animateTo(1f, spring(dampingRatio = 0.86f, stiffness = 330f))
++        // Sajano entrance: each card/row arrives a beat after the one
++        // above it (30 ms stagger), rising and settling softly.
++        delay((index.coerceIn(0, 8) * 30).toLong())
++        p.animateTo(1f, spring(dampingRatio = 0.88f, stiffness = 300f))
 +    }
 +    graphicsLayer {
 +        alpha = p.value.coerceIn(0f, 1f)
-+        translationY = (1f - p.value) * 42f
-+        val s = 0.985f + 0.015f * p.value
++        translationY = (1f - p.value) * 48f
++        val s = 0.98f + 0.02f * p.value
 +        scaleX = s
 +        scaleY = s
 +    }
@@ -69078,10 +69099,10 @@ index b361fad..aee936a 100644
 + *  keep the FAB exactly where it was before the inset shrink. */
 +val FabBottomBarInset: Dp = 78.dp
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/NavigationTransitions.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/NavigationTransitions.kt
-index cf899e7..7588695 100644
+index cf899e7..02d547e 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/NavigationTransitions.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/NavigationTransitions.kt
-@@ -4,84 +4,73 @@ import androidx.compose.animation.AnimatedContentTransitionScope
+@@ -4,84 +4,88 @@ import androidx.compose.animation.AnimatedContentTransitionScope
  import androidx.compose.animation.EnterTransition
  import androidx.compose.animation.ExitTransition
  import androidx.compose.animation.core.CubicBezierEasing
@@ -69184,14 +69205,29 @@ index cf899e7..7588695 100644
 +    fun tabEnter(forward: Boolean): EnterTransition = tabCrossfadeEnter(forward)
 +    fun tabExit(forward: Boolean): ExitTransition = tabCrossfadeExit(forward)
 +
-+    /** Bottom-tab switch: crossfade with a gentle scale settle, no sideways travel. */
++    /**
++     * Bottom-tab switch (Home → Files → Gallery → Cloud → More): the new
++     * page glides in from the travel direction with a short 3%-of-width
++     * drift, a soft fade and a gentle scale settle; the old page drifts
++     * out the opposite way. Directional travel makes the bar feel like it
++     * is carrying the page, while the short distance + transform-only
++     * animation keeps it formal and jank-free at 120 Hz.
++     */
 +    fun tabCrossfadeEnter(forward: Boolean = true): EnterTransition =
 +        fadeIn(tween(TAB_MS, easing = EaseOut)) +
-+            scaleIn(spring(dampingRatio = 0.9f, stiffness = 380f), initialScale = 0.985f)
++            scaleIn(spring(dampingRatio = 0.94f, stiffness = 420f), initialScale = 0.99f) +
++            slideInHorizontally(spring(dampingRatio = 0.94f, stiffness = 420f)) { width ->
++                val offset = (width * 0.03f).toInt()
++                if (forward) offset else -offset
++            }
 +
 +    fun tabCrossfadeExit(forward: Boolean = true): ExitTransition =
 +        fadeOut(tween(TAB_MS, easing = EaseOut)) +
-+            scaleOut(tween(TAB_MS, easing = EaseOut), targetScale = 0.995f)
++            scaleOut(tween(TAB_MS, easing = EaseOut), targetScale = 0.995f) +
++            slideOutHorizontally(tween(TAB_MS, easing = EaseOut)) { width ->
++                val offset = (width * 0.02f).toInt()
++                if (forward) -offset else offset
++            }
 +
 +    /** Photo/video preview opens like a card lifting toward the viewer. */
      fun previewEnter(): EnterTransition =
@@ -69214,7 +69250,7 @@ index cf899e7..7588695 100644
  
      fun AnimatedContentTransitionScope<NavBackStackEntry>.isPeerSwitch(): Boolean =
          initialState.isTopLevel() && targetState.isTopLevel()
-@@ -100,6 +89,7 @@ object NavigationTransitions {
+@@ -100,6 +104,7 @@ object NavigationTransitions {
          val current = destination
          return when {
              current.hasRoute(Route.Home::class) ||
