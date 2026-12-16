@@ -55158,7 +55158,7 @@ index 0000000..fa645fa
 +        .toList()
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
-index 82d6044..b775eac 100644
+index 82d6044..5935d5b 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
 @@ -1,7 +1,15 @@
@@ -55177,7 +55177,15 @@ index 82d6044..b775eac 100644
  import androidx.compose.foundation.layout.heightIn
  import com.drdisagree.teledrive.presentation.components.glass.GlassDropdownMenu
  import androidx.compose.animation.AnimatedVisibility
-@@ -41,12 +49,14 @@ import androidx.compose.material.icons.filled.CleaningServices
+@@ -14,6 +22,7 @@ import androidx.compose.animation.scaleIn
+ import androidx.compose.animation.scaleOut
+ import androidx.compose.foundation.ExperimentalFoundationApi
+ import androidx.compose.foundation.background
++import androidx.compose.foundation.border
+ import androidx.compose.foundation.clickable
+ import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Box
+@@ -41,12 +50,14 @@ import androidx.compose.material.icons.filled.CleaningServices
  import androidx.compose.material.icons.filled.Close
  import androidx.compose.material.icons.filled.ContentCopy
  import androidx.compose.material.icons.filled.CreateNewFolder
@@ -55193,7 +55201,7 @@ index 82d6044..b775eac 100644
  import androidx.compose.material.icons.filled.FolderOpen
  import androidx.compose.material.icons.filled.MoreVert
  import androidx.compose.material.icons.filled.OfflinePin
-@@ -103,7 +113,9 @@ import androidx.compose.ui.layout.onSizeChanged
+@@ -103,7 +114,9 @@ import androidx.compose.ui.layout.onSizeChanged
  import androidx.compose.ui.layout.positionInRoot
  import androidx.compose.ui.platform.LocalDensity
  import androidx.compose.ui.semantics.Role
@@ -55203,7 +55211,7 @@ index 82d6044..b775eac 100644
  import androidx.compose.ui.unit.dp
  import androidx.lifecycle.Lifecycle
  import androidx.lifecycle.compose.LocalLifecycleOwner
-@@ -170,6 +182,9 @@ import com.drdisagree.teledrive.presentation.platform.LocalFileRevealer
+@@ -170,6 +183,9 @@ import com.drdisagree.teledrive.presentation.platform.LocalFileRevealer
  import com.drdisagree.teledrive.presentation.platform.LocalFileSharer
  import com.drdisagree.teledrive.presentation.platform.LocalFolderPicker
  import com.drdisagree.teledrive.presentation.platform.LocalMultiFilePicker
@@ -55213,7 +55221,7 @@ index 82d6044..b775eac 100644
  import com.drdisagree.teledrive.presentation.platform.LocalPlatformCapabilities
  import com.drdisagree.teledrive.presentation.platform.PickResult
  import com.drdisagree.teledrive.presentation.preview.PreviewSequence
-@@ -262,9 +277,19 @@ fun FilesScreen(
+@@ -262,9 +278,19 @@ fun FilesScreen(
      onEditNote: (String, String) -> Unit,
      onBack: (() -> Unit)?,
      onReplaceFolder: (String) -> Unit,
@@ -55233,7 +55241,7 @@ index 82d6044..b775eac 100644
      val renameTarget by viewModel.renameTarget.collectAsStateWithLifecycle()
      val files = viewModel.pagedFiles.collectAsLazyPagingItems()
      val infoTarget by viewModel.infoTarget.collectAsStateWithLifecycle()
-@@ -279,17 +304,54 @@ fun FilesScreen(
+@@ -279,17 +305,54 @@ fun FilesScreen(
      var showMovePicker by remember { mutableStateOf(false) }
      var showCopyPicker by remember { mutableStateOf(false) }
      var showSelectionOverflow by remember { mutableStateOf(false) }
@@ -55292,7 +55300,7 @@ index 82d6044..b775eac 100644
          }
      }
  
-@@ -314,6 +376,7 @@ fun FilesScreen(
+@@ -314,6 +377,7 @@ fun FilesScreen(
      val working by viewModel.working.collectAsStateWithLifecycle()
      working?.let { BlockingProgressDialog(message = it.resolve()) }
  
@@ -55300,7 +55308,7 @@ index 82d6044..b775eac 100644
      AppBackHandler(enabled = state.selectionMode) { viewModel.clearSelection() }
      val clickSelected by viewModel.clickSelection.collectAsStateWithLifecycle()
      val plainClick = LocalPlatformCapabilities.current.usesPointerSelection && clickSelected
-@@ -392,7 +455,7 @@ fun FilesScreen(
+@@ -392,7 +456,7 @@ fun FilesScreen(
                      MenuAction(
                          label = stringResource(Res.string.common_free_space),
                          icon = Icons.Filled.CleaningServices
@@ -55309,7 +55317,7 @@ index 82d6044..b775eac 100644
                  )
              }
              if (fileRevealer != null && revealPath != null) {
-@@ -422,12 +485,21 @@ fun FilesScreen(
+@@ -422,12 +486,21 @@ fun FilesScreen(
                      ) { viewModel.requestRenameSelected() }
                  )
              }
@@ -55332,7 +55340,7 @@ index 82d6044..b775eac 100644
                  )
              }
              if (storage.isNotEmpty()) {
-@@ -450,7 +522,7 @@ fun FilesScreen(
+@@ -450,7 +523,7 @@ fun FilesScreen(
                  add(
                      MenuAction(
                          label = stringResource(Res.string.note_edit_action),
@@ -55341,7 +55349,7 @@ index 82d6044..b775eac 100644
                      ) { viewModel.editSelectedNote() }
                  )
              }
-@@ -492,7 +564,7 @@ fun FilesScreen(
+@@ -492,7 +565,7 @@ fun FilesScreen(
          ) { onPickUploadFolder() },
          MenuAction(
              label = stringResource(Res.string.note_new),
@@ -55350,7 +55358,7 @@ index 82d6044..b775eac 100644
          ) { onNewNote(state.folderId) }
      )
  
-@@ -553,7 +625,7 @@ fun FilesScreen(
+@@ -553,7 +626,7 @@ fun FilesScreen(
      var snackbarHeight by remember { mutableStateOf(0.dp) }
      val fabLift by animateDpAsState(targetValue = snackbarHeight, label = "fabLift")
  
@@ -55359,7 +55367,7 @@ index 82d6044..b775eac 100644
          Box(
              modifier = Modifier
                  .fillMaxSize()
-@@ -561,7 +633,7 @@ fun FilesScreen(
+@@ -561,7 +634,7 @@ fun FilesScreen(
          ) {
              PointerMenu(
                  at = contextMenuAt?.minus(screenOrigin),
@@ -55368,7 +55376,7 @@ index 82d6044..b775eac 100644
                  onDismiss = { acted ->
                      contextMenuAt = null
                      if (!acted && contextCreatedSelection) viewModel.clearSelection()
-@@ -569,7 +641,7 @@ fun FilesScreen(
+@@ -569,7 +642,7 @@ fun FilesScreen(
              )
              PointerMenu(
                  at = backgroundMenuAt?.minus(screenOrigin),
@@ -55377,7 +55385,7 @@ index 82d6044..b775eac 100644
                  onDismiss = { backgroundMenuAt = null }
              )
              GlassScaffold(
-@@ -622,7 +694,7 @@ fun FilesScreen(
+@@ -622,7 +695,7 @@ fun FilesScreen(
                                                      }
                                                  )
                                              }
@@ -55386,7 +55394,7 @@ index 82d6044..b775eac 100644
                                                  Icon(
                                                      Icons.AutoMirrored.Filled.DriveFileMove,
                                                      contentDescription = stringResource(Res.string.files_move)
-@@ -638,7 +710,7 @@ fun FilesScreen(
+@@ -638,7 +711,7 @@ fun FilesScreen(
                                                  ActionMenu(
                                                      expanded = showSelectionOverflow,
                                                      onDismissRequest = { showSelectionOverflow = false },
@@ -55395,7 +55403,7 @@ index 82d6044..b775eac 100644
                                                  )
                                              }
                                          }
-@@ -649,7 +721,16 @@ fun FilesScreen(
+@@ -649,7 +722,16 @@ fun FilesScreen(
                              TopAppBar(
                                  colors = liftedTopAppBarColors(lifted),
                                  title = {
@@ -55413,7 +55421,7 @@ index 82d6044..b775eac 100644
                                  },
                                  navigationIcon = {
                                      onBack?.let {
-@@ -665,28 +746,71 @@ fun FilesScreen(
+@@ -665,28 +747,71 @@ fun FilesScreen(
                                  },
                                  actions = {
                                      GlassToolbarItem {
@@ -55494,7 +55502,7 @@ index 82d6044..b775eac 100644
                                                      )
                                                  }
                                                  SortMenu(
-@@ -705,6 +829,12 @@ fun FilesScreen(
+@@ -705,6 +830,12 @@ fun FilesScreen(
                                  }
                              )
                          }
@@ -55507,7 +55515,7 @@ index 82d6044..b775eac 100644
                          if (state.breadcrumbs.size > 1) {
                              Breadcrumbs(
                                  crumbs = state.breadcrumbs,
-@@ -721,7 +851,7 @@ fun FilesScreen(
+@@ -721,7 +852,7 @@ fun FilesScreen(
                      ) {
                          FloatingActionButtonMenu(
                              expanded = showAddMenu,
@@ -55516,7 +55524,7 @@ index 82d6044..b775eac 100644
                                  bottom = fabLift + if (LocalBottomBarInset.current > 0.dp) {
                                      FabBottomBarInset
                                  } else {
-@@ -749,6 +879,19 @@ fun FilesScreen(
+@@ -749,6 +880,19 @@ fun FilesScreen(
                                  }
                              }
                          ) {
@@ -55536,7 +55544,7 @@ index 82d6044..b775eac 100644
                              FloatingActionButtonMenuItem(
                                  onClick = {
                                      showAddMenu = false
-@@ -770,14 +913,16 @@ fun FilesScreen(
+@@ -770,14 +914,16 @@ fun FilesScreen(
                                  },
                                  text = { Text(stringResource(Res.string.files_add_folder)) }
                              )
@@ -55561,7 +55569,7 @@ index 82d6044..b775eac 100644
                          }
                      }
                  }
-@@ -797,7 +942,7 @@ fun FilesScreen(
+@@ -797,7 +943,7 @@ fun FilesScreen(
                  ) {
                      RefreshableContent(
                          isRefreshing = refreshing,
@@ -55570,7 +55578,7 @@ index 82d6044..b775eac 100644
                          modifier = Modifier.fillMaxSize(),
                          indicatorPadding = PaddingValues(top = contentTop)
                      ) {
-@@ -819,7 +964,8 @@ fun FilesScreen(
+@@ -819,7 +965,8 @@ fun FilesScreen(
                                  icon = Icons.Outlined.FolderOff,
                                  title = stringResource(Res.string.files_nothing_here_yet),
                                  description = stringResource(Res.string.files_back_import_appear),
@@ -55580,7 +55588,7 @@ index 82d6044..b775eac 100644
                              )
                          } else {
                              FilesContent(
-@@ -840,6 +986,8 @@ fun FilesScreen(
+@@ -840,6 +987,8 @@ fun FilesScreen(
                                  onOpenFolder = onOpenFolder,
                                  onOpenFile = onOpenFile,
                                  onRequestTrash = { confirmTrash = true },
@@ -55589,7 +55597,7 @@ index 82d6044..b775eac 100644
                                  onBack = onBack,
                                  viewModel = viewModel
                              )
-@@ -1057,7 +1205,14 @@ fun FilesScreen(
+@@ -1057,7 +1206,14 @@ fun FilesScreen(
      }
  
      val sharedUris by viewModel.sharedUris.collectAsStateWithLifecycle()
@@ -55605,7 +55613,7 @@ index 82d6044..b775eac 100644
          FolderPickerHost(
              title = stringResource(Res.string.files_share_destination_title),
              confirmLabel = stringResource(Res.string.files_share_destination_confirm),
-@@ -1191,7 +1346,7 @@ private fun CrumbLabel(
+@@ -1191,7 +1347,7 @@ private fun CrumbLabel(
          text = text,
          style = MaterialTheme.typography.labelLarge,
          color = if (current) {
@@ -55614,7 +55622,7 @@ index 82d6044..b775eac 100644
          } else {
              MaterialTheme.colorScheme.primary
          },
-@@ -1200,7 +1355,7 @@ private fun CrumbLabel(
+@@ -1200,7 +1356,7 @@ private fun CrumbLabel(
          modifier = modifier
              .clip(MaterialTheme.shapes.small)
              .then(
@@ -55623,7 +55631,7 @@ index 82d6044..b775eac 100644
              )
              .padding(horizontal = 6.dp, vertical = 4.dp)
      )
-@@ -1223,7 +1378,9 @@ private fun FilesContent(
+@@ -1223,7 +1379,9 @@ private fun FilesContent(
      onOpenFile: (String, PreviewSequence) -> Unit,
      onRequestTrash: () -> Unit,
      onBack: (() -> Unit)?,
@@ -55634,7 +55642,7 @@ index 82d6044..b775eac 100644
  ) {
      val columns = if (state.viewMode == ViewMode.GRID) state.gridSize else 1
      val keyboard = rememberKeyboardCollection(gridState, columns)
-@@ -1343,8 +1500,11 @@ private fun FilesContent(
+@@ -1343,8 +1501,11 @@ private fun FilesContent(
          onEnd = viewModel::endRangeSelection
      )
      Box(modifier = Modifier.fillMaxSize()) {
@@ -55646,7 +55654,7 @@ index 82d6044..b775eac 100644
              columns = GridCells.Fixed(columns),
              modifier = Modifier
                  .fillMaxSize()
-@@ -1384,6 +1544,7 @@ private fun FilesContent(
+@@ -1384,6 +1545,7 @@ private fun FilesContent(
                  if (state.viewMode == ViewMode.GRID) {
                      FolderGridItem(
                          folder = folder,
@@ -55654,7 +55662,7 @@ index 82d6044..b775eac 100644
                          selected = folderSelected,
                          checked = folderSelected && ticks,
                          onClick = {
-@@ -1398,11 +1559,12 @@ private fun FilesContent(
+@@ -1398,11 +1560,12 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(index))
                              .keyboardCollectionItem(keyboard, index)
@@ -55668,7 +55676,7 @@ index 82d6044..b775eac 100644
                          selected = folderSelected,
                          checked = folderSelected && ticks,
                          onClick = {
-@@ -1417,7 +1579,7 @@ private fun FilesContent(
+@@ -1417,7 +1580,7 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(index))
                              .keyboardCollectionItem(keyboard, index)
@@ -55677,7 +55685,7 @@ index 82d6044..b775eac 100644
                      )
                  }
              }
-@@ -1458,7 +1620,7 @@ private fun FilesContent(
+@@ -1458,7 +1621,7 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(state.folders.size + index))
                              .keyboardCollectionItem(keyboard, state.folders.size + index)
@@ -55686,7 +55694,7 @@ index 82d6044..b775eac 100644
                              .focusHighlight(highlighted)
                      )
                  } else {
-@@ -1483,12 +1645,40 @@ private fun FilesContent(
+@@ -1483,12 +1646,41 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(state.folders.size + index))
                              .keyboardCollectionItem(keyboard, state.folders.size + index)
@@ -55703,13 +55711,14 @@ index 82d6044..b775eac 100644
 +                onDismissRequest = { onColorFolderChange(null) },
 +                title = { Text("Folder color") },
 +                text = {
-+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
++                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
 +                        colors.chunked(6).forEach { rowColors ->
-+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
++                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 +                                rowColors.forEach { argb ->
 +                                    Box(
-+                                        Modifier.size(38.dp).clip(CircleShape)
++                                        Modifier.size(34.dp).clip(CircleShape)
 +                                            .background(androidx.compose.ui.graphics.Color(argb))
++                                            .border(1.dp, androidx.compose.ui.graphics.Color(0xFFD8DEE6), CircleShape)
 +                                            .clickable {
 +                                                viewModel.setFolderColor(folder.id, argb)
 +                                                onColorFolderChange(null)
@@ -57419,16 +57428,17 @@ index 0000000..ee81bc2
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 new file mode 100644
-index 0000000..559a56b
+index 0000000..99934d2
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
-@@ -0,0 +1,1216 @@
+@@ -0,0 +1,1217 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.AnimatedVisibility
 +import androidx.compose.animation.animateColorAsState
 +import androidx.compose.animation.animateContentSize
 +import androidx.compose.animation.core.animateFloatAsState
++import androidx.compose.animation.core.spring
 +import androidx.compose.animation.core.tween
 +import androidx.compose.animation.expandHorizontally
 +import androidx.compose.animation.fadeIn
@@ -58279,7 +58289,7 @@ index 0000000..559a56b
 +                // tab weights animate layout; everything else is layer-only.
 +                val weight by animateFloatAsState(
 +                    targetValue = if (active) 1.9f else 0.95f,
-+                    animationSpec = tween(280, easing = GMotion.Easing),
++                    animationSpec = spring(dampingRatio = 0.8f, stiffness = 380f),
 +                    label = "gTabWeight"
 +                )
 +                val pillAlpha by animateFloatAsState(
@@ -58294,7 +58304,7 @@ index 0000000..559a56b
 +                )
 +                val iconScale by animateFloatAsState(
 +                    targetValue = if (active) 1f else 0.92f,
-+                    animationSpec = tween(280, easing = GMotion.Easing),
++                    animationSpec = spring(dampingRatio = 0.58f, stiffness = 520f),
 +                    label = "gTabIcon"
 +                )
 +                Box(
@@ -58326,9 +58336,9 @@ index 0000000..559a56b
 +                            }
 +                            AnimatedVisibility(
 +                                visible = active,
-+                                enter = expandHorizontally(tween(280, easing = GMotion.Easing)) +
++                                enter = expandHorizontally(spring(dampingRatio = 0.85f, stiffness = 420f)) +
 +                                    fadeIn(tween(200, easing = GMotion.Easing)),
-+                                exit = shrinkHorizontally(tween(220, easing = GMotion.Easing)) +
++                                exit = shrinkHorizontally(spring(dampingRatio = 0.9f, stiffness = 520f)) +
 +                                    fadeOut(tween(140, easing = GMotion.Easing))
 +                            ) {
 +                                Row(verticalAlignment = Alignment.CenterVertically) {
@@ -59344,10 +59354,10 @@ index 0000000..25e3416
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoMotion.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoMotion.kt
 new file mode 100644
-index 0000000..2f0a74c
+index 0000000..fffcc48
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoMotion.kt
-@@ -0,0 +1,234 @@
+@@ -0,0 +1,233 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.core.Animatable
@@ -59359,6 +59369,7 @@ index 0000000..2f0a74c
 +import androidx.compose.animation.core.animateFloatAsState
 +import androidx.compose.animation.core.infiniteRepeatable
 +import androidx.compose.animation.core.keyframes
++import androidx.compose.animation.core.spring
 +import androidx.compose.animation.core.rememberInfiniteTransition
 +import androidx.compose.animation.core.tween
 +import androidx.compose.foundation.LocalIndication
@@ -59431,7 +59442,7 @@ index 0000000..2f0a74c
 +    val pressed by source.collectIsPressedAsState()
 +    val scale by animateFloatAsState(
 +        targetValue = if (pressed && enabled && !GMotion.reduced) pressedScale else 1f,
-+        animationSpec = tween(if (pressed) 90 else 160, easing = FastOutSlowInEasing),
++        animationSpec = if (pressed) spring(dampingRatio = 0.9f, stiffness = 900f) else spring(dampingRatio = 0.52f, stiffness = 520f),
 +        label = "gPress"
 +    )
 +    this
@@ -59450,7 +59461,7 @@ index 0000000..2f0a74c
 +    val pressed by source.collectIsPressedAsState()
 +    val scale by animateFloatAsState(
 +        if (pressed && !GMotion.reduced) pressedScale else 1f,
-+        tween(if (pressed) 90 else 160),
++        if (pressed) spring(dampingRatio = 0.9f, stiffness = 900f) else spring(dampingRatio = 0.52f, stiffness = 520f),
 +        label = "gPressOnly"
 +    )
 +    graphicsLayer { scaleX = scale; scaleY = scale }
@@ -59467,10 +59478,10 @@ index 0000000..2f0a74c
 +    val p = remember { Animatable(0f) }
 +    LaunchedEffect(Unit) {
 +        delay((index.coerceIn(0, 6) * 28).toLong())
-+        p.animateTo(1f, tween(340, easing = GMotion.Easing))
++        p.animateTo(1f, spring(dampingRatio = 0.84f, stiffness = 360f))
 +    }
 +    graphicsLayer {
-+        alpha = p.value
++        alpha = p.value.coerceIn(0f, 1f)
 +        // Small rise (transform only, no layout): premium settle without shake.
 +        translationY = (1f - p.value) * 26f
 +        val s = 0.985f + 0.015f * p.value
@@ -59503,7 +59514,6 @@ index 0000000..2f0a74c
 +/** Gentle 1 → 1.06 → 1 pulse (Telegram rings on the Cloud connect screen). */
 +@Composable
 +fun pulse(periodMs: Int = 2200, delayMs: Int = 0, max: Float = 1.06f): Float {
-+    return 1f // perf: no infinite pulse
 +    if (GMotion.reduced) return 1f
 +    val t = rememberInfiniteTransition(label = "gPulse")
 +    val v by t.animateFloat(
@@ -59525,8 +59535,7 @@ index 0000000..2f0a74c
 +}
 +
 +/** Subtle light sweep across a chip every few seconds (PRO chip). */
-+fun Modifier.gShimmer(periodMs: Int = 3200): Modifier = composed {
-+    return@composed this // perf: no infinite shimmer
++fun Modifier.gShimmer(periodMs: Int = 4400): Modifier = composed {
 +    if (GMotion.reduced) return@composed this
 +    val t = rememberInfiniteTransition(label = "gShimmer")
 +    val p by t.animateFloat(
@@ -59550,7 +59559,7 @@ index 0000000..2f0a74c
 +            val x = p * w
 +            drawRect(
 +                brush = Brush.linearGradient(
-+                    listOf(Color.Transparent, Color.White.copy(alpha = 0.55f), Color.Transparent),
++                    listOf(Color.Transparent, Color.White.copy(alpha = 0.38f), Color.Transparent),
 +                    start = Offset(x - w * 0.25f, 0f),
 +                    end = Offset(x + w * 0.25f, size.height)
 +                ),
@@ -59566,7 +59575,7 @@ index 0000000..2f0a74c
 +fun Modifier.gPressable(pressedScale: Float = 0.985f): Modifier = composed {
 +    if (GMotion.reduced) return@composed this
 +    var pressed by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-+    val scale by animateFloatAsState(if (pressed) pressedScale else 1f, tween(if (pressed) 90 else 160), label = "gPressable")
++    val scale by animateFloatAsState(if (pressed) pressedScale else 1f, if (pressed) spring(dampingRatio = 0.9f, stiffness = 900f) else spring(dampingRatio = 0.52f, stiffness = 520f), label = "gPressable")
 +    this
 +        .graphicsLayer { scaleX = scale; scaleY = scale }
 +        .pointerInput(Unit) {
@@ -62821,10 +62830,10 @@ index 0000000..4d8e11e
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/MeghPremiumMotion.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/MeghPremiumMotion.kt
 new file mode 100644
-index 0000000..b01895e
+index 0000000..c363234
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/MeghPremiumMotion.kt
-@@ -0,0 +1,307 @@
+@@ -0,0 +1,308 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.core.Animatable
@@ -62833,6 +62842,7 @@ index 0000000..b01895e
 +import androidx.compose.animation.core.animateFloat
 +import androidx.compose.animation.core.infiniteRepeatable
 +import androidx.compose.animation.core.rememberInfiniteTransition
++import androidx.compose.animation.core.spring
 +import androidx.compose.animation.core.tween
 +import androidx.compose.foundation.background
 +import androidx.compose.foundation.border
@@ -62885,11 +62895,11 @@ index 0000000..b01895e
 +    if (!inBatch) return@composed this
 +    val p = remember { Animatable(0f) }
 +    LaunchedEffect(Unit) {
-+        delay((index.coerceIn(0, 6) * 45).toLong())
-+        p.animateTo(1f, tween(420, easing = GMotion.Easing))
++        delay((index.coerceIn(0, 6) * 40).toLong())
++        p.animateTo(1f, spring(dampingRatio = 0.86f, stiffness = 330f))
 +    }
 +    graphicsLayer {
-+        alpha = p.value
++        alpha = p.value.coerceIn(0f, 1f)
 +        translationY = (1f - p.value) * 42f
 +        val s = 0.985f + 0.015f * p.value
 +        scaleX = s
@@ -68791,10 +68801,17 @@ index b361fad..84ceb6a 100644
  /** Scaffold already parks a FAB above the system inset with its own margin. */
  val FabBottomBarInset: Dp = BottomBarHeight - 20.dp
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/NavigationTransitions.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/NavigationTransitions.kt
-index cf899e7..76e4a19 100644
+index cf899e7..71e9daf 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/NavigationTransitions.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/NavigationTransitions.kt
-@@ -10,78 +10,66 @@ import androidx.compose.animation.fadeOut
+@@ -4,84 +4,73 @@ import androidx.compose.animation.AnimatedContentTransitionScope
+ import androidx.compose.animation.EnterTransition
+ import androidx.compose.animation.ExitTransition
+ import androidx.compose.animation.core.CubicBezierEasing
++import androidx.compose.animation.core.spring
+ import androidx.compose.animation.core.tween
+ import androidx.compose.animation.fadeIn
+ import androidx.compose.animation.fadeOut
  import androidx.compose.animation.scaleIn
  import androidx.compose.animation.scaleOut
  import androidx.compose.animation.slideInHorizontally
@@ -68830,8 +68847,8 @@ index cf899e7..76e4a19 100644
 -        ) { fullWidth -> if (forward) fullWidth / 4 else -fullWidth / 4 } +
 -                fadeIn(tween(ENTER_MS / 2, delayMillis = ENTER_MS / 8))
 +        fadeIn(tween(MS, easing = EaseOut)) +
-+            scaleIn(tween(MS, easing = EaseOut), initialScale = 0.97f) +
-+            slideInHorizontally(tween(MS, easing = EaseOut)) { width ->
++            scaleIn(spring(dampingRatio = 0.92f, stiffness = 320f), initialScale = 0.97f) +
++            slideInHorizontally(spring(dampingRatio = 0.92f, stiffness = 320f)) { width ->
 +                val offset = (width * 0.04f).toInt()
 +                if (forward) offset else -offset
 +            }
@@ -68893,7 +68910,7 @@ index cf899e7..76e4a19 100644
 +    /** Bottom-tab switch: crossfade with a gentle scale settle, no sideways travel. */
 +    fun tabCrossfadeEnter(forward: Boolean = true): EnterTransition =
 +        fadeIn(tween(TAB_MS, easing = EaseOut)) +
-+            scaleIn(tween(TAB_MS, easing = EaseOut), initialScale = 0.985f)
++            scaleIn(spring(dampingRatio = 0.9f, stiffness = 380f), initialScale = 0.985f)
 +
 +    fun tabCrossfadeExit(forward: Boolean = true): ExitTransition =
 +        fadeOut(tween(TAB_MS, easing = EaseOut)) +
@@ -68907,7 +68924,7 @@ index cf899e7..76e4a19 100644
 -                    animationSpec = tween(ENTER_MS, easing = EmphasizedDecelerate)
 -                )
 +        fadeIn(tween(MS, easing = EaseOut)) +
-+            scaleIn(tween(MS, easing = EaseOut), initialScale = 0.94f)
++            scaleIn(spring(dampingRatio = 0.88f, stiffness = 340f), initialScale = 0.94f)
  
      fun previewExit(): ExitTransition =
 -        fadeOut(tween(EXIT_MS)) +
@@ -68920,7 +68937,7 @@ index cf899e7..76e4a19 100644
  
      fun AnimatedContentTransitionScope<NavBackStackEntry>.isPeerSwitch(): Boolean =
          initialState.isTopLevel() && targetState.isTopLevel()
-@@ -100,6 +88,7 @@ object NavigationTransitions {
+@@ -100,6 +89,7 @@ object NavigationTransitions {
          val current = destination
          return when {
              current.hasRoute(Route.Home::class) ||
@@ -74094,10 +74111,10 @@ index 0000000..b683caf
 +val LocalProGate = staticCompositionLocalOf { ProGate(ProStatus(), openPro = {}) }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProScreen.kt
 new file mode 100644
-index 0000000..4886d36
+index 0000000..d9ed824
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProScreen.kt
-@@ -0,0 +1,752 @@
+@@ -0,0 +1,750 @@
 +package com.drdisagree.teledrive.presentation.pro
 +import com.drdisagree.teledrive.presentation.gochao.GRoundIcon
 +
@@ -74127,7 +74144,6 @@ index 0000000..4886d36
 +import com.drdisagree.teledrive.presentation.gochao.proBoxes
 +import com.drdisagree.teledrive.presentation.gochao.freeVsProRows
 +import com.drdisagree.teledrive.presentation.gochao.GProHeader
-+import com.drdisagree.teledrive.presentation.gochao.GGlow
 +import com.drdisagree.teledrive.presentation.gochao.G
 +import com.drdisagree.teledrive.presentation.gochao.ReferralActionButton
 +import com.drdisagree.teledrive.presentation.gochao.GCard
@@ -74316,8 +74332,7 @@ index 0000000..4886d36
 +            )
 +        }
 +    ) { padding ->
-+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
-+        if (!paying) GGlow(G.Amber, 0.06f, 320.dp, 0.22f)
++        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(G.bgBrush)) {
 +        Column(
 +            modifier = Modifier
 +                .fillMaxSize()
