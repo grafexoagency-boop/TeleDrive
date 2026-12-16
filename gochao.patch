@@ -54198,7 +54198,7 @@ index 418e5a7..d19df8c 100644
                          onValueChange = { name = it },
                          label = { Text(stringResource(Res.string.common_folder_name)) },
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderRow.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderRow.kt
-index b91a97f..d1cb213 100644
+index b91a97f..80c153e 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderRow.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderRow.kt
 @@ -1,6 +1,12 @@
@@ -54244,12 +54244,14 @@ index b91a97f..d1cb213 100644
              .combinedClickable(
                  onLongClickLabel = stringResource(Res.string.common_select),
                  onClick = onClick,
-@@ -67,14 +81,12 @@ fun FolderRow(
+@@ -66,15 +80,13 @@ fun FolderRow(
+     ) {
          Box(
              modifier = Modifier
-                 .size(if (compact) 38.dp else 48.dp)
+-                .size(if (compact) 38.dp else 48.dp)
 -                .clip(MaterialTheme.shapes.medium)
 -                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
++                .size(if (compact) 38.dp else 48.dp),
              contentAlignment = Alignment.Center
          ) {
              Icon(
@@ -55119,7 +55121,7 @@ index 0000000..fa645fa
 +        .toList()
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
-index 82d6044..d045647 100644
+index 82d6044..5707846 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
 @@ -1,7 +1,15 @@
@@ -55154,7 +55156,17 @@ index 82d6044..d045647 100644
  import androidx.compose.material.icons.filled.FolderOpen
  import androidx.compose.material.icons.filled.MoreVert
  import androidx.compose.material.icons.filled.OfflinePin
-@@ -170,6 +180,9 @@ import com.drdisagree.teledrive.presentation.platform.LocalFileRevealer
+@@ -103,7 +113,9 @@ import androidx.compose.ui.layout.onSizeChanged
+ import androidx.compose.ui.layout.positionInRoot
+ import androidx.compose.ui.platform.LocalDensity
+ import androidx.compose.ui.semantics.Role
++import androidx.compose.ui.text.font.FontWeight
+ import androidx.compose.ui.text.style.TextOverflow
++import androidx.compose.ui.unit.sp
+ import androidx.compose.ui.unit.dp
+ import androidx.lifecycle.Lifecycle
+ import androidx.lifecycle.compose.LocalLifecycleOwner
+@@ -170,6 +182,9 @@ import com.drdisagree.teledrive.presentation.platform.LocalFileRevealer
  import com.drdisagree.teledrive.presentation.platform.LocalFileSharer
  import com.drdisagree.teledrive.presentation.platform.LocalFolderPicker
  import com.drdisagree.teledrive.presentation.platform.LocalMultiFilePicker
@@ -55164,7 +55176,7 @@ index 82d6044..d045647 100644
  import com.drdisagree.teledrive.presentation.platform.LocalPlatformCapabilities
  import com.drdisagree.teledrive.presentation.platform.PickResult
  import com.drdisagree.teledrive.presentation.preview.PreviewSequence
-@@ -262,9 +275,19 @@ fun FilesScreen(
+@@ -262,9 +277,19 @@ fun FilesScreen(
      onEditNote: (String, String) -> Unit,
      onBack: (() -> Unit)?,
      onReplaceFolder: (String) -> Unit,
@@ -55184,7 +55196,7 @@ index 82d6044..d045647 100644
      val renameTarget by viewModel.renameTarget.collectAsStateWithLifecycle()
      val files = viewModel.pagedFiles.collectAsLazyPagingItems()
      val infoTarget by viewModel.infoTarget.collectAsStateWithLifecycle()
-@@ -279,17 +302,54 @@ fun FilesScreen(
+@@ -279,17 +304,54 @@ fun FilesScreen(
      var showMovePicker by remember { mutableStateOf(false) }
      var showCopyPicker by remember { mutableStateOf(false) }
      var showSelectionOverflow by remember { mutableStateOf(false) }
@@ -55243,7 +55255,7 @@ index 82d6044..d045647 100644
          }
      }
  
-@@ -314,6 +374,7 @@ fun FilesScreen(
+@@ -314,6 +376,7 @@ fun FilesScreen(
      val working by viewModel.working.collectAsStateWithLifecycle()
      working?.let { BlockingProgressDialog(message = it.resolve()) }
  
@@ -55251,7 +55263,7 @@ index 82d6044..d045647 100644
      AppBackHandler(enabled = state.selectionMode) { viewModel.clearSelection() }
      val clickSelected by viewModel.clickSelection.collectAsStateWithLifecycle()
      val plainClick = LocalPlatformCapabilities.current.usesPointerSelection && clickSelected
-@@ -392,7 +453,7 @@ fun FilesScreen(
+@@ -392,7 +455,7 @@ fun FilesScreen(
                      MenuAction(
                          label = stringResource(Res.string.common_free_space),
                          icon = Icons.Filled.CleaningServices
@@ -55260,7 +55272,7 @@ index 82d6044..d045647 100644
                  )
              }
              if (fileRevealer != null && revealPath != null) {
-@@ -422,12 +483,21 @@ fun FilesScreen(
+@@ -422,12 +485,21 @@ fun FilesScreen(
                      ) { viewModel.requestRenameSelected() }
                  )
              }
@@ -55283,7 +55295,7 @@ index 82d6044..d045647 100644
                  )
              }
              if (storage.isNotEmpty()) {
-@@ -450,7 +520,7 @@ fun FilesScreen(
+@@ -450,7 +522,7 @@ fun FilesScreen(
                  add(
                      MenuAction(
                          label = stringResource(Res.string.note_edit_action),
@@ -55292,7 +55304,7 @@ index 82d6044..d045647 100644
                      ) { viewModel.editSelectedNote() }
                  )
              }
-@@ -492,7 +562,7 @@ fun FilesScreen(
+@@ -492,7 +564,7 @@ fun FilesScreen(
          ) { onPickUploadFolder() },
          MenuAction(
              label = stringResource(Res.string.note_new),
@@ -55301,7 +55313,7 @@ index 82d6044..d045647 100644
          ) { onNewNote(state.folderId) }
      )
  
-@@ -553,7 +623,7 @@ fun FilesScreen(
+@@ -553,7 +625,7 @@ fun FilesScreen(
      var snackbarHeight by remember { mutableStateOf(0.dp) }
      val fabLift by animateDpAsState(targetValue = snackbarHeight, label = "fabLift")
  
@@ -55310,7 +55322,7 @@ index 82d6044..d045647 100644
          Box(
              modifier = Modifier
                  .fillMaxSize()
-@@ -561,7 +631,7 @@ fun FilesScreen(
+@@ -561,7 +633,7 @@ fun FilesScreen(
          ) {
              PointerMenu(
                  at = contextMenuAt?.minus(screenOrigin),
@@ -55319,7 +55331,7 @@ index 82d6044..d045647 100644
                  onDismiss = { acted ->
                      contextMenuAt = null
                      if (!acted && contextCreatedSelection) viewModel.clearSelection()
-@@ -569,7 +639,7 @@ fun FilesScreen(
+@@ -569,7 +641,7 @@ fun FilesScreen(
              )
              PointerMenu(
                  at = backgroundMenuAt?.minus(screenOrigin),
@@ -55328,7 +55340,7 @@ index 82d6044..d045647 100644
                  onDismiss = { backgroundMenuAt = null }
              )
              GlassScaffold(
-@@ -622,7 +692,7 @@ fun FilesScreen(
+@@ -622,7 +694,7 @@ fun FilesScreen(
                                                      }
                                                  )
                                              }
@@ -55337,7 +55349,7 @@ index 82d6044..d045647 100644
                                                  Icon(
                                                      Icons.AutoMirrored.Filled.DriveFileMove,
                                                      contentDescription = stringResource(Res.string.files_move)
-@@ -638,7 +708,7 @@ fun FilesScreen(
+@@ -638,7 +710,7 @@ fun FilesScreen(
                                                  ActionMenu(
                                                      expanded = showSelectionOverflow,
                                                      onDismissRequest = { showSelectionOverflow = false },
@@ -55346,14 +55358,41 @@ index 82d6044..d045647 100644
                                                  )
                                              }
                                          }
-@@ -666,9 +736,26 @@ fun FilesScreen(
+@@ -649,7 +721,16 @@ fun FilesScreen(
+                             TopAppBar(
+                                 colors = liftedTopAppBarColors(lifted),
+                                 title = {
+-                                    GlassToolbarTitle { Text(stringResource(Res.string.files)) }
++                                    // Compact title pill, same height as the actions pill.
++                                    GlassToolbarItem(contentPadding = PaddingValues(horizontal = 18.dp)) {
++                                        Text(
++                                            stringResource(Res.string.files),
++                                            fontSize = 17.sp,
++                                            fontWeight = FontWeight.SemiBold,
++                                            letterSpacing = (-0.2).sp,
++                                            maxLines = 1
++                                        )
++                                    }
+                                 },
+                                 navigationIcon = {
+                                     onBack?.let {
+@@ -665,28 +746,71 @@ fun FilesScreen(
+                                 },
                                  actions = {
                                      GlassToolbarItem {
-                                         Row(verticalAlignment = Alignment.CenterVertically) {
+-                                        Row(verticalAlignment = Alignment.CenterVertically) {
++                                        // One tidy pill: even padding all round so no
++                                        // button touches the edge, equal icon sizes
++                                        // and equal gaps between them.
++                                        Row(
++                                            modifier = Modifier.padding(horizontal = 6.dp),
++                                            verticalAlignment = Alignment.CenterVertically,
++                                            horizontalArrangement = Arrangement.spacedBy(2.dp)
++                                        ) {
 +                                            if (onBack == null) {
 +                                                // Small Telegram button: opens Telegram Groups.
 +                                                Box(
-+                                                    Modifier.size(38.dp).clip(CircleShape)
++                                                    Modifier.size(34.dp).clip(CircleShape)
 +                                                        .background(com.drdisagree.teledrive.presentation.gochao.G.TgBlue)
 +                                                        .gClickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onOpenTelegramGroups),
 +                                                    contentAlignment = Alignment.Center
@@ -55362,39 +55401,63 @@ index 82d6044..d045647 100644
 +                                                        com.drdisagree.teledrive.presentation.gochao.GIcons.Telegram,
 +                                                        contentDescription = "Telegram Groups",
 +                                                        tint = androidx.compose.ui.graphics.Color.White,
-+                                                        modifier = Modifier.size(19.dp).offset(x = (-1).dp, y = 1.dp)
++                                                        modifier = Modifier.size(17.dp).offset(x = (-1).dp, y = 1.dp)
 +                                                    )
 +                                                }
-+                                                Spacer(Modifier.width(4.dp))
++                                                // Hairline divider: Telegram stands apart
++                                                // from the file actions.
++                                                Box(
++                                                    Modifier.padding(horizontal = 4.dp)
++                                                        .size(width = 1.dp, height = 20.dp)
++                                                        .background(
++                                                            MaterialTheme.colorScheme.outlineVariant
++                                                                .copy(alpha = 0.7f)
++                                                        )
++                                                )
 +                                            }
                                              RefreshAction(
                                                  refreshing = refreshing,
 -                                                onRefresh = viewModel::refresh
 +                                                onRefresh = { gate(viewModel::refresh) }
                                              )
-                                             IconButton(onClick = onOpenSearch) {
+-                                            IconButton(onClick = onOpenSearch) {
++                                            IconButton(onClick = onOpenSearch, modifier = Modifier.size(40.dp)) {
                                                  Icon(
-@@ -676,10 +763,16 @@ fun FilesScreen(
-                                                     contentDescription = stringResource(Res.string.files_search)
+                                                     Icons.Filled.Search,
+-                                                    contentDescription = stringResource(Res.string.files_search)
++                                                    contentDescription = stringResource(Res.string.files_search),
++                                                    modifier = Modifier.size(21.dp)
                                                  )
                                              }
 -                                            IconButton(onClick = { showCreateFolder = true }) {
-+                                            IconButton(onClick = { onNewNote(state.folderId) }) {
++                                            IconButton(onClick = { onNewNote(state.folderId) }, modifier = Modifier.size(40.dp)) {
                                                  Icon(
 -                                                    Icons.Filled.CreateNewFolder,
 -                                                    contentDescription = stringResource(Res.string.files_new_folder)
 +                                                    com.drdisagree.teledrive.presentation.gochao.GIcons.Note,
-+                                                    contentDescription = stringResource(Res.string.note_new)
++                                                    contentDescription = stringResource(Res.string.note_new),
++                                                    modifier = Modifier.size(21.dp)
 +                                                )
 +                                            }
-+                                            IconButton(onClick = viewModel::toggleViewMode) {
++                                            IconButton(onClick = viewModel::toggleViewMode, modifier = Modifier.size(40.dp)) {
 +                                                Icon(
 +                                                    if (state.viewMode == ViewMode.GRID) Icons.Filled.ViewList else Icons.Filled.GridView,
-+                                                    contentDescription = if (state.viewMode == ViewMode.GRID) "List view" else "Grid view"
++                                                    contentDescription = if (state.viewMode == ViewMode.GRID) "List view" else "Grid view",
++                                                    modifier = Modifier.size(21.dp)
                                                  )
                                              }
                                              Box {
-@@ -705,6 +798,12 @@ fun FilesScreen(
+-                                                IconButton(onClick = { showSortMenu = true }) {
++                                                IconButton(onClick = { showSortMenu = true }, modifier = Modifier.size(40.dp)) {
+                                                     Icon(
+                                                         Icons.AutoMirrored.Filled.Sort,
+-                                                        contentDescription = stringResource(Res.string.files_sort)
++                                                        contentDescription = stringResource(Res.string.files_sort),
++                                                        modifier = Modifier.size(21.dp)
+                                                     )
+                                                 }
+                                                 SortMenu(
+@@ -705,6 +829,12 @@ fun FilesScreen(
                                  }
                              )
                          }
@@ -55407,7 +55470,7 @@ index 82d6044..d045647 100644
                          if (state.breadcrumbs.size > 1) {
                              Breadcrumbs(
                                  crumbs = state.breadcrumbs,
-@@ -721,7 +820,7 @@ fun FilesScreen(
+@@ -721,7 +851,7 @@ fun FilesScreen(
                      ) {
                          FloatingActionButtonMenu(
                              expanded = showAddMenu,
@@ -55416,7 +55479,7 @@ index 82d6044..d045647 100644
                                  bottom = fabLift + if (LocalBottomBarInset.current > 0.dp) {
                                      FabBottomBarInset
                                  } else {
-@@ -749,6 +848,19 @@ fun FilesScreen(
+@@ -749,6 +879,19 @@ fun FilesScreen(
                                  }
                              }
                          ) {
@@ -55436,7 +55499,7 @@ index 82d6044..d045647 100644
                              FloatingActionButtonMenuItem(
                                  onClick = {
                                      showAddMenu = false
-@@ -770,14 +882,16 @@ fun FilesScreen(
+@@ -770,14 +913,16 @@ fun FilesScreen(
                                  },
                                  text = { Text(stringResource(Res.string.files_add_folder)) }
                              )
@@ -55461,7 +55524,7 @@ index 82d6044..d045647 100644
                          }
                      }
                  }
-@@ -797,7 +911,7 @@ fun FilesScreen(
+@@ -797,7 +942,7 @@ fun FilesScreen(
                  ) {
                      RefreshableContent(
                          isRefreshing = refreshing,
@@ -55470,7 +55533,7 @@ index 82d6044..d045647 100644
                          modifier = Modifier.fillMaxSize(),
                          indicatorPadding = PaddingValues(top = contentTop)
                      ) {
-@@ -840,6 +954,8 @@ fun FilesScreen(
+@@ -840,6 +985,8 @@ fun FilesScreen(
                                  onOpenFolder = onOpenFolder,
                                  onOpenFile = onOpenFile,
                                  onRequestTrash = { confirmTrash = true },
@@ -55479,7 +55542,7 @@ index 82d6044..d045647 100644
                                  onBack = onBack,
                                  viewModel = viewModel
                              )
-@@ -1057,7 +1173,14 @@ fun FilesScreen(
+@@ -1057,7 +1204,14 @@ fun FilesScreen(
      }
  
      val sharedUris by viewModel.sharedUris.collectAsStateWithLifecycle()
@@ -55495,7 +55558,7 @@ index 82d6044..d045647 100644
          FolderPickerHost(
              title = stringResource(Res.string.files_share_destination_title),
              confirmLabel = stringResource(Res.string.files_share_destination_confirm),
-@@ -1191,7 +1314,7 @@ private fun CrumbLabel(
+@@ -1191,7 +1345,7 @@ private fun CrumbLabel(
          text = text,
          style = MaterialTheme.typography.labelLarge,
          color = if (current) {
@@ -55504,7 +55567,7 @@ index 82d6044..d045647 100644
          } else {
              MaterialTheme.colorScheme.primary
          },
-@@ -1200,7 +1323,7 @@ private fun CrumbLabel(
+@@ -1200,7 +1354,7 @@ private fun CrumbLabel(
          modifier = modifier
              .clip(MaterialTheme.shapes.small)
              .then(
@@ -55513,7 +55576,7 @@ index 82d6044..d045647 100644
              )
              .padding(horizontal = 6.dp, vertical = 4.dp)
      )
-@@ -1223,7 +1346,9 @@ private fun FilesContent(
+@@ -1223,7 +1377,9 @@ private fun FilesContent(
      onOpenFile: (String, PreviewSequence) -> Unit,
      onRequestTrash: () -> Unit,
      onBack: (() -> Unit)?,
@@ -55524,7 +55587,7 @@ index 82d6044..d045647 100644
  ) {
      val columns = if (state.viewMode == ViewMode.GRID) state.gridSize else 1
      val keyboard = rememberKeyboardCollection(gridState, columns)
-@@ -1343,8 +1468,11 @@ private fun FilesContent(
+@@ -1343,8 +1499,11 @@ private fun FilesContent(
          onEnd = viewModel::endRangeSelection
      )
      Box(modifier = Modifier.fillMaxSize()) {
@@ -55536,7 +55599,7 @@ index 82d6044..d045647 100644
              columns = GridCells.Fixed(columns),
              modifier = Modifier
                  .fillMaxSize()
-@@ -1384,6 +1512,7 @@ private fun FilesContent(
+@@ -1384,6 +1543,7 @@ private fun FilesContent(
                  if (state.viewMode == ViewMode.GRID) {
                      FolderGridItem(
                          folder = folder,
@@ -55544,7 +55607,7 @@ index 82d6044..d045647 100644
                          selected = folderSelected,
                          checked = folderSelected && ticks,
                          onClick = {
-@@ -1398,11 +1527,12 @@ private fun FilesContent(
+@@ -1398,11 +1558,12 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(index))
                              .keyboardCollectionItem(keyboard, index)
@@ -55558,7 +55621,7 @@ index 82d6044..d045647 100644
                          selected = folderSelected,
                          checked = folderSelected && ticks,
                          onClick = {
-@@ -1417,7 +1547,7 @@ private fun FilesContent(
+@@ -1417,7 +1578,7 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(index))
                              .keyboardCollectionItem(keyboard, index)
@@ -55567,7 +55630,7 @@ index 82d6044..d045647 100644
                      )
                  }
              }
-@@ -1458,7 +1588,7 @@ private fun FilesContent(
+@@ -1458,7 +1619,7 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(state.folders.size + index))
                              .keyboardCollectionItem(keyboard, state.folders.size + index)
@@ -55576,7 +55639,7 @@ index 82d6044..d045647 100644
                              .focusHighlight(highlighted)
                      )
                  } else {
-@@ -1483,12 +1613,40 @@ private fun FilesContent(
+@@ -1483,12 +1644,40 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(state.folders.size + index))
                              .keyboardCollectionItem(keyboard, state.folders.size + index)
@@ -66926,7 +66989,7 @@ index 0000000..1894ff4
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
-index ab17ce8..cecffa8 100644
+index ab17ce8..98b88c6 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
 @@ -1,12 +1,61 @@
@@ -67443,8 +67506,8 @@ index ab17ce8..cecffa8 100644
 +                                onChooseFolders = onOpenBackupSettings,
 +                                onScanNow = if (cloudConnected) viewModel::scanNow else onRequireLogin,
 +                                onBackUpPending = if (cloudConnected) viewModel::backUpPending else onRequireLogin,
-+                                onPause = if (cloudConnected) viewModel::pauseBackup else onRequireLogin,
-+                                onResume = if (cloudConnected) viewModel::resumeBackup else onRequireLogin,
++                                onPause = if (cloudConnected) viewModel::pauseBackup else ({ _: String -> onRequireLogin() }),
++                                onResume = if (cloudConnected) viewModel::resumeBackup else ({ _: String -> onRequireLogin() }),
 +                                onCancel = if (cloudConnected) ({ confirmCancelBackup = it }) else ({ _: String -> onRequireLogin() })
 +                            )
 +                        }
