@@ -5401,7 +5401,7 @@ index e8f192d9ae753ab79193c20af9fa14ec53801cee..a78d8190639d9ca9195257ae3ceca119
                  if (audioOnly) {
                      TransportRow(
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt
-index 3d826d3c89bdb69fa9923c870c6e7af525d93b6a..0559f7d03e3edbdd426a77cf987297f9832bdc70 100644
+index 3d826d3c89bdb69fa9923c870c6e7af525d93b6a..c9119d234116aff5acf5cbd5aa97d0201a7129e1 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt
 @@ -1,5 +1,10 @@
@@ -5481,7 +5481,7 @@ index 3d826d3c89bdb69fa9923c870c6e7af525d93b6a..0559f7d03e3edbdd426a77cf987297f9
  
      val view = LocalView.current
      val activity = LocalActivity.current
-@@ -315,14 +345,33 @@ fun PreviewScreen(
+@@ -315,14 +345,34 @@ fun PreviewScreen(
          contentWindowInsets = WindowInsets(0),
          snackbarHost = { SnackbarHost(snackbarHostState) }
      ) { _ ->
@@ -5502,9 +5502,10 @@ index 3d826d3c89bdb69fa9923c870c6e7af525d93b6a..0559f7d03e3edbdd426a77cf987297f9
 +                    .then(
 +                        // Photo/video sit between the top bar and bottom panel,
 +                        // exactly like Phone Gallery (not behind the bars).
-+                        if (isPhoto) Modifier
++                        if (isPhoto && chromeShown) Modifier
 +                            .windowInsetsPadding(WindowInsets.statusBars)
 +                            .padding(start = 8.dp, end = 8.dp, top = 72.dp, bottom = 86.dp)
++                        else if (isPhoto) Modifier // video fullscreen, chrome hidden
 +                        else Modifier
 +                    )
                      .glassSource(previewBackdrop)
@@ -5517,15 +5518,11 @@ index 3d826d3c89bdb69fa9923c870c6e7af525d93b6a..0559f7d03e3edbdd426a77cf987297f9
                      .focusRequester(stageFocus)
                      .onFocusChanged { stageFocused = it.isFocused }
                      .onKeyEvent { event ->
-@@ -378,14 +427,25 @@ fun PreviewScreen(
-                     preferredSubtitleLanguage = preferredSubtitleLanguage,
-                     onPreferredAudioLanguage = viewModel::setPreferredAudioLanguage,
+@@ -380,12 +430,23 @@ fun PreviewScreen(
                      onPreferredSubtitleLanguage = viewModel::setPreferredSubtitleLanguage,
--                    onToggleChrome = { chromeVisible = !chromeVisible },
--                    onChromeRequested = { visible -> chromeVisible = visible },
+                     onToggleChrome = { chromeVisible = !chromeVisible },
+                     onChromeRequested = { visible -> chromeVisible = visible },
 -                    playerSession = playerSession
-+                    onToggleChrome = { if (!isPhoto) chromeVisible = !chromeVisible },
-+                    onChromeRequested = { visible -> if (!isPhoto) chromeVisible = visible },
 +                    playerSession = playerSession,
 +                    onMediaEnded = {
 +                        // Pro playlist: when one song or video ends, the next playable one starts.
@@ -5547,7 +5544,7 @@ index 3d826d3c89bdb69fa9923c870c6e7af525d93b6a..0559f7d03e3edbdd426a77cf987297f9
                  enter = slideInVertically { height -> -height } + fadeIn(),
                  exit = slideOutVertically { height -> -height } + fadeOut(),
                  modifier = Modifier
-@@ -591,13 +651,100 @@ fun PreviewScreen(
+@@ -591,13 +652,100 @@ fun PreviewScreen(
                                  }
                              }
                          },
@@ -5653,7 +5650,7 @@ index 3d826d3c89bdb69fa9923c870c6e7af525d93b6a..0559f7d03e3edbdd426a77cf987297f9
                      )
                  }
              }
-@@ -655,7 +802,8 @@ private fun PreviewPage(
+@@ -655,7 +803,8 @@ private fun PreviewPage(
      loadLinkMetadata: suspend (String) -> LinkMetadata?,
      playerSession: PlayerSession,
      storedTextScale: Float,
@@ -5663,7 +5660,7 @@ index 3d826d3c89bdb69fa9923c870c6e7af525d93b6a..0559f7d03e3edbdd426a77cf987297f9
  ) {
      // One state for the screen's life: re-creating it on save would leave the gesture writing to a
      // state nothing renders.
-@@ -747,7 +895,8 @@ private fun PreviewPage(
+@@ -747,7 +896,8 @@ private fun PreviewPage(
                  onPreferredAudioLanguage = onPreferredAudioLanguage,
                  onPreferredSubtitleLanguage = onPreferredSubtitleLanguage,
                  onControlsVisibilityChanged = onChromeRequested,
@@ -19406,7 +19403,7 @@ index 52c294d5ddc5d851afc08730c33f32958267e439..6284bc5f161561824e2ffa3c5a623a03
      }
  }
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FileRepositoryImpl.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FileRepositoryImpl.kt
-index e3762417139b37ebcf1c5d1a0f0db96756b0d1f9..3da3925340b1cbafda3e0d69a0d1edb8f3e1853b 100644
+index e3762417139b37ebcf1c5d1a0f0db96756b0d1f9..d4afb5927507843784b743421d58217f777c8012 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FileRepositoryImpl.kt
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FileRepositoryImpl.kt
 @@ -22,7 +22,6 @@ import com.drdisagree.teledrive.core.publish.PublishScheduler
@@ -19438,7 +19435,7 @@ index e3762417139b37ebcf1c5d1a0f0db96756b0d1f9..3da3925340b1cbafda3e0d69a0d1edb8
              localPath = source.absolutePath,
              contentHash = null,
              messageId = null,
-@@ -633,30 +637,23 @@ class FileRepositoryImpl(
+@@ -633,30 +637,25 @@ class FileRepositoryImpl(
          val now = System.currentTimeMillis()
  
          if (existing == null) {
@@ -19468,11 +19465,14 @@ index e3762417139b37ebcf1c5d1a0f0db96756b0d1f9..3da3925340b1cbafda3e0d69a0d1edb8
 +                name = file.name,
                  localPath = file.absolutePath,
                  sizeBytes = file.length(),
-                 contentHash = null,
+-                contentHash = null,
 -                messageId = null,
 -                remoteFileId = null,
 -                remoteUniqueId = null,
 -                iconFileId = null,
++                // Truthful hash of the edited note: null made sync treat
++                // the old cloud copy as newer and delete this edit.
++                contentHash = Hashing.sha256(file),
                  backupState = BackupState.NONE,
                  modifiedAt = now
              )
@@ -19586,7 +19586,7 @@ index bf78890c501826c5b29f70e608f57636ad701702..1bb7975a0e8c6a0f664de895066e20e3
          telegramClient.downloadDocument(document.remoteFileId).collect { event ->
              if (event is TelegramDownloadEvent.Completed) localPath = event.localPath
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/SyncRepositoryImpl.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/SyncRepositoryImpl.kt
-index b5a3c570befa8e64ab2d39d58f35c691ee57d906..3984083eb741d542379ccbaf344483e0ab131ea2 100644
+index b5a3c570befa8e64ab2d39d58f35c691ee57d906..d954a0b910c4f774f118755b897641c9f69ef983 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/SyncRepositoryImpl.kt
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/SyncRepositoryImpl.kt
 @@ -367,7 +367,13 @@ class SyncRepositoryImpl(
@@ -19604,16 +19604,66 @@ index b5a3c570befa8e64ab2d39d58f35c691ee57d906..3984083eb741d542379ccbaf344483e0
  
      private fun isNewToLocal(document: RemoteDocument, known: KnownRows): Boolean {
          return known.sameMessage(document) == null
-@@ -532,7 +538,7 @@ class SyncRepositoryImpl(
-             name = name,
-             sizeBytes = manifest?.sizeBytes ?: document.sizeBytes,
+@@ -512,8 +518,22 @@ class SyncRepositoryImpl(
+             ?: document.fileName.ifBlank { "file-${document.messageId}" }
+         val mime = MimeTypes.effective(manifest?.mimeType ?: document.mimeType, name)
+ 
++        // A note edited on this device but not uploaded yet (saveNote sets
++        // backupState NONE and a fresh modifiedAt; the upload may not even
++        // be queued yet, or may have failed/been cancelled). Reconciling
++        // the OLD cloud copy must not delete that edit or revert the row
++        // to the old name/size/hash/state — the upload supersedes it.
++        val unsyncedNoteEdit = existing != null && existing.localPath != null &&
++                noteStore.holds(existing.localPath) &&
++                existing.backupState != BackupState.BACKED_UP &&
++                (manifest == null || existing.modifiedAt > manifest.modifiedAt ||
++                        (existing.messageId == document.messageId &&
++                                existing.contentHash != null &&
++                                manifest.contentHash != null &&
++                                existing.contentHash != manifest.contentHash))
++
+         val staleNote = existing?.localPath?.takeIf { path ->
+-            !laterPart && manifest?.contentHash != null &&
++            !laterPart && !unsyncedNoteEdit && manifest?.contentHash != null &&
+                     manifest.contentHash != existing.contentHash &&
+                     noteStore.holds(path) && !transferDao.hasPendingUpload(existing.id)
+         }
+@@ -529,17 +549,20 @@ class SyncRepositoryImpl(
+         val entity = FileEntity(
+             id = manifest?.fileId ?: existing?.id ?: UUID.randomUUID().toString(),
+             folderId = if (trashedAt != null) null else folderId,
+-            name = name,
+-            sizeBytes = manifest?.sizeBytes ?: document.sizeBytes,
++            name = if (unsyncedNoteEdit) existing?.name ?: name else name,
++            sizeBytes = if (unsyncedNoteEdit) existing?.sizeBytes ?: document.sizeBytes
++            else manifest?.sizeBytes ?: document.sizeBytes,
              mimeType = mime,
 -            category = FileCategory.fromMimeType(mime),
 +            category = FileCategory.fromMimeType(mime, name),
              localPath = existing?.localPath?.takeIf { staleNote == null },
-             contentHash = manifest?.contentHash ?: existing?.contentHash,
+-            contentHash = manifest?.contentHash ?: existing?.contentHash,
++            contentHash = if (unsyncedNoteEdit) existing?.contentHash
++            else manifest?.contentHash ?: existing?.contentHash,
              chatId = document.chatId,
-@@ -644,6 +650,10 @@ class SyncRepositoryImpl(
+             messageId = document.messageId,
+             remoteFileId = document.remoteFileId,
+             remoteUniqueId = document.uniqueFileId,
+-            backupState = BackupState.BACKED_UP,
++            backupState = if (unsyncedNoteEdit) existing?.backupState ?: BackupState.BACKED_UP
++            else BackupState.BACKED_UP,
+             isHidden = local?.isHidden?.takeIf { choice.keepsLocal { it.hidden } }
+                 ?: manifest?.hidden ?: existing?.isHidden ?: false,
+             isArchived = local?.isArchived?.takeIf { choice.keepsLocal { it.archived } }
+@@ -561,7 +584,7 @@ class SyncRepositoryImpl(
+             pendingPublish = existing?.pendingPublish == true || queueCaptionRepair,
+             createdAt = manifest?.createdAt ?: existing?.createdAt
+             ?: (document.dateSeconds * 1000L),
+-            modifiedAt = maxOf(
++            modifiedAt = if (unsyncedNoteEdit) existing?.modifiedAt ?: now else maxOf(
+                 local?.modifiedAt ?: Long.MIN_VALUE,
+                 manifest?.modifiedAt ?: existing?.modifiedAt ?: (document.dateSeconds * 1000L)
+             ),
+@@ -644,6 +667,10 @@ class SyncRepositoryImpl(
          private const val TAG = "SyncRepository"
          private const val KEY_BACKUP_MARKER = "#teledrive-keybackup"
          private const val ICON_MARKER = "#teledrive-icon"
@@ -20473,15 +20523,17 @@ index 0000000000000000000000000000000000000000..59da79904700ae4b2383213452416381
 +}.getOrNull()
 diff --git a/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PeopleFaces.android.kt b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PeopleFaces.android.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..13e188656a026833f38d55eb7ac93c139fc36e5b
+index 0000000000000000000000000000000000000000..0a24624b9261f29d1202744110c8c47cd1ecb5ff
 --- /dev/null
 +++ b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PeopleFaces.android.kt
-@@ -0,0 +1,198 @@
+@@ -0,0 +1,217 @@
 +package com.drdisagree.teledrive.presentation.gallery
 +
 +import android.graphics.Bitmap
 +import android.graphics.BitmapFactory
++import android.graphics.Matrix
 +import android.graphics.Rect
++import android.media.ExifInterface
 +import com.drdisagree.teledrive.presentation.platform.PhoneFile
 +import com.google.mlkit.vision.common.InputImage
 +import com.google.mlkit.vision.face.FaceDetection
@@ -20500,7 +20552,7 @@ index 0000000000000000000000000000000000000000..13e188656a026833f38d55eb7ac93c13
 +/** Screenshots/documents are never a camera photo of a person. */
 +private val NON_PHOTO_MARKERS = listOf(
 +    "screenshot", "screen_shot", "screen-shot", "/pictures/screenshots/",
-+    "whatsapp image", "img-", "-wa0", "fb_img", "received_",
++    "fb_img", "received_",
 +    "/screenrecord", "screen_record", "/recordings/",
 +    "/documents/", "/document/", "/scans/", "/scan/", "scan_", "scanned",
 +    "nid", "passport", "driving_licen", "license_card",
@@ -20604,12 +20656,29 @@ index 0000000000000000000000000000000000000000..13e188656a026833f38d55eb7ac93c13
 +                while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 640) {
 +                    sample *= 2
 +                }
-+                val bitmap = runCatching {
++                val decoded = runCatching {
 +                    BitmapFactory.decodeFile(
 +                        photo.scanPath,
 +                        BitmapFactory.Options().apply { inSampleSize = sample }
 +                    )
 +                }.getOrNull() ?: continue
++                // Portrait camera photos store rotation in EXIF only;
++                // scanning the raw pixels sideways missed real faces.
++                val bitmap = runCatching {
++                    val orientation = ExifInterface(photo.scanPath).getAttributeInt(
++                        ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL
++                    )
++                    val degrees = when (orientation) {
++                        ExifInterface.ORIENTATION_ROTATE_90 -> 90f
++                        ExifInterface.ORIENTATION_ROTATE_180 -> 180f
++                        ExifInterface.ORIENTATION_ROTATE_270 -> 270f
++                        else -> 0f
++                    }
++                    if (degrees == 0f) decoded else Bitmap.createBitmap(
++                        decoded, 0, 0, decoded.width, decoded.height,
++                        Matrix().apply { postRotate(degrees) }, true
++                    )
++                }.getOrDefault(decoded)
 +                try {
 +                    val faces = suspendCancellableCoroutine { cont ->
 +                        // process() can throw synchronously when the ML Kit
@@ -20632,13 +20701,13 @@ index 0000000000000000000000000000000000000000..13e188656a026833f38d55eb7ac93c13
 +                        // faces), inside frame, reasonably frontal, and ML Kit
 +                        // must actually find facial landmarks on it — drawn or
 +                        // screenshot "faces" usually have none.
-+                        if (box.width() < bitmap.width * 0.055f) continue
-+                        if (face.allLandmarks.size < 3) continue
++                        if (box.width() < bitmap.width * 0.04f) continue
++                        if (face.allLandmarks.size < 2) continue
 +                        if (box.left < 0 || box.top < 0 ||
 +                            box.right > bitmap.width || box.bottom > bitmap.height
 +                        ) continue
-+                        if (abs(face.headEulerAngleY) > 40f) continue
-+                        if (abs(face.headEulerAngleZ) > 40f) continue
++                        if (abs(face.headEulerAngleY) > 50f) continue
++                        if (abs(face.headEulerAngleZ) > 50f) continue
 +                        val signature = faceSignature(bitmap, box) ?: continue
 +                        var best: FaceGroup? = null
 +                        var bestDist = Float.MAX_VALUE
@@ -20677,10 +20746,10 @@ index 0000000000000000000000000000000000000000..13e188656a026833f38d55eb7ac93c13
 +    }
 diff --git a/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhoneVideoPlayer.android.kt b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhoneVideoPlayer.android.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..7dff4d174a491c01f9834c862d65dcd2db8bf207
+index 0000000000000000000000000000000000000000..5e0783bca9f43eb530d0ad0efc027d8ea7c4bfbf
 --- /dev/null
 +++ b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhoneVideoPlayer.android.kt
-@@ -0,0 +1,87 @@
+@@ -0,0 +1,92 @@
 +package com.drdisagree.teledrive.presentation.gallery
 +
 +import android.widget.VideoView
@@ -20703,11 +20772,14 @@ index 0000000000000000000000000000000000000000..7dff4d174a491c01f9834c862d65dcd2
 +
 +@Composable
 +actual fun PhoneVideoPlayer(path: String, modifier: Modifier) {
-+    var view by remember { mutableStateOf<VideoView?>(null) }
-+    var position by remember { mutableIntStateOf(0) }
-+    var duration by remember { mutableIntStateOf(0) }
-+    var playing by remember { mutableStateOf(true) }
-+    var scrubbing by remember { mutableStateOf(false) }
++    var view by remember(path) { mutableStateOf<VideoView?>(null) }
++    var position by remember(path) { mutableIntStateOf(0) }
++    var duration by remember(path) { mutableIntStateOf(0) }
++    var playing by remember(path) { mutableStateOf(true) }
++    var scrubbing by remember(path) { mutableStateOf(false) }
++    DisposableEffect(path) {
++        onDispose { runCatching { view?.stopPlayback() } }
++    }
 +    LaunchedEffect(view) {
 +        while (true) {
 +            val v = view
@@ -20724,6 +20796,7 @@ index 0000000000000000000000000000000000000000..7dff4d174a491c01f9834c862d65dcd2
 +        return "%d:%02d".format(s / 60, s % 60)
 +    }
 +    Box(modifier.background(Color.Black)) {
++        key(path) {
 +        AndroidView(
 +            factory = { context ->
 +                VideoView(context).apply {
@@ -20738,6 +20811,7 @@ index 0000000000000000000000000000000000000000..7dff4d174a491c01f9834c862d65dcd2
 +                playing = v.isPlaying
 +            }
 +        )
++        }
 +        Column(
 +            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
 +                .padding(horizontal = 16.dp, vertical = 12.dp)
@@ -45140,7 +45214,7 @@ index 9cd937ebe09f682839aa932c001b87187c94e0ef..9dff57a80f2e92b2bdffa86e790a95d5
                  }
              }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/TeleDriveApp.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/TeleDriveApp.kt
-index e90ad9ede719fb7649cccbe8d5103aa1f65be7c4..8d1d9d13390a947f3609469aa4b980ee980fefd0 100644
+index e90ad9ede719fb7649cccbe8d5103aa1f65be7c4..a9527fe4c8ce6da6be6679ff9d5b1ae9aa5af495 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/TeleDriveApp.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/TeleDriveApp.kt
 @@ -1,5 +1,7 @@
@@ -45279,7 +45353,7 @@ index e90ad9ede719fb7649cccbe8d5103aa1f65be7c4..8d1d9d13390a947f3609469aa4b980ee
 +        !gochaoPrefs.welcomePermissionsSeen && !state.onboardingComplete
 +    val updatePermissions = loadedPrefs != null &&
 +        platformCapabilities.requiresPermissions &&
-+        gochaoPrefs.permissionsAskedVersion != appVersion &&
++        gochaoPrefs.permissionsAskedVersion.isEmpty() &&
 +        hasMissingPermissions(permissionChecker, systemScreens, includeNotificationAccess = false)
 +    // Snapshot the gate decision for this process and record "asked"
 +    // immediately: if the process dies on a settings screen, the next
@@ -45393,7 +45467,7 @@ index e90ad9ede719fb7649cccbe8d5103aa1f65be7c4..8d1d9d13390a947f3609469aa4b980ee
  
      LaunchedEffect(Unit) {
          driveMissing.collect {
-@@ -280,22 +362,20 @@ private fun MainScaffold(
+@@ -280,37 +362,63 @@ private fun MainScaffold(
          }
      }
  
@@ -45422,15 +45496,33 @@ index e90ad9ede719fb7649cccbe8d5103aa1f65be7c4..8d1d9d13390a947f3609469aa4b980ee
 +                    true
 +                } == true
 +                if (ready) navController.navigate(Route.Files())
++                onDestinationHandled()
++            } else {
++                // Stale destination from before sign-in: clear it so the
++                // tap is not replayed (or lost) on a later launch.
++                onDestinationHandled()
 +            }
 +            return@LaunchedEffect
 +        }
  
          val graphReady = withTimeoutOrNull(NAV_READY_TIMEOUT_MS.milliseconds) {
              while (navController.currentBackStackEntry == null) delay(NAV_READY_POLL_MS.milliseconds)
-@@ -303,14 +383,25 @@ private fun MainScaffold(
+             true
          } == true
-         if (!graphReady) return@LaunchedEffect
+-        if (!graphReady) return@LaunchedEffect
++        if (!graphReady) {
++            // One more wait instead of silently dropping the tap.
++            val retryReady = withTimeoutOrNull(NAV_READY_TIMEOUT_MS.milliseconds) {
++                while (navController.currentBackStackEntry == null) {
++                    delay(NAV_READY_POLL_MS.milliseconds)
++                }
++                true
++            } == true
++            if (!retryReady) {
++                onDestinationHandled()
++                return@LaunchedEffect
++            }
++        }
  
 +        // Land on the Home stack instead of piling the target on top of
 +        // whatever was open: Back from a notification must go Home, not
@@ -45457,7 +45549,7 @@ index e90ad9ede719fb7649cccbe8d5103aa1f65be7c4..8d1d9d13390a947f3609469aa4b980ee
  
              else -> Unit
          }
-@@ -321,7 +412,7 @@ private fun MainScaffold(
+@@ -321,7 +429,7 @@ private fun MainScaffold(
      Row(
          modifier = Modifier
              .fillMaxSize()
@@ -45466,7 +45558,7 @@ index e90ad9ede719fb7649cccbe8d5103aa1f65be7c4..8d1d9d13390a947f3609469aa4b980ee
      ) {
          AnimatedVisibility(
              visible = showRail,
-@@ -363,7 +454,7 @@ private fun MainScaffold(
+@@ -363,7 +471,7 @@ private fun MainScaffold(
                  .weight(1f)
                  .fillMaxHeight()
          ) {
@@ -45475,7 +45567,7 @@ index e90ad9ede719fb7649cccbe8d5103aa1f65be7c4..8d1d9d13390a947f3609469aa4b980ee
              CompositionLocalProvider(
                  LocalBottomBarHeight provides if (showRail) 0.dp else BottomBarHeight
              ) {
-@@ -371,6 +462,7 @@ private fun MainScaffold(
+@@ -371,6 +479,7 @@ private fun MainScaffold(
                      navController = navController,
                      startDestination = startDestination,
                      tabSwitch = tabSwitch,
@@ -45483,7 +45575,7 @@ index e90ad9ede719fb7649cccbe8d5103aa1f65be7c4..8d1d9d13390a947f3609469aa4b980ee
                      modifier = Modifier
                          .fillMaxSize()
                          .then(
-@@ -386,8 +478,14 @@ private fun MainScaffold(
+@@ -386,8 +495,14 @@ private fun MainScaffold(
                      verticalTabMotion = useRail
                  )
              }
@@ -45499,7 +45591,7 @@ index e90ad9ede719fb7649cccbe8d5103aa1f65be7c4..8d1d9d13390a947f3609469aa4b980ee
                  val topLevelIndex = TopLevelDestination.entries.indexOfFirst { destination ->
                      currentDestination.belongsTo(destination, useRail)
                  }
-@@ -403,15 +501,19 @@ private fun MainScaffold(
+@@ -403,15 +518,19 @@ private fun MainScaffold(
                              fadeOut(tween(BAR_SLIDE_MS)),
                      modifier = Modifier.align(Alignment.BottomCenter)
                  ) {
@@ -45527,7 +45619,7 @@ index e90ad9ede719fb7649cccbe8d5103aa1f65be7c4..8d1d9d13390a947f3609469aa4b980ee
                          }
                      )
                  }
-@@ -438,159 +540,6 @@ private fun NoticeHost(bottomInset: Dp, modifier: Modifier = Modifier) {
+@@ -438,159 +557,6 @@ private fun NoticeHost(bottomInset: Dp, modifier: Modifier = Modifier) {
      )
  }
  
@@ -45687,7 +45779,7 @@ index e90ad9ede719fb7649cccbe8d5103aa1f65be7c4..8d1d9d13390a947f3609469aa4b980ee
  /** One spec for both directions so the bar leaves exactly the way it arrives. */
  private fun railSizeSpec() = tween<IntSize>(
      durationMillis = BAR_SLIDE_MS,
-@@ -602,18 +551,11 @@ private fun barSlideSpec() = tween<IntOffset>(
+@@ -602,18 +568,11 @@ private fun barSlideSpec() = tween<IntOffset>(
      easing = FastOutSlowInEasing
  )
  
@@ -45706,7 +45798,7 @@ index e90ad9ede719fb7649cccbe8d5103aa1f65be7c4..8d1d9d13390a947f3609469aa4b980ee
          TopLevelDestination.SETTINGS -> rail && (
                  hasRoute(Route.SettingsSection::class) ||
                          hasRoute(Route.Channels::class) ||
-@@ -631,8 +573,18 @@ internal fun navigateTopLevel(
+@@ -631,8 +590,18 @@ internal fun navigateTopLevel(
      from: Int,
      destination: TopLevelDestination
  ) {
@@ -45726,7 +45818,7 @@ index e90ad9ede719fb7649cccbe8d5103aa1f65be7c4..8d1d9d13390a947f3609469aa4b980ee
      while (navController.previousBackStackEntry?.destination?.hasRoute(Route.Home::class) == false) {
          if (!navController.popBackStack()) break
      }
-@@ -646,4 +598,88 @@ internal fun navigateTopLevel(
+@@ -646,4 +615,88 @@ internal fun navigateTopLevel(
  private const val BAR_SLIDE_MS = 450
  
  private const val NAV_READY_TIMEOUT_MS = 5_000L
@@ -47617,10 +47709,10 @@ index e75c27de62dc895b41d866a54e70bba5b6667527..7a80cd2cce0c2e3e4310f72ce6e3d284
                          onValueChange = { label = it },
                          label = { Text(stringResource(Res.string.channels_drive_name)) },
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt
-index 02e818b89c4b502c8388b62d31a7c71e76b4cc05..07c41a1fac1de7db2b55e9544b81a8a2068fd54d 100644
+index 02e818b89c4b502c8388b62d31a7c71e76b4cc05..9b5147d144e72eb959c3da128dd813ef7ae49072 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt
-@@ -1,5 +1,9 @@
+@@ -1,16 +1,39 @@
  package com.drdisagree.teledrive.presentation.collection
  
 +import com.drdisagree.teledrive.domain.repository.SettingsRepository
@@ -47630,7 +47722,25 @@ index 02e818b89c4b502c8388b62d31a7c71e76b4cc05..07c41a1fac1de7db2b55e9544b81a8a2
  import androidx.compose.animation.AnimatedVisibility
  import androidx.compose.animation.fadeIn
  import androidx.compose.animation.fadeOut
-@@ -11,6 +15,11 @@ import androidx.compose.foundation.layout.Row
+ import androidx.compose.animation.scaleIn
+ import androidx.compose.animation.scaleOut
++import androidx.compose.foundation.background
++import androidx.compose.foundation.clickable
+ import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.aspectRatio
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.layout.ContentScale
++import coil3.compose.AsyncImage
++import com.drdisagree.teledrive.presentation.gallery.PHONE_FAVORITES
++import com.drdisagree.teledrive.presentation.gallery.PhonePhotoViewerDialog
++import com.drdisagree.teledrive.presentation.platform.LocalPhoneStorage
++import com.drdisagree.teledrive.presentation.platform.PhoneFile
++import java.io.File
+ import androidx.compose.foundation.layout.PaddingValues
+ import androidx.compose.foundation.layout.Row
  import androidx.compose.foundation.layout.fillMaxSize
  import androidx.compose.foundation.layout.padding
  import androidx.compose.foundation.lazy.LazyColumn
@@ -47642,7 +47752,7 @@ index 02e818b89c4b502c8388b62d31a7c71e76b4cc05..07c41a1fac1de7db2b55e9544b81a8a2
  import androidx.compose.foundation.lazy.itemsIndexed
  import androidx.compose.foundation.lazy.rememberLazyListState
  import androidx.compose.material.icons.Icons
-@@ -25,7 +34,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
+@@ -25,7 +48,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
  import androidx.compose.material3.Icon
  import androidx.compose.material3.IconButton
  import androidx.compose.material3.Text
@@ -47653,7 +47763,7 @@ index 02e818b89c4b502c8388b62d31a7c71e76b4cc05..07c41a1fac1de7db2b55e9544b81a8a2
  import androidx.compose.runtime.Composable
  import androidx.compose.runtime.getValue
  import androidx.compose.runtime.mutableStateOf
-@@ -43,18 +55,14 @@ import com.drdisagree.teledrive.presentation.common.isInitialLoad
+@@ -43,18 +69,14 @@ import com.drdisagree.teledrive.presentation.common.isInitialLoad
  import com.drdisagree.teledrive.presentation.components.CollectionShortcuts
  import com.drdisagree.teledrive.presentation.components.ConfirmDialog
  import com.drdisagree.teledrive.presentation.components.EmptyState
@@ -47673,7 +47783,7 @@ index 02e818b89c4b502c8388b62d31a7c71e76b4cc05..07c41a1fac1de7db2b55e9544b81a8a2
  import com.drdisagree.teledrive.presentation.components.skeleton.CollectionSkeleton
  import com.drdisagree.teledrive.presentation.preview.PreviewSequence
  import com.drdisagree.teledrive.resources.Res
-@@ -80,6 +88,14 @@ fun CollectionScreen(
+@@ -80,6 +102,14 @@ fun CollectionScreen(
      onOpenFolder: (String) -> Unit,
      viewModel: CollectionViewModel = koinViewModel()
  ) {
@@ -47688,18 +47798,49 @@ index 02e818b89c4b502c8388b62d31a7c71e76b4cc05..07c41a1fac1de7db2b55e9544b81a8a2
      val files = viewModel.files.collectAsLazyPagingItems()
      val folders by viewModel.folders.collectAsStateWithLifecycle()
      val selection by viewModel.selection.collectAsStateWithLifecycle()
-@@ -91,6 +107,8 @@ fun CollectionScreen(
+@@ -91,6 +121,31 @@ fun CollectionScreen(
      val missingCount by viewModel.missingCount.collectAsStateWithLifecycle()
      val offline = viewModel.type == CollectionType.AVAILABLE_OFFLINE
      var confirmTrash by remember { mutableStateOf(false) }
++    // Phone Gallery favorites live in DataStore paths; show them here too,
++    // otherwise tapping Favorite on a phone photo never appears in Favorites.
++    val phoneStorage = LocalPhoneStorage.current
++    val dataStore = koinInject<androidx.datastore.core.DataStore<
++        androidx.datastore.preferences.core.Preferences>>()
++    val phoneFavPaths by dataStore.data
++        .collectAsStateWithLifecycle(androidx.datastore.preferences.core.emptyPreferences())
++    val phoneFavorites = remember(phoneFavPaths) {
++        (phoneFavPaths[PHONE_FAVORITES].orEmpty()).mapNotNull { path ->
++            val f = File(path)
++            if (!f.exists()) null else PhoneFile(
++                path = path, name = f.name, bytes = f.length(),
++                modifiedAt = f.lastModified(),
++                mimeType = when (f.extension.lowercase()) {
++                    "mp4", "mkv", "mov", "webm" -> "video/mp4"
++                    "png" -> "image/png"
++                    "webp" -> "image/webp"
++                    else -> "image/jpeg"
++                }
++            )
++        }.sortedByDescending { it.modifiedAt }
++    }
++    var openPhoneFavorite by remember { mutableStateOf<PhoneFile?>(null) }
 +    var everLoaded by remember { mutableStateOf(false) }
 +    androidx.compose.runtime.LaunchedEffect(files.isInitialLoad) { if (!files.isInitialLoad) everLoaded = true }
  
      AppBackHandler(enabled = selectionMode) { viewModel.clearSelection() }
  
-@@ -109,46 +127,49 @@ fun CollectionScreen(
+@@ -108,47 +163,57 @@ fun CollectionScreen(
+         )
      }
  
++    openPhoneFavorite?.let { pf ->
++        PhonePhotoViewerDialog(
++            file = pf, storage = phoneStorage,
++            onDismiss = { openPhoneFavorite = null },
++            files = phoneFavorites
++        )
++    }
      val listState = rememberLazyListState()
 -    val lifted by rememberToolbarLift(listState)
  
@@ -47776,7 +47917,7 @@ index 02e818b89c4b502c8388b62d31a7c71e76b4cc05..07c41a1fac1de7db2b55e9544b81a8a2
                              Row(verticalAlignment = Alignment.CenterVertically) {
                                  AnimatedVisibility(
                                      visible = !selectionMode && missingCount > 0,
-@@ -200,13 +221,12 @@ fun CollectionScreen(
+@@ -200,13 +265,12 @@ fun CollectionScreen(
                                      }
                                  }
                              }
@@ -47791,7 +47932,7 @@ index 02e818b89c4b502c8388b62d31a7c71e76b4cc05..07c41a1fac1de7db2b55e9544b81a8a2
              CollectionSkeleton(
                  columns = 1,
                  contentPadding = PaddingValues(
-@@ -216,9 +236,11 @@ fun CollectionScreen(
+@@ -216,9 +280,11 @@ fun CollectionScreen(
                      bottom = 8.dp + padding.calculateBottomPadding()
                  )
              )
@@ -47799,13 +47940,13 @@ index 02e818b89c4b502c8388b62d31a7c71e76b4cc05..07c41a1fac1de7db2b55e9544b81a8a2
 +            return@Scaffold
          }
 -        if (files.itemCount == 0 && folders.isEmpty()) {
-+        if (files.itemCount == 0 && folders.isEmpty() &&
++        if (files.itemCount == 0 && folders.isEmpty() && phoneFavorites.isEmpty() &&
 +            !(viewModel.type == CollectionType.HIDDEN && hiddenCat != null)
 +        ) {
              EmptyState(
                  icon = viewModel.type.icon,
                  title = stringResource(
-@@ -228,7 +250,54 @@ fun CollectionScreen(
+@@ -228,7 +294,68 @@ fun CollectionScreen(
                  description = stringResource(viewModel.type.emptyMessageRes),
                  modifier = Modifier.padding(padding)
              )
@@ -47839,6 +47980,20 @@ index 02e818b89c4b502c8388b62d31a7c71e76b4cc05..07c41a1fac1de7db2b55e9544b81a8a2
 +                        onLongClick = { viewModel.toggleFolderSelection(folder.id) }
 +                    )
 +                }
++                gridItems(phoneFavorites, key = { "phone-${it.path}" }) { pf ->
++                    Box(
++                        Modifier.aspectRatio(1f).clip(RoundedCornerShape(16.dp))
++                            .background(Color.Black.copy(alpha = 0.08f))
++                            .clickable { openPhoneFavorite = pf }
++                    ) {
++                        AsyncImage(
++                            model = File(pf.path),
++                            contentDescription = pf.name,
++                            contentScale = ContentScale.Crop,
++                            modifier = Modifier.fillMaxSize()
++                        )
++                    }
++                }
 +                items(
 +                    count = files.itemCount,
 +                    key = files.itemKey { it.id }
@@ -47861,7 +48016,7 @@ index 02e818b89c4b502c8388b62d31a7c71e76b4cc05..07c41a1fac1de7db2b55e9544b81a8a2
          }
          val dragSelect = rememberDragSelect(
              listState = listState,
-@@ -268,7 +337,7 @@ fun CollectionScreen(
+@@ -268,7 +395,7 @@ fun CollectionScreen(
              onBack = onBack,
              onClear = if (selectionMode) viewModel::clearSelection else null
          )
@@ -47870,7 +48025,7 @@ index 02e818b89c4b502c8388b62d31a7c71e76b4cc05..07c41a1fac1de7db2b55e9544b81a8a2
              LazyColumn(
                  state = listState,
                  modifier = Modifier
-@@ -282,6 +351,14 @@ fun CollectionScreen(
+@@ -282,6 +409,14 @@ fun CollectionScreen(
                      bottom = 8.dp + padding.calculateBottomPadding()
                  )
              ) {
@@ -47930,10 +48085,10 @@ index 09b45c26dbfe798826cd85ac0d840ef485a3ebd5..4f326fd13a3b6f88b6ca9f7bd183651c
      /** Files on their way down, keyed by id; a null progress means not started yet. */
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/HiddenVaultScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/HiddenVaultScreen.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..2e1ba6831095878f6bedc081434328153dc7492f
+index 0000000000000000000000000000000000000000..ea0131e1ae88aa3adb11229d0e500980fbe9e6f6
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/HiddenVaultScreen.kt
-@@ -0,0 +1,1045 @@
+@@ -0,0 +1,1053 @@
 +package com.drdisagree.teledrive.presentation.collection
 +
 +import androidx.compose.foundation.Image
@@ -48019,6 +48174,7 @@ index 0000000000000000000000000000000000000000..2e1ba6831095878f6bedc08143432815
 +import com.drdisagree.teledrive.presentation.gochao.gClickable
 +import com.drdisagree.teledrive.presentation.gochao.gSwitchColors
 +import com.drdisagree.teledrive.presentation.hidden.HiddenVaultRepository
++import com.drdisagree.teledrive.presentation.security.HttpRecoveryBackend
 +import com.drdisagree.teledrive.presentation.platform.LocalBiometricUnlocker
 +import com.drdisagree.teledrive.presentation.platform.LocalTextCopier
 +import kotlinx.coroutines.delay
@@ -48035,10 +48191,12 @@ index 0000000000000000000000000000000000000000..2e1ba6831095878f6bedc08143432815
 +fun HiddenVaultScreen(onBack: () -> Unit) {
 +    SecureWindow()
 +    val vault = koinInject<HiddenVaultRepository>()
++    val recoveryBackend = koinInject<HttpRecoveryBackend>()
 +    val biometric = LocalBiometricUnlocker.current
 +    val scope = rememberCoroutineScope()
 +
 +    var status by remember { mutableStateOf<HiddenVaultRepository.Status?>(null) }
++    var recoveryComplete by remember { mutableStateOf<Boolean?>(null) }
 +    var unlocked by remember { mutableStateOf(false) }
 +    var pendingSetup by remember { mutableStateOf<HiddenVaultRepository.PendingSetup?>(null) }
 +    var pendingRegenerate by remember { mutableStateOf<HiddenVaultRepository.PendingSetup?>(null) }
@@ -48048,7 +48206,11 @@ index 0000000000000000000000000000000000000000..2e1ba6831095878f6bedc08143432815
 +    var busy by remember { mutableStateOf<String?>(null) }
 +
 +    fun refreshStatus() {
-+        scope.launch { status = vault.status() }
++        scope.launch {
++            status = vault.status()
++            recoveryComplete = runCatching { recoveryBackend.setupStatus().complete }
++                .getOrDefault(false)
++        }
 +    }
 +    LaunchedEffect(Unit) { refreshStatus() }
 +
@@ -48172,7 +48334,8 @@ index 0000000000000000000000000000000000000000..2e1ba6831095878f6bedc08143432815
 +                }
 +            }
 +            status is HiddenVaultRepository.Status.NeedsSetup &&
-+                !(status as HiddenVaultRepository.Status.NeedsSetup).cloudVaultExists -> InfoPane(
++                !(status as HiddenVaultRepository.Status.NeedsSetup).cloudVaultExists &&
++                recoveryComplete != true -> InfoPane(
 +                title = "Set up recovery first",
 +                body = "Hidden files need the one-time Gmail, Telegram and " +
 +                    "Authenticator recovery setup before they can be turned on. " +
@@ -51722,13 +51885,16 @@ index 0000000000000000000000000000000000000000..648bc19d0882cf70152a2d1b83ad9e8f
 +expect fun PhoneVideoPlayer(path: String, modifier: Modifier = Modifier)
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhotoViewer.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhotoViewer.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..9142b09a8ea66348f8c615a5c8231d4cc28bd2b2
+index 0000000000000000000000000000000000000000..a5d87953b970292ff579c2a2b964f90c98063ef9
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhotoViewer.kt
-@@ -0,0 +1,464 @@
+@@ -0,0 +1,472 @@
 +package com.drdisagree.teledrive.presentation.gallery
 +
 +import androidx.compose.foundation.background
++import androidx.compose.foundation.verticalScroll
++import androidx.compose.foundation.rememberScrollState
++import androidx.compose.foundation.layout.heightIn
 +import androidx.compose.foundation.gestures.calculatePan
 +import androidx.compose.foundation.gestures.calculateZoom
 +import androidx.compose.foundation.gestures.detectTapGestures
@@ -51888,7 +52054,12 @@ index 0000000000000000000000000000000000000000..9142b09a8ea66348f8c615a5c8231d4c
 +            .background(Color(0xFF1C1C1E)).padding(horizontal = 16.dp, vertical = 8.dp)
 +    ) {
 +        if (showMore) {
-+            moreContent()
++            // Capped + scrollable: the panel must not grow over the photo
++            // or push the action row into the bottom bar.
++            Column(
++                Modifier.fillMaxWidth().heightIn(max = 240.dp)
++                    .verticalScroll(rememberScrollState())
++            ) { moreContent() }
 +            Spacer(Modifier.height(12.dp))
 +        }
 +        Row(
@@ -51961,7 +52132,7 @@ index 0000000000000000000000000000000000000000..9142b09a8ea66348f8c615a5c8231d4c
 +    }
 +}
 +
-+private val PHONE_FAVORITES = stringSetPreferencesKey("gochao_phone_favorites")
++internal val PHONE_FAVORITES = stringSetPreferencesKey("gochao_phone_favorites")
 +
 +/**
 + * Phone Gallery photo viewer (also used from People and the phone category
@@ -52192,10 +52363,10 @@ index 0000000000000000000000000000000000000000..9142b09a8ea66348f8c615a5c8231d4c
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..79cdd14ad0afd9835eb924dd70d9c49cf6e494bd
+index 0000000000000000000000000000000000000000..73fb562a5e1ace265e65523f92b0220fc75f1c29
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
-@@ -0,0 +1,1134 @@
+@@ -0,0 +1,1139 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.animateContentSize
@@ -52677,14 +52848,17 @@ index 0000000000000000000000000000000000000000..79cdd14ad0afd9835eb924dd70d9c49c
 +    // Telegram plane) keep their gradient.
 +    val tileBg: Modifier = when {
 +        background != null -> Modifier.background(background)
-+        else -> Modifier.background(if (G.isDark) Color(0xFF2A2A34) else Color(0xFFFFFFFF))
++        // Halka round background behind every icon, consistent light/dark.
++        else -> Modifier.background(if (G.isDark) Color(0xFF2A2E35) else Color(0xFFEEF2F7))
 +    }
 +    val tint: Color = when {
 +        background != null -> iconColor
 +        else -> if (G.isDark) Color.White else Color(0xFF0A0A0A)
 +    }
 +    Box(
-+        modifier = Modifier.size(size).clip(shape).then(tileBg),
++        modifier = Modifier.size(size).clip(CircleShape).then(tileBg)
++            .border(1.dp, if (G.isDark) Color.White.copy(alpha = 0.10f)
++                else Color(0xFFD8DEE6), CircleShape),
 +        contentAlignment = Alignment.Center
 +    ) {
 +        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(iconSize))
@@ -52699,8 +52873,10 @@ index 0000000000000000000000000000000000000000..79cdd14ad0afd9835eb924dd70d9c49c
 +            // One size everywhere (back/search/close) and never below the
 +            // 48dp minimum touch target, whatever size a caller asks for.
 +            .size(if (size < 48.dp) 48.dp else size)
-+            .clip(G.TileShape)
-+            .background(if (G.isDark) Color(0xFF2A2A34) else Color(0xFFFFFFFF))
++            .clip(CircleShape)
++            .background(if (G.isDark) Color(0xFF2A2E35) else Color(0xFFEEF2F7))
++            .border(1.dp, if (G.isDark) Color.White.copy(alpha = 0.10f)
++                else Color(0xFFD8DEE6), CircleShape)
 +            .gClickable(role = Role.Button, onClick = onClick),
 +        contentAlignment = Alignment.Center
 +    ) {
@@ -68866,10 +69042,10 @@ index 0000000000000000000000000000000000000000..2f8a7c1a8766f001a620189bb5d7fd30
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ShareLinks.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ShareLinks.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..a676928302a0342af9dd8e2ee329adc9652f3eb4
+index 0000000000000000000000000000000000000000..c12b417ad631a529c5f3b3369b31016f45d9b35f
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ShareLinks.kt
-@@ -0,0 +1,148 @@
+@@ -0,0 +1,190 @@
 +package com.drdisagree.teledrive.presentation.pro
 +
 +import androidx.datastore.core.DataStore
@@ -68883,6 +69059,11 @@ index 0000000000000000000000000000000000000000..a676928302a0342af9dd8e2ee329adc9
 +import kotlinx.coroutines.flow.Flow
 +import kotlinx.coroutines.flow.first
 +import kotlinx.coroutines.flow.map
++import kotlinx.coroutines.CancellationException
++import kotlinx.coroutines.NonCancellable
++import kotlinx.coroutines.sync.Mutex
++import kotlinx.coroutines.sync.withLock
++import kotlinx.coroutines.withContext
 +import kotlinx.coroutines.flow.last
 +import com.drdisagree.teledrive.core.telegram.TelegramUploadEvent
 +import kotlinx.serialization.Serializable
@@ -68904,6 +69085,11 @@ index 0000000000000000000000000000000000000000..a676928302a0342af9dd8e2ee329adc9
 +
 +    private val json = Json { ignoreUnknownKeys = true }
 +
++    // Serialises create/revoke: a double-tap (or create racing revoke)
++    // used to make two public copies and save only the second, leaving
++    // the first link live forever with no way to revoke it.
++    private val mutex = Mutex()
++
 +    val links: Flow<Map<String, Link>> = dataStore.data.map { prefs ->
 +        prefs[LINKS]?.let { runCatching { json.decodeFromString<List<Link>>(it) }.getOrNull() }
 +            .orEmpty().associateBy { it.fileId }
@@ -68923,13 +69109,16 @@ index 0000000000000000000000000000000000000000..a676928302a0342af9dd8e2ee329adc9
 +        else -> null
 +    }
 +
-+    suspend fun create(file: DriveFile, previewOnly: Boolean = false): Result {
++    suspend fun create(file: DriveFile, previewOnly: Boolean = false): Result =
++        mutex.withLock { createLocked(file, previewOnly) }
++
++    private suspend fun createLocked(file: DriveFile, previewOnly: Boolean): Result {
 +        blockReason(file)?.let { return Result.Error(it) }
 +        links.first()[file.id]?.let { existing ->
 +            if (existing.previewOnly == previewOnly) return Result.Ok(existing.url)
 +            // Download-off changed: the old public copy must go first, or the
 +            // downloadable link stays alive next to the new protected one.
-+            val revoked = revoke(file.id)
++            val revoked = revokeLocked(file.id)
 +            if (revoked is Result.Error) return revoked
 +        }
 +        return try {
@@ -68945,10 +69134,22 @@ index 0000000000000000000000000000000000000000..a676928302a0342af9dd8e2ee329adc9
 +                mimeType = file.mimeType,
 +                caption = file.name + "\nShared with Megh Drive"
 +            )
-+            val url = telegramClient.publicMessageLink(chatId, copy.messageId)
-+            save { list -> list.filterNot { it.fileId == file.id } +
-+                Link(file.id, chatId, copy.messageId, url, System.currentTimeMillis(), previewOnly) }
++            // If saving the link fails, delete the public copy just made:
++            // an unsaved copy is a live link nobody can revoke.
++            val url = try {
++                val link = telegramClient.publicMessageLink(chatId, copy.messageId)
++                save { list -> list.filterNot { it.fileId == file.id } +
++                    Link(file.id, chatId, copy.messageId, link, System.currentTimeMillis(), previewOnly) }
++                link
++            } catch (e: Exception) {
++                withContext(NonCancellable) {
++                    runCatching { telegramClient.deleteMessages(chatId, listOf(copy.messageId)) }
++                }
++                throw e
++            }
 +            Result.Ok(url)
++        } catch (e: CancellationException) {
++            throw e
 +        } catch (e: TelegramException) {
 +            Result.Error(e.message)
 +        } catch (e: Exception) {
@@ -68957,11 +69158,14 @@ index 0000000000000000000000000000000000000000..a676928302a0342af9dd8e2ee329adc9
 +    }
 +
 +    /** Upload a phone file straight to the share channel and return its public link. */
-+    suspend fun createFromLocal(path: String, name: String, mimeType: String, previewOnly: Boolean = false): Result {
++    suspend fun createFromLocal(path: String, name: String, mimeType: String, previewOnly: Boolean = false): Result =
++        mutex.withLock { createFromLocalLocked(path, name, mimeType, previewOnly) }
++
++    private suspend fun createFromLocalLocked(path: String, name: String, mimeType: String, previewOnly: Boolean): Result {
 +        val key = "local:" + path
 +        links.first()[key]?.let { existing ->
 +            if (existing.previewOnly == previewOnly) return Result.Ok(existing.url)
-+            val revoked = revoke(key)
++            val revoked = revokeLocked(key)
 +            if (revoked is Result.Error) return revoked
 +        }
 +        return try {
@@ -68972,9 +69176,19 @@ index 0000000000000000000000000000000000000000..a676928302a0342af9dd8e2ee329adc9
 +            val done = telegramClient.uploadDocument(chatId, path, name, mimeType, name + "\nShared with Megh Drive").last()
 +            val doc = (done as? TelegramUploadEvent.Completed)?.document
 +                ?: return Result.Error("Upload didn't finish. Try again.")
-+            val url = telegramClient.publicMessageLink(chatId, doc.messageId)
-+            save { list -> list.filterNot { it.fileId == key } + Link(key, chatId, doc.messageId, url, System.currentTimeMillis(), previewOnly) }
++            val url = try {
++                val link = telegramClient.publicMessageLink(chatId, doc.messageId)
++                save { list -> list.filterNot { it.fileId == key } + Link(key, chatId, doc.messageId, link, System.currentTimeMillis(), previewOnly) }
++                link
++            } catch (e: Exception) {
++                withContext(NonCancellable) {
++                    runCatching { telegramClient.deleteMessages(chatId, listOf(doc.messageId)) }
++                }
++                throw e
++            }
 +            Result.Ok(url)
++        } catch (e: CancellationException) {
++            throw e
 +        } catch (e: TelegramException) {
 +            Result.Error(e.message)
 +        } catch (e: Exception) {
@@ -68982,12 +69196,16 @@ index 0000000000000000000000000000000000000000..a676928302a0342af9dd8e2ee329adc9
 +        }
 +    }
 +
-+    suspend fun revoke(fileId: String): Result {
++    suspend fun revoke(fileId: String): Result = mutex.withLock { revokeLocked(fileId) }
++
++    private suspend fun revokeLocked(fileId: String): Result {
 +        val link = links.first()[fileId] ?: return Result.Ok("")
 +        return try {
 +            telegramClient.deleteMessages(link.chatId, listOf(link.messageId))
 +            save { list -> list.filterNot { it.fileId == fileId } }
 +            Result.Ok("")
++        } catch (e: CancellationException) {
++            throw e
 +        } catch (e: TelegramException) {
 +            Result.Error(e.message)
 +        } catch (e: Exception) {
@@ -68996,12 +69214,12 @@ index 0000000000000000000000000000000000000000..a676928302a0342af9dd8e2ee329adc9
 +    }
 +
 +    /** Revokes every link in [fileIds]; returns the first error, if any. */
-+    suspend fun revokeAll(fileIds: Collection<String>): Result {
++    suspend fun revokeAll(fileIds: Collection<String>): Result = mutex.withLock {
 +        for (fileId in fileIds.distinct()) {
-+            val result = revoke(fileId)
-+            if (result is Result.Error) return result
++            val result = revokeLocked(fileId)
++            if (result is Result.Error) return@withLock result
 +        }
-+        return Result.Ok("")
++        Result.Ok("")
 +    }
 +
 +    private suspend fun save(change: (List<Link>) -> List<Link>) {
@@ -69201,10 +69419,10 @@ index c003c464c702a18245645fd03811069797b0e68a..268094250be4af128daa82d00f86ac8d
      CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/HttpRecoveryBackend.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/HttpRecoveryBackend.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..63d93988e8cf9a09a3bb7dbe4eb660dede4b5264
+index 0000000000000000000000000000000000000000..533c744270ab886c59e5f386fcf2ebda422e5eed
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/HttpRecoveryBackend.kt
-@@ -0,0 +1,1235 @@
+@@ -0,0 +1,1237 @@
 +package com.drdisagree.teledrive.presentation.security
 +
 +import androidx.datastore.core.DataStore
@@ -69944,14 +70162,16 @@ index 0000000000000000000000000000000000000000..63d93988e8cf9a09a3bb7dbe4eb660de
 +            put("wrappedKeysBlob", blobs.wrappedKeysBlob)
 +        })
 +        val accountId = obj.str("accountId")
-+        saveEnroll(null)
-+        totpCache = null
 +        if (accountId != null && accountId != userId.toString()) {
++            // Keep the enrollment session so the user can retry with the
++            // right Telegram account instead of hitting already_enrolled.
 +            throw RecoveryVerificationException(
 +                "Recovery was set up for a different Telegram account. " +
 +                    "Open the bot with the Telegram account you use in Megh Drive."
 +            )
 +        }
++        saveEnroll(null)
++        totpCache = null
 +        val masked = MaskedGmail.mask(session.email)
 +        dataStore.edit { prefs ->
 +            prefs[statusCompleteKey(userId)] = "1"
@@ -70442,7 +70662,7 @@ index 0000000000000000000000000000000000000000..63d93988e8cf9a09a3bb7dbe4eb660de
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/SecurityRecoveryScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/SecurityRecoveryScreens.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..a42635d5b870e8df225a13649da7464c21e692a1
+index 0000000000000000000000000000000000000000..d3198dec5159a7faf766345da384fabb97405de4
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/SecurityRecoveryScreens.kt
 @@ -0,0 +1,2507 @@
@@ -70632,7 +70852,7 @@ index 0000000000000000000000000000000000000000..a42635d5b870e8df225a13649da7464c
 +@Composable
 +private fun IconBadge(icon: ImageVector, tint: Color? = null, innerBlue: Boolean = false) {
 +    Box(
-+        Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(G.inverseBox),
++        Modifier.size(52.dp).clip(CircleShape).background(G.innerBox),
 +        contentAlignment = Alignment.Center,
 +    ) {
 +        if (innerBlue) {
@@ -70646,7 +70866,7 @@ index 0000000000000000000000000000000000000000..a42635d5b870e8df225a13649da7464c
 +            Icon(
 +                icon,
 +                contentDescription = null,
-+                tint = tint ?: G.inverseOnBox,
++                tint = tint ?: G.text,
 +                modifier = Modifier.size(26.dp),
 +            )
 +        }
@@ -70656,7 +70876,7 @@ index 0000000000000000000000000000000000000000..a42635d5b870e8df225a13649da7464c
 +@Composable
 +private fun TelegramBadge() {
 +    Box(
-+        Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(G.inverseBox),
++        Modifier.size(52.dp).clip(CircleShape).background(G.innerBox),
 +        contentAlignment = Alignment.Center,
 +    ) {
 +        Box(
@@ -72457,7 +72677,7 @@ index 0000000000000000000000000000000000000000..a42635d5b870e8df225a13649da7464c
 +            Spacer(Modifier.height(8.dp))
 +            OutlinedTextField(
 +                value = password,
-+                onValueChange = { password = it },
++                onValueChange = { password = it.filter { c -> c.isDigit() }.take(6) },
 +                singleLine = true,
 +                enabled = !busy,
 +                visualTransformation = PasswordVisualTransformation(),
@@ -72471,7 +72691,7 @@ index 0000000000000000000000000000000000000000..a42635d5b870e8df225a13649da7464c
 +            Spacer(Modifier.height(8.dp))
 +            OutlinedTextField(
 +                value = confirm,
-+                onValueChange = { confirm = it },
++                onValueChange = { confirm = it.filter { c -> c.isDigit() }.take(6) },
 +                singleLine = true,
 +                enabled = !busy,
 +                visualTransformation = PasswordVisualTransformation(),
@@ -72483,7 +72703,7 @@ index 0000000000000000000000000000000000000000..a42635d5b870e8df225a13649da7464c
 +            if (password.isNotEmpty() && !validShape) {
 +                Spacer(Modifier.height(10.dp))
 +                GText(
-+                    "Use a 6-digit PIN or a password of 8 or more characters.",
++                    "Use a 6-digit PIN.",
 +                    13.sp,
 +                    color = DangerRed,
 +                )
@@ -76346,7 +76566,7 @@ index 3b4d0b750758d09aeebabca349ae09b800f8ac82..d49dca17924a0d1d04bbfc17d8ff991f
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsViewModel.kt
-index 789180003329b8acbc317760433082747559d7ca..b517a381e473bf8e1b1679601bc7fb59241597ac 100644
+index 789180003329b8acbc317760433082747559d7ca..c83b62786d8e87c2a2b283d28010cc323efd018b 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsViewModel.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsViewModel.kt
 @@ -14,6 +14,7 @@ import com.drdisagree.teledrive.core.transfer.MaintenanceScheduler
@@ -76357,17 +76577,18 @@ index 789180003329b8acbc317760433082747559d7ca..b517a381e473bf8e1b1679601bc7fb59
  import com.drdisagree.teledrive.domain.model.BackupTrigger
  import com.drdisagree.teledrive.domain.model.UserPreferences
  import com.drdisagree.teledrive.domain.repository.BackupRepository
-@@ -78,7 +79,8 @@ class SettingsViewModel(
+@@ -78,7 +79,9 @@ class SettingsViewModel(
      val permissionChecker: PermissionChecker,
      private val updateChecker: UpdateChecker,
      private val debugLogRecorder: DebugLogRecorder,
 -    private val spaceCleanupScheduler: SpaceCleanupScheduler
 +    private val spaceCleanupScheduler: SpaceCleanupScheduler,
-+    private val gochaoLock: com.drdisagree.teledrive.presentation.applock.GochaoLock
++    private val gochaoLock: com.drdisagree.teledrive.presentation.applock.GochaoLock,
++    private val recoveryBackend: com.drdisagree.teledrive.presentation.security.HttpRecoveryBackend
  ) : ViewModel() {
  
      private val user = MutableStateFlow<TelegramUser?>(null)
-@@ -139,13 +141,35 @@ class SettingsViewModel(
+@@ -139,13 +142,35 @@ class SettingsViewModel(
              if (current.updateCheckEnabled != previous.updateCheckEnabled) {
                  maintenanceScheduler.scheduleUpdateCheck(current.updateCheckEnabled)
              }
@@ -76404,7 +76625,7 @@ index 789180003329b8acbc317760433082747559d7ca..b517a381e473bf8e1b1679601bc7fb59
              is AppResult.Success -> result.value?.let {
                  _messages.tryEmit(UiText.Resource(Res.string.message_backing_up_new_folder))
              }
-@@ -232,9 +256,12 @@ class SettingsViewModel(
+@@ -232,9 +257,12 @@ class SettingsViewModel(
              _keyBackupWorking.value = false
              when (result) {
                  is AppResult.Success -> {
@@ -76417,7 +76638,7 @@ index 789180003329b8acbc317760433082747559d7ca..b517a381e473bf8e1b1679601bc7fb59
                              encryptFiles = if (enableEncryption) true else it.encryptFiles
                          )
                      }
-@@ -246,9 +273,55 @@ class SettingsViewModel(
+@@ -246,9 +274,65 @@ class SettingsViewModel(
          }
      }
  
@@ -76432,6 +76653,16 @@ index 789180003329b8acbc317760433082747559d7ca..b517a381e473bf8e1b1679601bc7fb59
      fun enableEncryption() {
 -        update { it.copy(encryptFiles = true) }
 +        viewModelScope.launch {
++            // Recovery setup already escrows the content key server-side;
++            // that is a verified recovery path on its own.
++            if (runCatching { recoveryBackend.setupStatus().complete }
++                    .getOrDefault(false)
++            ) {
++                settingsRepository.update {
++                    it.copy(encryptFiles = true, recoveryBackupPending = false)
++                }
++                return@launch
++            }
 +            val prefs = settingsRepository.preferences.first()
 +            val hint = if (prefs.keyBackupCreated && !prefs.recoveryBackupPending) {
 +                keyBackupRepository.backupHint()
@@ -76475,7 +76706,7 @@ index 789180003329b8acbc317760433082747559d7ca..b517a381e473bf8e1b1679601bc7fb59
      }
  
      fun disableEncryption() {
-@@ -276,7 +349,9 @@ class SettingsViewModel(
+@@ -276,7 +360,9 @@ class SettingsViewModel(
              when (result) {
                  is AppResult.Success -> {
                      if (result.value) {
@@ -76486,7 +76717,7 @@ index 789180003329b8acbc317760433082747559d7ca..b517a381e473bf8e1b1679601bc7fb59
                          _messages.tryEmit(UiText.Resource(Res.string.message_key_restored))
                          syncRepository.fullResync()
                      } else {
-@@ -408,10 +483,21 @@ class SettingsViewModel(
+@@ -408,10 +494,21 @@ class SettingsViewModel(
                          localDataWiper.wipe()
                          settingsRepository.clearTelegramCredentials()
                          settingsRepository.update {
@@ -76815,10 +77046,10 @@ index 0000000000000000000000000000000000000000..6252e98128fa09f7c3890cc5dc4d32d9
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/telegramgroups/TelegramBackupQueue.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/telegramgroups/TelegramBackupQueue.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..f24926eb98c9fc85d8630d4a7dccc86a2a0e9620
+index 0000000000000000000000000000000000000000..541ed461874424dafdf0af913005d410f0bd23ce
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/telegramgroups/TelegramBackupQueue.kt
-@@ -0,0 +1,448 @@
+@@ -0,0 +1,471 @@
 +package com.drdisagree.teledrive.presentation.telegramgroups
 +
 +import androidx.datastore.core.DataStore
@@ -77059,6 +77290,20 @@ index 0000000000000000000000000000000000000000..f24926eb98c9fc85d8630d4a7dccc86a
 +        val current = currentOf(item) ?: return
 +        if (current.state != BackupItemState.QUEUED) return
 +        try {
++            // Fail closed like the normal upload pipeline: with encryption
++            // ON, a server-side copy (or plain re-upload) would put a plain
++            // duplicate in the cloud and betray the setting. This queue
++            // cannot encrypt yet, so make no copy at all.
++            if (settingsRepository.preferences.first().encryptFiles) {
++                mutateCurrent(current.key, current.generation) {
++                    it.copy(
++                        state = BackupItemState.FAILED,
++                        error = "Not backed up: encryption is on and group " +
++                            "backup cannot encrypt yet, so no plain copy was made."
++                    )
++                }
++                return
++            }
 +            val storageChatId = storageChatId()
 +            checkControl(current)
 +            val caption = "From " + current.chatTitle
@@ -77126,11 +77371,20 @@ index 0000000000000000000000000000000000000000..f24926eb98c9fc85d8630d4a7dccc86a
 +                RETRY_DELAY_MS shl minOf(attempt - 1, 4),
 +                MAX_RETRY_DELAY_MS
 +            )
-+            delay(backoff)
-+            val still = currentOf(item)
-+            if (still != null && still.state == BackupItemState.WAITING_FOR_NETWORK) {
-+                mutateCurrent(item.key, item.generation) {
-+                    it.copy(state = BackupItemState.QUEUED)
++            // Wait off-worker: delaying here blocked the single worker, so
++            // one failing item stalled every other queued backup for up
++            // to 5 minutes. This item re-queues itself after its backoff;
++            // the worker moves on to the next item now. Pause/cancel/
++            // re-queue during the wait is honoured by the state+generation
++            // check, and a restart restores WAITING items as QUEUED.
++            scope.launch {
++                delay(backoff)
++                val still = currentOf(item)
++                if (still != null && still.state == BackupItemState.WAITING_FOR_NETWORK) {
++                    mutateCurrent(item.key, item.generation) {
++                        it.copy(state = BackupItemState.QUEUED)
++                    }
++                    ensureWorker()
 +                }
 +            }
 +        }
