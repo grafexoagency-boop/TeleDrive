@@ -3980,10 +3980,10 @@ index a408c0f..5116af6 100644
 +    }
 +
 +    /**
-+     * Ask the display for its fastest refresh rate (120 Hz where the panel
-+     * supports it) at the current resolution, so scrolling and animation
-+     * run at full panel speed instead of the 60 Hz default many phones
-+     * pick for apps that never ask. No-op on 60 Hz panels.
++     * Ask the display for 240 Hz and its fastest supported mode at the
++     * current resolution, so scrolling and animation run at full panel
++     * speed instead of the 60 Hz default many phones pick for apps that
++     * never ask. Panels below 240 Hz cap at their own maximum.
 +     */
 +    private fun requestHighestRefreshRate() {
 +        runCatching {
@@ -4002,11 +4002,11 @@ index a408c0f..5116af6 100644
 +                .maxByOrNull { it.refreshRate }
 +                ?: display.supportedModes.maxByOrNull { it.refreshRate }
 +                ?: return
-+            if (best.modeId != current.modeId) {
-+                val attrs = window.attributes
-+                attrs.preferredDisplayModeId = best.modeId
-+                window.attributes = attrs
-+            }
++            val attrs = window.attributes
++            attrs.preferredDisplayModeId = best.modeId
++            @Suppress("DEPRECATION")
++            attrs.preferredRefreshRate = 240f
++            window.attributes = attrs
 +        }
 +    }
 +
