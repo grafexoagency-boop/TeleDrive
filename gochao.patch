@@ -17580,7 +17580,20 @@ diff --git a/ui/build.gradle.kts b/ui/build.gradle.kts
 index 4bb3198..3f413bc 100644
 --- a/ui/build.gradle.kts
 +++ b/ui/build.gradle.kts
-@@ -75,7 +75,6 @@ kotlin {
+@@ -31,8 +31,12 @@ kotlin {
+         named("androidMain") {
+             dependsOn(jvmCommonMain)
+             dependencies {
+                 implementation(libs.androidx.core.ktx)
+                 implementation(libs.google.android.material)
++                // People face grouping (PeopleFaces.android.kt) uses ML Kit
++                // face detection from the ui module; the android app module
++                // having it does not make it visible here.
++                implementation("com.google.android.gms:play-services-mlkit-face-detection:17.1.0")
+             }
+         }
+         named("desktopMain") {
+@@ -75,7 +79,6 @@ kotlin {
  
  val composeResourcesWithLegacyCodes = tasks.register<Sync>("composeResourcesWithLegacyCodes") {
      from("src/commonMain/composeResources")
