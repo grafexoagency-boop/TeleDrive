@@ -55316,7 +55316,7 @@ index 0000000..fa645fa
 +        .toList()
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
-index 82d6044..0e9835f 100644
+index 82d6044..c728592 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
 @@ -1,7 +1,15 @@
@@ -55731,7 +55731,17 @@ index 82d6044..0e9835f 100644
                          if (state.breadcrumbs.size > 1) {
                              Breadcrumbs(
                                  crumbs = state.breadcrumbs,
-@@ -721,7 +910,7 @@ fun FilesScreen(
+@@ -714,14 +903,16 @@ fun FilesScreen(
+                     }
+                 },
+                 floatingActionButton = {
++                    // No + button until Telegram is connected.
+                     AnimatedVisibility(
+-                        visible = fabVisible && (!state.selectionMode || plainClick),
++                        visible = cloudConnected && fabVisible &&
++                            (!state.selectionMode || plainClick),
+                         enter = scaleIn() + fadeIn(),
+                         exit = scaleOut() + fadeOut()
                      ) {
                          FloatingActionButtonMenu(
                              expanded = showAddMenu,
@@ -55740,7 +55750,7 @@ index 82d6044..0e9835f 100644
                                  bottom = fabLift + if (LocalBottomBarInset.current > 0.dp) {
                                      FabBottomBarInset
                                  } else {
-@@ -749,6 +938,19 @@ fun FilesScreen(
+@@ -749,6 +940,19 @@ fun FilesScreen(
                                  }
                              }
                          ) {
@@ -55760,7 +55770,7 @@ index 82d6044..0e9835f 100644
                              FloatingActionButtonMenuItem(
                                  onClick = {
                                      showAddMenu = false
-@@ -770,14 +972,16 @@ fun FilesScreen(
+@@ -770,14 +974,16 @@ fun FilesScreen(
                                  },
                                  text = { Text(stringResource(Res.string.files_add_folder)) }
                              )
@@ -55785,7 +55795,7 @@ index 82d6044..0e9835f 100644
                          }
                      }
                  }
-@@ -797,7 +1001,7 @@ fun FilesScreen(
+@@ -797,7 +1003,7 @@ fun FilesScreen(
                  ) {
                      RefreshableContent(
                          isRefreshing = refreshing,
@@ -55794,7 +55804,7 @@ index 82d6044..0e9835f 100644
                          modifier = Modifier.fillMaxSize(),
                          indicatorPadding = PaddingValues(top = contentTop)
                      ) {
-@@ -808,19 +1012,29 @@ fun FilesScreen(
+@@ -808,19 +1014,29 @@ fun FilesScreen(
                                      start = 12.dp,
                                      end = 12.dp,
                                      top = 12.dp + contentTop,
@@ -55831,7 +55841,7 @@ index 82d6044..0e9835f 100644
                          } else {
                              FilesContent(
                                  onContextMenu = { at, created ->
-@@ -834,12 +1048,14 @@ fun FilesScreen(
+@@ -834,12 +1050,14 @@ fun FilesScreen(
                                  files = files,
                                  padding = PaddingValues(
                                      top = contentTop,
@@ -55847,7 +55857,7 @@ index 82d6044..0e9835f 100644
                                  onBack = onBack,
                                  viewModel = viewModel
                              )
-@@ -1057,7 +1273,14 @@ fun FilesScreen(
+@@ -1057,7 +1275,14 @@ fun FilesScreen(
      }
  
      val sharedUris by viewModel.sharedUris.collectAsStateWithLifecycle()
@@ -55863,7 +55873,7 @@ index 82d6044..0e9835f 100644
          FolderPickerHost(
              title = stringResource(Res.string.files_share_destination_title),
              confirmLabel = stringResource(Res.string.files_share_destination_confirm),
-@@ -1191,7 +1414,7 @@ private fun CrumbLabel(
+@@ -1191,7 +1416,7 @@ private fun CrumbLabel(
          text = text,
          style = MaterialTheme.typography.labelLarge,
          color = if (current) {
@@ -55872,7 +55882,7 @@ index 82d6044..0e9835f 100644
          } else {
              MaterialTheme.colorScheme.primary
          },
-@@ -1200,7 +1423,7 @@ private fun CrumbLabel(
+@@ -1200,7 +1425,7 @@ private fun CrumbLabel(
          modifier = modifier
              .clip(MaterialTheme.shapes.small)
              .then(
@@ -55881,7 +55891,7 @@ index 82d6044..0e9835f 100644
              )
              .padding(horizontal = 6.dp, vertical = 4.dp)
      )
-@@ -1223,7 +1446,9 @@ private fun FilesContent(
+@@ -1223,7 +1448,9 @@ private fun FilesContent(
      onOpenFile: (String, PreviewSequence) -> Unit,
      onRequestTrash: () -> Unit,
      onBack: (() -> Unit)?,
@@ -55892,7 +55902,7 @@ index 82d6044..0e9835f 100644
  ) {
      val columns = if (state.viewMode == ViewMode.GRID) state.gridSize else 1
      val keyboard = rememberKeyboardCollection(gridState, columns)
-@@ -1343,8 +1568,11 @@ private fun FilesContent(
+@@ -1343,8 +1570,11 @@ private fun FilesContent(
          onEnd = viewModel::endRangeSelection
      )
      Box(modifier = Modifier.fillMaxSize()) {
@@ -55904,7 +55914,7 @@ index 82d6044..0e9835f 100644
              columns = GridCells.Fixed(columns),
              modifier = Modifier
                  .fillMaxSize()
-@@ -1384,6 +1612,7 @@ private fun FilesContent(
+@@ -1384,6 +1614,7 @@ private fun FilesContent(
                  if (state.viewMode == ViewMode.GRID) {
                      FolderGridItem(
                          folder = folder,
@@ -55912,7 +55922,7 @@ index 82d6044..0e9835f 100644
                          selected = folderSelected,
                          checked = folderSelected && ticks,
                          onClick = {
-@@ -1398,11 +1627,12 @@ private fun FilesContent(
+@@ -1398,11 +1629,12 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(index))
                              .keyboardCollectionItem(keyboard, index)
@@ -55926,7 +55936,7 @@ index 82d6044..0e9835f 100644
                          selected = folderSelected,
                          checked = folderSelected && ticks,
                          onClick = {
-@@ -1417,7 +1647,7 @@ private fun FilesContent(
+@@ -1417,7 +1649,7 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(index))
                              .keyboardCollectionItem(keyboard, index)
@@ -55935,7 +55945,7 @@ index 82d6044..0e9835f 100644
                      )
                  }
              }
-@@ -1458,7 +1688,7 @@ private fun FilesContent(
+@@ -1458,7 +1690,7 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(state.folders.size + index))
                              .keyboardCollectionItem(keyboard, state.folders.size + index)
@@ -55944,7 +55954,7 @@ index 82d6044..0e9835f 100644
                              .focusHighlight(highlighted)
                      )
                  } else {
-@@ -1483,12 +1713,41 @@ private fun FilesContent(
+@@ -1483,12 +1715,41 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(state.folders.size + index))
                              .keyboardCollectionItem(keyboard, state.folders.size + index)
