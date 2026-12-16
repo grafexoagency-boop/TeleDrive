@@ -64690,10 +64690,10 @@ index 65c1baeb11b7bb7904ba1f50511f3578ae2bc9ad..30a4e6dcfd4d329e8e92453ed46fcf5b
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneBackupCard.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneBackupCard.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..ab94501e75099f2750230905be95f1afb5452ced
+index 0000000000000000000000000000000000000000..1a7f5b833a8f6ad3f0f94bc890ad0cea63ace8f0
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneBackupCard.kt
-@@ -0,0 +1,479 @@
+@@ -0,0 +1,512 @@
 +package com.drdisagree.teledrive.presentation.phone
 +
 +import androidx.compose.foundation.background
@@ -64709,6 +64709,8 @@ index 0000000000000000000000000000000000000000..ab94501e75099f2750230905be95f1af
 +import androidx.compose.foundation.layout.padding
 +import androidx.compose.foundation.layout.size
 +import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.layout.offset
++import androidx.compose.ui.graphics.Brush
 +import androidx.compose.foundation.shape.CircleShape
 +import androidx.compose.foundation.shape.RoundedCornerShape
 +import androidx.compose.material3.Switch
@@ -64739,8 +64741,8 @@ index 0000000000000000000000000000000000000000..ab94501e75099f2750230905be95f1af
 +import com.drdisagree.teledrive.presentation.common.toUiText
 +import com.drdisagree.teledrive.presentation.components.ConfirmDialog
 +import com.drdisagree.teledrive.presentation.gochao.G
-+import com.drdisagree.teledrive.presentation.gochao.GCard
 +import com.drdisagree.teledrive.presentation.gochao.GIconTile
++import com.drdisagree.teledrive.presentation.gochao.GOnHero
 +import com.drdisagree.teledrive.presentation.gochao.GIcons
 +import com.drdisagree.teledrive.presentation.gochao.GText
 +import com.drdisagree.teledrive.presentation.gochao.gAgo
@@ -65013,13 +65015,26 @@ index 0000000000000000000000000000000000000000..ab94501e75099f2750230905be95f1af
 +    }
 +    val lastLine = state.lastBackupAt?.let { "Last backup ${gAgo(it)}" } ?: "No backup yet"
 +
-+    GCard(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
++    // Banking-app style premium card: navy gradient hero, glass panels,
++    // big progress figure. All backup logic/actions unchanged.
++    Box(
++        Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
++            .background(Brush.linearGradient(G.heroColors))
++            .border(1.dp, G.heroText.copy(alpha = 0.14f), RoundedCornerShape(26.dp))
++    ) {
++        // Decorative soft circles, banking-card style.
++        Box(Modifier.align(Alignment.TopEnd).offset(x = 46.dp, y = (-58).dp)
++            .size(168.dp).clip(CircleShape).background(G.heroText.copy(alpha = 0.07f)))
++        Box(Modifier.align(Alignment.TopEnd).offset(x = 88.dp, y = (-16).dp)
++            .size(104.dp).clip(CircleShape).background(G.heroText.copy(alpha = 0.06f)))
++        GOnHero {
++        Column(Modifier.fillMaxWidth().padding(18.dp)) {
 +        Row(verticalAlignment = Alignment.CenterVertically) {
-+            GIconTile(GIcons.Sync, G.Green, size = 42.dp, shape = RoundedCornerShape(14.dp), iconSize = 21.dp)
++            GIconTile(GIcons.Sync, G.Green, size = 46.dp, shape = CircleShape, iconSize = 22.dp)
 +            Spacer(Modifier.width(12.dp))
 +            Column(Modifier.weight(1f)) {
 +                Row(verticalAlignment = Alignment.CenterVertically) {
-+                    GText("Phone Backup", 16.sp, FontWeight.Bold, maxLines = 1)
++                    GText("Phone Backup", 17.sp, FontWeight.Bold, color = G.heroText, maxLines = 1)
 +                    if (proGate.locked(ProFeature.PHONE_BACKUP)) {
 +                        Spacer(Modifier.width(8.dp))
 +                        Box(Modifier.clip(CircleShape).background(G.goldGradient)
@@ -65028,38 +65043,50 @@ index 0000000000000000000000000000000000000000..ab94501e75099f2750230905be95f1af
 +                        }
 +                    }
 +                }
-+                GText("$lastLine · $leftLine", 12.5.sp, color = G.muted, maxLines = 2, lineHeight = 16.sp)
++                GText(lastLine, 12.sp, color = G.heroText.copy(alpha = 0.72f), maxLines = 1)
 +            }
-+            if (percent != null) {
-+                Box(
-+                    Modifier.clip(CircleShape).background(G.inverseBox)
-+                        .padding(horizontal = 9.dp, vertical = 4.dp)
-+                ) {
-+                    GText("$percent%", 12.sp, FontWeight.Bold, color = G.inverseOnBox, maxLines = 1)
-+                }
-+            }
-+        }
-+
-+        if (session != null) {
-+            Spacer(Modifier.height(12.dp))
 +            Box(
-+                Modifier.fillMaxWidth().height(7.dp).clip(CircleShape)
-+                    .background(G.cardText.copy(alpha = 0.14f))
++                Modifier.clip(CircleShape).background(G.heroText.copy(alpha = 0.14f))
++                    .border(1.dp, G.heroText.copy(alpha = 0.18f), CircleShape)
++                    .padding(horizontal = 10.dp, vertical = 5.dp)
 +            ) {
-+                Box(
-+                    Modifier.fillMaxHeight()
-+                        .fillMaxWidth(session.progress.coerceIn(0.02f, 1f))
-+                        .clip(CircleShape).background(G.brandGradient)
++                GText(
++                    when { running -> "● Backing up"; paused -> "● Paused"
++                        !state.connected -> "Not connected"; else -> "● Protected" },
++                    11.sp, FontWeight.Bold, color = G.heroText, maxLines = 1
 +                )
 +            }
 +        }
 +
-+        state.message?.let { message ->
-+            Spacer(Modifier.height(10.dp))
-+            GText(message.resolve(), 12.5.sp, color = G.muted, lineHeight = 16.sp)
++        Spacer(Modifier.height(16.dp))
++        GText("BACKUP PROGRESS", 10.5.sp, FontWeight.Bold,
++            color = G.heroText.copy(alpha = 0.62f), letterSpacing = 1.4.sp, maxLines = 1)
++        Row(verticalAlignment = Alignment.Bottom) {
++            GText(if (percent != null) "$percent%" else "—", 34.sp, FontWeight.Bold,
++                color = G.heroText, maxLines = 1, lineHeight = 38.sp)
++            Spacer(Modifier.width(10.dp))
++            GText(leftLine, 12.5.sp, color = G.heroText.copy(alpha = 0.78f),
++                maxLines = 2, lineHeight = 16.sp, modifier = Modifier.weight(1f).padding(bottom = 4.dp))
++        }
++        Spacer(Modifier.height(10.dp))
++        Box(
++            Modifier.fillMaxWidth().height(8.dp).clip(CircleShape)
++                .background(G.heroText.copy(alpha = 0.18f))
++        ) {
++            Box(
++                Modifier.fillMaxHeight()
++                    .fillMaxWidth((session?.progress ?: 0f).coerceIn(0.02f, 1f))
++                    .clip(CircleShape)
++                    .background(Brush.horizontalGradient(listOf(G.Mint, G.TgBlue)))
++            )
 +        }
 +
-+        Spacer(Modifier.height(14.dp))
++        state.message?.let { message ->
++            Spacer(Modifier.height(10.dp))
++            GText(message.resolve(), 12.5.sp, color = G.heroText.copy(alpha = 0.82f), lineHeight = 16.sp)
++        }
++
++        Spacer(Modifier.height(16.dp))
 +        Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
 +            BackupButton(
 +                label = when {
@@ -65087,21 +65114,26 @@ index 0000000000000000000000000000000000000000..ab94501e75099f2750230905be95f1af
 +                modifier = Modifier.weight(1f)
 +            ) { if (proGate.locked(ProFeature.PHONE_BACKUP)) proGate.openPro() else viewModel.restore() }
 +        }
-+
 +        Spacer(Modifier.height(6.dp))
 +        Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
-+            GText("Phone → cloud: save everything", 11.sp, color = G.muted, maxLines = 1,
-+                modifier = Modifier.weight(1f))
-+            GText("Cloud → phone: bring it back", 11.sp, color = G.muted, maxLines = 1,
-+                modifier = Modifier.weight(1f))
++            GText("Phone → cloud: save everything", 11.sp, color = G.heroText.copy(alpha = 0.66f),
++                maxLines = 1, modifier = Modifier.weight(1f))
++            GText("Cloud → phone: bring it back", 11.sp, color = G.heroText.copy(alpha = 0.66f),
++                maxLines = 1, modifier = Modifier.weight(1f))
 +        }
++
++        Spacer(Modifier.height(14.dp))
 +        Row(
-+            Modifier.fillMaxWidth().padding(top = 6.dp),
++            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
++                .background(G.heroText.copy(alpha = 0.10f))
++                .border(1.dp, G.heroText.copy(alpha = 0.14f), RoundedCornerShape(18.dp))
++                .padding(horizontal = 14.dp, vertical = 10.dp),
 +            verticalAlignment = Alignment.CenterVertically
 +        ) {
 +            Column(Modifier.weight(1f)) {
-+                GText("Auto backup", 14.sp, FontWeight.SemiBold, maxLines = 1)
-+                GText("New files back up by themselves", 12.sp, color = G.muted, maxLines = 1)
++                GText("Auto backup", 14.sp, FontWeight.SemiBold, color = G.heroText, maxLines = 1)
++                GText("New files back up by themselves", 12.sp,
++                    color = G.heroText.copy(alpha = 0.72f), maxLines = 1)
 +            }
 +            Switch(
 +                checked = state.autoBackup && state.connected,
@@ -65113,6 +65145,8 @@ index 0000000000000000000000000000000000000000..ab94501e75099f2750230905be95f1af
 +                },
 +                colors = gSwitchColors()
 +            )
++        }
++        }
 +        }
 +    }
 +
@@ -65151,24 +65185,23 @@ index 0000000000000000000000000000000000000000..ab94501e75099f2750230905be95f1af
 +    onClick: () -> Unit
 +) {
 +    Box(
-+        modifier.height(44.dp).clip(RoundedCornerShape(14.dp))
++        modifier.height(50.dp).clip(RoundedCornerShape(16.dp))
 +            .then(
-+                if (primary && enabled) Modifier.background(G.inverseBox)
-+                else if (primary) Modifier.background(G.chip)
-+                else Modifier.background(G.card).border(1.dp, G.inverseBox, RoundedCornerShape(14.dp))
++                if (primary && enabled) Modifier.background(G.heroText)
++                else if (primary) Modifier.background(G.heroText.copy(alpha = 0.35f))
++                else Modifier.background(G.heroText.copy(alpha = 0.12f))
++                    .border(1.dp, G.heroText.copy(alpha = 0.28f), RoundedCornerShape(16.dp))
 +            )
 +            .gClickable(role = Role.Button, onClick = { if (enabled) onClick() }),
 +        contentAlignment = Alignment.Center
 +    ) {
 +        GText(
 +            label, 14.5.sp, FontWeight.Bold, maxLines = 1,
-+            // heroText is white on the default/mono-light gradient and black
-+            // on the mono-dark (white) gradient, so it never blends in.
 +            color = when {
-+                primary && enabled -> G.inverseOnBox
-+                primary -> G.muted
-+                enabled -> G.cardText
-+                else -> G.muted
++                primary && enabled -> G.heroChipFg
++                primary -> G.heroText.copy(alpha = 0.75f)
++                enabled -> G.heroText
++                else -> G.heroText.copy(alpha = 0.5f)
 +            }
 +        )
 +    }
