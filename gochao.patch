@@ -43936,14 +43936,20 @@ index c5dfc42..b566191 100644
          title = { Text(stringResource(Res.string.upload_damaged_title)) },
          text = {
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileGridItem.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileGridItem.kt
-index 2077771..4a21cf4 100644
+index 2077771..7ba8a55 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileGridItem.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileGridItem.kt
-@@ -1,7 +1,11 @@
+@@ -1,7 +1,17 @@
  package com.drdisagree.teledrive.presentation.components
  
 +import com.drdisagree.teledrive.presentation.gochao.gPressable
 +import com.drdisagree.teledrive.presentation.gochao.G
++import com.drdisagree.teledrive.presentation.gochao.GIcons
++import com.drdisagree.teledrive.presentation.gochao.GText
++import androidx.compose.foundation.shape.CircleShape
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.unit.sp
 +
  import androidx.compose.foundation.ExperimentalFoundationApi
  import androidx.compose.foundation.background
@@ -43951,16 +43957,25 @@ index 2077771..4a21cf4 100644
  import androidx.compose.foundation.combinedClickable
  import androidx.compose.foundation.layout.Box
  import androidx.compose.foundation.layout.Column
-@@ -56,6 +60,8 @@ fun FileGridItem(
+@@ -49,13 +59,16 @@ fun FileGridItem(
+     compact: Boolean = false,
+     checked: Boolean = selected
+ ) {
++    val tileShape = if (compact) RoundedCornerShape(16.dp) else MaterialTheme.shapes.large
+     Column(
+         modifier = modifier
+-            .clip(MaterialTheme.shapes.large)
++            .clip(tileShape)
+             .background(
                  if (selected) MaterialTheme.colorScheme.secondaryContainer
                  else MaterialTheme.colorScheme.surfaceContainerLow
              )
-+            .border(1.dp, G.thinBorder, MaterialTheme.shapes.large)
++            .border(1.dp, G.thinBorder, tileShape)
 +            .gPressable()
              .combinedClickable(
                  onLongClickLabel = stringResource(Res.string.common_select),
                  onClick = onClick,
-@@ -79,7 +85,7 @@ fun FileGridItem(
+@@ -79,7 +92,7 @@ fun FileGridItem(
                          .align(Alignment.TopEnd)
                          .padding(6.dp)
                          .size(22.dp),
@@ -43969,7 +43984,35 @@ index 2077771..4a21cf4 100644
                  )
              }
              if (file.backupState != BackupState.BACKED_UP) {
-@@ -97,6 +103,7 @@ fun FileGridItem(
+@@ -91,12 +104,35 @@ fun FileGridItem(
+                         .alpha(BADGE_ALPHA)
+                 )
+             }
++            if (compact && file.mimeType.startsWith("video/")) {
++                Box(
++                    Modifier.align(Alignment.Center).size(34.dp).clip(CircleShape)
++                        .background(Color.Black.copy(alpha = 0.45f)),
++                    contentAlignment = Alignment.Center
++                ) {
++                    Icon(
++                        GIcons.Video, null, tint = Color.White,
++                        modifier = Modifier.size(18.dp)
++                    )
++                }
++            }
++            if (compact) {
++                Box(
++                    Modifier.align(Alignment.BottomStart).padding(6.dp)
++                        .clip(CircleShape)
++                        .background(Color.Black.copy(alpha = 0.35f))
++                        .padding(horizontal = 7.dp, vertical = 2.dp)
++                ) {
++                    GText(Formatters.bytes(file.sizeBytes), 10.sp, color = Color.White, maxLines = 1)
++                }
++            }
+         }
+         if (!compact) {
+             Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
                  Row(verticalAlignment = Alignment.CenterVertically) {
                      Text(
                          text = file.name,
@@ -45269,10 +45312,10 @@ index 8809874..678d4d9 100644
                  overflow = TextOverflow.Ellipsis
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
 new file mode 100644
-index 0000000..3b20b52
+index 0000000..3209f47
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
-@@ -0,0 +1,578 @@
+@@ -0,0 +1,608 @@
 +package com.drdisagree.teledrive.presentation.gallery
 +
 +import androidx.compose.foundation.background
@@ -45298,6 +45341,8 @@ index 0000000..3b20b52
 +import androidx.compose.foundation.lazy.grid.GridCells
 +import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 +import androidx.compose.foundation.lazy.grid.items
++import androidx.compose.foundation.lazy.grid.GridItemSpan
++import com.drdisagree.teledrive.presentation.common.DayBucket
 +import androidx.compose.foundation.shape.CircleShape
 +import androidx.compose.foundation.shape.RoundedCornerShape
 +import androidx.compose.material3.CircularProgressIndicator
@@ -45631,19 +45676,30 @@ index 0000000..3b20b52
 +                GalleryFilter.DOCUMENTS -> "No documents on this phone yet."
 +            }
 +        )
-+        else -> LazyVerticalGrid(
-+            columns = GridCells.Fixed(3),
-+            modifier = Modifier.fillMaxSize(),
-+            contentPadding = PaddingValues(
-+                start = 14.dp, end = 14.dp, top = 6.dp,
-+                bottom = 16.dp + LocalBottomBarInset.current
-+            ),
-+            horizontalArrangement = Arrangement.spacedBy(8.dp),
-+            verticalArrangement = Arrangement.spacedBy(8.dp)
-+        ) {
-+            items(list, key = { it.path }) { file ->
-+                PhoneGalleryTile(file) {
-+                    if (file.mimeType.startsWith("image/") || file.mimeType.startsWith("video/")) viewing = file else storage.open(file)
++        else -> {
++            // Same date sections as Cloud Gallery: Today, Yesterday, date.
++            val grouped = remember(list) {
++                list.groupBy { Formatters.dayStart(it.modifiedAt) }
++            }
++            LazyVerticalGrid(
++                columns = GridCells.Fixed(3),
++                modifier = Modifier.fillMaxSize(),
++                contentPadding = PaddingValues(
++                    start = 14.dp, end = 14.dp, top = 6.dp,
++                    bottom = 16.dp + LocalBottomBarInset.current
++                ),
++                horizontalArrangement = Arrangement.spacedBy(8.dp),
++                verticalArrangement = Arrangement.spacedBy(8.dp)
++            ) {
++                grouped.forEach { (day, dayFiles) ->
++                    item(span = { GridItemSpan(maxLineSpan) }, key = "day-$day") {
++                        PhoneDayHeader(day)
++                    }
++                    items(dayFiles, key = { it.path }) { file ->
++                        PhoneGalleryTile(file) {
++                            if (file.mimeType.startsWith("image/") || file.mimeType.startsWith("video/")) viewing = file else storage.open(file)
++                        }
++                    }
 +                }
 +            }
 +        }
@@ -45660,10 +45716,27 @@ index 0000000..3b20b52
 +                        list.filterNot { it.path == deleted.path }
 +                }
 +                files = files?.filterNot { it.path == deleted.path }
-+                viewing = null
++            },
++            files = (files ?: emptyList()).filter {
++                it.mimeType.startsWith("image/") || it.mimeType.startsWith("video/")
 +            }
 +        )
 +    }
++}
++
++/** Date section header, same wording and place as Cloud Gallery. */
++@Composable
++private fun PhoneDayHeader(dayStartMillis: Long) {
++    val label = when (val bucket = Formatters.dayBucket(dayStartMillis)) {
++        DayBucket.Today -> "Today"
++        DayBucket.Yesterday -> "Yesterday"
++        is DayBucket.DaysAgo -> bucket.days.toString() + " days ago"
++        is DayBucket.Absolute -> bucket.text
++    }
++    GText(
++        label, 14.sp, FontWeight.SemiBold, color = G.muted,
++        modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 4.dp)
++    )
 +}
 +
 +@Composable
@@ -45846,13 +45919,13 @@ index 0000000..3b20b52
 +                openGroup = openGroup?.filterNot { it.path == deleted.path }
 +                groups = groups?.map { g -> g.filterNot { it.path == deleted.path } }
 +                    ?.filter { it.isNotEmpty() }
-+                viewing = null
-+            }
++            },
++            files = openGroup.orEmpty()
 +        )
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryScreen.kt
-index 9ab57f5..5842621 100644
+index 9ab57f5..ce37057 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryScreen.kt
 @@ -1,5 +1,7 @@
@@ -45926,6 +45999,35 @@ index 9ab57f5..5842621 100644
                              AnimatedVisibility(
                                  visible = tabsVisible,
                                  enter = expandVertically() + fadeIn(),
+@@ -1010,7 +1021,7 @@ fun GalleryScreen(
+                     when {
+                         media.isInitialLoad || !state.loaded -> {
+                             val list = state.viewMode == ViewMode.LIST
+-                            val edge = if (list) 8.dp else 12.dp
++                            val edge = if (list) 8.dp else 14.dp
+                             GallerySkeleton(
+                                 columns = state.gridSize,
+                                 list = list,
+@@ -1124,13 +1135,13 @@ fun GalleryScreen(
+                                     .then(if (pointer) locator.modifier else gridDragSelect)
+                                     .then(background),
+                                 contentPadding = PaddingValues(
+-                                    start = 12.dp,
+-                                    end = 12.dp,
+-                                    top = 12.dp + contentTop,
+-                                    bottom = 12.dp + padding.calculateBottomPadding() + LocalBottomBarInset.current
++                                    start = 14.dp,
++                                    end = 14.dp,
++                                    top = 6.dp + contentTop,
++                                    bottom = 16.dp + padding.calculateBottomPadding() + LocalBottomBarInset.current
+                                 ).add(end = if (pointer) FastScrollerGutter - 8.dp else 0.dp),
+-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+-                                verticalArrangement = Arrangement.spacedBy(6.dp)
++                                horizontalArrangement = Arrangement.spacedBy(8.dp),
++                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                             ) {
+                                 items(
+                                     count = media.itemCount,
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryTab.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryTab.kt
 index f657f8f..59cc8d8 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryTab.kt
@@ -46016,13 +46118,23 @@ index 0000000..648bc19
 +expect fun PhoneVideoPlayer(path: String, modifier: Modifier = Modifier)
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhotoViewer.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhotoViewer.kt
 new file mode 100644
-index 0000000..a513b12
+index 0000000..69225c9
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhotoViewer.kt
-@@ -0,0 +1,368 @@
+@@ -0,0 +1,460 @@
 +package com.drdisagree.teledrive.presentation.gallery
 +
 +import androidx.compose.foundation.background
++import androidx.compose.foundation.gestures.calculatePan
++import androidx.compose.foundation.gestures.calculateZoom
++import androidx.compose.foundation.gestures.detectTapGestures
++import androidx.compose.foundation.pager.HorizontalPager
++import androidx.compose.foundation.pager.rememberPagerState
++import androidx.compose.runtime.mutableFloatStateOf
++import androidx.compose.ui.geometry.Offset
++import androidx.compose.ui.graphics.graphicsLayer
++import androidx.compose.ui.input.pointer.pointerInput
++import androidx.compose.ui.input.pointer.positionChanged
 +import androidx.compose.foundation.layout.WindowInsets
 +import androidx.compose.foundation.layout.statusBars
 +import androidx.compose.foundation.layout.windowInsetsPadding
@@ -46245,38 +46357,63 @@ index 0000000..a513b12
 +
 +/**
 + * Phone Gallery photo viewer (also used from People and the phone category
-+ * lists, so a phone photo opens the same way everywhere). Favorite is kept
-+ * on this phone; Delete really deletes the file after a confirm.
++ * lists, so a phone photo opens the same way everywhere). Swipe sideways to
++ * move to the next or previous photo in [files], pinch or double-tap to
++ * zoom. Favorite is kept on this phone; Delete really deletes the file
++ * after a confirm, then the viewer stays open on the next photo.
 + */
 +@Composable
 +fun PhonePhotoViewerDialog(
 +    file: PhoneFile,
 +    storage: PhoneStorage?,
 +    onDismiss: () -> Unit,
-+    onDeleted: (PhoneFile) -> Unit = {}
++    onDeleted: (PhoneFile) -> Unit = {},
++    files: List<PhoneFile> = emptyList()
 +) {
-+    var downloadOff by remember(file.path) { mutableStateOf(true) }
-+    var showMore by remember(file.path) { mutableStateOf(false) }
-+    var linkBusy by remember(file.path) { mutableStateOf(false) }
-+    var message by remember(file.path) { mutableStateOf<String?>(null) }
-+    var favorite by remember(file.path) { mutableStateOf(false) }
-+    var confirmDelete by remember(file.path) { mutableStateOf(false) }
++    var pages by remember(file.path) {
++        mutableStateOf(if (files.isEmpty()) listOf(file) else files)
++    }
++    val startIndex = remember(file.path) {
++        pages.indexOfFirst { it.path == file.path }.coerceAtLeast(0)
++    }
++    val pagerState = rememberPagerState(initialPage = startIndex) { pages.size }
++    val current = pages.getOrNull(pagerState.currentPage) ?: file
++    var zoomed by remember(current.path) { mutableStateOf(false) }
++    var downloadOff by remember(current.path) { mutableStateOf(true) }
++    var showMore by remember(current.path) { mutableStateOf(false) }
++    var linkBusy by remember(current.path) { mutableStateOf(false) }
++    var message by remember(current.path) { mutableStateOf<String?>(null) }
++    var favorite by remember(current.path) { mutableStateOf(false) }
++    var confirmDelete by remember(current.path) { mutableStateOf(false) }
 +    val shareLinks = koinInject<ShareLinks>()
 +    val dataStore = koinInject<DataStore<Preferences>>()
 +    val copier = LocalTextCopier.current
 +    val scope = rememberCoroutineScope()
 +
-+    LaunchedEffect(file.path) {
++    LaunchedEffect(current.path) {
 +        favorite = runCatching {
-+            dataStore.data.first()[PHONE_FAVORITES]?.contains(file.path) == true
++            dataStore.data.first()[PHONE_FAVORITES]?.contains(current.path) == true
 +        }.getOrDefault(false)
++    }
++    LaunchedEffect(pages.size) {
++        if (pages.isNotEmpty() && pagerState.currentPage >= pages.size) {
++            pagerState.scrollToPage(pages.lastIndex)
++        }
++    }
++
++    fun removeCurrent() {
++        val removed = current
++        onDeleted(removed)
++        val next = pages.filterNot { it.path == removed.path }
++        if (next.isEmpty()) onDismiss() else pages = next
 +    }
 +
 +    fun copyLink() {
 +        if (linkBusy) return
-+        linkBusy = true; message = "Creating link…"
++        linkBusy = true; message = "Creating link\u2026"
++        val target = current
 +        scope.launch {
-+            when (val r = shareLinks.createFromLocal(file.path, file.name, file.mimeType, downloadOff)) {
++            when (val r = shareLinks.createFromLocal(target.path, target.name, target.mimeType, downloadOff)) {
 +                is ShareLinks.Result.Ok -> {
 +                    copier.copy(r.url); message = "Link copied: " + r.url
 +                }
@@ -46291,11 +46428,11 @@ index 0000000..a513b12
 +        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
 +    ) {
 +        GPhotoViewer(
-+            title = file.name,
++            title = current.name,
 +            onBack = onDismiss,
 +            onInfo = {
-+                message = file.name + " · " + Formatters.bytes(file.bytes) +
-+                        "\n" + file.path
++                message = current.name + " \u00b7 " + Formatters.bytes(current.bytes) +
++                        "\n" + current.path
 +            },
 +            message = message,
 +            showMore = showMore,
@@ -46303,49 +46440,55 @@ index 0000000..a513b12
 +            moreContent = {
 +                GViewerSwitchRow("Download off", downloadOff) { downloadOff = it }
 +                GViewerMoreRow("Hide") {
-+                    val f = File(file.path)
++                    val f = File(current.path)
 +                    val hidden = File(f.parentFile, "." + f.name)
 +                    message = if (runCatching { f.renameTo(hidden) }.getOrDefault(false)) {
-+                        onDeleted(file); onDismiss(); "Hidden"
++                        removeCurrent(); "Hidden"
 +                    } else "Couldn't hide this photo on this phone."
 +                }
 +                GViewerMoreRow("Archive") {
-+                    val f = File(file.path)
++                    val f = File(current.path)
 +                    val dir = File(f.parentFile, "MeghDrive Archive")
 +                    val ok = runCatching { dir.mkdirs(); f.renameTo(File(dir, f.name)) }.getOrDefault(false)
-+                    message = if (ok) { onDeleted(file); onDismiss(); "Archived" }
++                    message = if (ok) { removeCurrent(); "Archived" }
 +                        else "Couldn't archive this photo on this phone."
 +                }
-+                GViewerMoreRow("Open in another app") { storage?.open(file) }
++                GViewerMoreRow("Open in another app") { storage?.open(current) }
 +            },
 +            onCopyLink = { copyLink() },
-+            onShare = { storage?.share(file) },
++            onShare = { storage?.share(current) },
 +            favorite = favorite,
 +            onFavorite = {
 +                val next = !favorite
 +                favorite = next
 +                message = if (next) "Added to favorites on this phone"
 +                    else "Removed from favorites"
++                val target = current
 +                scope.launch {
 +                    runCatching {
 +                        dataStore.edit { prefs ->
-+                            val current = prefs[PHONE_FAVORITES].orEmpty()
++                            val set = prefs[PHONE_FAVORITES].orEmpty()
 +                            prefs[PHONE_FAVORITES] =
-+                                if (next) current + file.path else current - file.path
++                                if (next) set + target.path else set - target.path
 +                        }
 +                    }
 +                }
 +            },
 +            onDelete = { confirmDelete = true }
 +        ) {
-+            if (file.mimeType.startsWith("video/")) {
-+                PhoneVideoPlayer(file.path, Modifier.fillMaxSize())
-+            } else {
-+                AsyncImage(
-+                    model = File(file.path), contentDescription = file.name,
-+                    contentScale = ContentScale.Fit,
-+                    modifier = Modifier.fillMaxSize()
-+                )
++            HorizontalPager(
++                state = pagerState,
++                userScrollEnabled = !zoomed,
++                modifier = Modifier.fillMaxSize()
++            ) { page ->
++                val pageFile = pages[page]
++                if (pageFile.mimeType.startsWith("video/")) {
++                    PhoneVideoPlayer(pageFile.path, Modifier.fillMaxSize())
++                } else {
++                    ZoomablePhoneImage(pageFile) { isZoomed ->
++                        if (page == pagerState.currentPage) zoomed = isZoomed
++                    }
++                }
 +            }
 +        }
 +    }
@@ -46356,7 +46499,7 @@ index 0000000..a513b12
 +            title = { GText("Delete this photo?", 18.sp, FontWeight.Bold) },
 +            text = {
 +                GText(
-+                    "\"${file.name}\" will be deleted from this phone. " +
++                    "\"" + current.name + "\" will be deleted from this phone. " +
 +                            "A copy already backed up to your cloud stays there.",
 +                    14.sp, color = G.muted
 +                )
@@ -46366,10 +46509,9 @@ index 0000000..a513b12
 +                    "Delete", 15.sp, FontWeight.Bold, color = G.Danger,
 +                    modifier = Modifier.gClickable(role = Role.Button) {
 +                        confirmDelete = false
-+                        val deleted = storage?.delete(file) == true
++                        val deleted = storage?.delete(current) == true
 +                        if (deleted) {
-+                            onDeleted(file)
-+                            onDismiss()
++                            removeCurrent()
 +                        } else {
 +                            message = "Couldn't delete this photo. Android may need " +
 +                                    "file access permission for Megh Drive."
@@ -46385,6 +46527,58 @@ index 0000000..a513b12
 +                    }.padding(8.dp)
 +                )
 +            }
++        )
++    }
++}
++
++/**
++ * One phone photo with pinch zoom and double-tap zoom, like the cloud
++ * viewer. A single-finger drag at normal size is left for the pager, so
++ * swiping to the next photo keeps working; once zoomed in, dragging pans.
++ */
++@Composable
++private fun ZoomablePhoneImage(file: PhoneFile, onZoomChanged: (Boolean) -> Unit) {
++    var scale by remember(file.path) { mutableFloatStateOf(1f) }
++    var offset by remember(file.path) { mutableStateOf(Offset.Zero) }
++    LaunchedEffect(scale) { onZoomChanged(scale > 1.01f) }
++    Box(
++        Modifier.fillMaxSize()
++            .pointerInput(file.path) {
++                detectTapGestures(onDoubleTap = {
++                    if (scale > 1.01f) {
++                        scale = 1f; offset = Offset.Zero
++                    } else {
++                        scale = 2.5f
++                    }
++                })
++            }
++            .pointerInput(file.path) {
++                awaitPointerEventScope {
++                    while (true) {
++                        val event = awaitPointerEvent()
++                        val pressed = event.changes.filter { it.pressed }
++                        if (pressed.size >= 2 || (scale > 1.01f && pressed.isNotEmpty())) {
++                            val zoom = event.calculateZoom()
++                            val pan = event.calculatePan()
++                            if (zoom != 1f || pan != Offset.Zero) {
++                                scale = (scale * zoom).coerceIn(1f, 6f)
++                                offset = if (scale <= 1.01f) Offset.Zero else offset + pan
++                                event.changes.forEach {
++                                    if (it.positionChanged()) it.consume()
++                                }
++                            }
++                        }
++                    }
++                }
++            }
++    ) {
++        AsyncImage(
++            model = File(file.path), contentDescription = file.name,
++            contentScale = ContentScale.Fit,
++            modifier = Modifier.fillMaxSize().graphicsLayer(
++                scaleX = scale, scaleY = scale,
++                translationX = offset.x, translationY = offset.y
++            )
 +        )
 +    }
 +}
@@ -56154,7 +56348,7 @@ index 0000000..2f61274
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneScreens.kt
 new file mode 100644
-index 0000000..dffbf3d
+index 0000000..7af9d0a
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneScreens.kt
 @@ -0,0 +1,957 @@
@@ -56663,8 +56857,8 @@ index 0000000..dffbf3d
 +            onDismiss = { viewing = null },
 +            onDeleted = { deleted ->
 +                files = files?.filterNot { it.path == deleted.path }
-+                viewing = null
-+            }
++            },
++            files = list.filter { it.mimeType.startsWith("image/") }
 +        )
 +    }
 +}
