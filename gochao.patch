@@ -59635,7 +59635,7 @@ index 0000000..25e3416
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoMotion.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoMotion.kt
 new file mode 100644
-index 0000000..9b519cf
+index 0000000..4944374
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoMotion.kt
 @@ -0,0 +1,233 @@
@@ -59759,7 +59759,7 @@ index 0000000..9b519cf
 +    val p = remember { Animatable(0f) }
 +    LaunchedEffect(Unit) {
 +        delay((index.coerceIn(0, 8) * 26).toLong())
-+        p.animateTo(1f, spring(dampingRatio = 0.88f, stiffness = 320f))
++        p.animateTo(1f, tween(280, easing = GMotion.Easing))
 +    }
 +    graphicsLayer {
 +        alpha = p.value.coerceIn(0f, 1f)
@@ -63111,10 +63111,10 @@ index 0000000..4d8e11e
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/MeghPremiumMotion.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/MeghPremiumMotion.kt
 new file mode 100644
-index 0000000..d272310
+index 0000000..9738771
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/MeghPremiumMotion.kt
-@@ -0,0 +1,411 @@
+@@ -0,0 +1,414 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.core.Animatable
@@ -63127,6 +63127,8 @@ index 0000000..d272310
 +import androidx.compose.animation.core.tween
 +import androidx.compose.foundation.background
 +import androidx.compose.foundation.border
++import androidx.compose.foundation.rememberScrollState
++import androidx.compose.foundation.verticalScroll
 +import androidx.compose.foundation.layout.Arrangement
 +import androidx.compose.foundation.layout.Box
 +import androidx.compose.foundation.layout.Column
@@ -63183,7 +63185,7 @@ index 0000000..d272310
 +        // Sajano entrance: each card/row arrives a beat after the one
 +        // above it (30 ms stagger), rising and settling softly.
 +        delay((index.coerceIn(0, 8) * 30).toLong())
-+        p.animateTo(1f, spring(dampingRatio = 0.88f, stiffness = 300f))
++        p.animateTo(1f, tween(280, easing = GMotion.Easing))
 +    }
 +    graphicsLayer {
 +        alpha = p.value.coerceIn(0f, 1f)
@@ -63270,7 +63272,7 @@ index 0000000..d272310
 +                .meghRise(0)
 +                .meghFloat()
 +                .size(size * 0.58f)
-+                .shadow(26.dp, CircleShape, ambientColor = G.TgBlue.copy(alpha = 0.45f), spotColor = G.TgBlue.copy(alpha = 0.45f))
++                .shadow(12.dp, CircleShape, ambientColor = G.TgBlue.copy(alpha = 0.45f), spotColor = G.TgBlue.copy(alpha = 0.45f))
 +                .clip(CircleShape)
 +                .background(G.accentGradient),
 +            contentAlignment = Alignment.Center
@@ -63296,7 +63298,7 @@ index 0000000..d272310
 +        modifier
 +            .size(44.dp)
 +            .graphicsLayer { rotationZ = counterRotation() }
-+            .shadow(10.dp, CircleShape, ambientColor = color.copy(alpha = 0.35f), spotColor = color.copy(alpha = 0.35f))
++            .shadow(6.dp, CircleShape, ambientColor = color.copy(alpha = 0.35f), spotColor = color.copy(alpha = 0.35f))
 +            .clip(CircleShape)
 +            .background(G.card)
 +            .border(1.dp, G.border, CircleShape),
@@ -63367,7 +63369,7 @@ index 0000000..d272310
 +                .meghRise(0)
 +                .meghFloat(distancePx = 12f, periodMs = 2800)
 +                .size(96.dp)
-+                .shadow(18.dp, CircleShape, ambientColor = G.TgBlue.copy(alpha = 0.30f), spotColor = G.TgBlue.copy(alpha = 0.30f))
++                .shadow(10.dp, CircleShape, ambientColor = G.TgBlue.copy(alpha = 0.30f), spotColor = G.TgBlue.copy(alpha = 0.30f))
 +                .clip(CircleShape)
 +                .background(G.card)
 +                .border(1.dp, G.border, CircleShape),
@@ -63396,12 +63398,13 @@ index 0000000..d272310
 +    Column(
 +        modifier = modifier
 +            .fillMaxSize()
-+            .padding(horizontal = 28.dp, vertical = 8.dp),
++            .verticalScroll(rememberScrollState())
++            .padding(start = 28.dp, end = 28.dp, top = 12.dp, bottom = 132.dp),
 +        horizontalAlignment = Alignment.CenterHorizontally,
 +        verticalArrangement = Arrangement.Center
 +    ) {
-+        MeghConnectHero(size = 154.dp)
-+        Spacer(Modifier.height(14.dp))
++        MeghConnectHero(size = 140.dp)
++        Spacer(Modifier.height(10.dp))
 +        GText(
 +            "Your Telegram,\nyour cloud drive.",
 +            28.sp, FontWeight.Bold, align = TextAlign.Center,
@@ -63414,7 +63417,7 @@ index 0000000..d272310
 +            14.sp, color = G.muted, align = TextAlign.Center, lineHeight = 20.sp,
 +            modifier = Modifier.meghRise(2)
 +        )
-+        Spacer(Modifier.height(16.dp))
++        Spacer(Modifier.height(12.dp))
 +        Column(
 +            Modifier
 +                .fillMaxWidth()
@@ -63422,19 +63425,19 @@ index 0000000..d272310
 +                .clip(RoundedCornerShape(24.dp))
 +                .background(G.card)
 +                .border(1.dp, G.border, RoundedCornerShape(24.dp))
-+                .padding(horizontal = 16.dp, vertical = 6.dp)
++                .padding(horizontal = 16.dp, vertical = 4.dp)
 +        ) {
 +            ConnectFeature(GIcons.Lock, "Private", "Only you can see your files")
 +            ConnectFeature(GIcons.Cloud, "No limit", "Files of any size, in your Telegram")
 +            ConnectFeature(GIcons.Sync, "Backed up", "Photos and files, safe in your cloud")
 +        }
-+        Spacer(Modifier.height(16.dp))
++        Spacer(Modifier.height(12.dp))
 +        Row(
 +            Modifier
 +                .fillMaxWidth()
 +                .meghRise(4)
 +                .height(58.dp)
-+                .shadow(14.dp, CircleShape, ambientColor = G.inverseBox.copy(alpha = 0.35f), spotColor = G.inverseBox.copy(alpha = 0.35f))
++                .shadow(8.dp, CircleShape, ambientColor = G.inverseBox.copy(alpha = 0.35f), spotColor = G.inverseBox.copy(alpha = 0.35f))
 +                .clip(CircleShape)
 +                .background(G.inverseBox)
 +                .gClickable(role = Role.Button, onClick = onConnect)
@@ -63468,7 +63471,7 @@ index 0000000..d272310
 +@Composable
 +private fun ConnectFeature(icon: ImageVector, title: String, subtitle: String) {
 +    Row(
-+        Modifier.fillMaxWidth().padding(vertical = 7.dp),
++        Modifier.fillMaxWidth().padding(vertical = 5.dp),
 +        verticalAlignment = Alignment.CenterVertically
 +    ) {
 +        GRoundIcon(icon, size = 38.dp, iconSize = 19.dp)
