@@ -47617,7 +47617,7 @@ index e75c27de62dc895b41d866a54e70bba5b6667527..7a80cd2cce0c2e3e4310f72ce6e3d284
                          onValueChange = { label = it },
                          label = { Text(stringResource(Res.string.channels_drive_name)) },
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt
-index 02e818b89c4b502c8388b62d31a7c71e76b4cc05..84e5aa112d8fd94842b8193e9fc703a1ebc8ccc9 100644
+index 02e818b89c4b502c8388b62d31a7c71e76b4cc05..07c41a1fac1de7db2b55e9544b81a8a2068fd54d 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt
 @@ -1,5 +1,9 @@
@@ -47839,11 +47839,11 @@ index 02e818b89c4b502c8388b62d31a7c71e76b4cc05..84e5aa112d8fd94842b8193e9fc703a1
 +                        onLongClick = { viewModel.toggleFolderSelection(folder.id) }
 +                    )
 +                }
-+                gridItems(
++                items(
 +                    count = files.itemCount,
 +                    key = files.itemKey { it.id }
 +                ) { index ->
-+                    val file = files[index] ?: return@gridItems
++                    val file = files[index] ?: return@items
 +                    FileGridItem(
 +                        file = file,
 +                        selected = file.id in selection,
@@ -53805,10 +53805,10 @@ index 0000000000000000000000000000000000000000..038150ca7c2a7462f28ecc7427445c59
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoLogo.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoLogo.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..95df79614bf06b75efa0b2dc3406874331485063
+index 0000000000000000000000000000000000000000..25e3416cc2cdefa752088032163a6e55dd53d591
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoLogo.kt
-@@ -0,0 +1,223 @@
+@@ -0,0 +1,224 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.core.CubicBezierEasing
@@ -54016,9 +54016,10 @@ index 0000000000000000000000000000000000000000..95df79614bf06b75efa0b2dc34068743
 +                mProgress = mP
 +            )
 +            Spacer(Modifier.height(10.dp))
++            val meghColor = G.text
 +            Text(
 +                text = buildAnnotatedString {
-+                    withStyle(SpanStyle(color = G.text)) { append("Megh") }
++                    withStyle(SpanStyle(color = meghColor)) { append("Megh") }
 +                    withStyle(SpanStyle(color = MeghLogo.Blue)) { append(" Drive") }
 +                },
 +                fontSize = 34.sp,
@@ -77268,7 +77269,7 @@ index 0000000000000000000000000000000000000000..f24926eb98c9fc85d8630d4a7dccc86a
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/telegramgroups/TelegramGroupsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/telegramgroups/TelegramGroupsScreen.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..fdab106b512f83dfdb20f84af3eda579cf6a78a6
+index 0000000000000000000000000000000000000000..c65f5d45fe74dfdb2930e303dbeeea61661a7743
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/telegramgroups/TelegramGroupsScreen.kt
 @@ -0,0 +1,819 @@
@@ -77298,7 +77299,7 @@ index 0000000000000000000000000000000000000000..fdab106b512f83dfdb20f84af3eda579
 +import androidx.compose.foundation.lazy.grid.GridCells
 +import androidx.compose.foundation.lazy.grid.GridItemSpan
 +import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-+import androidx.compose.foundation.lazy.grid.items
++import androidx.compose.foundation.lazy.grid.items as gridItems
 +import androidx.compose.foundation.lazy.items
 +import androidx.compose.foundation.rememberScrollState
 +import androidx.compose.foundation.shape.CircleShape
@@ -77794,7 +77795,7 @@ index 0000000000000000000000000000000000000000..fdab106b512f83dfdb20f84af3eda579
 +                                modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 2.dp)
 +                            )
 +                        }
-+                        items(dayItems, key = { it.messageId }) { item ->
++                        gridItems(dayItems, key = { it.messageId }) { item ->
 +                            MediaTile(
 +                                item = item,
 +                                selected = selected.containsKey(item.messageId),
