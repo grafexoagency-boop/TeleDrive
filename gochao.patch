@@ -46016,13 +46016,14 @@ index 0000000..648bc19
 +expect fun PhoneVideoPlayer(path: String, modifier: Modifier = Modifier)
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhotoViewer.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhotoViewer.kt
 new file mode 100644
-index 0000000..2a436de
+index 0000000..7d3f5df
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhotoViewer.kt
-@@ -0,0 +1,365 @@
+@@ -0,0 +1,366 @@
 +package com.drdisagree.teledrive.presentation.gallery
 +
 +import androidx.compose.foundation.background
++import androidx.compose.foundation.layout.windowInsetsPadding
 +import androidx.compose.foundation.layout.Arrangement
 +import androidx.compose.foundation.layout.Box
 +import androidx.compose.foundation.layout.BoxScope
