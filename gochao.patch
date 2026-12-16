@@ -54439,16 +54439,28 @@ index a232609..8d934a6 100644
          properties = DialogProperties(
              dismissOnBackPress = false,
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/StatusStates.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/StatusStates.kt
-index 5efa0a3..add4fd1 100644
+index 5efa0a3..4e2cef4 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/StatusStates.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/StatusStates.kt
-@@ -1,4 +1,5 @@
+@@ -1,4 +1,7 @@
  package com.drdisagree.teledrive.presentation.components
 +import com.drdisagree.teledrive.presentation.gochao.GRoundIcon
++import com.drdisagree.teledrive.presentation.gochao.MeghEmptyHero
++import com.drdisagree.teledrive.presentation.gochao.meghRise
  
  import androidx.compose.foundation.layout.Arrangement
  import androidx.compose.foundation.layout.Column
-@@ -53,10 +54,8 @@ fun EmptyState(
+@@ -44,7 +47,8 @@ fun EmptyState(
+     description: String? = null,
+     modifier: Modifier = Modifier,
+     actionLabel: String? = null,
+-    onAction: (() -> Unit)? = null
++    onAction: (() -> Unit)? = null,
++    animated: Boolean = false
+ ) {
+     Column(
+         modifier = modifier
+@@ -53,17 +57,20 @@ fun EmptyState(
          horizontalAlignment = Alignment.CenterHorizontally,
          verticalArrangement = Arrangement.Center
      ) {
@@ -54456,11 +54468,36 @@ index 5efa0a3..add4fd1 100644
 -            imageVector = icon,
 -            contentDescription = null,
 -            modifier = Modifier.size(56.dp),
-+        GRoundIcon(
-+            icon, size = 84.dp, iconSize = 40.dp,
-             tint = MaterialTheme.colorScheme.onSurfaceVariant
-         )
+-            tint = MaterialTheme.colorScheme.onSurfaceVariant
+-        )
++        if (animated) {
++            MeghEmptyHero(icon)
++        } else {
++            GRoundIcon(
++                icon, size = 84.dp, iconSize = 40.dp,
++                tint = MaterialTheme.colorScheme.onSurfaceVariant
++            )
++        }
          Spacer(Modifier.height(16.dp))
+         Text(
+             text = title,
+             style = MaterialTheme.typography.titleLarge,
+-            textAlign = TextAlign.Center
++            textAlign = TextAlign.Center,
++            modifier = if (animated) Modifier.meghRise(1) else Modifier
+         )
+         description?.let {
+             Spacer(Modifier.height(8.dp))
+@@ -71,7 +78,8 @@ fun EmptyState(
+                 text = it,
+                 style = MaterialTheme.typography.bodyMedium,
+                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+-                textAlign = TextAlign.Center
++                textAlign = TextAlign.Center,
++                modifier = if (animated) Modifier.meghRise(2) else Modifier
+             )
+         }
+         if (actionLabel != null && onAction != null) {
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/ToolbarLift.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/ToolbarLift.kt
 index 55620a7..17da47e 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/ToolbarLift.kt
@@ -55121,7 +55158,7 @@ index 0000000..fa645fa
 +        .toList()
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
-index 82d6044..5707846 100644
+index 82d6044..b775eac 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
 @@ -1,7 +1,15 @@
@@ -55533,7 +55570,17 @@ index 82d6044..5707846 100644
                          modifier = Modifier.fillMaxSize(),
                          indicatorPadding = PaddingValues(top = contentTop)
                      ) {
-@@ -840,6 +985,8 @@ fun FilesScreen(
+@@ -819,7 +964,8 @@ fun FilesScreen(
+                                 icon = Icons.Outlined.FolderOff,
+                                 title = stringResource(Res.string.files_nothing_here_yet),
+                                 description = stringResource(Res.string.files_back_import_appear),
+-                                modifier = Modifier.padding(top = contentTop)
++                                modifier = Modifier.padding(top = contentTop),
++                                animated = true
+                             )
+                         } else {
+                             FilesContent(
+@@ -840,6 +986,8 @@ fun FilesScreen(
                                  onOpenFolder = onOpenFolder,
                                  onOpenFile = onOpenFile,
                                  onRequestTrash = { confirmTrash = true },
@@ -55542,7 +55589,7 @@ index 82d6044..5707846 100644
                                  onBack = onBack,
                                  viewModel = viewModel
                              )
-@@ -1057,7 +1204,14 @@ fun FilesScreen(
+@@ -1057,7 +1205,14 @@ fun FilesScreen(
      }
  
      val sharedUris by viewModel.sharedUris.collectAsStateWithLifecycle()
@@ -55558,7 +55605,7 @@ index 82d6044..5707846 100644
          FolderPickerHost(
              title = stringResource(Res.string.files_share_destination_title),
              confirmLabel = stringResource(Res.string.files_share_destination_confirm),
-@@ -1191,7 +1345,7 @@ private fun CrumbLabel(
+@@ -1191,7 +1346,7 @@ private fun CrumbLabel(
          text = text,
          style = MaterialTheme.typography.labelLarge,
          color = if (current) {
@@ -55567,7 +55614,7 @@ index 82d6044..5707846 100644
          } else {
              MaterialTheme.colorScheme.primary
          },
-@@ -1200,7 +1354,7 @@ private fun CrumbLabel(
+@@ -1200,7 +1355,7 @@ private fun CrumbLabel(
          modifier = modifier
              .clip(MaterialTheme.shapes.small)
              .then(
@@ -55576,7 +55623,7 @@ index 82d6044..5707846 100644
              )
              .padding(horizontal = 6.dp, vertical = 4.dp)
      )
-@@ -1223,7 +1377,9 @@ private fun FilesContent(
+@@ -1223,7 +1378,9 @@ private fun FilesContent(
      onOpenFile: (String, PreviewSequence) -> Unit,
      onRequestTrash: () -> Unit,
      onBack: (() -> Unit)?,
@@ -55587,7 +55634,7 @@ index 82d6044..5707846 100644
  ) {
      val columns = if (state.viewMode == ViewMode.GRID) state.gridSize else 1
      val keyboard = rememberKeyboardCollection(gridState, columns)
-@@ -1343,8 +1499,11 @@ private fun FilesContent(
+@@ -1343,8 +1500,11 @@ private fun FilesContent(
          onEnd = viewModel::endRangeSelection
      )
      Box(modifier = Modifier.fillMaxSize()) {
@@ -55599,7 +55646,7 @@ index 82d6044..5707846 100644
              columns = GridCells.Fixed(columns),
              modifier = Modifier
                  .fillMaxSize()
-@@ -1384,6 +1543,7 @@ private fun FilesContent(
+@@ -1384,6 +1544,7 @@ private fun FilesContent(
                  if (state.viewMode == ViewMode.GRID) {
                      FolderGridItem(
                          folder = folder,
@@ -55607,7 +55654,7 @@ index 82d6044..5707846 100644
                          selected = folderSelected,
                          checked = folderSelected && ticks,
                          onClick = {
-@@ -1398,11 +1558,12 @@ private fun FilesContent(
+@@ -1398,11 +1559,12 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(index))
                              .keyboardCollectionItem(keyboard, index)
@@ -55621,7 +55668,7 @@ index 82d6044..5707846 100644
                          selected = folderSelected,
                          checked = folderSelected && ticks,
                          onClick = {
-@@ -1417,7 +1578,7 @@ private fun FilesContent(
+@@ -1417,7 +1579,7 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(index))
                              .keyboardCollectionItem(keyboard, index)
@@ -55630,7 +55677,7 @@ index 82d6044..5707846 100644
                      )
                  }
              }
-@@ -1458,7 +1619,7 @@ private fun FilesContent(
+@@ -1458,7 +1620,7 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(state.folders.size + index))
                              .keyboardCollectionItem(keyboard, state.folders.size + index)
@@ -55639,7 +55686,7 @@ index 82d6044..5707846 100644
                              .focusHighlight(highlighted)
                      )
                  } else {
-@@ -1483,12 +1644,40 @@ private fun FilesContent(
+@@ -1483,12 +1645,40 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(state.folders.size + index))
                              .keyboardCollectionItem(keyboard, state.folders.size + index)
@@ -62774,10 +62821,10 @@ index 0000000..4d8e11e
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/MeghPremiumMotion.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/MeghPremiumMotion.kt
 new file mode 100644
-index 0000000..4e21110
+index 0000000..b01895e
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/MeghPremiumMotion.kt
-@@ -0,0 +1,230 @@
+@@ -0,0 +1,307 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.core.Animatable
@@ -62959,6 +63006,83 @@ index 0000000..4e21110
 +        contentAlignment = Alignment.Center
 +    ) {
 +        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(21.dp))
++    }
++}
++
++/**
++ * Empty-state hero (Files tab before Telegram is connected, or an empty
++ * folder): the same light round badge as before, now alive — soft rings
++ * breathing out behind it, small file chips drifting around it and the
++ * badge floating gently. Transform-only; reduced-motion stays static.
++ */
++@Composable
++fun MeghEmptyHero(icon: ImageVector, modifier: Modifier = Modifier) {
++    Box(modifier.size(176.dp), contentAlignment = Alignment.Center) {
++        if (!GMotion.reduced) {
++            val transition = rememberInfiniteTransition(label = "meghEmpty")
++            val ring by transition.animateFloat(
++                initialValue = 0f,
++                targetValue = 1f,
++                animationSpec = infiniteRepeatable(tween(3400, easing = LinearEasing)),
++                label = "meghEmptyRing"
++            )
++            val angle by transition.animateFloat(
++                initialValue = 0f,
++                targetValue = 360f,
++                animationSpec = infiniteRepeatable(tween(32000, easing = LinearEasing)),
++                label = "meghEmptyOrbit"
++            )
++            // Two soft rings expanding behind the badge, half a cycle apart.
++            listOf(0f, 0.5f).forEach { phase ->
++                Box(
++                    Modifier
++                        .size(112.dp)
++                        .graphicsLayer {
++                            val p = (ring + phase) % 1f
++                            val s = 0.82f + 0.48f * p
++                            scaleX = s
++                            scaleY = s
++                            alpha = 0.30f * (1f - p)
++                        }
++                        .border(1.5.dp, G.TgBlue, CircleShape)
++                )
++            }
++            // File chips drifting slowly around the badge, always upright.
++            Box(
++                Modifier
++                    .size(176.dp)
++                    .graphicsLayer { rotationZ = angle }
++            ) {
++                OrbitChip(GIcons.Image, G.Pink, Modifier.align(Alignment.TopCenter)) { -angle }
++                OrbitChip(
++                    GIcons.Video, G.Violet,
++                    Modifier.align(Alignment.BottomEnd).offset(x = (-4).dp, y = (-10).dp)
++                ) { -angle }
++                OrbitChip(
++                    GIcons.Doc, G.Amber,
++                    Modifier.align(Alignment.BottomStart).offset(x = 4.dp, y = (-10).dp)
++                ) { -angle }
++            }
++        }
++        // Centre badge: rises in, then floats gently.
++        Box(
++            Modifier
++                .meghRise(0)
++                .meghFloat(distancePx = 12f, periodMs = 2800)
++                .size(96.dp)
++                .shadow(18.dp, CircleShape, ambientColor = G.TgBlue.copy(alpha = 0.30f), spotColor = G.TgBlue.copy(alpha = 0.30f))
++                .clip(CircleShape)
++                .background(G.card)
++                .border(1.dp, G.border, CircleShape),
++            contentAlignment = Alignment.Center
++        ) {
++            Icon(
++                icon,
++                contentDescription = null,
++                tint = G.muted,
++                modifier = Modifier.size(44.dp)
++            )
++        }
 +    }
 +}
 +
