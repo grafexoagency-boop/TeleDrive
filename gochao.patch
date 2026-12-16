@@ -1,6 +1,6 @@
 diff --git a/NOTICE b/NOTICE
 new file mode 100644
-index 0000000..7908aab
+index 0000000000000000000000000000000000000000..7908aab618ffba693a39bb4fb81977db38c39368
 --- /dev/null
 +++ b/NOTICE
 @@ -0,0 +1,5 @@
@@ -10,7 +10,7 @@ index 0000000..7908aab
 +supplied at build time, upstream update check switched off, Anek Bangla font (SIL OFL 1.1),
 +Bangla language, redesigned home header.
 diff --git a/android/build.gradle.kts b/android/build.gradle.kts
-index 8562ea8..aec0643 100644
+index 8562ea82a24b5f247cf5b9f6bfcb34209b1f38ec..aec06433fcc5c0a67fb227be6283b0b5ba798ed7 100644
 --- a/android/build.gradle.kts
 +++ b/android/build.gradle.kts
 @@ -12,12 +12,21 @@ android {
@@ -69,7 +69,7 @@ index 8562ea8..aec0643 100644
      implementation(libs.androidx.paging.runtime)
  
 diff --git a/android/proguard-rules.pro b/android/proguard-rules.pro
-index 0f21f30..ff9c1e1 100644
+index 0f21f30746cb7674195f5265beaf0cfe4e434512..ff9c1e15f46dfd017b0041ea7d0561e0bba6b25b 100644
 --- a/android/proguard-rules.pro
 +++ b/android/proguard-rules.pro
 @@ -23,3 +23,24 @@
@@ -98,7 +98,7 @@ index 0f21f30..ff9c1e1 100644
 +-keep class com.google.mlkit.common.** { *; }
 +-keep class * implements android.os.Parcelable { public static final ** CREATOR; }
 diff --git a/android/src/main/AndroidManifest.xml b/android/src/main/AndroidManifest.xml
-index a78c520..d941185 100644
+index a78c5201ee4bf4511376479923cbd2a6f8e2a431..d941185683e4bc4c47483098aa0cd71bff0bf8d3 100644
 --- a/android/src/main/AndroidManifest.xml
 +++ b/android/src/main/AndroidManifest.xml
 @@ -2,15 +2,34 @@
@@ -348,7 +348,7 @@ index a78c520..d941185 100644
  </manifest>
 diff --git a/android/src/main/assets/licenses/LICENSE.txt b/android/src/main/assets/licenses/LICENSE.txt
 new file mode 100644
-index 0000000..857cdbf
+index 0000000000000000000000000000000000000000..857cdbf37adc8d9879c367546fc73fefa5ae6738
 --- /dev/null
 +++ b/android/src/main/assets/licenses/LICENSE.txt
 @@ -0,0 +1,202 @@
@@ -556,7 +556,7 @@ index 0000000..857cdbf
 +   limitations under the License.
 diff --git a/android/src/main/assets/licenses/NOTICE.txt b/android/src/main/assets/licenses/NOTICE.txt
 new file mode 100644
-index 0000000..7908aab
+index 0000000000000000000000000000000000000000..7908aab618ffba693a39bb4fb81977db38c39368
 --- /dev/null
 +++ b/android/src/main/assets/licenses/NOTICE.txt
 @@ -0,0 +1,5 @@
@@ -1606,7 +1606,7 @@ znqanbQNXF=zkaa;7+9dh|KST@QT@lz*?&2=Ku7<t$+Op0=q#s7E1zd|vCAOfxovP)
 Kze3MB@_zv1k`KrL
 
 diff --git a/android/src/main/java/com/drdisagree/teledrive/TeleDriveApplication.kt b/android/src/main/java/com/drdisagree/teledrive/TeleDriveApplication.kt
-index b634380..0571aca 100644
+index b634380409da2396971f2ca1ec57790ac6f673bf..0571aca856a03abfb08c2b9959befee0c06305cf 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/TeleDriveApplication.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/TeleDriveApplication.kt
 @@ -63,6 +63,8 @@ class TeleDriveApplication : Application(), SingletonImageLoader.Factory {
@@ -1627,7 +1627,7 @@ index b634380..0571aca 100644
          proxyFailover.start(applicationScope)
          ForegroundReconnector(
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/common/AppNotifications.kt b/android/src/main/java/com/drdisagree/teledrive/core/common/AppNotifications.kt
-index d26f114..f8248e7 100644
+index d26f11428b8d5fc97d26889f15ec7f566dfcd0d0..f8248e73f10792df618311b164eb8fd4c2513d87 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/common/AppNotifications.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/common/AppNotifications.kt
 @@ -25,6 +25,8 @@ class AppNotifications(
@@ -1659,7 +1659,7 @@ index d26f114..f8248e7 100644
              .setContentIntent(screenIntent(DESTINATION_UPDATE, REQUEST_UPDATE))
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/common/NotificationIcons.kt b/android/src/main/java/com/drdisagree/teledrive/core/common/NotificationIcons.kt
 new file mode 100644
-index 0000000..c9676cd
+index 0000000000000000000000000000000000000000..c9676cd209a45290a1f8a3c779f2a555a6850343
 --- /dev/null
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/common/NotificationIcons.kt
 @@ -0,0 +1,26 @@
@@ -1691,7 +1691,7 @@ index 0000000..c9676cd
 +}
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/crash/GochaoCrash.kt b/android/src/main/java/com/drdisagree/teledrive/core/crash/GochaoCrash.kt
 new file mode 100644
-index 0000000..17cb1e3
+index 0000000000000000000000000000000000000000..17cb1e310bbfb29ec2f871d178e98684fe7c60d7
 --- /dev/null
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/crash/GochaoCrash.kt
 @@ -0,0 +1,98 @@
@@ -1794,7 +1794,7 @@ index 0000000..17cb1e3
 +    }
 +}
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/files/FreeUpSpaceWorker.kt b/android/src/main/java/com/drdisagree/teledrive/core/files/FreeUpSpaceWorker.kt
-index eac0c60..565e5d5 100644
+index eac0c6013886ea4ce5e1f47bf8ecea528fdfc2c7..565e5d5ac6f7d3298ef4b336f78b99b53a643012 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/files/FreeUpSpaceWorker.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/files/FreeUpSpaceWorker.kt
 @@ -38,6 +38,7 @@ class FreeUpSpaceWorker(
@@ -1806,7 +1806,7 @@ index eac0c60..565e5d5 100644
              .setContentText(
                  applicationContext.getString(R.string.notification_free_up_space_running)
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/files/MediaStoreDownloadWriter.kt b/android/src/main/java/com/drdisagree/teledrive/core/files/MediaStoreDownloadWriter.kt
-index 5821a2f..5b7f1d7 100644
+index 5821a2ff547bde154ff60cd61a3c05d0c36d0678..5b7f1d7a278e8a528c4631e8ab0bc13d45ee74fc 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/files/MediaStoreDownloadWriter.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/files/MediaStoreDownloadWriter.kt
 @@ -178,22 +178,36 @@ class MediaStoreDownloadWriter(
@@ -1851,7 +1851,7 @@ index 5821a2f..5b7f1d7 100644
      }
  }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/files/StandardBackupFolder.kt b/android/src/main/java/com/drdisagree/teledrive/core/files/StandardBackupFolder.kt
-index 7da5bb6..4d0b731 100644
+index 7da5bb6a8c7e757b54775ff26854e5be5b36f73c..4d0b731afaf59ab72f4dde39846fa68ad3020575 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/files/StandardBackupFolder.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/files/StandardBackupFolder.kt
 @@ -7,21 +7,40 @@ import com.drdisagree.teledrive.resources.backup_folder_documents
@@ -1900,7 +1900,7 @@ index 7da5bb6..4d0b731 100644
          fun pathsOf(vararg folders: StandardBackupFolder): Set<String> =
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/login/TelegramCodeListenerService.kt b/android/src/main/java/com/drdisagree/teledrive/core/login/TelegramCodeListenerService.kt
 new file mode 100644
-index 0000000..ddd4784
+index 0000000000000000000000000000000000000000..ddd478479bddf7850950c8570c8a6359ffea00be
 --- /dev/null
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/login/TelegramCodeListenerService.kt
 @@ -0,0 +1,64 @@
@@ -1969,7 +1969,7 @@ index 0000000..ddd4784
 +    }
 +}
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/media/MediaModule.kt b/android/src/main/java/com/drdisagree/teledrive/core/media/MediaModule.kt
-index a74a31b..606d1ad 100644
+index a74a31b2299043d6cea30c49b901d72ee8a4e8a1..606d1ad54e02e86f0a297b0bc15aea2c2fb8e4a1 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/media/MediaModule.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/media/MediaModule.kt
 @@ -17,6 +17,8 @@ val mediaModule = module {
@@ -1982,7 +1982,7 @@ index a74a31b..606d1ad 100644
              }
              .crossfade(true)
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/media/StreamingService.kt b/android/src/main/java/com/drdisagree/teledrive/core/media/StreamingService.kt
-index 3067cd4..ef689eb 100644
+index 3067cd45c1b7331fbfdb0f3e739f8ebbff222636..ef689eb8a02e6aee06b4f49f6314e20dda62bdca 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/media/StreamingService.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/media/StreamingService.kt
 @@ -59,6 +59,7 @@ class StreamingService : Service() {
@@ -1994,7 +1994,7 @@ index 3067cd4..ef689eb 100644
              .setOngoing(true)
              .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/permissions/AndroidPermissionChecker.kt b/android/src/main/java/com/drdisagree/teledrive/core/permissions/AndroidPermissionChecker.kt
-index f3b7c00..08e1b95 100644
+index f3b7c00b4ea47aef6fcbf9ad6421eae00eec0110..08e1b951dd794174af317c502aa5aba904dc90b9 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/permissions/AndroidPermissionChecker.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/permissions/AndroidPermissionChecker.kt
 @@ -30,6 +30,9 @@ class AndroidPermissionChecker(
@@ -2008,7 +2008,7 @@ index f3b7c00..08e1b95 100644
          context.getSystemService(PowerManager::class.java)
              ?.isIgnoringBatteryOptimizations(context.packageName) == true
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/permissions/AppPermissionManifest.kt b/android/src/main/java/com/drdisagree/teledrive/core/permissions/AppPermissionManifest.kt
-index ccd56e8..d133be1 100644
+index ccd56e8376b2a1f9b23def3620b6d7a684f810ff..d133be1c5d9ce23ba03296032f79d2483a28af85 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/permissions/AppPermissionManifest.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/permissions/AppPermissionManifest.kt
 @@ -22,6 +22,8 @@ val AppPermission.manifestPermission: String?
@@ -2021,7 +2021,7 @@ index ccd56e8..d133be1 100644
              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                  Manifest.permission.POST_NOTIFICATIONS
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/publish/PublishOutboxWorker.kt b/android/src/main/java/com/drdisagree/teledrive/core/publish/PublishOutboxWorker.kt
-index 0ec5d2b..e6bce22 100644
+index 0ec5d2b07dd9b07f16719a68d6f914a367faa323..e6bce227c3cb517138cc2b7186ad3879f56651ce 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/publish/PublishOutboxWorker.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/publish/PublishOutboxWorker.kt
 @@ -66,6 +66,7 @@ class PublishOutboxWorker(
@@ -2034,7 +2034,7 @@ index 0ec5d2b..e6bce22 100644
              .setSubText(if (waitSeconds != null && total > 0) progressText else null)
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/push/GochaoNotifier.kt b/android/src/main/java/com/drdisagree/teledrive/core/push/GochaoNotifier.kt
 new file mode 100644
-index 0000000..f16de04
+index 0000000000000000000000000000000000000000..f16de04af4b837734e97f362b2cf806ba036c226
 --- /dev/null
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/push/GochaoNotifier.kt
 @@ -0,0 +1,122 @@
@@ -2162,7 +2162,7 @@ index 0000000..f16de04
 +}
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/push/GochaoPush.kt b/android/src/main/java/com/drdisagree/teledrive/core/push/GochaoPush.kt
 new file mode 100644
-index 0000000..1ef2a50
+index 0000000000000000000000000000000000000000..1ef2a508ecb9fb245f1917e84ff77eeaf5ee22c3
 --- /dev/null
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/push/GochaoPush.kt
 @@ -0,0 +1,282 @@
@@ -2449,7 +2449,7 @@ index 0000000..1ef2a50
 +    override fun onNewToken(token: String) = Unit
 +}
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/telegram/TdLibTelegramClient.kt b/android/src/main/java/com/drdisagree/teledrive/core/telegram/TdLibTelegramClient.kt
-index 86eb36e..fe08c71 100644
+index 86eb36e01cd0ec30bf254ae7863af9b8fe02d3a4..fe08c7174f3745e27c6c42e0304ecad28e50cfb4 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/telegram/TdLibTelegramClient.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/telegram/TdLibTelegramClient.kt
 @@ -384,6 +384,58 @@ class TdLibTelegramClient(
@@ -3174,7 +3174,7 @@ index 86eb36e..fe08c71 100644
  }
  
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/transfer/MediaSweepWorker.kt b/android/src/main/java/com/drdisagree/teledrive/core/transfer/MediaSweepWorker.kt
-index b4f7317..95b695b 100644
+index b4f731754d8589d3c7a6b42e549f9b9cae0bc3e8..95b695bf3537a8d68064a64ec2435d4570d4dbbb 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/transfer/MediaSweepWorker.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/transfer/MediaSweepWorker.kt
 @@ -29,7 +29,10 @@ class MediaSweepWorker(
@@ -3190,7 +3190,7 @@ index b4f7317..95b695b 100644
          if (prefs.instantBackupEnabled) mediaTriggerScheduler.schedule()
  
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/transfer/MediaWatchWorker.kt b/android/src/main/java/com/drdisagree/teledrive/core/transfer/MediaWatchWorker.kt
-index db7c8b3..d7a88f1 100644
+index db7c8b36dc5a8f7a2138646b00dcc7b0c4eefc6e..d7a88f1edf8db09335732c4c39e6e546295b204d 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/transfer/MediaWatchWorker.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/transfer/MediaWatchWorker.kt
 @@ -23,7 +23,8 @@ class MediaWatchWorker(
@@ -3214,7 +3214,7 @@ index db7c8b3..d7a88f1 100644
          }
  
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/transfer/NotifyingBackupSessionTracker.kt b/android/src/main/java/com/drdisagree/teledrive/core/transfer/NotifyingBackupSessionTracker.kt
-index c2e8acf..e745f63 100644
+index c2e8acf8f0a986a7b7383d171778dec7bed16b98..e745f63d243b0e7b5a0d82d35a0dc9ad651f8373 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/transfer/NotifyingBackupSessionTracker.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/transfer/NotifyingBackupSessionTracker.kt
 @@ -17,6 +17,18 @@ class NotifyingBackupSessionTracker(
@@ -3237,7 +3237,7 @@ index c2e8acf..e745f63 100644
          appNotifications.notifyBackupResult(
              title = context.getString(R.string.notification_backup_complete),
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/transfer/ScheduledBackupWorker.kt b/android/src/main/java/com/drdisagree/teledrive/core/transfer/ScheduledBackupWorker.kt
-index b77d62c..e0451ed 100644
+index b77d62cf20f5b4afdb0df34bf3291e5b180c0d88..e0451edd20aba96ffc41881b6099997f3e40e2d5 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/transfer/ScheduledBackupWorker.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/transfer/ScheduledBackupWorker.kt
 @@ -3,10 +3,12 @@ package com.drdisagree.teledrive.core.transfer
@@ -3288,7 +3288,7 @@ index b77d62c..e0451ed 100644
      }
  
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/transfer/TransferQueueWorker.kt b/android/src/main/java/com/drdisagree/teledrive/core/transfer/TransferQueueWorker.kt
-index b7c4d2e..566eada 100644
+index b7c4d2e210d05cd14402ffb85ca93fcb40a575f7..566eadad14f038b522375155c8416d6e0ec39e5a 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/transfer/TransferQueueWorker.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/transfer/TransferQueueWorker.kt
 @@ -141,6 +141,7 @@ class TransferQueueWorker(
@@ -3300,7 +3300,7 @@ index b7c4d2e..566eada 100644
              .setOnlyAlertOnce(true)
              .setContentIntent(
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/transfer/WorkMaintenanceScheduler.kt b/android/src/main/java/com/drdisagree/teledrive/core/transfer/WorkMaintenanceScheduler.kt
-index adbad8f..280c816 100644
+index adbad8fd9ccbbcc74a530d4c8e22d413b84b1f1c..280c81666bb3673adc306bfa615ab389815d88e8 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/transfer/WorkMaintenanceScheduler.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/transfer/WorkMaintenanceScheduler.kt
 @@ -47,6 +47,12 @@ class WorkMaintenanceScheduler(
@@ -3318,7 +3318,7 @@ index adbad8f..280c816 100644
          if (backupEnabled) {
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/update/GochaoUpdater.kt b/android/src/main/java/com/drdisagree/teledrive/core/update/GochaoUpdater.kt
 new file mode 100644
-index 0000000..8b13f6f
+index 0000000000000000000000000000000000000000..8b13f6f8c247433a5272e8a955f063cb862447b4
 --- /dev/null
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/update/GochaoUpdater.kt
 @@ -0,0 +1,370 @@
@@ -3693,7 +3693,7 @@ index 0000000..8b13f6f
 +    }
 +}
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateCheckWorker.kt b/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateCheckWorker.kt
-index ab3cfc0..e0340ea 100644
+index ab3cfc0f4b9a39475b1e11b75c8461477a0ff696..e0340eaf8bf62d36f6242c31c6a6c105ccd1944b 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateCheckWorker.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateCheckWorker.kt
 @@ -21,6 +21,8 @@ class UpdateCheckWorker(
@@ -3706,7 +3706,7 @@ index ab3cfc0..e0340ea 100644
          if (!prefs.onboardingComplete || !prefs.updateCheckEnabled) return Result.success()
  
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateModule.kt b/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateModule.kt
-index a0d53bb..14955ba 100644
+index a0d53bbbb22f90a99bf24b2d841e420cbb6df79a..14955ba5b5500b6cb5a74a91678584f899ab14cd 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateModule.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateModule.kt
 @@ -4,8 +4,13 @@ import com.drdisagree.teledrive.BuildConfig
@@ -3724,7 +3724,7 @@ index a0d53bb..14955ba 100644
 +    single<AppUpdater> { GochaoUpdater(androidContext()) }
  }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/data/local/database/DatabaseModule.kt b/android/src/main/java/com/drdisagree/teledrive/data/local/database/DatabaseModule.kt
-index 32558ca..df43f7c 100644
+index 32558cafde2583bd760a234d9f6e526886a020fa..df43f7c68fce39c63b448118d7e53d82cbafd7e2 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/data/local/database/DatabaseModule.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/data/local/database/DatabaseModule.kt
 @@ -25,7 +25,8 @@ val databaseModule = module {
@@ -3738,7 +3738,7 @@ index 32558ca..df43f7c 100644
              .build()
      }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/data/repository/AndroidLocalDataWiper.kt b/android/src/main/java/com/drdisagree/teledrive/data/repository/AndroidLocalDataWiper.kt
-index 7764e9b..87af1c1 100644
+index 7764e9b7475f5bc3d7b15efe4eb80ce4fe4d3088..87af1c1cf17dfc5c37de5cfc77889c0fb5aa3b3e 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/data/repository/AndroidLocalDataWiper.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/data/repository/AndroidLocalDataWiper.kt
 @@ -35,8 +35,15 @@ class AndroidLocalDataWiper(
@@ -3761,7 +3761,7 @@ index 7764e9b..87af1c1 100644
      }
  }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/MainActivity.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/MainActivity.kt
-index a408c0f..5a5d8b5 100644
+index a408c0f34b1030f1fb05e018e67ed3278a9fa9da..5a5d8b584f4168af83bcf452f251c69d70ba648b 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/MainActivity.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/MainActivity.kt
 @@ -10,9 +10,6 @@ import android.view.WindowManager
@@ -3952,7 +3952,7 @@ index a408c0f..5a5d8b5 100644
                          onDestinationHandled = { destination.value = null }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/SplashReplay.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/SplashReplay.kt
 new file mode 100644
-index 0000000..66a2764
+index 0000000000000000000000000000000000000000..66a276491f643ac6841ce4564be9903268957be4
 --- /dev/null
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/SplashReplay.kt
 @@ -0,0 +1,40 @@
@@ -3997,7 +3997,7 @@ index 0000000..66a2764
 +    }
 +}
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/applock/BiometricGate.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/applock/BiometricGate.kt
-index 81cfedf..a47c55d 100644
+index 81cfedfd4c5920bd6ab0165696117101e1d533cf..a47c55da451d671c21fa169ce2610b8f71c1cd91 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/applock/BiometricGate.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/applock/BiometricGate.kt
 @@ -5,7 +5,11 @@ import androidx.biometric.BiometricPrompt
@@ -4111,7 +4111,7 @@ index 81cfedf..a47c55d 100644
 +}
 +}
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/common/OpenLink.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/common/OpenLink.kt
-index 12750ed..2a0de80 100644
+index 12750edf2f22e383996eb510d6d98485c60e5e1e..2a0de8074a941f6b112a120ec1dea8393a382710 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/common/OpenLink.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/common/OpenLink.kt
 @@ -1,11 +1,52 @@
@@ -4170,7 +4170,7 @@ index 12750ed..2a0de80 100644
 +
 +private const val GMAIL_PACKAGE = "com.google.android.gm"
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidLauncherIconOptions.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidLauncherIconOptions.kt
-index b44641b..743c714 100644
+index b44641b0b65f6427bba93c1f64fbef49ab236297..743c71496f84542370ef313301fc77bd8e280f81 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidLauncherIconOptions.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidLauncherIconOptions.kt
 @@ -24,20 +24,7 @@ object AndroidLauncherIconOptions : LauncherIconOptions {
@@ -4198,7 +4198,7 @@ index b44641b..743c714 100644
  }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidPhoneStorage.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidPhoneStorage.kt
 new file mode 100644
-index 0000000..bb5418d
+index 0000000000000000000000000000000000000000..bb5418d377c31c5fa384a4524a5ef401f0fa9ec8
 --- /dev/null
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidPhoneStorage.kt
 @@ -0,0 +1,292 @@
@@ -4496,7 +4496,7 @@ index 0000000..bb5418d
 +}
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidPhoneTransfer.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidPhoneTransfer.kt
 new file mode 100644
-index 0000000..1b46cf7
+index 0000000000000000000000000000000000000000..1b46cf798abf0d4238aef59143dc7e4b2898c7ba
 --- /dev/null
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidPhoneTransfer.kt
 @@ -0,0 +1,164 @@
@@ -4665,7 +4665,7 @@ index 0000000..1b46cf7
 +    }
 +}.getOrNull()
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidPlatformProviders.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidPlatformProviders.kt
-index 1ef0b46..238b118 100644
+index 1ef0b463524f5c8e2eba4caa232ee9a1a4a8f7c4..238b118070e64e29baa9bbe4c188fcd771121c40 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidPlatformProviders.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidPlatformProviders.kt
 @@ -1,20 +1,62 @@
@@ -5295,7 +5295,7 @@ index 1ef0b46..238b118 100644
 +}
 +
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidTelegramLinkOpener.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidTelegramLinkOpener.kt
-index 4f9c993..4e183df 100644
+index 4f9c993f8e15b3e0dc2862c808d87001d426d700..4e183df434e862f68c0c2ad7730a353b404e7504 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidTelegramLinkOpener.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidTelegramLinkOpener.kt
 @@ -20,5 +20,20 @@ class AndroidTelegramLinkOpener(
@@ -5320,7 +5320,7 @@ index 4f9c993..4e183df 100644
 +    }
  }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/platform/LauncherIconSwitcher.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/platform/LauncherIconSwitcher.kt
-index df1f15f..65d0dc1 100644
+index df1f15f7db4ffe32b516204d75df6fc8a2671926..65d0dc184596d21c2419d28be2c9398791488b22 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/platform/LauncherIconSwitcher.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/platform/LauncherIconSwitcher.kt
 @@ -46,6 +46,7 @@ object LauncherIconSwitcher {
@@ -5333,7 +5333,7 @@ index df1f15f..65d0dc1 100644
      }
  }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/MediaPlayer.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/MediaPlayer.kt
-index c36a501..8d6b4b8 100644
+index c36a5010916386df8f815c0c7e3572c5b4861d92..8d6b4b8e7dc865fe9dcb23a20d1a6cfbe50cf96c 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/MediaPlayer.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/MediaPlayer.kt
 @@ -122,9 +122,11 @@ fun MediaPlayer(
@@ -5410,7 +5410,7 @@ index c36a501..8d6b4b8 100644
                  )
              }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PlayerControls.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PlayerControls.kt
-index e8f192d..a78d819 100644
+index e8f192d9ae753ab79193c20af9fa14ec53801cee..a78d8190639d9ca9195257ae3ceca11915ce3275 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PlayerControls.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PlayerControls.kt
 @@ -419,7 +419,7 @@ fun PlayerControls(
@@ -5423,7 +5423,7 @@ index e8f192d..a78d819 100644
                  if (audioOnly) {
                      TransportRow(
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt
-index 3d826d3..d68607a 100644
+index 3d826d3c89bdb69fa9923c870c6e7af525d93b6a..d68607aee8035021579e232f6631ef19b780f1a6 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt
 @@ -1,5 +1,10 @@
@@ -5707,7 +5707,7 @@ index 3d826d3..d68607a 100644
  
          is PreviewContent.Pdf -> PdfPreview(path = content.path)
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/TrackPicker.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/TrackPicker.kt
-index 6150d6c..e538d0c 100644
+index 6150d6c2e1880463a76b11d66914ed931f518744..e538d0c53232479cb66d403aec1f98d9f85a534e 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/TrackPicker.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/TrackPicker.kt
 @@ -54,7 +54,7 @@ private fun trackLabel(format: Format, fallback: String): String {
@@ -5961,7 +5961,7 @@ uLcjjvgBP#dc@`-JHJqX(<uPMN?C2;-DQXB~&OswO<Qz2QVMOcyF9QH-{POYu
 
 diff --git a/android/src/main/res/drawable/ic_launcher_foreground.xml b/android/src/main/res/drawable/ic_launcher_foreground.xml
 new file mode 100644
-index 0000000..7551629
+index 0000000000000000000000000000000000000000..75516297b9cbe4db32813873f1b5a5c6c56d19b8
 --- /dev/null
 +++ b/android/src/main/res/drawable/ic_launcher_foreground.xml
 @@ -0,0 +1,29 @@
@@ -5996,7 +5996,7 @@ index 0000000..7551629
 +</vector>
 diff --git a/android/src/main/res/drawable/ic_launcher_monet_foreground.xml b/android/src/main/res/drawable/ic_launcher_monet_foreground.xml
 deleted file mode 100644
-index 743dd1b..0000000
+index 743dd1b9578aa7b80b9c1fb1d600bd04f2997b03..0000000000000000000000000000000000000000
 --- a/android/src/main/res/drawable/ic_launcher_monet_foreground.xml
 +++ /dev/null
 @@ -1,26 +0,0 @@
@@ -6028,7 +6028,7 @@ index 743dd1b..0000000
 -</vector>
 diff --git a/android/src/main/res/drawable/ic_launcher_monochrome.xml b/android/src/main/res/drawable/ic_launcher_monochrome.xml
 new file mode 100644
-index 0000000..4e76cf3
+index 0000000000000000000000000000000000000000..4e76cf3681eb131a96215e859cb03d4359a51718
 --- /dev/null
 +++ b/android/src/main/res/drawable/ic_launcher_monochrome.xml
 @@ -0,0 +1,27 @@
@@ -6061,7 +6061,7 @@ index 0000000..4e76cf3
 +</vector>
 diff --git a/android/src/main/res/drawable/megh_mark.xml b/android/src/main/res/drawable/megh_mark.xml
 new file mode 100644
-index 0000000..922cd68
+index 0000000000000000000000000000000000000000..922cd684cb6efc4abd07615fe8304dd3127c1c80
 --- /dev/null
 +++ b/android/src/main/res/drawable/megh_mark.xml
 @@ -0,0 +1,25 @@
@@ -6092,7 +6092,7 @@ index 0000000..922cd68
 +</vector>
 diff --git a/android/src/main/res/drawable/splash_blank.xml b/android/src/main/res/drawable/splash_blank.xml
 new file mode 100644
-index 0000000..490c5d6
+index 0000000000000000000000000000000000000000..490c5d6ff6802846dc4331998c388c39b4c174eb
 --- /dev/null
 +++ b/android/src/main/res/drawable/splash_blank.xml
 @@ -0,0 +1,12 @@
@@ -6109,7 +6109,7 @@ index 0000000..490c5d6
 +        android:fillColor="#00000000" />
 +</vector>
 diff --git a/android/src/main/res/mipmap-anydpi-v26/ic_launcher.xml b/android/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
-index 4df90c3..10bc7a5 100644
+index 4df90c3c1ebaa3d2934216e71f18bc8ee8b7199d..10bc7a5de4b6a94f72d94a1e29f8c47405786fba 100644
 --- a/android/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
 +++ b/android/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
 @@ -1,6 +1,6 @@
@@ -6125,7 +6125,7 @@ index 4df90c3..10bc7a5 100644
 +</adaptive-icon>
 diff --git a/android/src/main/res/mipmap-anydpi-v26/ic_launcher_aurora.xml b/android/src/main/res/mipmap-anydpi-v26/ic_launcher_aurora.xml
 deleted file mode 100644
-index 4f6551b..0000000
+index 4f6551bee6471ca920abd7e7f2ec80e7995edb3f..0000000000000000000000000000000000000000
 --- a/android/src/main/res/mipmap-anydpi-v26/ic_launcher_aurora.xml
 +++ /dev/null
 @@ -1,6 +0,0 @@
@@ -6137,7 +6137,7 @@ index 4f6551b..0000000
 -</adaptive-icon>
 diff --git a/android/src/main/res/mipmap-anydpi-v26/ic_launcher_blueprint.xml b/android/src/main/res/mipmap-anydpi-v26/ic_launcher_blueprint.xml
 deleted file mode 100644
-index 7621a98..0000000
+index 7621a980f0b65c45525df8f4484cdd8cfce1a1a0..0000000000000000000000000000000000000000
 --- a/android/src/main/res/mipmap-anydpi-v26/ic_launcher_blueprint.xml
 +++ /dev/null
 @@ -1,6 +0,0 @@
@@ -6149,7 +6149,7 @@ index 7621a98..0000000
 -</adaptive-icon>
 diff --git a/android/src/main/res/mipmap-anydpi-v26/ic_launcher_clay.xml b/android/src/main/res/mipmap-anydpi-v26/ic_launcher_clay.xml
 deleted file mode 100644
-index e238756..0000000
+index e238756c6672c171a75a73e12c5363be98dd1137..0000000000000000000000000000000000000000
 --- a/android/src/main/res/mipmap-anydpi-v26/ic_launcher_clay.xml
 +++ /dev/null
 @@ -1,6 +0,0 @@
@@ -6161,7 +6161,7 @@ index e238756..0000000
 -</adaptive-icon>
 diff --git a/android/src/main/res/mipmap-anydpi-v26/ic_launcher_glass.xml b/android/src/main/res/mipmap-anydpi-v26/ic_launcher_glass.xml
 deleted file mode 100644
-index 8dc9af5..0000000
+index 8dc9af5574401a2fda281e2f3b5c3abc6ff5659b..0000000000000000000000000000000000000000
 --- a/android/src/main/res/mipmap-anydpi-v26/ic_launcher_glass.xml
 +++ /dev/null
 @@ -1,6 +0,0 @@
@@ -6173,7 +6173,7 @@ index 8dc9af5..0000000
 -</adaptive-icon>
 diff --git a/android/src/main/res/mipmap-anydpi-v26/ic_launcher_gold.xml b/android/src/main/res/mipmap-anydpi-v26/ic_launcher_gold.xml
 deleted file mode 100644
-index 41b3e5f..0000000
+index 41b3e5f38470ffafd73c6b7234d9a1bc21abe74f..0000000000000000000000000000000000000000
 --- a/android/src/main/res/mipmap-anydpi-v26/ic_launcher_gold.xml
 +++ /dev/null
 @@ -1,6 +0,0 @@
@@ -6185,7 +6185,7 @@ index 41b3e5f..0000000
 -</adaptive-icon>
 diff --git a/android/src/main/res/mipmap-anydpi-v26/ic_launcher_light.xml b/android/src/main/res/mipmap-anydpi-v26/ic_launcher_light.xml
 deleted file mode 100644
-index c678f2a..0000000
+index c678f2a1b20c9e294ef2b60a6d81f05777d5b164..0000000000000000000000000000000000000000
 --- a/android/src/main/res/mipmap-anydpi-v26/ic_launcher_light.xml
 +++ /dev/null
 @@ -1,6 +0,0 @@
@@ -6197,7 +6197,7 @@ index c678f2a..0000000
 -</adaptive-icon>
 diff --git a/android/src/main/res/mipmap-anydpi-v26/ic_launcher_midnight.xml b/android/src/main/res/mipmap-anydpi-v26/ic_launcher_midnight.xml
 deleted file mode 100644
-index cb612ba..0000000
+index cb612ba5a1beaf3cbd1fc8850bd5eda2824846d0..0000000000000000000000000000000000000000
 --- a/android/src/main/res/mipmap-anydpi-v26/ic_launcher_midnight.xml
 +++ /dev/null
 @@ -1,6 +0,0 @@
@@ -6209,7 +6209,7 @@ index cb612ba..0000000
 -</adaptive-icon>
 diff --git a/android/src/main/res/mipmap-anydpi-v26/ic_launcher_monet.xml b/android/src/main/res/mipmap-anydpi-v26/ic_launcher_monet.xml
 deleted file mode 100644
-index edb6142..0000000
+index edb614278d945cba9967e09ccfc52c5b2d84b946..0000000000000000000000000000000000000000
 --- a/android/src/main/res/mipmap-anydpi-v26/ic_launcher_monet.xml
 +++ /dev/null
 @@ -1,6 +0,0 @@
@@ -6221,7 +6221,7 @@ index edb6142..0000000
 -</adaptive-icon>
 diff --git a/android/src/main/res/mipmap-anydpi-v26/ic_launcher_neon.xml b/android/src/main/res/mipmap-anydpi-v26/ic_launcher_neon.xml
 deleted file mode 100644
-index 9468a96..0000000
+index 9468a96918ea1a3a0179577d42a6b1e9cd4d2305..0000000000000000000000000000000000000000
 --- a/android/src/main/res/mipmap-anydpi-v26/ic_launcher_neon.xml
 +++ /dev/null
 @@ -1,6 +0,0 @@
@@ -6233,7 +6233,7 @@ index 9468a96..0000000
 -</adaptive-icon>
 diff --git a/android/src/main/res/mipmap-anydpi-v26/ic_launcher_paper.xml b/android/src/main/res/mipmap-anydpi-v26/ic_launcher_paper.xml
 deleted file mode 100644
-index 595b87f..0000000
+index 595b87f2a017a4b84a45891ef73f658fc16caeaa..0000000000000000000000000000000000000000
 --- a/android/src/main/res/mipmap-anydpi-v26/ic_launcher_paper.xml
 +++ /dev/null
 @@ -1,6 +0,0 @@
@@ -6245,7 +6245,7 @@ index 595b87f..0000000
 -</adaptive-icon>
 diff --git a/android/src/main/res/mipmap-anydpi-v26/ic_launcher_pixel.xml b/android/src/main/res/mipmap-anydpi-v26/ic_launcher_pixel.xml
 deleted file mode 100644
-index ad38639..0000000
+index ad3863997bfaeffb82a4309fd9bcf80190b268d4..0000000000000000000000000000000000000000
 --- a/android/src/main/res/mipmap-anydpi-v26/ic_launcher_pixel.xml
 +++ /dev/null
 @@ -1,6 +0,0 @@
@@ -6256,7 +6256,7 @@ index ad38639..0000000
 -    <monochrome android:drawable="@mipmap/ic_launcher_monochrome" />
 -</adaptive-icon>
 diff --git a/android/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml b/android/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
-index 4df90c3..10bc7a5 100644
+index 4df90c3c1ebaa3d2934216e71f18bc8ee8b7199d..10bc7a5de4b6a94f72d94a1e29f8c47405786fba 100644
 --- a/android/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
 +++ b/android/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
 @@ -1,6 +1,6 @@
@@ -6272,7 +6272,7 @@ index 4df90c3..10bc7a5 100644
 +</adaptive-icon>
 diff --git a/android/src/main/res/mipmap-anydpi-v26/ic_launcher_sunset.xml b/android/src/main/res/mipmap-anydpi-v26/ic_launcher_sunset.xml
 deleted file mode 100644
-index 0fa1f76..0000000
+index 0fa1f76bfb38e798f831b36fe2200e2188687c70..0000000000000000000000000000000000000000
 --- a/android/src/main/res/mipmap-anydpi-v26/ic_launcher_sunset.xml
 +++ /dev/null
 @@ -1,6 +0,0 @@
@@ -14449,7 +14449,7 @@ zQ&zO-MgYWwLIqB-B;KR$^5}_gdL3vMCG<;&BUz{4NN2~=M1XJ!C|J0tpWs~=Lho<m
 fgbqS!lpIi}?m@T`b)X<CN6LfR|ND)DfCKbDy|Bb@
 
 diff --git a/android/src/main/res/values-es/strings.xml b/android/src/main/res/values-es/strings.xml
-index c3d1cd8..f068708 100644
+index c3d1cd8cc2b9c30595a93323db69d5e16a3264f6..f0687087fd94922015435ce857cb137f5d7318a9 100644
 --- a/android/src/main/res/values-es/strings.xml
 +++ b/android/src/main/res/values-es/strings.xml
 @@ -1,6 +1,6 @@
@@ -14470,7 +14470,7 @@ index c3d1cd8..f068708 100644
      <string name="transfer_error_upload_stalled">La subida dejó de responder</string>
      <string name="transfer_error_upload_damaged">La subida no coincide con el archivo original. Vuelve a intentarlo para subirlo de nuevo.</string>
 diff --git a/android/src/main/res/values-id/strings.xml b/android/src/main/res/values-id/strings.xml
-index 4382818..7f1b4eb 100644
+index 4382818f5c1b69e2d82cd828bb5dd63396dbfaef..7f1b4eb9504dd8541ea637cfb8a8e316175e6ea6 100644
 --- a/android/src/main/res/values-id/strings.xml
 +++ b/android/src/main/res/values-id/strings.xml
 @@ -1,6 +1,6 @@
@@ -14491,7 +14491,7 @@ index 4382818..7f1b4eb 100644
      <string name="transfer_error_upload_stalled">Proses unggah berhenti merespons</string>
      <string name="transfer_error_upload_damaged">Unggahan tidak cocok dengan file aslinya. Coba unggah lagi.</string>
 diff --git a/android/src/main/res/values-it/strings.xml b/android/src/main/res/values-it/strings.xml
-index 140ad25..58f2a53 100644
+index 140ad25a064efd39d03e0622d3b2984b5f51384f..58f2a53f8f26a5b3fea14614c51e1281a2e6a8b6 100644
 --- a/android/src/main/res/values-it/strings.xml
 +++ b/android/src/main/res/values-it/strings.xml
 @@ -1,6 +1,6 @@
@@ -14512,7 +14512,7 @@ index 140ad25..58f2a53 100644
      <string name="transfer_error_upload_stalled">Il caricamento ha smesso di rispondere</string>
      <string name="transfer_error_upload_damaged">Il caricamento non corrisponde al file originale. Riprova per caricarlo di nuovo.</string>
 diff --git a/android/src/main/res/values-night-v31/colors.xml b/android/src/main/res/values-night-v31/colors.xml
-index 4652f98..68d7044 100644
+index 4652f987883ddd7ada843c67b3c507d18904791e..68d70449826088dca168a0a7582d49c897077415 100644
 --- a/android/src/main/res/values-night-v31/colors.xml
 +++ b/android/src/main/res/values-night-v31/colors.xml
 @@ -1,4 +1,4 @@
@@ -14523,7 +14523,7 @@ index 4652f98..68d7044 100644
  </resources>
 diff --git a/android/src/main/res/values-night-v31/launcher_monet_colors.xml b/android/src/main/res/values-night-v31/launcher_monet_colors.xml
 deleted file mode 100644
-index 8c2d817..0000000
+index 8c2d8178a01bae83cd07058ae8f8a507ad0550af..0000000000000000000000000000000000000000
 --- a/android/src/main/res/values-night-v31/launcher_monet_colors.xml
 +++ /dev/null
 @@ -1,8 +0,0 @@
@@ -14536,7 +14536,7 @@ index 8c2d817..0000000
 -    <color name="launcher_monet_under">@android:color/system_accent1_300</color>
 -</resources>
 diff --git a/android/src/main/res/values-night-v31/themes.xml b/android/src/main/res/values-night-v31/themes.xml
-index 3ca1699..7978fd4 100644
+index 3ca169902b07d7fc5b1c3f1c197ceb21e3a1238b..7978fd4cabe7f2a4df9498ce5f11a661e2a25003 100644
 --- a/android/src/main/res/values-night-v31/themes.xml
 +++ b/android/src/main/res/values-night-v31/themes.xml
 @@ -2,7 +2,9 @@
@@ -14551,7 +14551,7 @@ index 3ca1699..7978fd4 100644
          <item name="android:navigationBarColor">@android:color/transparent</item>
      </style>
 diff --git a/android/src/main/res/values-night/colors.xml b/android/src/main/res/values-night/colors.xml
-index 8ae691a..68d7044 100644
+index 8ae691a7217e160e469c9a848b83715c7ccca676..68d70449826088dca168a0a7582d49c897077415 100644
 --- a/android/src/main/res/values-night/colors.xml
 +++ b/android/src/main/res/values-night/colors.xml
 @@ -1,4 +1,4 @@
@@ -14561,7 +14561,7 @@ index 8ae691a..68d7044 100644
 +    <color name="window_background">#000000</color>
  </resources>
 diff --git a/android/src/main/res/values-night/themes.xml b/android/src/main/res/values-night/themes.xml
-index 8ca8e7c..c6226c4 100644
+index 8ca8e7c3f723e879961c2b7af6a4245f15cdc071..c6226c4c666a5eb5bd7e671ffb7abad6b9c0fa8d 100644
 --- a/android/src/main/res/values-night/themes.xml
 +++ b/android/src/main/res/values-night/themes.xml
 @@ -4,5 +4,6 @@
@@ -14572,7 +14572,7 @@ index 8ca8e7c..c6226c4 100644
      </style>
  </resources>
 diff --git a/android/src/main/res/values-pt-rBR/strings.xml b/android/src/main/res/values-pt-rBR/strings.xml
-index 531d3ab..8f6e070 100644
+index 531d3abb8b854ed081303175b6db971d9a63e7eb..8f6e070088cf34ee31dccfb294772baf8bf53609 100644
 --- a/android/src/main/res/values-pt-rBR/strings.xml
 +++ b/android/src/main/res/values-pt-rBR/strings.xml
 @@ -1,6 +1,6 @@
@@ -14593,7 +14593,7 @@ index 531d3ab..8f6e070 100644
      <string name="transfer_error_upload_stalled">O envio parou de responder</string>
      <string name="transfer_error_upload_damaged">O envio não corresponde ao arquivo original. Tente enviá-lo novamente.</string>
 diff --git a/android/src/main/res/values-ru/strings.xml b/android/src/main/res/values-ru/strings.xml
-index 2635466..7ecb020 100644
+index 26354663488346703ef5040d86964ed16cbd9945..7ecb0209e4a0f522f73a9a466d52b2b41d01bc7f 100644
 --- a/android/src/main/res/values-ru/strings.xml
 +++ b/android/src/main/res/values-ru/strings.xml
 @@ -1,6 +1,6 @@
@@ -14614,7 +14614,7 @@ index 2635466..7ecb020 100644
      <string name="transfer_error_upload_stalled">Загрузка перестала отвечать</string>
      <string name="transfer_error_upload_damaged">Загруженный файл не совпадает с оригиналом. Повторите загрузку.</string>
 diff --git a/android/src/main/res/values-v31/colors.xml b/android/src/main/res/values-v31/colors.xml
-index af3e909..ffde294 100644
+index af3e90957505f9a5b960708bbe9d2d4527014a77..ffde29403ab557249863fe3d5c21b94f0adaaa57 100644
 --- a/android/src/main/res/values-v31/colors.xml
 +++ b/android/src/main/res/values-v31/colors.xml
 @@ -1,4 +1,4 @@
@@ -14625,7 +14625,7 @@ index af3e909..ffde294 100644
  </resources>
 diff --git a/android/src/main/res/values-v31/launcher_monet_colors.xml b/android/src/main/res/values-v31/launcher_monet_colors.xml
 deleted file mode 100644
-index 636afe0..0000000
+index 636afe029bd7630db696c12c3f9dd86ab7f304b0..0000000000000000000000000000000000000000
 --- a/android/src/main/res/values-v31/launcher_monet_colors.xml
 +++ /dev/null
 @@ -1,8 +0,0 @@
@@ -14638,7 +14638,7 @@ index 636afe0..0000000
 -    <color name="launcher_monet_under">@android:color/system_accent1_300</color>
 -</resources>
 diff --git a/android/src/main/res/values-v31/themes.xml b/android/src/main/res/values-v31/themes.xml
-index e25a5ac..82f63bf 100644
+index e25a5ac6aa2fe77bfad25bc269d9786b38596478..82f63bfc88c387c62c8968ef49611d245e9641d4 100644
 --- a/android/src/main/res/values-v31/themes.xml
 +++ b/android/src/main/res/values-v31/themes.xml
 @@ -2,7 +2,9 @@
@@ -14653,7 +14653,7 @@ index e25a5ac..82f63bf 100644
          <item name="android:navigationBarColor">@android:color/transparent</item>
      </style>
 diff --git a/android/src/main/res/values-zh-rCN/strings.xml b/android/src/main/res/values-zh-rCN/strings.xml
-index 9283c5b..a299f79 100644
+index 9283c5b8bf2d33a592cdc6a8d466626fb42d150d..a299f798eb147afea3db89ab58bf6a48bd6a2935 100644
 --- a/android/src/main/res/values-zh-rCN/strings.xml
 +++ b/android/src/main/res/values-zh-rCN/strings.xml
 @@ -1,6 +1,6 @@
@@ -14674,7 +14674,7 @@ index 9283c5b..a299f79 100644
      <string name="transfer_error_upload_stalled">上传无响应</string>
      <string name="transfer_error_upload_damaged">上传的文件与原文件不一致，请重新上传。</string>
 diff --git a/android/src/main/res/values/colors.xml b/android/src/main/res/values/colors.xml
-index cd97f1c..0e638cf 100644
+index cd97f1c337a0e7f92827fac8eccddfd84d189866..0e638cf604bcdcc049a4c0db1efa6a42043dbea2 100644
 --- a/android/src/main/res/values/colors.xml
 +++ b/android/src/main/res/values/colors.xml
 @@ -1,4 +1,6 @@
@@ -14686,7 +14686,7 @@ index cd97f1c..0e638cf 100644
 +    <color name="notification_color">#1293D8</color>
  </resources>
 diff --git a/android/src/main/res/values/ic_launcher_background.xml b/android/src/main/res/values/ic_launcher_background.xml
-index 90b6681..c5d5899 100644
+index 90b6681810569f73ecb1cb8368a6aea21aedab06..c5d5899fdf0a1b144bf341b29e0c66ba50bbcedd 100644
 --- a/android/src/main/res/values/ic_launcher_background.xml
 +++ b/android/src/main/res/values/ic_launcher_background.xml
 @@ -1,4 +1,4 @@
@@ -14698,7 +14698,7 @@ index 90b6681..c5d5899 100644
 \ No newline at end of file
 diff --git a/android/src/main/res/values/launcher_monet_colors.xml b/android/src/main/res/values/launcher_monet_colors.xml
 deleted file mode 100644
-index 5fd755e..0000000
+index 5fd755edd5ca85a1b1cef22d4440335676b2e0b5..0000000000000000000000000000000000000000
 --- a/android/src/main/res/values/launcher_monet_colors.xml
 +++ /dev/null
 @@ -1,8 +0,0 @@
@@ -14711,7 +14711,7 @@ index 5fd755e..0000000
 -    <color name="launcher_monet_under">#8AB4E4</color>
 -</resources>
 diff --git a/android/src/main/res/values/strings.xml b/android/src/main/res/values/strings.xml
-index 934a616..bc0f055 100644
+index 934a6164a6d5e3ce22a3f059dc9e55f4c1e34240..bc0f055ae744a4f29b156e6383673ea26d54b3df 100644
 --- a/android/src/main/res/values/strings.xml
 +++ b/android/src/main/res/values/strings.xml
 @@ -1,6 +1,6 @@
@@ -14732,7 +14732,7 @@ index 934a616..bc0f055 100644
      <string name="transfer_error_upload_stalled">Upload stopped responding</string>
      <string name="transfer_error_upload_damaged">The upload didn\'t match the original file. Retry to upload it again.</string>
 diff --git a/android/src/main/res/values/themes.xml b/android/src/main/res/values/themes.xml
-index a69e7c7..63e47d9 100644
+index a69e7c7a3576f6a0597eecd612ee1c13a86b58aa..63e47d90c03e51b553a82bbb5b7c4f159913e492 100644
 --- a/android/src/main/res/values/themes.xml
 +++ b/android/src/main/res/values/themes.xml
 @@ -4,5 +4,6 @@
@@ -14743,7 +14743,7 @@ index a69e7c7..63e47d9 100644
      </style>
  </resources>
 diff --git a/desktop/src/main/composeResources/values-es/strings.xml b/desktop/src/main/composeResources/values-es/strings.xml
-index c3f0974..a22498e 100644
+index c3f0974c72685a31ffd317b5bee2ef41417829e5..a22498e89e1949089b93ef49e5d1986f652d0726 100644
 --- a/desktop/src/main/composeResources/values-es/strings.xml
 +++ b/desktop/src/main/composeResources/values-es/strings.xml
 @@ -1,7 +1,7 @@
@@ -14771,7 +14771,7 @@ index c3f0974..a22498e 100644
      <string name="tray_running_message">Las copias y transferencias siguen en segundo plano. Usa el icono de la bandeja para abrir o salir.</string>
  </resources>
 diff --git a/desktop/src/main/composeResources/values-id/strings.xml b/desktop/src/main/composeResources/values-id/strings.xml
-index 1408be1..6cfcf72 100644
+index 1408be1e74029cce8d3767a8aa4b644ed746a6e2..6cfcf720272ea24232491db724f52f791048a45b 100644
 --- a/desktop/src/main/composeResources/values-id/strings.xml
 +++ b/desktop/src/main/composeResources/values-id/strings.xml
 @@ -1,7 +1,7 @@
@@ -14799,7 +14799,7 @@ index 1408be1..6cfcf72 100644
      <string name="tray_running_message">Pencadangan dan transfer tetap berjalan di latar belakang. Gunakan ikon tray untuk membuka atau keluar.</string>
  </resources>
 diff --git a/desktop/src/main/composeResources/values-it/strings.xml b/desktop/src/main/composeResources/values-it/strings.xml
-index 5673eef..8be5d41 100644
+index 5673eef5fc50cdeae518c37d12ddf1baf62928e1..8be5d41b98c2f48b5124589931453ca0d3525df5 100644
 --- a/desktop/src/main/composeResources/values-it/strings.xml
 +++ b/desktop/src/main/composeResources/values-it/strings.xml
 @@ -1,7 +1,7 @@
@@ -14827,7 +14827,7 @@ index 5673eef..8be5d41 100644
      <string name="tray_running_message">Backup e trasferimenti continuano in background. Usa l\'icona nell\'area di notifica per aprire o uscire.</string>
  </resources>
 diff --git a/desktop/src/main/composeResources/values-pt-rBR/strings.xml b/desktop/src/main/composeResources/values-pt-rBR/strings.xml
-index a9c8162..60be25f 100644
+index a9c8162cf782ae609b068982bd96438ba2da656c..60be25fd04428e9f3d614684b44cd3b1902875a4 100644
 --- a/desktop/src/main/composeResources/values-pt-rBR/strings.xml
 +++ b/desktop/src/main/composeResources/values-pt-rBR/strings.xml
 @@ -1,7 +1,7 @@
@@ -14855,7 +14855,7 @@ index a9c8162..60be25f 100644
      <string name="tray_running_message">Backups e transferências continuam em segundo plano. Use o ícone na bandeja para abrir ou sair.</string>
  </resources>
 diff --git a/desktop/src/main/composeResources/values-ru/strings.xml b/desktop/src/main/composeResources/values-ru/strings.xml
-index be8e208..fa201ab 100644
+index be8e208dfe2435e13af6738db0f93f1785efe8fa..fa201aba50de2b6eb6b3af5b8156931817d5399e 100644
 --- a/desktop/src/main/composeResources/values-ru/strings.xml
 +++ b/desktop/src/main/composeResources/values-ru/strings.xml
 @@ -1,7 +1,7 @@
@@ -14883,7 +14883,7 @@ index be8e208..fa201ab 100644
      <string name="tray_running_message">Резервное копирование и передачи продолжаются в фоне. Откройте или закройте приложение через значок в трее.</string>
  </resources>
 diff --git a/desktop/src/main/composeResources/values-zh-rCN/strings.xml b/desktop/src/main/composeResources/values-zh-rCN/strings.xml
-index d7f17b6..2ed996e 100644
+index d7f17b65d4e6cefcd02506ac8ce418de59a98289..2ed996ec5a28fea1b6418c0ff94ae03530dcac94 100644
 --- a/desktop/src/main/composeResources/values-zh-rCN/strings.xml
 +++ b/desktop/src/main/composeResources/values-zh-rCN/strings.xml
 @@ -1,7 +1,7 @@
@@ -14911,7 +14911,7 @@ index d7f17b6..2ed996e 100644
      <string name="tray_running_message">备份和传输会在后台继续。使用托盘图标打开或退出。</string>
  </resources>
 diff --git a/desktop/src/main/composeResources/values/strings.xml b/desktop/src/main/composeResources/values/strings.xml
-index 8c66f4a..d11d87f 100644
+index 8c66f4ab909174a35f5d792a22ed7b0a4c46f71f..d11d87fb5daa5a0c27a3fcc443d8dcc81181992e 100644
 --- a/desktop/src/main/composeResources/values/strings.xml
 +++ b/desktop/src/main/composeResources/values/strings.xml
 @@ -1,7 +1,7 @@
@@ -14939,7 +14939,7 @@ index 8c66f4a..d11d87f 100644
      <string name="tray_running_message">Backups and transfers keep going in the background. Use the tray icon to open or quit.</string>
  </resources>
 diff --git a/desktop/src/main/kotlin/com/drdisagree/teledrive/desktop/di/DesktopModules.kt b/desktop/src/main/kotlin/com/drdisagree/teledrive/desktop/di/DesktopModules.kt
-index 04b77f2..53d0fc6 100644
+index 04b77f279814b5ff1f2dced7a8a4f75295e12eba..53d0fc6758580303090e46945956575982917147 100644
 --- a/desktop/src/main/kotlin/com/drdisagree/teledrive/desktop/di/DesktopModules.kt
 +++ b/desktop/src/main/kotlin/com/drdisagree/teledrive/desktop/di/DesktopModules.kt
 @@ -56,6 +56,7 @@ import com.drdisagree.teledrive.data.local.database.MIGRATION_15_16
@@ -14962,7 +14962,7 @@ index 04b77f2..53d0fc6 100644
              .setDriver(BundledSQLiteDriver())
              .setQueryCoroutineContext(Dispatchers.IO)
 diff --git a/desktop/src/main/kotlin/com/drdisagree/teledrive/desktop/ui/DesktopPlatformProviders.kt b/desktop/src/main/kotlin/com/drdisagree/teledrive/desktop/ui/DesktopPlatformProviders.kt
-index 8d61bd6..afea43f 100644
+index 8d61bd620bfd77efed9f43aec9f2f08b52d254f3..afea43f12452ad463b7f187e1336480a7d7f79ea 100644
 --- a/desktop/src/main/kotlin/com/drdisagree/teledrive/desktop/ui/DesktopPlatformProviders.kt
 +++ b/desktop/src/main/kotlin/com/drdisagree/teledrive/desktop/ui/DesktopPlatformProviders.kt
 @@ -33,7 +33,10 @@ import com.drdisagree.teledrive.presentation.platform.LocalStandardFolders
@@ -15053,7 +15053,7 @@ index 8d61bd6..afea43f 100644
          LocalPermissionRequester provides permissionRequester,
 diff --git a/shared/schemas/com.drdisagree.teledrive.data.local.database.TeleDriveDatabase/20.json b/shared/schemas/com.drdisagree.teledrive.data.local.database.TeleDriveDatabase/20.json
 new file mode 100644
-index 0000000..fc15112
+index 0000000000000000000000000000000000000000..fc151122e1b1f36babfa53aed163e0681d50a137
 --- /dev/null
 +++ b/shared/schemas/com.drdisagree.teledrive.data.local.database.TeleDriveDatabase/20.json
 @@ -0,0 +1,1238 @@
@@ -16296,7 +16296,7 @@ index 0000000..fc15112
 +  }
 +}
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/common/NotificationDestinations.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/common/NotificationDestinations.kt
-index 1effd2e..7d96db1 100644
+index 1effd2eecc6a64cbec6f398e0ab2613d04c762fb..7d96db1e0c3dd0f96a1f781c347996abee4b4f41 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/common/NotificationDestinations.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/common/NotificationDestinations.kt
 @@ -5,4 +5,7 @@ object NotificationDestinations {
@@ -16308,7 +16308,7 @@ index 1effd2e..7d96db1 100644
 +    const val HOME = "home"
  }
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/files/FileNameUtils.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/files/FileNameUtils.kt
-index 400992a..482bc47 100644
+index 400992acca9de5c69490859b1e531ef316af500b..482bc47a36eb30057ab8486bc76b30d6cd21fdec 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/files/FileNameUtils.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/files/FileNameUtils.kt
 @@ -4,8 +4,13 @@ object FileNameUtils {
@@ -16328,7 +16328,7 @@ index 400992a..482bc47 100644
      fun fitBytes(name: String, maxBytes: Int): String {
          if (name.encodeToByteArray().size <= maxBytes) return name
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/files/MimeTypes.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/files/MimeTypes.kt
-index 444b9a2..64122d3 100644
+index 444b9a2d56e10d20d2b65bf70412d0e7ec268411..64122d31bd11faf70984fd149bb48914555a88b8 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/files/MimeTypes.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/files/MimeTypes.kt
 @@ -5,6 +5,23 @@ object MimeTypes {
@@ -16356,7 +16356,7 @@ index 444b9a2..64122d3 100644
          "m2ts" to "video/mp2t",
          "mts" to "video/mp2t",
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/telegram/TelegramClient.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/telegram/TelegramClient.kt
-index ac2e77a..91fba63 100644
+index ac2e77acb77063d3ef1a5a40956a3f6678bf7856..91fba633e3802805c2c3403cef41e94cad5b8161 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/telegram/TelegramClient.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/telegram/TelegramClient.kt
 @@ -73,6 +73,9 @@ interface TelegramClient {
@@ -16436,7 +16436,7 @@ index ac2e77a..91fba63 100644
  }
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/telegram/TelegramGroups.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/telegram/TelegramGroups.kt
 new file mode 100644
-index 0000000..555c6ca
+index 0000000000000000000000000000000000000000..555c6ca9b3d40c45c24312653b3a1d7f4f0e7d75
 --- /dev/null
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/telegram/TelegramGroups.kt
 @@ -0,0 +1,50 @@
@@ -16492,7 +16492,7 @@ index 0000000..555c6ca
 +)
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/telegram/TelegramSessionInfo.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/telegram/TelegramSessionInfo.kt
 new file mode 100644
-index 0000000..89ab6e0
+index 0000000000000000000000000000000000000000..89ab6e0ac18caf16ccf9e5fb5c1ca1454d434d6e
 --- /dev/null
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/telegram/TelegramSessionInfo.kt
 @@ -0,0 +1,19 @@
@@ -16516,7 +16516,7 @@ index 0000000..89ab6e0
 +    val lastActiveDate: Int
 +)
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/transfer/BackupSessionCounts.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/transfer/BackupSessionCounts.kt
-index 59893bc..d4cf15f 100644
+index 59893bcf94bf2ede4cba09d527542e715792ec85..d4cf15fafb2419d35dee2c731a4d3c4bb4536b1d 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/transfer/BackupSessionCounts.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/transfer/BackupSessionCounts.kt
 @@ -10,7 +10,8 @@ data class BackupSessionCounts(
@@ -16543,7 +16543,7 @@ index 59893bc..d4cf15f 100644
      )
  }
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/update/AppLinks.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/update/AppLinks.kt
-index 7ec6c86..ebd5360 100644
+index 7ec6c8646790d4d158c6f325cc28e09da7c93c33..ebd536024017948841e6fe99f6e6f31e5b6bcc1c 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/update/AppLinks.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/update/AppLinks.kt
 @@ -1,9 +1,22 @@
@@ -16575,7 +16575,7 @@ index 7ec6c86..ebd5360 100644
 +    const val COPYRIGHT = "© Grafexo Global App Development"
  }
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/BackupDao.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/BackupDao.kt
-index 6d00e39..78536b1 100644
+index 6d00e3966df9ad88d80448a73cd165defcf5ea7d..78536b10d066ea591aa90b189631333d237e5bd2 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/BackupDao.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/BackupDao.kt
 @@ -8,6 +8,7 @@ import androidx.room.Update
@@ -16597,7 +16597,7 @@ index 6d00e39..78536b1 100644
      suspend fun upsertRecord(record: BackupRecordEntity)
  
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/FileDao.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/FileDao.kt
-index 186085d..fa8e09a 100644
+index 186085d3dcc6f1218f1637b486122ff123b71780..fa8e09a3bc8a15918feb3c508c8b835166cd392a 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/FileDao.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/FileDao.kt
 @@ -72,6 +72,14 @@ interface FileDao {
@@ -16697,7 +16697,7 @@ index 186085d..fa8e09a 100644
      @Query(
          """SELECT id FROM files
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/FolderDao.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/FolderDao.kt
-index 6b88ed7..edcbb64 100644
+index 6b88ed721e77f4e5dd33b9f98ed1d4b57f0a3c98..edcbb6426930e978c18ba90b4d4185f24dc3d7a9 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/FolderDao.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/FolderDao.kt
 @@ -225,14 +225,14 @@ interface FolderDao {
@@ -16718,7 +16718,7 @@ index 6b88ed7..edcbb64 100644
      suspend fun restoreFromTrash(id: String, changedAt: Long)
  
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/TransferDao.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/TransferDao.kt
-index 8803b8e..0d453ea 100644
+index 8803b8e3469386cccd68bf3c05aab5c1dab720a4..0d453ea653f28f9563974254ebfc548ba8e2908e 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/TransferDao.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/TransferDao.kt
 @@ -26,6 +26,22 @@ interface TransferDao {
@@ -16813,7 +16813,7 @@ index 8803b8e..0d453ea 100644
          """UPDATE transfers SET state = :state, errorMessage = :error, updatedAt = :updatedAt
             WHERE id = :id"""
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/database/Migrations.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/database/Migrations.kt
-index 60a8466..925d71a 100644
+index 60a846651f4ac218f55fa974e0dba230aca427c2..925d71ac490f9f8499bea98009df2ead86a094fb 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/database/Migrations.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/database/Migrations.kt
 @@ -6,6 +6,34 @@ import androidx.sqlite.execSQL
@@ -16852,7 +16852,7 @@ index 60a8466..925d71a 100644
      override fun migrate(connection: SQLiteConnection) {
          MimeTypes.byExtension.forEach { (extension, mimeType) ->
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/database/TeleDriveDatabase.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/database/TeleDriveDatabase.kt
-index 4d13eec..91b1f06 100644
+index 4d13eece89601951a489d110218410e199c03d59..91b1f06c597b3078e06e2318b0e5b90f82eeaf85 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/database/TeleDriveDatabase.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/database/TeleDriveDatabase.kt
 @@ -45,7 +45,7 @@ import com.drdisagree.teledrive.data.local.entity.TransferEntity
@@ -16865,7 +16865,7 @@ index 4d13eec..91b1f06 100644
  )
  @ConstructedBy(TeleDriveDatabaseConstructor::class)
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/preferences/PreferenceKeys.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/preferences/PreferenceKeys.kt
-index ebc53af..5bb5e47 100644
+index ebc53af9c8a58c198682ec23599be1cf45078d2e..5bb5e4722434b5baa2cdfdbd7212a59e9a386834 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/preferences/PreferenceKeys.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/preferences/PreferenceKeys.kt
 @@ -34,6 +34,7 @@ object PreferenceKeys {
@@ -16903,7 +16903,7 @@ index ebc53af..5bb5e47 100644
      val PREFERRED_AUDIO_LANGUAGE = stringPreferencesKey("preferred_audio_language")
      val PREFERRED_SUBTITLE_LANGUAGE = stringPreferencesKey("preferred_subtitle_language")
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/repository/SettingsRepositoryImpl.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/repository/SettingsRepositoryImpl.kt
-index 8e27773..08fea4b 100644
+index 8e27773e83188ac0678df00bbf28cd3184d91cca..08fea4b93f87a05c6e2c00770c6705498e54cb6f 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/repository/SettingsRepositoryImpl.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/repository/SettingsRepositoryImpl.kt
 @@ -8,6 +8,7 @@ import kotlin.io.encoding.Base64
@@ -17002,7 +17002,7 @@ index 8e27773..08fea4b 100644
          this[PreferenceKeys.PREFERRED_AUDIO_LANGUAGE] = prefs.preferredAudioLanguage
          this[PreferenceKeys.PREFERRED_SUBTITLE_LANGUAGE] = prefs.preferredSubtitleLanguage
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/AppLanguage.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/AppLanguage.kt
-index 1ddd411..4aa2478 100644
+index 1ddd4116d92fe5717c1d85f68275f34fb134baaf..4aa24781967e272acf83c4dda6b8b3824ebac6f4 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/AppLanguage.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/AppLanguage.kt
 @@ -1,21 +1,11 @@
@@ -17031,7 +17031,7 @@ index 1ddd411..4aa2478 100644
      }
  }
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/BackupDecision.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/BackupDecision.kt
-index e5f32f7..94fa693 100644
+index e5f32f71c515f86ace5d69c65729031b185f761e..94fa693d2807e49dec23c02ef5111fdd3143fb8b 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/BackupDecision.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/BackupDecision.kt
 @@ -5,5 +5,6 @@ enum class BackupDecision {
@@ -17043,7 +17043,7 @@ index e5f32f7..94fa693 100644
 +    SKIP_EMPTY
  }
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/BackupSession.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/BackupSession.kt
-index 96d0d05..8020532 100644
+index 96d0d05e93e17854159d5e815fe6e30c61ee1a9a..80205322c0dbe6311f1fef098b550b63d383c5bd 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/BackupSession.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/BackupSession.kt
 @@ -14,7 +14,10 @@ data class BackupSession(
@@ -17061,7 +17061,7 @@ index 96d0d05..8020532 100644
 +        }
  }
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/DriveChannel.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/DriveChannel.kt
-index 4fb31f2..0911cb8 100644
+index 4fb31f2ae6985858c3daca7b2054fc8446cd2fe5..0911cb8b9381b19302d6457d522c661ce0afbc3c 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/DriveChannel.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/DriveChannel.kt
 @@ -17,7 +17,7 @@ data class DriveChannel(
@@ -17084,7 +17084,7 @@ index 4fb31f2..0911cb8 100644
      }
  }
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/FileCategory.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/FileCategory.kt
-index 6048200..d393cb0 100644
+index 604820046c105257f6cbe1ae5127ec6ea7805c62..d393cb0fb7ff6a14fe0f04e7a098053bf785aeb0 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/FileCategory.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/FileCategory.kt
 @@ -9,7 +9,22 @@ enum class FileCategory {
@@ -17112,7 +17112,7 @@ index 6048200..d393cb0 100644
              mimeType.startsWith("video/") -> VIDEO
              mimeType.startsWith("audio/") -> AUDIO
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/ThemeColor.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/ThemeColor.kt
-index 42cffac..3a68a4b 100644
+index 42cffac3044b2951c4826f953bba7efb26941aec..3a68a4b5bf77dd05db4aa7d53812d010e34e2ad7 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/ThemeColor.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/ThemeColor.kt
 @@ -1,15 +1,10 @@
@@ -17137,7 +17137,7 @@ index 42cffac..3a68a4b 100644
 +    MONO
  }
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/UserPreferences.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/UserPreferences.kt
-index 51f65c1..871085d 100644
+index 51f65c165b2514fcce50b596d2ccaf88856eb8a0..871085dfacc582925a091274f90f8e7807994997 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/UserPreferences.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/UserPreferences.kt
 @@ -2,6 +2,16 @@ package com.drdisagree.teledrive.domain.model
@@ -17193,7 +17193,7 @@ index 51f65c1..871085d 100644
      val preferredAudioLanguage: String = "",
      val preferredSubtitleLanguage: String = "",
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/repository/BackupRepository.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/repository/BackupRepository.kt
-index 86a66ee..5e650c8 100644
+index 86a66ee0ec858241d737c4755533992ba2b65618..5e650c868ff4e70e15e91e7eaff2f8bde31e6345 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/repository/BackupRepository.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/repository/BackupRepository.kt
 @@ -1,6 +1,7 @@
@@ -17232,7 +17232,7 @@ index 86a66ee..5e650c8 100644
 +    suspend fun restoreMissing(): AppResult<Int>
  }
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/repository/FileRepository.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/repository/FileRepository.kt
-index d2bef74..5c64d8d 100644
+index d2bef74919e644e4a1a598004df844180419f4e1..5c64d8d1672fe184dc91b65a162ffba28a433e99 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/repository/FileRepository.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/repository/FileRepository.kt
 @@ -62,6 +62,9 @@ interface FileRepository {
@@ -17246,7 +17246,7 @@ index d2bef74..5c64d8d 100644
  
      /** Files available offline, directly or through a folder, with no copy on this device. */
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/usecase/DecideBackupActionUseCase.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/usecase/DecideBackupActionUseCase.kt
-index 689b20a..5447878 100644
+index 689b20afe9ce8223be65d827490c1149f2d5a18b..544787815d50677f6335d60362d06a062dcb9f70 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/usecase/DecideBackupActionUseCase.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/usecase/DecideBackupActionUseCase.kt
 @@ -16,6 +16,9 @@ class DecideBackupActionUseCase(
@@ -17260,7 +17260,7 @@ index 689b20a..5447878 100644
          if (maxFileSizeBytes in 1..<candidate.sizeBytes) return BackupDecision.SKIP_TOO_LARGE
  
 diff --git a/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/core/transfer/BackupHoldDrainTest.kt b/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/core/transfer/BackupHoldDrainTest.kt
-index c1b63b9..e8c05d2 100644
+index c1b63b911b2f270fe2cd6244be04d287ea545278..e8c05d26411b99285d79c35c437dae2cf8e4e902 100644
 --- a/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/core/transfer/BackupHoldDrainTest.kt
 +++ b/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/core/transfer/BackupHoldDrainTest.kt
 @@ -6,11 +6,14 @@ import com.drdisagree.teledrive.core.crypto.StreamCrypto
@@ -17335,7 +17335,7 @@ index c1b63b9..e8c05d2 100644
              messages = namedErrorMessages(),
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/crypto/HiddenVaultCrypto.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/crypto/HiddenVaultCrypto.kt
 new file mode 100644
-index 0000000..0a1ee7d
+index 0000000000000000000000000000000000000000..0a1ee7dc0922daa978dc6245a416bfa8f79dff0e
 --- /dev/null
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/crypto/HiddenVaultCrypto.kt
 @@ -0,0 +1,275 @@
@@ -17616,7 +17616,7 @@ index 0000000..0a1ee7d
 +}
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/crypto/Totp.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/crypto/Totp.kt
 new file mode 100644
-index 0000000..18f2e56
+index 0000000000000000000000000000000000000000..18f2e56a119719652f1886904f5aec7e1bdb51c9
 --- /dev/null
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/crypto/Totp.kt
 @@ -0,0 +1,151 @@
@@ -17772,7 +17772,7 @@ index 0000000..18f2e56
 +    }
 +}
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/files/NoteStore.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/files/NoteStore.kt
-index a359e97..ba6ffc4 100644
+index a359e975dc754c4430715f267b87694b30bc3735..ba6ffc42c0bcad0ba08b0580796813c33e56da29 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/files/NoteStore.kt
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/files/NoteStore.kt
 @@ -6,20 +6,50 @@ class NoteStore(
@@ -17836,7 +17836,7 @@ index a359e97..ba6ffc4 100644
      fun holds(path: String): Boolean = File(path).parentFile == directory()
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/security/recovery/Recovery.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/security/recovery/Recovery.kt
 new file mode 100644
-index 0000000..b88c6dd
+index 0000000000000000000000000000000000000000..b88c6dd9126ab7e87f8ebae480857b941a6b0fac
 --- /dev/null
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/security/recovery/Recovery.kt
 @@ -0,0 +1,493 @@
@@ -18334,7 +18334,7 @@ index 0000000..b88c6dd
 +        "If you lose your Gmail, Telegram and Authenticator, recovery will not be possible."
 +}
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/CountingBackupSessionTracker.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/CountingBackupSessionTracker.kt
-index 7e75e0e..3ed9852 100644
+index 7e75e0eaa4a842751b89613898205f4eead28f38..3ed985225d07ab63beaed9bd1d2aaf1907f3192b 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/CountingBackupSessionTracker.kt
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/CountingBackupSessionTracker.kt
 @@ -29,12 +29,14 @@ open class CountingBackupSessionTracker(
@@ -18355,7 +18355,7 @@ index 7e75e0e..3ed9852 100644
                      session.completedAt
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/DecryptOldFilesService.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/DecryptOldFilesService.kt
 new file mode 100644
-index 0000000..1c10fff
+index 0000000000000000000000000000000000000000..1c10ffff2150f46e94d430c0de8543ee4df951bb
 --- /dev/null
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/DecryptOldFilesService.kt
 @@ -0,0 +1,313 @@
@@ -18673,7 +18673,7 @@ index 0000000..1c10fff
 +    }
 +}
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferEngineModule.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferEngineModule.kt
-index ba8156b..f8f14f1 100644
+index ba8156b8ef6122972696a23c7e4c2f487de77a27..f8f14f1a714608593d32fa5fe448a776bcf74042 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferEngineModule.kt
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferEngineModule.kt
 @@ -15,4 +15,5 @@ val transferEngineModule = module {
@@ -18683,7 +18683,7 @@ index ba8156b..f8f14f1 100644
 +    singleOf(::DecryptOldFilesService)
  }
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferExecutor.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferExecutor.kt
-index 663668e..d1ecaff 100644
+index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..d1ecaff3a1dd46c232de03d43afe6b9b767f103a 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferExecutor.kt
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferExecutor.kt
 @@ -136,7 +136,21 @@ class TransferExecutor(
@@ -18858,7 +18858,7 @@ index 663668e..d1ecaff 100644
          if (cleanup.deletedCount > 0) fileDao.setLocalPath(entity.id, null)
      }
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferQueueDrainer.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferQueueDrainer.kt
-index 3162a94..f46ef87 100644
+index 3162a94f11c66fb4f94cc5d8a836a13e93416729..f46ef879af1762410bafe4541de8c3a1a1801a26 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferQueueDrainer.kt
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferQueueDrainer.kt
 @@ -71,9 +71,18 @@ class TransferQueueDrainer(
@@ -18953,7 +18953,7 @@ index 3162a94..f46ef87 100644
          transferDao.setState(next.id, TransferState.RUNNING, System.currentTimeMillis())
          executing[next.id] = next.type
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/update/UpdateChecker.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/update/UpdateChecker.kt
-index 553fa64..982adf2 100644
+index 553fa6487c2996859c5033077d65f2756c5b0187..982adf2700d5253777d3ff4ab3f04f1568decfb9 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/update/UpdateChecker.kt
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/update/UpdateChecker.kt
 @@ -75,8 +75,8 @@ class UpdateChecker(
@@ -18968,7 +18968,7 @@ index 553fa64..982adf2 100644
      }
  }
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/BackupRepositoryImpl.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/BackupRepositoryImpl.kt
-index cc359e6..d2bb556 100644
+index cc359e66dbbeacc37cd787cbcd4f425181ff085f..d2bb556cfe3bcbee11a5fe057f5c69313402de36 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/BackupRepositoryImpl.kt
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/BackupRepositoryImpl.kt
 @@ -7,6 +7,7 @@ import com.drdisagree.teledrive.core.dispatchers.DispatcherProvider
@@ -19282,7 +19282,7 @@ index cc359e6..d2bb556 100644
       * A marker like .nomedia says how a gallery indexes a folder, not whether its contents matter,
       * so only the item itself is hidden.
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/CacheRepositoryImpl.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/CacheRepositoryImpl.kt
-index fd374f4..a9916e8 100644
+index fd374f40a8e1a4af123fae2bda637d90bee92b69..a9916e807941da13dcc7be92061745be9cb40b01 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/CacheRepositoryImpl.kt
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/CacheRepositoryImpl.kt
 @@ -7,6 +7,7 @@ import com.drdisagree.teledrive.core.media.ThumbnailMemoryCache
@@ -19397,7 +19397,7 @@ index fd374f4..a9916e8 100644
  
      private fun stagingDir(): File = File(storagePaths.cacheDir, "staging")
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/ChannelRepositoryImpl.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/ChannelRepositoryImpl.kt
-index 52c294d..6284bc5 100644
+index 52c294d5ddc5d851afc08730c33f32958267e439..6284bc5f161561824e2ffa3c5a623a03a84834f9 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/ChannelRepositoryImpl.kt
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/ChannelRepositoryImpl.kt
 @@ -101,7 +101,11 @@ class ChannelRepositoryImpl(
@@ -19439,7 +19439,7 @@ index 52c294d..6284bc5 100644
      }
  }
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FileRepositoryImpl.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FileRepositoryImpl.kt
-index e376241..d4afb59 100644
+index e3762417139b37ebcf1c5d1a0f0db96756b0d1f9..d4afb5927507843784b743421d58217f777c8012 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FileRepositoryImpl.kt
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FileRepositoryImpl.kt
 @@ -22,7 +22,6 @@ import com.drdisagree.teledrive.core.publish.PublishScheduler
@@ -19513,7 +19513,7 @@ index e376241..d4afb59 100644
                  modifiedAt = now
              )
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FolderOwnershipRepair.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FolderOwnershipRepair.kt
-index ebfd9a4..a8b065b 100644
+index ebfd9a42465fc67acdf9f87c23f67a169c0e5f2a..a8b065bb69bb2679be350908274738b1f2802f0a 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FolderOwnershipRepair.kt
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FolderOwnershipRepair.kt
 @@ -115,7 +115,9 @@ class FolderOwnershipRepair(
@@ -19528,7 +19528,7 @@ index ebfd9a4..a8b065b 100644
          repeat(MAX_DEPTH) {
              var changed = false
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FolderStateSynchronizer.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FolderStateSynchronizer.kt
-index a50e525..5749fba 100644
+index a50e52576df4e49e72a828a815f83aa80656ca02..5749fba9ae479e197cd232b8793ef11cc26c76e2 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FolderStateSynchronizer.kt
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FolderStateSynchronizer.kt
 @@ -74,8 +74,17 @@ class FolderStateSynchronizer(
@@ -19551,7 +19551,7 @@ index a50e525..5749fba 100644
          try {
              telegramClient.uploadDocument(
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/KeyBackupRepositoryImpl.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/KeyBackupRepositoryImpl.kt
-index bf78890..1bb7975 100644
+index bf78890c501826c5b29f70e608f57636ad701702..1bb7975a0e8c6a0f664de895066e20e3eb2a32a3 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/KeyBackupRepositoryImpl.kt
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/KeyBackupRepositoryImpl.kt
 @@ -43,7 +43,7 @@ class KeyBackupRepositoryImpl(
@@ -19622,7 +19622,7 @@ index bf78890..1bb7975 100644
          telegramClient.downloadDocument(document.remoteFileId).collect { event ->
              if (event is TelegramDownloadEvent.Completed) localPath = event.localPath
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/SyncRepositoryImpl.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/SyncRepositoryImpl.kt
-index b5a3c57..d954a0b 100644
+index b5a3c570befa8e64ab2d39d58f35c691ee57d906..d954a0b910c4f774f118755b897641c9f69ef983 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/SyncRepositoryImpl.kt
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/SyncRepositoryImpl.kt
 @@ -367,7 +367,13 @@ class SyncRepositoryImpl(
@@ -19711,7 +19711,7 @@ index b5a3c57..d954a0b 100644
          private const val MAX_PAGES = 2000
          private const val SQL_BATCH = 500
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/TransferRepositoryImpl.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/TransferRepositoryImpl.kt
-index 31ff943..1018f15 100644
+index 31ff943b48fa74f7c513d00f6a930ef92fefcd15..1018f15bc462809b1d590a95e8105712fb484373 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/TransferRepositoryImpl.kt
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/TransferRepositoryImpl.kt
 @@ -113,7 +113,10 @@ class TransferRepositoryImpl(
@@ -19766,7 +19766,7 @@ index 31ff943..1018f15 100644
      }
  }
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/TrashRepositoryImpl.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/TrashRepositoryImpl.kt
-index 40c8d9c..961fd0c 100644
+index 40c8d9cd0310264d7ceaf2c37690af5ca2a4f19d..961fd0ce199b4c43e8493279fd6a1b173300a9d4 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/TrashRepositoryImpl.kt
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/TrashRepositoryImpl.kt
 @@ -184,18 +184,21 @@ class TrashRepositoryImpl(
@@ -19880,7 +19880,7 @@ index 40c8d9c..961fd0c 100644
          val chatId = activeChannel.id()
 diff --git a/shared/src/jvmCommonTest/kotlin/com/drdisagree/teledrive/core/crypto/HiddenVaultCryptoTest.kt b/shared/src/jvmCommonTest/kotlin/com/drdisagree/teledrive/core/crypto/HiddenVaultCryptoTest.kt
 new file mode 100644
-index 0000000..4ddefd0
+index 0000000000000000000000000000000000000000..4ddefd015e832927f9a61bbdc0e3d332e027c480
 --- /dev/null
 +++ b/shared/src/jvmCommonTest/kotlin/com/drdisagree/teledrive/core/crypto/HiddenVaultCryptoTest.kt
 @@ -0,0 +1,134 @@
@@ -20020,7 +20020,7 @@ index 0000000..4ddefd0
 +}
 diff --git a/shared/src/jvmCommonTest/kotlin/com/drdisagree/teledrive/core/crypto/TotpTest.kt b/shared/src/jvmCommonTest/kotlin/com/drdisagree/teledrive/core/crypto/TotpTest.kt
 new file mode 100644
-index 0000000..b283f1b
+index 0000000000000000000000000000000000000000..b283f1b9d914bd64ac6639ff6f54345af5c1482c
 --- /dev/null
 +++ b/shared/src/jvmCommonTest/kotlin/com/drdisagree/teledrive/core/crypto/TotpTest.kt
 @@ -0,0 +1,95 @@
@@ -20121,7 +20121,7 @@ index 0000000..b283f1b
 +}
 diff --git a/shared/src/jvmCommonTest/kotlin/com/drdisagree/teledrive/core/security/recovery/RecoveryTest.kt b/shared/src/jvmCommonTest/kotlin/com/drdisagree/teledrive/core/security/recovery/RecoveryTest.kt
 new file mode 100644
-index 0000000..daf5fe4
+index 0000000000000000000000000000000000000000..daf5fe41629cd0beeecf1e029356f8706d59d62f
 --- /dev/null
 +++ b/shared/src/jvmCommonTest/kotlin/com/drdisagree/teledrive/core/security/recovery/RecoveryTest.kt
 @@ -0,0 +1,266 @@
@@ -20392,7 +20392,7 @@ index 0000000..daf5fe4
 +    }
 +}
 diff --git a/ui/build.gradle.kts b/ui/build.gradle.kts
-index 4bb3198..b4f0cbe 100644
+index 4bb3198caf9b98257a158adfb30f880c5cafcc95..b4f0cbe459b78e171469a9e80b0de61d1385e3fb 100644
 --- a/ui/build.gradle.kts
 +++ b/ui/build.gradle.kts
 @@ -33,6 +33,10 @@ kotlin {
@@ -20416,7 +20416,7 @@ index 4bb3198..b4f0cbe 100644
  
 diff --git a/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/applock/AuthBoundKeyStore.android.kt b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/applock/AuthBoundKeyStore.android.kt
 new file mode 100644
-index 0000000..8e79e9b
+index 0000000000000000000000000000000000000000..8e79e9be653eb6638f96f84c2ec8b7a9bc9c7b84
 --- /dev/null
 +++ b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/applock/AuthBoundKeyStore.android.kt
 @@ -0,0 +1,77 @@
@@ -20499,7 +20499,7 @@ index 0000000..8e79e9b
 +}
 diff --git a/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/applock/ElapsedTime.android.kt b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/applock/ElapsedTime.android.kt
 new file mode 100644
-index 0000000..cb32234
+index 0000000000000000000000000000000000000000..cb322343ec20fb0d451b9fa0a4b97ae69a1b6148
 --- /dev/null
 +++ b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/applock/ElapsedTime.android.kt
 @@ -0,0 +1,5 @@
@@ -20510,7 +20510,7 @@ index 0000000..cb32234
 +actual fun elapsedRealtimeMs(): Long = SystemClock.elapsedRealtime()
 diff --git a/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/applock/SecureWindow.android.kt b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/applock/SecureWindow.android.kt
 new file mode 100644
-index 0000000..0dc6ef7
+index 0000000000000000000000000000000000000000..0dc6ef7c22e9f72e52ad93f85dee1540fc9d2b05
 --- /dev/null
 +++ b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/applock/SecureWindow.android.kt
 @@ -0,0 +1,21 @@
@@ -20537,7 +20537,7 @@ index 0000000..0dc6ef7
 +}
 diff --git a/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/collection/VaultThumb.android.kt b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/collection/VaultThumb.android.kt
 new file mode 100644
-index 0000000..59da799
+index 0000000000000000000000000000000000000000..59da79904700ae4b2383213452416381d5520c6a
 --- /dev/null
 +++ b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/collection/VaultThumb.android.kt
 @@ -0,0 +1,16 @@
@@ -20559,7 +20559,7 @@ index 0000000..59da799
 +}.getOrNull()
 diff --git a/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PeopleFaces.android.kt b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PeopleFaces.android.kt
 new file mode 100644
-index 0000000..0a24624
+index 0000000000000000000000000000000000000000..0a24624b9261f29d1202744110c8c47cd1ecb5ff
 --- /dev/null
 +++ b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PeopleFaces.android.kt
 @@ -0,0 +1,217 @@
@@ -20782,7 +20782,7 @@ index 0000000..0a24624
 +    }
 diff --git a/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhoneVideoPlayer.android.kt b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhoneVideoPlayer.android.kt
 new file mode 100644
-index 0000000..5e0783b
+index 0000000000000000000000000000000000000000..5e0783bca9f43eb530d0ad0efc027d8ea7c4bfbf
 --- /dev/null
 +++ b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhoneVideoPlayer.android.kt
 @@ -0,0 +1,92 @@
@@ -20880,7 +20880,7 @@ index 0000000..5e0783b
 +}
 diff --git a/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.android.kt b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.android.kt
 new file mode 100644
-index 0000000..fa77402
+index 0000000000000000000000000000000000000000..fa77402987b9382118acf3ed0c807fd4d5d4c9ed
 --- /dev/null
 +++ b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.android.kt
 @@ -0,0 +1,142 @@
@@ -36023,7 +36023,7 @@ HcmV?d00001
 
 diff --git a/ui/src/commonMain/composeResources/values-bn/strings.xml b/ui/src/commonMain/composeResources/values-bn/strings.xml
 new file mode 100644
-index 0000000..e76187b
+index 0000000000000000000000000000000000000000..e76187bc1b049f12d7d65b6a97b5cf73ddce98a2
 --- /dev/null
 +++ b/ui/src/commonMain/composeResources/values-bn/strings.xml
 @@ -0,0 +1,435 @@
@@ -36464,7 +36464,7 @@ index 0000000..e76187b
 +</resources>
 diff --git a/ui/src/commonMain/composeResources/values-es/strings.xml b/ui/src/commonMain/composeResources/values-es/strings.xml
 deleted file mode 100644
-index 05ce95c..0000000
+index 05ce95cdeb329df85ec975e44bfbb151a7564ac1..0000000000000000000000000000000000000000
 --- a/ui/src/commonMain/composeResources/values-es/strings.xml
 +++ /dev/null
 @@ -1,1076 +0,0 @@
@@ -37546,7 +37546,7 @@ index 05ce95c..0000000
 -</resources>
 diff --git a/ui/src/commonMain/composeResources/values-id/strings.xml b/ui/src/commonMain/composeResources/values-id/strings.xml
 deleted file mode 100644
-index 3592719..0000000
+index 359271982d763b034e87b3c0520f5b0b43094ccb..0000000000000000000000000000000000000000
 --- a/ui/src/commonMain/composeResources/values-id/strings.xml
 +++ /dev/null
 @@ -1,1071 +0,0 @@
@@ -38623,7 +38623,7 @@ index 3592719..0000000
 -</resources>
 diff --git a/ui/src/commonMain/composeResources/values-it/strings.xml b/ui/src/commonMain/composeResources/values-it/strings.xml
 deleted file mode 100644
-index 3365628..0000000
+index 336562825ba890778fc2de571692335dff1d8bb0..0000000000000000000000000000000000000000
 --- a/ui/src/commonMain/composeResources/values-it/strings.xml
 +++ /dev/null
 @@ -1,1077 +0,0 @@
@@ -39706,7 +39706,7 @@ index 3365628..0000000
 -	
 diff --git a/ui/src/commonMain/composeResources/values-pt-rBR/strings.xml b/ui/src/commonMain/composeResources/values-pt-rBR/strings.xml
 deleted file mode 100644
-index c688759..0000000
+index c688759564026c460ac152453e335e5fe2118f6c..0000000000000000000000000000000000000000
 --- a/ui/src/commonMain/composeResources/values-pt-rBR/strings.xml
 +++ /dev/null
 @@ -1,1073 +0,0 @@
@@ -40785,7 +40785,7 @@ index c688759..0000000
 -</resources>
 diff --git a/ui/src/commonMain/composeResources/values-ru/strings.xml b/ui/src/commonMain/composeResources/values-ru/strings.xml
 deleted file mode 100644
-index 7829840..0000000
+index 7829840ff6b523f907afce902ef0e2ce44714913..0000000000000000000000000000000000000000
 --- a/ui/src/commonMain/composeResources/values-ru/strings.xml
 +++ /dev/null
 @@ -1,1101 +0,0 @@
@@ -41892,7 +41892,7 @@ index 7829840..0000000
 -</resources>
 diff --git a/ui/src/commonMain/composeResources/values-zh-rCN/strings.xml b/ui/src/commonMain/composeResources/values-zh-rCN/strings.xml
 deleted file mode 100644
-index 499825c..0000000
+index 499825c07daaf2aa1ed8522860f9fc91dd6329aa..0000000000000000000000000000000000000000
 --- a/ui/src/commonMain/composeResources/values-zh-rCN/strings.xml
 +++ /dev/null
 @@ -1,1059 +0,0 @@
@@ -42956,7 +42956,7 @@ index 499825c..0000000
 -    </string-array>
 -</resources>
 diff --git a/ui/src/commonMain/composeResources/values/strings.xml b/ui/src/commonMain/composeResources/values/strings.xml
-index 69f9ac5..cd92fd4 100644
+index 69f9ac53cc50c1e303a486642046f55f13a95ede..cd92fd4e04cf48480101c5ad7d0c1eede44ed9a3 100644
 --- a/ui/src/commonMain/composeResources/values/strings.xml
 +++ b/ui/src/commonMain/composeResources/values/strings.xml
 @@ -1,6 +1,6 @@
@@ -43384,7 +43384,7 @@ index 69f9ac5..cd92fd4 100644
  </resources>
 diff --git a/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/applock/AuthBoundKeyStore.desktop.kt b/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/applock/AuthBoundKeyStore.desktop.kt
 new file mode 100644
-index 0000000..d40bfe2
+index 0000000000000000000000000000000000000000..d40bfe281378025408a12569b81d647e4adae459
 --- /dev/null
 +++ b/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/applock/AuthBoundKeyStore.desktop.kt
 @@ -0,0 +1,12 @@
@@ -43402,7 +43402,7 @@ index 0000000..d40bfe2
 +}
 diff --git a/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/applock/ElapsedTime.desktop.kt b/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/applock/ElapsedTime.desktop.kt
 new file mode 100644
-index 0000000..91e202e
+index 0000000000000000000000000000000000000000..91e202ebe2da6e64cd867713e1cda584822f0cfc
 --- /dev/null
 +++ b/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/applock/ElapsedTime.desktop.kt
 @@ -0,0 +1,3 @@
@@ -43411,7 +43411,7 @@ index 0000000..91e202e
 +actual fun elapsedRealtimeMs(): Long = System.nanoTime() / 1_000_000L
 diff --git a/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/applock/SecureWindow.desktop.kt b/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/applock/SecureWindow.desktop.kt
 new file mode 100644
-index 0000000..ffcb194
+index 0000000000000000000000000000000000000000..ffcb19432c8af9c123cc491f5f9c82e00f2b4ee3
 --- /dev/null
 +++ b/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/applock/SecureWindow.desktop.kt
 @@ -0,0 +1,6 @@
@@ -43423,7 +43423,7 @@ index 0000000..ffcb194
 +actual fun SecureWindow() = Unit
 diff --git a/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/collection/VaultThumb.desktop.kt b/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/collection/VaultThumb.desktop.kt
 new file mode 100644
-index 0000000..a20b95b
+index 0000000000000000000000000000000000000000..a20b95b004df8b6546f43dcfcd6174fa4d573711
 --- /dev/null
 +++ b/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/collection/VaultThumb.desktop.kt
 @@ -0,0 +1,10 @@
@@ -43439,7 +43439,7 @@ index 0000000..a20b95b
 +}.getOrNull()
 diff --git a/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PeopleFaces.desktop.kt b/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PeopleFaces.desktop.kt
 new file mode 100644
-index 0000000..b3ea12c
+index 0000000000000000000000000000000000000000..b3ea12c17018f1a9ba244800b18310cbf039c899
 --- /dev/null
 +++ b/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PeopleFaces.desktop.kt
 @@ -0,0 +1,4 @@
@@ -43449,7 +43449,7 @@ index 0000000..b3ea12c
 +    emptyList()
 diff --git a/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhoneVideoPlayer.desktop.kt b/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhoneVideoPlayer.desktop.kt
 new file mode 100644
-index 0000000..a224149
+index 0000000000000000000000000000000000000000..a224149814d7583e75ddf6c9f2f64c7045d4d452
 --- /dev/null
 +++ b/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhoneVideoPlayer.desktop.kt
 @@ -0,0 +1,10 @@
@@ -43465,7 +43465,7 @@ index 0000000..a224149
 +}
 diff --git a/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.desktop.kt b/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.desktop.kt
 new file mode 100644
-index 0000000..b61bf59
+index 0000000000000000000000000000000000000000..b61bf590c75047b106cececb641a9e6d838757f2
 --- /dev/null
 +++ b/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.desktop.kt
 @@ -0,0 +1,27 @@
@@ -43498,7 +43498,7 @@ index 0000000..b61bf59
 +actual fun rememberTutorialOrientation(): (Boolean) -> Unit = {}
 diff --git a/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/RenderGochaoScreens.kt b/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/RenderGochaoScreens.kt
 new file mode 100644
-index 0000000..353b648
+index 0000000000000000000000000000000000000000..353b6482ca1608c76a92c4e283ba5cbcd950a2b6
 --- /dev/null
 +++ b/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/RenderGochaoScreens.kt
 @@ -0,0 +1,969 @@
@@ -44473,7 +44473,7 @@ index 0000000..353b648
 +}
 diff --git a/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/ThemeBarRender.kt b/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/ThemeBarRender.kt
 new file mode 100644
-index 0000000..b275bde
+index 0000000000000000000000000000000000000000..b275bde618dc74d1dcd902527147e656702553f2
 --- /dev/null
 +++ b/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/ThemeBarRender.kt
 @@ -0,0 +1,629 @@
@@ -45107,7 +45107,7 @@ index 0000000..b275bde
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/permissions/AppPermission.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/permissions/AppPermission.kt
-index 9aa147c..2c81773 100644
+index 9aa147cd17aa3702e49209461a28c83052811e3b..2c81773a8c7a6883b3c5d3e13a69437abff36a34 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/permissions/AppPermission.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/permissions/AppPermission.kt
 @@ -4,6 +4,8 @@ import com.drdisagree.teledrive.resources.Res
@@ -45132,7 +45132,7 @@ index 9aa147c..2c81773 100644
          titleRes = Res.string.permission_notifications_title,
          rationaleRes = Res.string.permission_notifications_rationale,
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/permissions/PermissionChecker.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/permissions/PermissionChecker.kt
-index adef3ad..9812ffa 100644
+index adef3ad8f55a47def78cd4a1073ae3db25d28fea..9812ffa1cbc35d90bbfd456d4f2d61d1d869360e 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/permissions/PermissionChecker.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/permissions/PermissionChecker.kt
 @@ -6,6 +6,9 @@ interface PermissionChecker {
@@ -45146,7 +45146,7 @@ index adef3ad..9812ffa 100644
  
      fun missingCritical(): List<AppPermission>
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/AppUiState.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/AppUiState.kt
-index 18abc8f..6666986 100644
+index 18abc8fc12bfe94cd4ebcc28672a3cee612c2f32..6666986c6b98b81cada37ed1f02199c80a31cf66 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/AppUiState.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/AppUiState.kt
 @@ -9,7 +9,7 @@ data class AppUiState(
@@ -45159,7 +45159,7 @@ index 18abc8f..6666986 100644
      val themeStyle: ThemeStyle = ThemeStyle.VIBRANT,
      val pureBlack: Boolean = false,
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/AppViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/AppViewModel.kt
-index 9cd937e..9dff57a 100644
+index 9cd937ebe09f682839aa932c001b87187c94e0ef..9dff57a80f2e92b2bdffa86e790a95d59f8c9053 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/AppViewModel.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/AppViewModel.kt
 @@ -19,7 +19,6 @@ import com.drdisagree.teledrive.domain.repository.TelegramAuthRepository
@@ -45250,7 +45250,7 @@ index 9cd937e..9dff57a 100644
                  }
              }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/TeleDriveApp.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/TeleDriveApp.kt
-index e90ad9e..a9527fe 100644
+index e90ad9ede719fb7649cccbe8d5103aa1f65be7c4..a9527fe4c8ce6da6be6679ff9d5b1ae9aa5af495 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/TeleDriveApp.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/TeleDriveApp.kt
 @@ -1,5 +1,7 @@
@@ -45946,7 +45946,7 @@ index e90ad9e..a9527fe 100644
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/AuthBoundKeyStore.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/AuthBoundKeyStore.kt
 new file mode 100644
-index 0000000..466b8e3
+index 0000000000000000000000000000000000000000..466b8e30c5dab3571d34be814296c6f7495cbf46
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/AuthBoundKeyStore.kt
 @@ -0,0 +1,41 @@
@@ -45993,7 +45993,7 @@ index 0000000..466b8e3
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/ElapsedTime.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/ElapsedTime.kt
 new file mode 100644
-index 0000000..7bebb3d
+index 0000000000000000000000000000000000000000..7bebb3d5ae47f47586a8d6b16d4593ebd3db92ef
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/ElapsedTime.kt
 @@ -0,0 +1,5 @@
@@ -46004,7 +46004,7 @@ index 0000000..7bebb3d
 +expect fun elapsedRealtimeMs(): Long
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLock.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLock.kt
 new file mode 100644
-index 0000000..8386aa7
+index 0000000000000000000000000000000000000000..8386aa7c236c3079b2b8240f4f654d2d4f278ad6
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLock.kt
 @@ -0,0 +1,664 @@
@@ -46674,7 +46674,7 @@ index 0000000..8386aa7
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLockUi.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLockUi.kt
 new file mode 100644
-index 0000000..f8d9d3a
+index 0000000000000000000000000000000000000000..f8d9d3a22cf29c6e6da18c0be9468f726f9d55c6
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLockUi.kt
 @@ -0,0 +1,979 @@
@@ -47658,7 +47658,7 @@ index 0000000..f8d9d3a
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/LockScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/LockScreen.kt
-index 9b7b709..f5a54b9 100644
+index 9b7b7092764dfedfccf10f52e16d5927c4585574..f5a54b965e439772a85742c56804ede7827f3f98 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/LockScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/LockScreen.kt
 @@ -1,4 +1,5 @@
@@ -47711,7 +47711,7 @@ index 9b7b709..f5a54b9 100644
              Spacer(Modifier.height(20.dp))
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/SecureWindow.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/SecureWindow.kt
 new file mode 100644
-index 0000000..439b5f7
+index 0000000000000000000000000000000000000000..439b5f749535c078c36f9e91e764485acdec5a4e
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/SecureWindow.kt
 @@ -0,0 +1,7 @@
@@ -47723,7 +47723,7 @@ index 0000000..439b5f7
 +@Composable
 +expect fun SecureWindow()
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/channels/ChannelsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/channels/ChannelsScreen.kt
-index e75c27d..32dd0c1 100644
+index e75c27de62dc895b41d866a54e70bba5b6667527..32dd0c1c431dc1bec0c3fea25df293c5331584b6 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/channels/ChannelsScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/channels/ChannelsScreen.kt
 @@ -1,4 +1,9 @@
@@ -47802,7 +47802,7 @@ index e75c27d..32dd0c1 100644
                          onValueChange = { label = it },
                          label = { Text(stringResource(Res.string.channels_drive_name)) },
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/channels/DrivePictureDialog.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/channels/DrivePictureDialog.kt
-index 231f859..71352bc 100644
+index 231f859fb994f80005d06e62f806631829c1b4d9..71352bc4a2766b04e1bcebce5d9ca089b6439adf 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/channels/DrivePictureDialog.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/channels/DrivePictureDialog.kt
 @@ -1,4 +1,5 @@
@@ -47830,7 +47830,7 @@ index 231f859..71352bc 100644
                                      stringResource(Res.string.channels_remove_picture),
                                      modifier = Modifier.padding(start = 8.dp)
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt
-index 02e818b..e05bde9 100644
+index 02e818b89c4b502c8388b62d31a7c71e76b4cc05..e05bde9da8dc79c4b14059b2447e047c357a34ad 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt
 @@ -1,16 +1,40 @@
@@ -48210,7 +48210,7 @@ index 02e818b..e05bde9 100644
                      FolderRow(
                          folder = folder,
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionViewModel.kt
-index 09b45c2..4f326fd 100644
+index 09b45c26dbfe798826cd85ac0d840ef485a3ebd5..4f326fd13a3b6f88b6ca9f7bd183651c9d3e79c2 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionViewModel.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionViewModel.kt
 @@ -23,6 +23,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
@@ -48254,7 +48254,7 @@ index 09b45c2..4f326fd 100644
      /** Files on their way down, keyed by id; a null progress means not started yet. */
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/HiddenVaultScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/HiddenVaultScreen.kt
 new file mode 100644
-index 0000000..7d263c9
+index 0000000000000000000000000000000000000000..7d263c95b01e362d4c44ea34382770b6d78aa8c8
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/HiddenVaultScreen.kt
 @@ -0,0 +1,1054 @@
@@ -49313,7 +49313,7 @@ index 0000000..7d263c9
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/OfflineFileStatus.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/OfflineFileStatus.kt
-index cc9762c..ef8f650 100644
+index cc9762c1196a01db00ec8c49f640ff3a36d6ed64..ef8f65044a182a4519dd47e8b410808d9cf17c64 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/OfflineFileStatus.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/OfflineFileStatus.kt
 @@ -1,5 +1,8 @@
@@ -49343,7 +49343,7 @@ index cc9762c..ef8f650 100644
  
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/VaultThumb.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/VaultThumb.kt
 new file mode 100644
-index 0000000..092e950
+index 0000000000000000000000000000000000000000..092e9509daba5279eba8dfbc6e88d2265aab72bd
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/VaultThumb.kt
 @@ -0,0 +1,6 @@
@@ -49354,7 +49354,7 @@ index 0000000..092e950
 +/** In-memory only decode: decrypted Hidden thumbnails never enter any cache. */
 +expect fun decodeVaultThumb(bytes: ByteArray): ImageBitmap?
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Formatters.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Formatters.kt
-index 1fac333..153701b 100644
+index 1fac3338dad947a64a52419793e8357e41646ed5..153701b76df0c1da2b588992253793c9f7d1b33c 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Formatters.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Formatters.kt
 @@ -12,10 +12,12 @@ import kotlin.math.roundToInt
@@ -49373,7 +49373,7 @@ index 1fac333..153701b 100644
              "$value B"
          } else {
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/ActionMenu.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/ActionMenu.kt
-index 7791a40..50e0af8 100644
+index 7791a40f2457d9c21641a0b293bdf9ff5ce6e0ae..50e0af8f5208372adc770085c9b39985e30a2ed6 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/ActionMenu.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/ActionMenu.kt
 @@ -1,4 +1,5 @@
@@ -49410,7 +49410,7 @@ index 7791a40..50e0af8 100644
                      },
                      trailingIcon = if (action.children.isEmpty()) {
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/ChoiceDialog.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/ChoiceDialog.kt
-index a0396ad..0ccddfe 100644
+index a0396ad828bd6067af65c04411a16fc7fff648a5..0ccddfedbd7487d7e88f44a6b96d75595ac0060a 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/ChoiceDialog.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/ChoiceDialog.kt
 @@ -1,5 +1,15 @@
@@ -49496,7 +49496,7 @@ index a0396ad..0ccddfe 100644
                      shapes = ButtonDefaults.shapes()
                  ) { Text(stringResource(Res.string.common_cancel)) }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/ConfirmDialog.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/ConfirmDialog.kt
-index 4f05ef6..7682d7d 100644
+index 4f05ef64ad80918512514503ab73e7e8d82c06b2..7682d7d2a262ce96b8ddc8c1f2a3b27ab144333e 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/ConfirmDialog.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/ConfirmDialog.kt
 @@ -1,6 +1,9 @@
@@ -49528,7 +49528,7 @@ index 4f05ef6..7682d7d 100644
                      shapes = ButtonDefaults.shapes()
                  ) { Text(stringResource(Res.string.common_cancel)) }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/DamagedUploadsDialog.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/DamagedUploadsDialog.kt
-index c5dfc42..b566191 100644
+index c5dfc42c07513474bf86eef32749cb3a2abdabe2..b566191a49bedbf148a5e36a6a6b1343f158a3d5 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/DamagedUploadsDialog.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/DamagedUploadsDialog.kt
 @@ -1,8 +1,11 @@
@@ -49554,7 +49554,7 @@ index c5dfc42..b566191 100644
          title = { Text(stringResource(Res.string.upload_damaged_title)) },
          text = {
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileGridItem.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileGridItem.kt
-index 2077771..7ba8a55 100644
+index 20777712700a74c96543af486f8904880293f4d6..7ba8a55b657d84fdaa7a50ceef554592406e98e2 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileGridItem.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileGridItem.kt
 @@ -1,7 +1,17 @@
@@ -49639,7 +49639,7 @@ index 2077771..7ba8a55 100644
                          maxLines = 1,
                          overflow = TextOverflow.Ellipsis,
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileInfoSheet.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileInfoSheet.kt
-index 66f3688..d969823 100644
+index 66f36888fbdd486848082075739c9786a19d0f22..d969823005789ce8b64a5f9122bdb270a9621af1 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileInfoSheet.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileInfoSheet.kt
 @@ -1,6 +1,9 @@
@@ -49673,7 +49673,7 @@ index 66f3688..d969823 100644
                  InfoRow(stringResource(Res.string.info_size), Formatters.bytes(file.sizeBytes))
                  InfoRow(stringResource(Res.string.info_type), file.mimeType)
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileListItem.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileListItem.kt
-index 745b3b4..385de82 100644
+index 745b3b4bff15160d7d05af00f63104c1e3b4e507..385de82e009467947ff7e98a5b079c0241f2ea64 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileListItem.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileListItem.kt
 @@ -1,5 +1,7 @@
@@ -49693,7 +49693,7 @@ index 745b3b4..385de82 100644
                  onClickLabel = stringResource(
                      if (selectionMode) Res.string.common_select else Res.string.common_open
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileSystemFolderPickerDialog.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileSystemFolderPickerDialog.kt
-index fbedd85..6e31dcb 100644
+index fbedd8590b239ca5e0320e5430ec6f6671c26e9d..6e31dcbc70528ab56f784d72b108b00026874833 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileSystemFolderPickerDialog.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileSystemFolderPickerDialog.kt
 @@ -1,4 +1,11 @@
@@ -49786,7 +49786,7 @@ index fbedd85..6e31dcb 100644
                              onValueChange = {
                                  name = it
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileThumbnail.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileThumbnail.kt
-index d109dd4..ecd0525 100644
+index d109dd41b89003db33be558e82e5b2dbdcbe8943..ecd0525c150978701172858410323eacae617f0e 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileThumbnail.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileThumbnail.kt
 @@ -42,7 +42,7 @@ fun FileThumbnail(
@@ -49799,7 +49799,7 @@ index d109dd4..ecd0525 100644
      ) {
          val shortestSide = minOf(maxWidth, maxHeight)
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderGridItem.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderGridItem.kt
-index 36751b1..8d73ea4 100644
+index 36751b1277973a826810d1e6b6c3b533f4aed428..8d73ea497ae0acf97642e3e0f5ed4b5f9f95069d 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderGridItem.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderGridItem.kt
 @@ -1,7 +1,13 @@
@@ -49859,7 +49859,7 @@ index 36751b1..8d73ea4 100644
                      maxLines = 1,
                      overflow = TextOverflow.Ellipsis,
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderPickerDialog.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderPickerDialog.kt
-index 418e5a7..d19df8c 100644
+index 418e5a774efc342d01f1b5843ad18331d4a869d0..d19df8c0ea0176eff1c9bf8753b6e386295bbd8a 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderPickerDialog.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderPickerDialog.kt
 @@ -1,4 +1,9 @@
@@ -49938,7 +49938,7 @@ index 418e5a7..d19df8c 100644
                          onValueChange = { name = it },
                          label = { Text(stringResource(Res.string.common_folder_name)) },
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderRow.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderRow.kt
-index b91a97f..8e97243 100644
+index b91a97fd58efa30c07ba5f7644cc55864cde9403..8e97243254be603b2c532592e26e9171e093b227 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderRow.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderRow.kt
 @@ -1,4 +1,8 @@
@@ -49976,7 +49976,7 @@ index b91a97f..8e97243 100644
              if (checked) {
                  Icon(
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/GroupedList.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/GroupedList.kt
-index 08875c4..f3d1070 100644
+index 08875c491d22d0f984126b0bf4fe02ca8a734240..f3d107099bd4ccd73066bf592474a4d5ab991b6a 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/GroupedList.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/GroupedList.kt
 @@ -8,6 +8,9 @@ import androidx.compose.animation.expandVertically
@@ -50044,7 +50044,7 @@ index 08875c4..f3d1070 100644
  }
  
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/PermissionWarningCard.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/PermissionWarningCard.kt
-index 27d8c00..bcfe48c 100644
+index 27d8c0007c3d819c4d7f00451e2969b3510e2267..bcfe48c6240875be9e54b6a1a08afce2f99e4c28 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/PermissionWarningCard.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/PermissionWarningCard.kt
 @@ -1,4 +1,5 @@
@@ -50066,7 +50066,7 @@ index 27d8c00..bcfe48c 100644
                  )
                  Spacer(Modifier.width(12.dp))
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/RefreshAction.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/RefreshAction.kt
-index 5d4049b..14043f4 100644
+index 5d4049bf3b860d3831edf6d70624bfaa99533455..14043f4977a7349d916f3fe6bd56a7438c90d6fc 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/RefreshAction.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/RefreshAction.kt
 @@ -1,5 +1,8 @@
@@ -50088,7 +50088,7 @@ index 5d4049b..14043f4 100644
              Icon(
                  Icons.Filled.Refresh,
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/RenameDialog.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/RenameDialog.kt
-index 486fbd5..90de23c 100644
+index 486fbd53620b5f2c0bbdd74f33997b6b90cb34f0..90de23cd977e391eea0fa63ed2baf7dc57430566 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/RenameDialog.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/RenameDialog.kt
 @@ -1,6 +1,11 @@
@@ -50128,7 +50128,7 @@ index 486fbd5..90de23c 100644
                      shapes = ButtonDefaults.shapes()
                  ) { Text(stringResource(Res.string.common_cancel)) }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/SessionBrokenDialog.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/SessionBrokenDialog.kt
-index a232609..8d934a6 100644
+index a23260972fa44540d2f1903592274f8b81fd46a9..8d934a690f3158b6f84af2ec5d750b68340213df 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/SessionBrokenDialog.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/SessionBrokenDialog.kt
 @@ -1,6 +1,9 @@
@@ -50152,7 +50152,7 @@ index a232609..8d934a6 100644
          properties = DialogProperties(
              dismissOnBackPress = false,
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/StatusStates.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/StatusStates.kt
-index 5efa0a3..add4fd1 100644
+index 5efa0a3bab7ef1a7253ddab645d59e0b2676de5c..add4fd125791ba31e67011d28eb476875bea95e1 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/StatusStates.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/StatusStates.kt
 @@ -1,4 +1,5 @@
@@ -50175,7 +50175,7 @@ index 5efa0a3..add4fd1 100644
          )
          Spacer(Modifier.height(16.dp))
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/ToolbarLift.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/ToolbarLift.kt
-index 55620a7..17da47e 100644
+index 55620a7b5244552beebe69b8620feb1d576886c8..17da47e50f46dfa2bec654fb2b8cbbb6650b2dd1 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/ToolbarLift.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/ToolbarLift.kt
 @@ -17,30 +17,32 @@ fun rememberToolbarLift(scrollState: ScrollableState): State<Boolean> = remember
@@ -50228,7 +50228,7 @@ index 55620a7..17da47e 100644
 -}
 +fun liftedTopAppBarColors(lifted: Boolean): TopAppBarColors = glassAwareTopAppBarColors()
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/UpdateDialog.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/UpdateDialog.kt
-index 4544f67..518e06e 100644
+index 4544f67120825bb52766a15b950a60e4d5986b59..518e06e0956ba2d0370b7437fc223848129a2a4c 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/UpdateDialog.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/UpdateDialog.kt
 @@ -1,12 +1,15 @@
@@ -50267,7 +50267,7 @@ index 4544f67..518e06e 100644
                  }
              }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/glass/GlassScaffold.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/glass/GlassScaffold.kt
-index 03109a3..d4269d9 100644
+index 03109a333027dff6b350333b624461759162e11c..d4269d9a57f8248ed8005855970603ab6eb1f2a6 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/glass/GlassScaffold.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/glass/GlassScaffold.kt
 @@ -1,5 +1,6 @@
@@ -50311,7 +50311,7 @@ index 03109a3..d4269d9 100644
 +    }
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/glass/GlassToolbarItem.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/glass/GlassToolbarItem.kt
-index b97edab..566a2bf 100644
+index b97edab35fefd768a81bf1d96382023f80bdb9b7..566a2bf43057f7d09ae01e9a0afe0c8d57375d7c 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/glass/GlassToolbarItem.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/glass/GlassToolbarItem.kt
 @@ -1,4 +1,5 @@
@@ -50339,7 +50339,7 @@ index b97edab..566a2bf 100644
      }
      Box(
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/di/SharedUiModule.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/di/SharedUiModule.kt
-index 567bdfb..200d7a5 100644
+index 567bdfb22bdd372156a4b06316b78c85c18a5c4c..200d7a55a28ffee513d7e8f4c4f24b565ae2a8ca 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/di/SharedUiModule.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/di/SharedUiModule.kt
 @@ -8,6 +8,7 @@ import com.drdisagree.teledrive.presentation.files.FilesViewModel
@@ -50390,7 +50390,7 @@ index 567bdfb..200d7a5 100644
      viewModelOf(::SearchViewModel)
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/duplicates/DuplicatesScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/duplicates/DuplicatesScreen.kt
 new file mode 100644
-index 0000000..f78bf37
+index 0000000000000000000000000000000000000000..f78bf37fa85268c8ffd3d6d1f3edd9a28a773d85
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/duplicates/DuplicatesScreen.kt
 @@ -0,0 +1,338 @@
@@ -50734,7 +50734,7 @@ index 0000000..f78bf37
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/duplicates/DuplicatesViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/duplicates/DuplicatesViewModel.kt
 new file mode 100644
-index 0000000..fa645fa
+index 0000000000000000000000000000000000000000..fa645fa8f8c19d35be56f03d9ab46f312b395663
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/duplicates/DuplicatesViewModel.kt
 @@ -0,0 +1,96 @@
@@ -50835,7 +50835,7 @@ index 0000000..fa645fa
 +        .toList()
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
-index 82d6044..66df469 100644
+index 82d6044db8e12ac776ffb57df675144e883dfd1c..66df4692e6ee468a11ac29842dc5d7a09fceffab 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
 @@ -1,7 +1,15 @@
@@ -51139,7 +51139,7 @@ index 82d6044..66df469 100644
                      )
                  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesViewModel.kt
-index b5cad2e..b9c2270 100644
+index b5cad2e11c01358e58e8e97d8b06e5559d833929..b9c227011011d0acb2cf1b4f8f1261709b3f080b 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesViewModel.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesViewModel.kt
 @@ -36,6 +36,7 @@ import com.drdisagree.teledrive.presentation.components.zoomedIn
@@ -51232,7 +51232,7 @@ index b5cad2e..b9c2270 100644
      }
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/AlbumCard.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/AlbumCard.kt
-index 8809874..678d4d9 100644
+index 8809874cf4153b0b2531162b5400289de793fa21..678d4d951c7e4041cf80d3bdc059130befb773ca 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/AlbumCard.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/AlbumCard.kt
 @@ -1,5 +1,7 @@
@@ -51262,7 +51262,7 @@ index 8809874..678d4d9 100644
                  overflow = TextOverflow.Ellipsis
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
 new file mode 100644
-index 0000000..20ae82d
+index 0000000000000000000000000000000000000000..20ae82d29dfa6140c6fbf028d5be70f4b26f18b9
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
 @@ -0,0 +1,757 @@
@@ -52024,7 +52024,7 @@ index 0000000..20ae82d
 +
 +private const val PEOPLE_THUMBNAIL_LIMIT = 300
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryScreen.kt
-index 9ab57f5..ce37057 100644
+index 9ab57f56648ef7f50cb0b8e2d7f8013e4c14d37a..ce37057a7d25ba74b6832928714090d114c39acf 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryScreen.kt
 @@ -1,5 +1,7 @@
@@ -52128,7 +52128,7 @@ index 9ab57f5..ce37057 100644
                                  items(
                                      count = media.itemCount,
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryTab.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryTab.kt
-index f657f8f..59cc8d8 100644
+index f657f8f0339d32c1847f06a54e3cd6f934601aa7..59cc8d8adfb996aca0d67e0231329b2e9981ee37 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryTab.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryTab.kt
 @@ -2,6 +2,8 @@ package com.drdisagree.teledrive.presentation.gallery
@@ -52149,7 +52149,7 @@ index f657f8f..59cc8d8 100644
      ALBUMS(Res.string.gallery_tab_albums)
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryViewModel.kt
-index 40427e3..e6245e7 100644
+index 40427e3b267312176a9d3ea662381f918eb3108c..e6245e7220dca3ec83bea44855f45df1284e700e 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryViewModel.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryViewModel.kt
 @@ -71,7 +71,8 @@ class GalleryViewModel(
@@ -52233,7 +52233,7 @@ index 40427e3..e6245e7 100644
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PeopleFaces.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PeopleFaces.kt
 new file mode 100644
-index 0000000..d7045ed
+index 0000000000000000000000000000000000000000..d7045ed3e296b6447265d6ea739571a4a2fb93ed
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PeopleFaces.kt
 @@ -0,0 +1,19 @@
@@ -52258,7 +52258,7 @@ index 0000000..d7045ed
 +expect suspend fun groupPhotosByFace(photos: List<PeoplePhoto>): List<List<PeoplePhoto>>
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhoneVideoPlayer.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhoneVideoPlayer.kt
 new file mode 100644
-index 0000000..648bc19
+index 0000000000000000000000000000000000000000..648bc19d0882cf70152a2d1b83ad9e8f60140032
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhoneVideoPlayer.kt
 @@ -0,0 +1,8 @@
@@ -52272,7 +52272,7 @@ index 0000000..648bc19
 +expect fun PhoneVideoPlayer(path: String, modifier: Modifier = Modifier)
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhotoViewer.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhotoViewer.kt
 new file mode 100644
-index 0000000..ee81bc2
+index 0000000000000000000000000000000000000000..ee81bc20c9a51f9d97d3051ddace9181096581b9
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhotoViewer.kt
 @@ -0,0 +1,481 @@
@@ -52759,7 +52759,7 @@ index 0000000..ee81bc2
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 new file mode 100644
-index 0000000..da8215d
+index 0000000000000000000000000000000000000000..da8215d3d0b757862f2683c9c16c37c547f4ace8
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 @@ -0,0 +1,1163 @@
@@ -53928,7 +53928,7 @@ index 0000000..da8215d
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDevices.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDevices.kt
 new file mode 100644
-index 0000000..5cb8fff
+index 0000000000000000000000000000000000000000..5cb8fffdaafad9f4ba06e26aa0172d857f2b1ee7
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDevices.kt
 @@ -0,0 +1,218 @@
@@ -54152,7 +54152,7 @@ index 0000000..5cb8fff
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoInbox.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoInbox.kt
 new file mode 100644
-index 0000000..038150c
+index 0000000000000000000000000000000000000000..038150ca7c2a7462f28ecc7427445c59dd4f5450
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoInbox.kt
 @@ -0,0 +1,243 @@
@@ -54401,7 +54401,7 @@ index 0000000..038150c
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoLogo.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoLogo.kt
 new file mode 100644
-index 0000000..25e3416
+index 0000000000000000000000000000000000000000..25e3416cc2cdefa752088032163a6e55dd53d591
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoLogo.kt
 @@ -0,0 +1,224 @@
@@ -54631,7 +54631,7 @@ index 0000000..25e3416
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoMotion.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoMotion.kt
 new file mode 100644
-index 0000000..05f6e41
+index 0000000000000000000000000000000000000000..05f6e413324ca8257a2bf1222ec64f8a6ae457b9
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoMotion.kt
 @@ -0,0 +1,232 @@
@@ -54869,7 +54869,7 @@ index 0000000..05f6e41
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPay.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPay.kt
 new file mode 100644
-index 0000000..2af84d1
+index 0000000000000000000000000000000000000000..2af84d1d344e393f98f000e5f5e82863561bfdbf
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPay.kt
 @@ -0,0 +1,398 @@
@@ -55273,7 +55273,7 @@ index 0000000..2af84d1
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPlan.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPlan.kt
 new file mode 100644
-index 0000000..75755c8
+index 0000000000000000000000000000000000000000..75755c83c78f0e3aeee21bd5ff8148af4093bfcf
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPlan.kt
 @@ -0,0 +1,418 @@
@@ -55697,7 +55697,7 @@ index 0000000..75755c8
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPro.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPro.kt
 new file mode 100644
-index 0000000..e58e8e8
+index 0000000000000000000000000000000000000000..e58e8e8f84eccccf41c14581040ef201e449a834
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPro.kt
 @@ -0,0 +1,301 @@
@@ -56004,7 +56004,7 @@ index 0000000..e58e8e8
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoProfile.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoProfile.kt
 new file mode 100644
-index 0000000..875f594
+index 0000000000000000000000000000000000000000..875f5940f979612212eea0ac704c289a4f45bc21
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoProfile.kt
 @@ -0,0 +1,121 @@
@@ -56131,7 +56131,7 @@ index 0000000..875f594
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPushBridge.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPushBridge.kt
 new file mode 100644
-index 0000000..20e7e5f
+index 0000000000000000000000000000000000000000..20e7e5f0bfdfcbb24c59a380f741a6a827b42e98
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPushBridge.kt
 @@ -0,0 +1,22 @@
@@ -56159,7 +56159,7 @@ index 0000000..20e7e5f
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt
 new file mode 100644
-index 0000000..248877d
+index 0000000000000000000000000000000000000000..248877da71e055fb748027291c28fefd74b9135c
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt
 @@ -0,0 +1,674 @@
@@ -56839,7 +56839,7 @@ index 0000000..248877d
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoSetup.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoSetup.kt
 new file mode 100644
-index 0000000..ee42448
+index 0000000000000000000000000000000000000000..ee42448fcb3a67a00a52a94fa049227cd1f08bfc
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoSetup.kt
 @@ -0,0 +1,276 @@
@@ -57121,7 +57121,7 @@ index 0000000..ee42448
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoShare.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoShare.kt
 new file mode 100644
-index 0000000..4ee8518
+index 0000000000000000000000000000000000000000..4ee85189697f6f9798df43a19d6e59629daaa4cd
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoShare.kt
 @@ -0,0 +1,203 @@
@@ -57330,7 +57330,7 @@ index 0000000..4ee8518
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoShortcuts.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoShortcuts.kt
 new file mode 100644
-index 0000000..24c31c9
+index 0000000000000000000000000000000000000000..24c31c98476b45d257522bad2d849ad04e2e730e
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoShortcuts.kt
 @@ -0,0 +1,130 @@
@@ -57466,7 +57466,7 @@ index 0000000..24c31c9
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt
 new file mode 100644
-index 0000000..8d70f3b
+index 0000000000000000000000000000000000000000..8d70f3b4e3305cc11b62ae7ac3ab19e89694e1eb
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt
 @@ -0,0 +1,158 @@
@@ -57630,7 +57630,7 @@ index 0000000..8d70f3b
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/MeghTutorialHelpScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/MeghTutorialHelpScreens.kt
 new file mode 100644
-index 0000000..5f9151b
+index 0000000000000000000000000000000000000000..5f9151bfb7d29b610e2067e0715f8b8d0894efab
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/MeghTutorialHelpScreens.kt
 @@ -0,0 +1,556 @@
@@ -58192,7 +58192,7 @@ index 0000000..5f9151b
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/PhoneTransferScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/PhoneTransferScreen.kt
 new file mode 100644
-index 0000000..e1c5b06
+index 0000000000000000000000000000000000000000..e1c5b06e1dcb8e03fbd9851291691c9edfb6c081
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/PhoneTransferScreen.kt
 @@ -0,0 +1,955 @@
@@ -59153,7 +59153,7 @@ index 0000000..e1c5b06
 +private class TransferFailed(message: String) : Exception(message)
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/ReferralScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/ReferralScreen.kt
 new file mode 100644
-index 0000000..0f2c0fe
+index 0000000000000000000000000000000000000000..0f2c0fe27c376d26bd4e9d7e59a583015d35fc0d
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/ReferralScreen.kt
 @@ -0,0 +1,575 @@
@@ -59734,7 +59734,7 @@ index 0000000..0f2c0fe
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/hidden/HiddenVaultRepository.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/hidden/HiddenVaultRepository.kt
 new file mode 100644
-index 0000000..916d0b1
+index 0000000000000000000000000000000000000000..916d0b1f739d4309d3bb84c1cb44d64671a57f40
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/hidden/HiddenVaultRepository.kt
 @@ -0,0 +1,1484 @@
@@ -61223,7 +61223,7 @@ index 0000000..916d0b1
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/EncryptedFilesDialog.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/EncryptedFilesDialog.kt
-index 8cfcf5c..656d402 100644
+index 8cfcf5c35d9d0fe7d33f7da454816e0eb973e9b9..656d40292edf3b76740fc65a4cfc24af1c768b01 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/EncryptedFilesDialog.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/EncryptedFilesDialog.kt
 @@ -1,6 +1,9 @@
@@ -61257,7 +61257,7 @@ index 8cfcf5c..656d402 100644
              }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeHero.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeHero.kt
 new file mode 100644
-index 0000000..a45bb60
+index 0000000000000000000000000000000000000000..a45bb608e2308cfa4500017f96744a5dae2b3945
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeHero.kt
 @@ -0,0 +1,112 @@
@@ -61375,7 +61375,7 @@ index 0000000..a45bb60
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeProCards.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeProCards.kt
 new file mode 100644
-index 0000000..1894ff4
+index 0000000000000000000000000000000000000000..1894ff4bf67a5ecdc2cc84e0c6176e1e905e3a35
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeProCards.kt
 @@ -0,0 +1,229 @@
@@ -61609,7 +61609,7 @@ index 0000000..1894ff4
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
-index ab17ce8..a4a4ea7 100644
+index ab17ce85dd13eaffeb2027980e0f297af784471d..a4a4ea715b331fa19a287db48758602a25b07649 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
 @@ -1,12 +1,60 @@
@@ -62663,7 +62663,7 @@ index ab17ce8..a4a4ea7 100644
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeViewModel.kt
-index 9584472..6b3e624 100644
+index 9584472f7b88c314ad89300c795ae33c37aee0ff..6b3e6247bdb126358193812bfeddcabde3eea4fc 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeViewModel.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeViewModel.kt
 @@ -18,6 +18,7 @@ import com.drdisagree.teledrive.domain.model.DriveChannel
@@ -62736,7 +62736,7 @@ index 9584472..6b3e624 100644
  
      private val activeDrive: Flow<DriveChannel?> = activeChannel.observe()
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/AppNavHost.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/AppNavHost.kt
-index ee6c34d..f6dd06f 100644
+index ee6c34d0161b25d1df5da1c0b0bfd747a1e8fbeb..f6dd06f1fdea8de091f2685a8719113dc2cbfe24 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/AppNavHost.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/AppNavHost.kt
 @@ -1,10 +1,29 @@
@@ -63194,7 +63194,7 @@ index ee6c34d..f6dd06f 100644
  /** Read per screen, so an outgoing screen's padding stays steady while it animates away. */
  @Composable
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/BottomBarInset.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/BottomBarInset.kt
-index b361fad..84ceb6a 100644
+index b361fad8907b4c462c2348ded71b7ddbf23b0bfa..84ceb6af1f3f91cfd87e29137c89074266f069cb 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/BottomBarInset.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/BottomBarInset.kt
 @@ -15,8 +15,10 @@ val LocalBottomBarInset = compositionLocalOf { 0.dp }
@@ -63211,7 +63211,7 @@ index b361fad..84ceb6a 100644
  /** Scaffold already parks a FAB above the system inset with its own margin. */
  val FabBottomBarInset: Dp = BottomBarHeight - 20.dp
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/NavigationTransitions.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/NavigationTransitions.kt
-index cf899e7..3f38a99 100644
+index cf899e75e42c8b9088ecb391ebe126f27b6ca7bf..3f38a99236609a787076498fb8f4135d69331c12 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/NavigationTransitions.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/NavigationTransitions.kt
 @@ -9,79 +9,40 @@ import androidx.compose.animation.fadeIn
@@ -63325,7 +63325,7 @@ index cf899e7..3f38a99 100644
  
              current.hasRoute(Route.Files::class) -> toRoute<Route.Files>().folderId == null
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/Route.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/Route.kt
-index 797ee50..33f44c9 100644
+index 797ee500ac8b524de0b4b79b1858b8ccb1442512..33f44c90a82e79fbb148208c963ac48fdf339991 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/Route.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/Route.kt
 @@ -13,7 +13,9 @@ sealed interface Route {
@@ -63389,7 +63389,7 @@ index 797ee50..33f44c9 100644
 +    data class PhoneCategory(val category: String) : Route
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/TopLevelDestination.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/TopLevelDestination.kt
-index 419ed4c..449446d 100644
+index 419ed4cdcf34da8d3c88637fbae78c2d2995b211..449446d8285bbfb579f1a4a90d84757b2f16ed67 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/TopLevelDestination.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/TopLevelDestination.kt
 @@ -2,21 +2,25 @@ package com.drdisagree.teledrive.presentation.navigation
@@ -63444,7 +63444,7 @@ index 419ed4c..449446d 100644
 +    SETTINGS(Route.Settings, Res.string.nav_more, Icons.Outlined.MoreHoriz, Icons.Filled.MoreHoriz)
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/note/NoteEditorScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/note/NoteEditorScreen.kt
-index 07d51b7..2176812 100644
+index 07d51b7f816b587a4e39c3573181235bd05073da..21768122a4b51ed3bb1ac70fe785c4404881a479 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/note/NoteEditorScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/note/NoteEditorScreen.kt
 @@ -66,6 +66,7 @@ import com.drdisagree.teledrive.resources.note_quote
@@ -63495,7 +63495,7 @@ index 07d51b7..2176812 100644
                      onClick = { if (canSave) viewModel.save() },
                      containerColor = if (canSave) {
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/note/NoteEditorViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/note/NoteEditorViewModel.kt
-index 1d6dbfd..2174f99 100644
+index 1d6dbfdb2a729f78ced66e554e3adda4a4a60750..2174f99c5e3f2a29e811ae35dbe5335052bd94de 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/note/NoteEditorViewModel.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/note/NoteEditorViewModel.kt
 @@ -37,19 +37,37 @@ class NoteEditorViewModel(
@@ -63603,7 +63603,7 @@ index 1d6dbfd..2174f99 100644
  
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/onboarding/BrandConfig.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/onboarding/BrandConfig.kt
 new file mode 100644
-index 0000000..06ad7b0
+index 0000000000000000000000000000000000000000..06ad7b06714b960c00a0730a07b8f3302902e830
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/onboarding/BrandConfig.kt
 @@ -0,0 +1,16 @@
@@ -63624,7 +63624,7 @@ index 0000000..06ad7b0
 +    val hasKeys: Boolean get() = apiId.toIntOrNull() != null && apiHash.length >= 16
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/onboarding/OnboardingScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/onboarding/OnboardingScreen.kt
-index 306d793..6f7c25f 100644
+index 306d7930d5891c5872dfa6ae906446ffe94101ef..6f7c25f34e195a1b22f8110af294c673e4fd4324 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/onboarding/OnboardingScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/onboarding/OnboardingScreen.kt
 @@ -1,5 +1,23 @@
@@ -64488,7 +64488,7 @@ index 306d793..6f7c25f 100644
 +    )
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/onboarding/OnboardingViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/onboarding/OnboardingViewModel.kt
-index 65c1bae..30a4e6d 100644
+index 65c1baeb11b7bb7904ba1f50511f3578ae2bc9ad..30a4e6dcfd4d329e8e92453ed46fcf5ba37d189b 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/onboarding/OnboardingViewModel.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/onboarding/OnboardingViewModel.kt
 @@ -50,6 +50,10 @@ class OnboardingViewModel(
@@ -64690,7 +64690,7 @@ index 65c1bae..30a4e6d 100644
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneBackupCard.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneBackupCard.kt
 new file mode 100644
-index 0000000..ab94501
+index 0000000000000000000000000000000000000000..ab94501e75099f2750230905be95f1afb5452ced
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneBackupCard.kt
 @@ -0,0 +1,479 @@
@@ -65175,7 +65175,7 @@ index 0000000..ab94501
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneScreens.kt
 new file mode 100644
-index 0000000..b17358a
+index 0000000000000000000000000000000000000000..b17358adcf0fcce966ec4f76611f70304e88eb01
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneScreens.kt
 @@ -0,0 +1,958 @@
@@ -66139,7 +66139,7 @@ index 0000000..b17358a
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/BiometricUnlocker.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/BiometricUnlocker.kt
 new file mode 100644
-index 0000000..660dead
+index 0000000000000000000000000000000000000000..660dead7789ea441146e36e41ff1d69176412e4f
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/BiometricUnlocker.kt
 @@ -0,0 +1,34 @@
@@ -66179,7 +66179,7 @@ index 0000000..660dead
 +val LocalBiometricUnlocker = staticCompositionLocalOf<BiometricUnlocker> { NoBiometricUnlocker }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/DeviceCountry.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/DeviceCountry.kt
 new file mode 100644
-index 0000000..9fc3c52
+index 0000000000000000000000000000000000000000..9fc3c529c1f085e4a5cfaedb058d2df0fc414abc
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/DeviceCountry.kt
 @@ -0,0 +1,50 @@
@@ -66235,7 +66235,7 @@ index 0000000..9fc3c52
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/DocumentScanner.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/DocumentScanner.kt
 new file mode 100644
-index 0000000..6b488c1
+index 0000000000000000000000000000000000000000..6b488c1bc38ad2b764031bad0d76cc598baa22ab
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/DocumentScanner.kt
 @@ -0,0 +1,14 @@
@@ -66255,7 +66255,7 @@ index 0000000..6b488c1
 +val LocalDocumentScanner = staticCompositionLocalOf<DocumentScanner?> { null }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/PhoneStorage.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/PhoneStorage.kt
 new file mode 100644
-index 0000000..2a030cd
+index 0000000000000000000000000000000000000000..2a030cda3159db55bf4196a14f339138626029b8
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/PhoneStorage.kt
 @@ -0,0 +1,54 @@
@@ -66315,7 +66315,7 @@ index 0000000..2a030cd
 +val LocalPhoneStorage = staticCompositionLocalOf<PhoneStorage?> { null }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/PhoneTransfer.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/PhoneTransfer.kt
 new file mode 100644
-index 0000000..3a138a2
+index 0000000000000000000000000000000000000000..3a138a2557a6199311859b5c810280ab49007b18
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/PhoneTransfer.kt
 @@ -0,0 +1,42 @@
@@ -66362,7 +66362,7 @@ index 0000000..3a138a2
 +
 +val LocalQrScanner = staticCompositionLocalOf<QrScanner?> { null }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/SystemScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/SystemScreens.kt
-index ccbd198..ff237e1 100644
+index ccbd198037d73b7bbeec15e1f6531f6435fd5b01..ff237e1c1367b4ea1103c8c909cba1658dc8eadb 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/SystemScreens.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/SystemScreens.kt
 @@ -9,6 +9,19 @@ interface SystemScreens {
@@ -66386,7 +66386,7 @@ index ccbd198..ff237e1 100644
  
  val LocalSystemScreens = staticCompositionLocalOf<SystemScreens> {
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/TelegramLinkOpener.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/TelegramLinkOpener.kt
-index d5a8a07..27da1bf 100644
+index d5a8a07dabc6e243af8547c7a4e2911263838733..27da1bfd7e569787b340cba0e90099a8ed5f859f 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/TelegramLinkOpener.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/TelegramLinkOpener.kt
 @@ -7,6 +7,9 @@ interface TelegramLinkOpener {
@@ -66401,7 +66401,7 @@ index d5a8a07..27da1bf 100644
  val LocalTelegramLinkOpener = staticCompositionLocalOf<TelegramLinkOpener> {
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/TextCopier.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/TextCopier.kt
 new file mode 100644
-index 0000000..9c3caa4
+index 0000000000000000000000000000000000000000..9c3caa4909f08dfdd3c6d636e334401faa380f38
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/TextCopier.kt
 @@ -0,0 +1,18 @@
@@ -66424,7 +66424,7 @@ index 0000000..9c3caa4
 +
 +val LocalTextSharer = staticCompositionLocalOf<TextSharer?> { null }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/preview/PreviewViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/preview/PreviewViewModel.kt
-index 82712f4..a2808df 100644
+index 82712f437f8ff1912e8f58ba6dcebc14db83c5ff..a2808dfac69d83e3be1de523cd5a71556ae59acb 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/preview/PreviewViewModel.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/preview/PreviewViewModel.kt
 @@ -67,7 +67,8 @@ class PreviewViewModel(
@@ -66459,7 +66459,7 @@ index 82712f4..a2808df 100644
  
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProBackend.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProBackend.kt
 new file mode 100644
-index 0000000..03b35e0
+index 0000000000000000000000000000000000000000..03b35e05d44c8e20c741b7a1f62b925123af73a1
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProBackend.kt
 @@ -0,0 +1,882 @@
@@ -67347,7 +67347,7 @@ index 0000000..03b35e0
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProFeature.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProFeature.kt
 new file mode 100644
-index 0000000..36e8169
+index 0000000000000000000000000000000000000000..36e8169d5bafb84b6ffb0260ebe592f787af6922
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProFeature.kt
 @@ -0,0 +1,34 @@
@@ -67387,7 +67387,7 @@ index 0000000..36e8169
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProRepository.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProRepository.kt
 new file mode 100644
-index 0000000..b683caf
+index 0000000000000000000000000000000000000000..b683caf05ee3f66902a92ce9af9386c63365e689
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProRepository.kt
 @@ -0,0 +1,979 @@
@@ -68372,7 +68372,7 @@ index 0000000..b683caf
 +val LocalProGate = staticCompositionLocalOf { ProGate(ProStatus(), openPro = {}) }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProScreen.kt
 new file mode 100644
-index 0000000..4886d36
+index 0000000000000000000000000000000000000000..4886d3662be1beb204a89553782fd3ffa0774693
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProScreen.kt
 @@ -0,0 +1,752 @@
@@ -69130,7 +69130,7 @@ index 0000000..4886d36
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProUi.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProUi.kt
 new file mode 100644
-index 0000000..527740f
+index 0000000000000000000000000000000000000000..527740fd642d934ffa943ef63712323ca8f2edf0
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProUi.kt
 @@ -0,0 +1,236 @@
@@ -69372,7 +69372,7 @@ index 0000000..527740f
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProViewModel.kt
 new file mode 100644
-index 0000000..2f8a7c1
+index 0000000000000000000000000000000000000000..2f8a7c1a8766f001a620189bb5d7fd30531c0e8f
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProViewModel.kt
 @@ -0,0 +1,102 @@
@@ -69480,7 +69480,7 @@ index 0000000..2f8a7c1
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ShareLinks.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ShareLinks.kt
 new file mode 100644
-index 0000000..c12b417
+index 0000000000000000000000000000000000000000..c12b417ad631a529c5f3b3369b31016f45d9b35f
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ShareLinks.kt
 @@ -0,0 +1,190 @@
@@ -69675,7 +69675,7 @@ index 0000000..c12b417
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/proxy/ProxyScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/proxy/ProxyScreen.kt
-index 2bf6108..5dd25cc 100644
+index 2bf6108ed113824dea76d1a3258cdb7c811cd11f..5dd25cccd0f0bdbd1dab7310a7e44afdb5f2e7d0 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/proxy/ProxyScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/proxy/ProxyScreen.kt
 @@ -1,5 +1,13 @@
@@ -69808,7 +69808,7 @@ index 2bf6108..5dd25cc 100644
                          onValueChange = { link = it },
                          label = { Text(stringResource(Res.string.proxy_link)) },
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/search/SearchScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/search/SearchScreen.kt
-index c003c46..2680942 100644
+index c003c464c702a18245645fd03811069797b0e68a..268094250be4af128daa82d00f86ac8d5d9e405e 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/search/SearchScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/search/SearchScreen.kt
 @@ -1,5 +1,9 @@
@@ -69857,7 +69857,7 @@ index c003c46..2680942 100644
      CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/HttpRecoveryBackend.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/HttpRecoveryBackend.kt
 new file mode 100644
-index 0000000..533c744
+index 0000000000000000000000000000000000000000..533c744270ab886c59e5f386fcf2ebda422e5eed
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/HttpRecoveryBackend.kt
 @@ -0,0 +1,1237 @@
@@ -71100,7 +71100,7 @@ index 0000000..533c744
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/SecurityRecoveryScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/SecurityRecoveryScreens.kt
 new file mode 100644
-index 0000000..9e264c8
+index 0000000000000000000000000000000000000000..9e264c8d819aa4cc7dcc365ccae7a6d935bf7c24
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/SecurityRecoveryScreens.kt
 @@ -0,0 +1,2506 @@
@@ -73611,10 +73611,10 @@ index 0000000..9e264c8
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/AboutSection.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/AboutSection.kt
-index eff21c1..93f1254 100644
+index eff21c1b3854c1f9843033fc9374b50d94da6317..3e0308e206933bc326411ebab020de5d151e4321 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/AboutSection.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/AboutSection.kt
-@@ -1,5 +1,48 @@
+@@ -1,5 +1,49 @@
  package com.drdisagree.teledrive.presentation.settings
 +import com.drdisagree.teledrive.presentation.gochao.gRoundIconBg
  
@@ -73645,6 +73645,7 @@ index eff21c1..93f1254 100644
 +import com.drdisagree.teledrive.resources.gupd_failed
 +import com.drdisagree.teledrive.resources.gupd_current
 +import androidx.compose.foundation.background
++import androidx.compose.ui.graphics.Color
 +import androidx.compose.foundation.border
 +import androidx.compose.foundation.clickable
 +import androidx.compose.foundation.layout.Box
@@ -73663,7 +73664,7 @@ index eff21c1..93f1254 100644
  import androidx.compose.foundation.layout.Arrangement
  import androidx.compose.foundation.layout.Column
  import androidx.compose.foundation.layout.Spacer
-@@ -8,10 +51,7 @@ import androidx.compose.foundation.layout.height
+@@ -8,10 +52,7 @@ import androidx.compose.foundation.layout.height
  import androidx.compose.foundation.layout.padding
  import androidx.compose.foundation.layout.size
  import androidx.compose.material.icons.Icons
@@ -73674,7 +73675,7 @@ index eff21c1..93f1254 100644
  import androidx.compose.material.icons.filled.Update
  import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
  import androidx.compose.material3.LoadingIndicator
-@@ -32,23 +72,17 @@ import com.drdisagree.teledrive.resources.about_auto_check_summary
+@@ -32,23 +73,17 @@ import com.drdisagree.teledrive.resources.about_auto_check_summary
  import com.drdisagree.teledrive.resources.about_check_updates
  import com.drdisagree.teledrive.resources.about_check_updates_summary
  import com.drdisagree.teledrive.resources.about_checking
@@ -73701,7 +73702,7 @@ index eff21c1..93f1254 100644
  
  @OptIn(ExperimentalMaterial3ExpressiveApi::class)
  @Composable
-@@ -64,16 +98,28 @@ fun AboutSection(state: SettingsUiState, viewModel: SettingsViewModel) {
+@@ -64,16 +99,28 @@ fun AboutSection(state: SettingsUiState, viewModel: SettingsViewModel) {
              .fillMaxWidth()
              .padding(horizontal = 24.dp, vertical = 16.dp)
      ) {
@@ -73737,7 +73738,7 @@ index eff21c1..93f1254 100644
          )
          Text(
              text = stringResource(Res.string.about_version, LocalAppVersion.current),
-@@ -86,25 +132,43 @@ fun AboutSection(state: SettingsUiState, viewModel: SettingsViewModel) {
+@@ -86,25 +133,43 @@ fun AboutSection(state: SettingsUiState, viewModel: SettingsViewModel) {
              color = MaterialTheme.colorScheme.onSurfaceVariant,
              textAlign = TextAlign.Center
          )
@@ -73792,7 +73793,7 @@ index eff21c1..93f1254 100644
                      { LoadingIndicator(modifier = Modifier.size(24.dp)) }
                  } else null
              )
-@@ -122,44 +186,140 @@ fun AboutSection(state: SettingsUiState, viewModel: SettingsViewModel) {
+@@ -122,44 +187,140 @@ fun AboutSection(state: SettingsUiState, viewModel: SettingsViewModel) {
          }
      }
  
@@ -73961,7 +73962,7 @@ index eff21c1..93f1254 100644
      }
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/ExclusionsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/ExclusionsScreen.kt
-index a6d05aa..f154144 100644
+index a6d05aa557dca9441a5fa54c22473fff5ee143b7..f154144c9691d95b17cba95f7d0ec302f8d0c46d 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/ExclusionsScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/ExclusionsScreen.kt
 @@ -1,5 +1,17 @@
@@ -74076,7 +74077,7 @@ index a6d05aa..f154144 100644
                      shapes = ButtonDefaults.shapes()
                  ) { Text(stringResource(Res.string.common_cancel)) }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/KeyBackupDialog.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/KeyBackupDialog.kt
-index 6a9b2d0..eb7bada 100644
+index 6a9b2d0924e797a767f514bb593ff9970a09932f..eb7bada987960cc7d01dbd2bda99fad593e09785 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/KeyBackupDialog.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/KeyBackupDialog.kt
 @@ -1,12 +1,19 @@
@@ -74200,7 +74201,7 @@ index 6a9b2d0..eb7bada 100644
                  ) { Text(stringResource(Res.string.common_cancel)) }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/LauncherIconPicker.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/LauncherIconPicker.kt
 deleted file mode 100644
-index 0070dd3..0000000
+index 0070dd38301bb7551d0ddf6dc5fd2a3bb091426e..0000000000000000000000000000000000000000
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/LauncherIconPicker.kt
 +++ /dev/null
 @@ -1,121 +0,0 @@
@@ -74326,7 +74327,7 @@ index 0070dd3..0000000
 -    }
 -}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/PermissionsSection.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/PermissionsSection.kt
-index 2cbd67b..2b44a94 100644
+index 2cbd67bb71f5a49b96481d4179970df8a465541c..2b44a94332d251742d6dd1ae5593c2e1294fc48d 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/PermissionsSection.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/PermissionsSection.kt
 @@ -1,6 +1,16 @@
@@ -74400,7 +74401,7 @@ index 2cbd67b..2b44a94 100644
      }
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsComponents.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsComponents.kt
-index 322276a..809b8ae 100644
+index 322276af658fe69f7ddceac10cc538f0cca9d1ca..809b8ae4992c282a1ef7dcb822f1a0b494e486f1 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsComponents.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsComponents.kt
 @@ -1,6 +1,21 @@
@@ -74642,7 +74643,7 @@ index 322276a..809b8ae 100644
              onValueChange = { onChange(it.toInt()) },
              valueRange = range.first.toFloat()..range.last.toFloat(),
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-index 3e7f4de..9078c08 100644
+index 3e7f4de5a00656567565cbc408039e1deb42261a..9078c08bb8d2f196122ad1d60126330eaebf090f 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 @@ -1,169 +1,927 @@
@@ -75673,7 +75674,7 @@ index 3e7f4de..9078c08 100644
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
-index 3b4d0b7..11ae94b 100644
+index 3b4d0b750758d09aeebabca349ae09b800f8ac82..11ae94ba2f5c2de3213fe019d0eb38b49889e625 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
 @@ -1,9 +1,32 @@
@@ -77028,7 +77029,7 @@ index 3b4d0b7..11ae94b 100644
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsViewModel.kt
-index 7891800..c83b627 100644
+index 789180003329b8acbc317760433082747559d7ca..c83b62786d8e87c2a2b283d28010cc323efd018b 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsViewModel.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsViewModel.kt
 @@ -14,6 +14,7 @@ import com.drdisagree.teledrive.core.transfer.MaintenanceScheduler
@@ -77203,7 +77204,7 @@ index 7891800..c83b627 100644
                          }
                      }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/ThemeColorPicker.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/ThemeColorPicker.kt
-index 709774d..8eb2ff1 100644
+index 709774d6938b63a4e375c57af97147f1880cfffb..8eb2ff182acd537953f93bc1b8e946ebedfd8c9e 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/ThemeColorPicker.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/ThemeColorPicker.kt
 @@ -1,28 +1,20 @@
@@ -77459,7 +77460,7 @@ index 709774d..8eb2ff1 100644
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.kt
 new file mode 100644
-index 0000000..6252e98
+index 0000000000000000000000000000000000000000..6252e98128fa09f7c3890cc5dc4d32d99c4d307c
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.kt
 @@ -0,0 +1,43 @@
@@ -77508,7 +77509,7 @@ index 0000000..6252e98
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/telegramgroups/TelegramBackupQueue.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/telegramgroups/TelegramBackupQueue.kt
 new file mode 100644
-index 0000000..541ed46
+index 0000000000000000000000000000000000000000..541ed461874424dafdf0af913005d410f0bd23ce
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/telegramgroups/TelegramBackupQueue.kt
 @@ -0,0 +1,471 @@
@@ -77985,7 +77986,7 @@ index 0000000..541ed46
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/telegramgroups/TelegramGroupsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/telegramgroups/TelegramGroupsScreen.kt
 new file mode 100644
-index 0000000..b65fa42
+index 0000000000000000000000000000000000000000..b65fa42cdce89712e3de548eda65a125261285a4
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/telegramgroups/TelegramGroupsScreen.kt
 @@ -0,0 +1,820 @@
@@ -78810,7 +78811,7 @@ index 0000000..b65fa42
 +    BackupItemState.FAILED -> "Failed"
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
-index b6aa9f1..a9a45da 100644
+index b6aa9f17bdfda0a6b08f16568e8287e4ab68a87f..a9a45da513a669381674638cf45c3f2d7c10e3da 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
 @@ -1,9 +1,15 @@
@@ -79034,7 +79035,7 @@ index b6aa9f1..a9a45da 100644
 +
 +val LocalMeghThemeKind = compositionLocalOf { MeghThemeKind.MEGH }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/ThemePalette.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/ThemePalette.kt
-index 0358948..49784b2 100644
+index 03589481dfb69ac1fa70ada44085633cb5c26c48..49784b29bb93e3b0378f5612dcaa60fb302f5d0a 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/ThemePalette.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/ThemePalette.kt
 @@ -1,24 +1,8 @@
@@ -79063,7 +79064,7 @@ index 0358948..49784b2 100644
      get() = when (this) {
          ThemeStyle.TONAL_SPOT -> PaletteStyle.TonalSpot
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Type.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Type.kt
-index 90c65cc..a6e3677 100644
+index 90c65cca61db2af10b17a6a9174125a2389915de..a6e367795e94f2fa367ceb79ef5d40dbcf465377 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Type.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Type.kt
 @@ -2,6 +2,15 @@ package com.drdisagree.teledrive.presentation.theme
@@ -79143,7 +79144,7 @@ index 90c65cc..a6e3677 100644
 +    )
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/transfers/TransfersScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/transfers/TransfersScreen.kt
-index 20fd790..f33132c 100644
+index 20fd7901000d4ac0ab8e57e6777fbe968aaee655..f33132cf68c6555ada8ba89f435bd8dc6a14e222 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/transfers/TransfersScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/transfers/TransfersScreen.kt
 @@ -1,4 +1,9 @@
@@ -79183,7 +79184,7 @@ index 20fd790..f33132c 100644
                      amplitude = { if (transfer.state == TransferState.RUNNING) 1f else 0f },
                      modifier = Modifier.fillMaxWidth()
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/trash/TrashScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/trash/TrashScreen.kt
-index 7722880..407ad7f 100644
+index 772288008b4dac9c0f7347694d16aa8ed6ef96d6..407ad7f2a8d3b2cba3801d8cf4a62c2b0c372fcc 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/trash/TrashScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/trash/TrashScreen.kt
 @@ -1,9 +1,23 @@
@@ -79489,7 +79490,7 @@ index 7722880..407ad7f 100644
                              }
                          }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/trash/TrashViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/trash/TrashViewModel.kt
-index ca006a7..a359917 100644
+index ca006a73a36e9ecff66a1db4a13a11a84038bfa6..a359917027fc6a6683b013f01c07bd5e42b697fc 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/trash/TrashViewModel.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/trash/TrashViewModel.kt
 @@ -17,6 +17,7 @@ import com.drdisagree.teledrive.domain.repository.SettingsRepository
@@ -79633,7 +79634,7 @@ index ca006a7..a359917 100644
              .filter { it in selected }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/update/AppUpdater.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/update/AppUpdater.kt
 new file mode 100644
-index 0000000..bc81955
+index 0000000000000000000000000000000000000000..bc81955cd05b6ef5640152e61d060f35d8b37375
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/update/AppUpdater.kt
 @@ -0,0 +1,286 @@
@@ -79925,7 +79926,7 @@ index 0000000..bc81955
 +
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/update/MaintenanceScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/update/MaintenanceScreen.kt
 new file mode 100644
-index 0000000..9ec0e46
+index 0000000000000000000000000000000000000000..9ec0e46a4030392fb5c2a772ff7818e1c44d8a29
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/update/MaintenanceScreen.kt
 @@ -0,0 +1,65 @@
