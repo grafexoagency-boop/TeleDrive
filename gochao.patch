@@ -55316,7 +55316,7 @@ index 0000000..fa645fa
 +        .toList()
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
-index 82d6044..4e360cc 100644
+index 82d6044..0e9835f 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
 @@ -1,7 +1,15 @@
@@ -55794,7 +55794,7 @@ index 82d6044..4e360cc 100644
                          modifier = Modifier.fillMaxSize(),
                          indicatorPadding = PaddingValues(top = contentTop)
                      ) {
-@@ -808,18 +1012,32 @@ fun FilesScreen(
+@@ -808,19 +1012,29 @@ fun FilesScreen(
                                      start = 12.dp,
                                      end = 12.dp,
                                      top = 12.dp + contentTop,
@@ -55806,32 +55806,32 @@ index 82d6044..4e360cc 100644
                                  verticalSpacing = 10.dp
                              )
                          } else if (isEmpty) {
-+                            // Logged out: the connect option sits right under
-+                            // the empty-state animation, so it is impossible
-+                            // to miss. Logged in: plain empty state as before.
-                             EmptyState(
-                                 icon = Icons.Outlined.FolderOff,
+-                            EmptyState(
+-                                icon = Icons.Outlined.FolderOff,
 -                                title = stringResource(Res.string.files_nothing_here_yet),
 -                                description = stringResource(Res.string.files_back_import_appear),
 -                                modifier = Modifier.padding(top = contentTop)
-+                                title = if (cloudConnected) {
-+                                    stringResource(Res.string.files_nothing_here_yet)
-+                                } else {
-+                                    "Connect Telegram first"
-+                                },
-+                                description = if (cloudConnected) {
-+                                    stringResource(Res.string.files_back_import_appear)
-+                                } else {
-+                                    "Connect Telegram and your cloud files will appear here."
-+                                },
-+                                modifier = Modifier.padding(top = contentTop),
-+                                actionLabel = if (cloudConnected) null else "Connect Telegram",
-+                                onAction = if (cloudConnected) null else onRequireLogin,
-+                                animated = true
-                             )
+-                            )
++                            if (cloudConnected) {
++                                EmptyState(
++                                    icon = Icons.Outlined.FolderOff,
++                                    title = stringResource(Res.string.files_nothing_here_yet),
++                                    description = stringResource(Res.string.files_back_import_appear),
++                                    modifier = Modifier.padding(top = contentTop),
++                                    animated = true
++                                )
++                            } else {
++                                // Logged out: animated Telegram hero + clear
++                                // connect button, moving until connected.
++                                com.drdisagree.teledrive.presentation.gochao.MeghConnectEmptyState(
++                                    onConnect = onRequireLogin,
++                                    modifier = Modifier.padding(top = contentTop)
++                                )
++                            }
                          } else {
                              FilesContent(
-@@ -834,12 +1052,14 @@ fun FilesScreen(
+                                 onContextMenu = { at, created ->
+@@ -834,12 +1048,14 @@ fun FilesScreen(
                                  files = files,
                                  padding = PaddingValues(
                                      top = contentTop,
@@ -55847,7 +55847,7 @@ index 82d6044..4e360cc 100644
                                  onBack = onBack,
                                  viewModel = viewModel
                              )
-@@ -1057,7 +1277,14 @@ fun FilesScreen(
+@@ -1057,7 +1273,14 @@ fun FilesScreen(
      }
  
      val sharedUris by viewModel.sharedUris.collectAsStateWithLifecycle()
@@ -55863,7 +55863,7 @@ index 82d6044..4e360cc 100644
          FolderPickerHost(
              title = stringResource(Res.string.files_share_destination_title),
              confirmLabel = stringResource(Res.string.files_share_destination_confirm),
-@@ -1191,7 +1418,7 @@ private fun CrumbLabel(
+@@ -1191,7 +1414,7 @@ private fun CrumbLabel(
          text = text,
          style = MaterialTheme.typography.labelLarge,
          color = if (current) {
@@ -55872,7 +55872,7 @@ index 82d6044..4e360cc 100644
          } else {
              MaterialTheme.colorScheme.primary
          },
-@@ -1200,7 +1427,7 @@ private fun CrumbLabel(
+@@ -1200,7 +1423,7 @@ private fun CrumbLabel(
          modifier = modifier
              .clip(MaterialTheme.shapes.small)
              .then(
@@ -55881,7 +55881,7 @@ index 82d6044..4e360cc 100644
              )
              .padding(horizontal = 6.dp, vertical = 4.dp)
      )
-@@ -1223,7 +1450,9 @@ private fun FilesContent(
+@@ -1223,7 +1446,9 @@ private fun FilesContent(
      onOpenFile: (String, PreviewSequence) -> Unit,
      onRequestTrash: () -> Unit,
      onBack: (() -> Unit)?,
@@ -55892,7 +55892,7 @@ index 82d6044..4e360cc 100644
  ) {
      val columns = if (state.viewMode == ViewMode.GRID) state.gridSize else 1
      val keyboard = rememberKeyboardCollection(gridState, columns)
-@@ -1343,8 +1572,11 @@ private fun FilesContent(
+@@ -1343,8 +1568,11 @@ private fun FilesContent(
          onEnd = viewModel::endRangeSelection
      )
      Box(modifier = Modifier.fillMaxSize()) {
@@ -55904,7 +55904,7 @@ index 82d6044..4e360cc 100644
              columns = GridCells.Fixed(columns),
              modifier = Modifier
                  .fillMaxSize()
-@@ -1384,6 +1616,7 @@ private fun FilesContent(
+@@ -1384,6 +1612,7 @@ private fun FilesContent(
                  if (state.viewMode == ViewMode.GRID) {
                      FolderGridItem(
                          folder = folder,
@@ -55912,7 +55912,7 @@ index 82d6044..4e360cc 100644
                          selected = folderSelected,
                          checked = folderSelected && ticks,
                          onClick = {
-@@ -1398,11 +1631,12 @@ private fun FilesContent(
+@@ -1398,11 +1627,12 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(index))
                              .keyboardCollectionItem(keyboard, index)
@@ -55926,7 +55926,7 @@ index 82d6044..4e360cc 100644
                          selected = folderSelected,
                          checked = folderSelected && ticks,
                          onClick = {
-@@ -1417,7 +1651,7 @@ private fun FilesContent(
+@@ -1417,7 +1647,7 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(index))
                              .keyboardCollectionItem(keyboard, index)
@@ -55935,7 +55935,7 @@ index 82d6044..4e360cc 100644
                      )
                  }
              }
-@@ -1458,7 +1692,7 @@ private fun FilesContent(
+@@ -1458,7 +1688,7 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(state.folders.size + index))
                              .keyboardCollectionItem(keyboard, state.folders.size + index)
@@ -55944,7 +55944,7 @@ index 82d6044..4e360cc 100644
                              .focusHighlight(highlighted)
                      )
                  } else {
-@@ -1483,12 +1717,41 @@ private fun FilesContent(
+@@ -1483,12 +1713,41 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(state.folders.size + index))
                              .keyboardCollectionItem(keyboard, state.folders.size + index)
@@ -63111,10 +63111,10 @@ index 0000000..4d8e11e
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/MeghPremiumMotion.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/MeghPremiumMotion.kt
 new file mode 100644
-index 0000000..106f39d
+index 0000000..d272310
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/MeghPremiumMotion.kt
-@@ -0,0 +1,310 @@
+@@ -0,0 +1,411 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.core.Animatable
@@ -63130,12 +63130,15 @@ index 0000000..106f39d
 +import androidx.compose.foundation.layout.Arrangement
 +import androidx.compose.foundation.layout.Box
 +import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Row
 +import androidx.compose.foundation.layout.Spacer
++import androidx.compose.foundation.layout.fillMaxSize
 +import androidx.compose.foundation.layout.fillMaxWidth
 +import androidx.compose.foundation.layout.height
 +import androidx.compose.foundation.layout.offset
 +import androidx.compose.foundation.layout.padding
 +import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.width
 +import androidx.compose.foundation.shape.CircleShape
 +import androidx.compose.foundation.shape.RoundedCornerShape
 +import androidx.compose.material3.Icon
@@ -63153,6 +63156,7 @@ index 0000000..106f39d
 +import androidx.compose.ui.graphics.Color
 +import androidx.compose.ui.graphics.graphicsLayer
 +import androidx.compose.ui.graphics.vector.ImageVector
++import androidx.compose.ui.semantics.Role
 +import androidx.compose.ui.text.font.FontWeight
 +import androidx.compose.ui.text.style.TextAlign
 +import androidx.compose.ui.unit.Dp
@@ -63375,6 +63379,103 @@ index 0000000..106f39d
 +                tint = G.muted,
 +                modifier = Modifier.size(44.dp)
 +            )
++        }
++    }
++}
++
++/**
++ * Logged-out Cloud Files empty state (original Megh layout, reference only
++ * for the idea): the animated Telegram hero keeps moving — rings, orbiting
++ * file chips and a gentle float — for as long as Telegram is not connected,
++ * so it is obvious at a glance what to do here. The button carries the
++ * Telegram plane in a white circle, bobbing softly. Transform-only
++ * animation; reduced-motion stays static.
++ */
++@Composable
++fun MeghConnectEmptyState(onConnect: () -> Unit, modifier: Modifier = Modifier) {
++    Column(
++        modifier = modifier
++            .fillMaxSize()
++            .padding(horizontal = 28.dp, vertical = 8.dp),
++        horizontalAlignment = Alignment.CenterHorizontally,
++        verticalArrangement = Arrangement.Center
++    ) {
++        MeghConnectHero(size = 154.dp)
++        Spacer(Modifier.height(14.dp))
++        GText(
++            "Your Telegram,\nyour cloud drive.",
++            28.sp, FontWeight.Bold, align = TextAlign.Center,
++            lineHeight = 33.sp, letterSpacing = (-0.5).sp,
++            modifier = Modifier.meghRise(1)
++        )
++        Spacer(Modifier.height(8.dp))
++        GText(
++            "Connect once — your files live in your own Telegram account and appear right here.",
++            14.sp, color = G.muted, align = TextAlign.Center, lineHeight = 20.sp,
++            modifier = Modifier.meghRise(2)
++        )
++        Spacer(Modifier.height(16.dp))
++        Column(
++            Modifier
++                .fillMaxWidth()
++                .meghRise(3)
++                .clip(RoundedCornerShape(24.dp))
++                .background(G.card)
++                .border(1.dp, G.border, RoundedCornerShape(24.dp))
++                .padding(horizontal = 16.dp, vertical = 6.dp)
++        ) {
++            ConnectFeature(GIcons.Lock, "Private", "Only you can see your files")
++            ConnectFeature(GIcons.Cloud, "No limit", "Files of any size, in your Telegram")
++            ConnectFeature(GIcons.Sync, "Backed up", "Photos and files, safe in your cloud")
++        }
++        Spacer(Modifier.height(16.dp))
++        Row(
++            Modifier
++                .fillMaxWidth()
++                .meghRise(4)
++                .height(58.dp)
++                .shadow(14.dp, CircleShape, ambientColor = G.inverseBox.copy(alpha = 0.35f), spotColor = G.inverseBox.copy(alpha = 0.35f))
++                .clip(CircleShape)
++                .background(G.inverseBox)
++                .gClickable(role = Role.Button, onClick = onConnect)
++                .padding(start = 26.dp, end = 8.dp),
++            verticalAlignment = Alignment.CenterVertically
++        ) {
++            GText(
++                "Connect Telegram", 16.sp, FontWeight.SemiBold,
++                color = G.inverseOnBox, maxLines = 1,
++                modifier = Modifier.weight(1f)
++            )
++            Box(
++                Modifier
++                    .meghFloat(distancePx = 6f, periodMs = 1800)
++                    .size(42.dp)
++                    .clip(CircleShape)
++                    .background(G.inverseOnBox),
++                contentAlignment = Alignment.Center
++            ) {
++                Icon(
++                    GIcons.Telegram,
++                    contentDescription = null,
++                    tint = G.TgBlue,
++                    modifier = Modifier.size(19.dp).offset(x = (-1).dp, y = 1.dp)
++                )
++            }
++        }
++    }
++}
++
++@Composable
++private fun ConnectFeature(icon: ImageVector, title: String, subtitle: String) {
++    Row(
++        Modifier.fillMaxWidth().padding(vertical = 7.dp),
++        verticalAlignment = Alignment.CenterVertically
++    ) {
++        GRoundIcon(icon, size = 38.dp, iconSize = 19.dp)
++        Spacer(Modifier.width(12.dp))
++        Column(Modifier.weight(1f)) {
++            GText(title, 15.sp, FontWeight.SemiBold, maxLines = 1)
++            GText(subtitle, 12.sp, color = G.muted, maxLines = 1)
 +        }
 +    }
 +}
