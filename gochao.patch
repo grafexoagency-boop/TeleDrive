@@ -98,7 +98,7 @@ index 0f21f30..ff9c1e1 100644
 +-keep class com.google.mlkit.common.** { *; }
 +-keep class * implements android.os.Parcelable { public static final ** CREATOR; }
 diff --git a/android/src/main/AndroidManifest.xml b/android/src/main/AndroidManifest.xml
-index a78c520..d941185 100644
+index a78c520..c8adf2c 100644
 --- a/android/src/main/AndroidManifest.xml
 +++ b/android/src/main/AndroidManifest.xml
 @@ -2,15 +2,34 @@
@@ -157,7 +157,20 @@ index a78c520..d941185 100644
      </queries>
  
      <application
-@@ -71,6 +97,13 @@
+@@ -52,6 +78,12 @@
+         tools:replace="android:allowBackup"
+         tools:targetApi="33">
+ 
++        <!-- Download the ML Kit face model with the app; without this the
++             model may never arrive and People finds no faces at all. -->
++        <meta-data
++            android:name="com.google.mlkit.vision.DEPENDENCIES"
++            android:value="face" />
++
+         <activity
+             android:name=".presentation.MainActivity"
+             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize"
+@@ -71,6 +103,13 @@
                  <data android:mimeType="*/*" />
              </intent-filter>
  
@@ -171,7 +184,7 @@ index a78c520..d941185 100644
              <intent-filter>
                  <action android:name="android.intent.action.SEND_MULTIPLE" />
                  <category android:name="android.intent.category.DEFAULT" />
-@@ -95,8 +128,8 @@
+@@ -95,8 +134,8 @@
              android:name=".presentation.LauncherIconLight"
              android:enabled="false"
              android:exported="true"
@@ -182,7 +195,7 @@ index a78c520..d941185 100644
              android:targetActivity=".presentation.MainActivity">
              <intent-filter>
                  <action android:name="android.intent.action.MAIN" />
-@@ -108,8 +141,8 @@
+@@ -108,8 +147,8 @@
              android:name=".presentation.LauncherIconMidnight"
              android:enabled="false"
              android:exported="true"
@@ -193,7 +206,7 @@ index a78c520..d941185 100644
              android:targetActivity=".presentation.MainActivity">
              <intent-filter>
                  <action android:name="android.intent.action.MAIN" />
-@@ -121,8 +154,8 @@
+@@ -121,8 +160,8 @@
              android:name=".presentation.LauncherIconGlass"
              android:enabled="false"
              android:exported="true"
@@ -204,7 +217,7 @@ index a78c520..d941185 100644
              android:targetActivity=".presentation.MainActivity">
              <intent-filter>
                  <action android:name="android.intent.action.MAIN" />
-@@ -134,8 +167,8 @@
+@@ -134,8 +173,8 @@
              android:name=".presentation.LauncherIconClay"
              android:enabled="false"
              android:exported="true"
@@ -215,7 +228,7 @@ index a78c520..d941185 100644
              android:targetActivity=".presentation.MainActivity">
              <intent-filter>
                  <action android:name="android.intent.action.MAIN" />
-@@ -147,8 +180,8 @@
+@@ -147,8 +186,8 @@
              android:name=".presentation.LauncherIconNeon"
              android:enabled="false"
              android:exported="true"
@@ -226,7 +239,7 @@ index a78c520..d941185 100644
              android:targetActivity=".presentation.MainActivity">
              <intent-filter>
                  <action android:name="android.intent.action.MAIN" />
-@@ -160,8 +193,8 @@
+@@ -160,8 +199,8 @@
              android:name=".presentation.LauncherIconBlueprint"
              android:enabled="false"
              android:exported="true"
@@ -237,7 +250,7 @@ index a78c520..d941185 100644
              android:targetActivity=".presentation.MainActivity">
              <intent-filter>
                  <action android:name="android.intent.action.MAIN" />
-@@ -173,8 +206,8 @@
+@@ -173,8 +212,8 @@
              android:name=".presentation.LauncherIconPaper"
              android:enabled="false"
              android:exported="true"
@@ -248,7 +261,7 @@ index a78c520..d941185 100644
              android:targetActivity=".presentation.MainActivity">
              <intent-filter>
                  <action android:name="android.intent.action.MAIN" />
-@@ -186,8 +219,8 @@
+@@ -186,8 +225,8 @@
              android:name=".presentation.LauncherIconPixel"
              android:enabled="false"
              android:exported="true"
@@ -259,7 +272,7 @@ index a78c520..d941185 100644
              android:targetActivity=".presentation.MainActivity">
              <intent-filter>
                  <action android:name="android.intent.action.MAIN" />
-@@ -199,8 +232,8 @@
+@@ -199,8 +238,8 @@
              android:name=".presentation.LauncherIconSunset"
              android:enabled="false"
              android:exported="true"
@@ -270,7 +283,7 @@ index a78c520..d941185 100644
              android:targetActivity=".presentation.MainActivity">
              <intent-filter>
                  <action android:name="android.intent.action.MAIN" />
-@@ -212,8 +245,8 @@
+@@ -212,8 +251,8 @@
              android:name=".presentation.LauncherIconAurora"
              android:enabled="false"
              android:exported="true"
@@ -281,7 +294,7 @@ index a78c520..d941185 100644
              android:targetActivity=".presentation.MainActivity">
              <intent-filter>
                  <action android:name="android.intent.action.MAIN" />
-@@ -225,8 +258,8 @@
+@@ -225,8 +264,8 @@
              android:name=".presentation.LauncherIconGold"
              android:enabled="false"
              android:exported="true"
@@ -292,7 +305,7 @@ index a78c520..d941185 100644
              android:targetActivity=".presentation.MainActivity">
              <intent-filter>
                  <action android:name="android.intent.action.MAIN" />
-@@ -238,8 +271,8 @@
+@@ -238,8 +277,8 @@
              android:name=".presentation.LauncherIconMonet"
              android:enabled="false"
              android:exported="true"
@@ -303,7 +316,7 @@ index a78c520..d941185 100644
              android:targetActivity=".presentation.MainActivity">
              <intent-filter>
                  <action android:name="android.intent.action.MAIN" />
-@@ -265,6 +298,28 @@
+@@ -265,6 +304,28 @@
                  android:resource="@xml/file_paths" />
          </provider>
  
@@ -332,7 +345,7 @@ index a78c520..d941185 100644
          <service
              android:name="androidx.work.impl.foreground.SystemForegroundService"
              android:foregroundServiceType="dataSync"
-@@ -293,5 +348,13 @@
+@@ -293,5 +354,13 @@
              android:name=".core.update.UpdateSkipReceiver"
              android:exported="false" />
  
@@ -1969,18 +1982,53 @@ index 0000000..ddd4784
 +    }
 +}
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/media/MediaModule.kt b/android/src/main/java/com/drdisagree/teledrive/core/media/MediaModule.kt
-index a74a31b..606d1ad 100644
+index a74a31b..2091769 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/media/MediaModule.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/media/MediaModule.kt
-@@ -17,6 +17,8 @@ val mediaModule = module {
-         ImageLoader.Builder(androidContext())
+@@ -4,7 +4,10 @@ import androidx.media3.common.util.UnstableApi
+ import coil3.ImageLoader
+ import coil3.key.Keyer
+ import coil3.request.Options
++import coil3.disk.DiskCache
++import coil3.memory.MemoryCache
+ import coil3.request.crossfade
++import okio.Path.Companion.toOkioPath
+ import org.koin.android.ext.koin.androidContext
+ import org.koin.core.module.dsl.factoryOf
+ import org.koin.core.module.dsl.singleOf
+@@ -14,12 +17,30 @@ import org.koin.dsl.module
+ @UnstableApi
+ val mediaModule = module {
+     single {
+-        ImageLoader.Builder(androidContext())
++        val context = androidContext()
++        ImageLoader.Builder(context)
++            // Bigger caches: gallery thumbnails stay in memory/disk, so
++            // scrolling back never re-decodes and never stutters.
++            .memoryCache {
++                MemoryCache.Builder()
++                    .maxSizePercent(context, 0.35)
++                    .build()
++            }
++            .diskCache {
++                DiskCache.Builder()
++                    .directory(context.cacheDir.resolve("image_cache").toOkioPath())
++                    .maxSizePercent(0.05)
++                    .build()
++            }
              .components {
                  add(ThumbnailFetcherFactory(get<ThumbnailStore>()))
 +                // Phone-gallery video tiles: decode a frame from the video file.
 +                add(coil3.video.VideoFrameDecoder.Factory())
                  add(Keyer<ThumbnailModel> { data, _: Options -> thumbnailCacheKey(data.fileId) })
              }
-             .crossfade(true)
+-            .crossfade(true)
++            // No crossfade: in grids it animates every tile on every
++            // scroll pass and reads as lag; cached tiles show instantly.
++            .crossfade(false)
+             .build()
+     }
+     singleOf(::AndroidThumbnailStore) bind ThumbnailStore::class
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/media/StreamingService.kt b/android/src/main/java/com/drdisagree/teledrive/core/media/StreamingService.kt
 index 3067cd4..ef689eb 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/media/StreamingService.kt
@@ -3761,7 +3809,7 @@ index 7764e9b..87af1c1 100644
      }
  }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/MainActivity.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/MainActivity.kt
-index a408c0f..4900ddd 100644
+index a408c0f..5116af6 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/MainActivity.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/MainActivity.kt
 @@ -10,9 +10,6 @@ import android.view.WindowManager
@@ -3900,7 +3948,7 @@ index a408c0f..4900ddd 100644
          val shared = sharedUris(intent)
          val sharedText = intent?.takeIf { it.action == Intent.ACTION_SEND }
              ?.getStringExtra(Intent.EXTRA_TEXT)
-@@ -148,8 +216,41 @@ class MainActivity : FragmentActivity() {
+@@ -148,8 +216,73 @@ class MainActivity : FragmentActivity() {
          ?.takeIf { it.action == AppNotifications.ACTION_OPEN_DESTINATION }
          ?.getStringExtra(AppNotifications.EXTRA_DESTINATION)
  
@@ -3931,8 +3979,40 @@ index a408c0f..4900ddd 100644
 +        requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4242)
 +    }
 +
++    /**
++     * Ask the display for its fastest refresh rate (120 Hz where the panel
++     * supports it) at the current resolution, so scrolling and animation
++     * run at full panel speed instead of the 60 Hz default many phones
++     * pick for apps that never ask. No-op on 60 Hz panels.
++     */
++    private fun requestHighestRefreshRate() {
++        runCatching {
++            val display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
++                display
++            } else {
++                @Suppress("DEPRECATION")
++                windowManager.defaultDisplay
++            } ?: return
++            val current = display.mode
++            val best = display.supportedModes
++                .filter {
++                    it.physicalWidth == current.physicalWidth &&
++                        it.physicalHeight == current.physicalHeight
++                }
++                .maxByOrNull { it.refreshRate }
++                ?: display.supportedModes.maxByOrNull { it.refreshRate }
++                ?: return
++            if (best.modeId != current.modeId) {
++                val attrs = window.attributes
++                attrs.preferredDisplayModeId = best.modeId
++                window.attributes = attrs
++            }
++        }
++    }
++
      override fun onCreate(savedInstanceState: Bundle?) {
          super.onCreate(savedInstanceState)
++        requestHighestRefreshRate()
 +        // Respect the system "Remove animations" setting for Megh Drive's own animations.
 +        com.drdisagree.teledrive.presentation.gochao.GMotion.reduced = runCatching {
 +            android.provider.Settings.Global.getFloat(
@@ -3942,7 +4022,7 @@ index a408c0f..4900ddd 100644
          enableEdgeToEdge(
              statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
              navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
-@@ -162,6 +263,7 @@ class MainActivity : FragmentActivity() {
+@@ -162,6 +295,7 @@ class MainActivity : FragmentActivity() {
              ProvideTvFocus {
                  ProvidePlatformActions {
                      TeleDriveApp(
@@ -20564,10 +20644,10 @@ index 0000000..59da799
 +}.getOrNull()
 diff --git a/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PeopleFaces.android.kt b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PeopleFaces.android.kt
 new file mode 100644
-index 0000000..0a24624
+index 0000000..ec05932
 --- /dev/null
 +++ b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PeopleFaces.android.kt
-@@ -0,0 +1,217 @@
+@@ -0,0 +1,242 @@
 +package com.drdisagree.teledrive.presentation.gallery
 +
 +import android.graphics.Bitmap
@@ -20586,14 +20666,28 @@ index 0000000..0a24624
 +import kotlinx.coroutines.suspendCancellableCoroutine
 +import kotlinx.coroutines.withContext
 +
-+private class FaceGroup(val feature: FloatArray) {
++private class FaceGroup(var feature: FloatArray) {
 +    val photos = mutableListOf<PeoplePhoto>()
++    var samples = 1
++
++    /** Running average so later photos of the same person still match. */
++    fun absorb(signature: FloatArray) {
++        samples++
++        var norm = 0f
++        for (i in feature.indices) {
++            feature[i] += (signature[i] - feature[i]) / samples
++            norm += feature[i] * feature[i]
++        }
++        norm = sqrt(norm)
++        if (norm > 0.001f) for (i in feature.indices) feature[i] /= norm
++    }
 +}
 +
 +/** Screenshots/documents are never a camera photo of a person. */
 +private val NON_PHOTO_MARKERS = listOf(
 +    "screenshot", "screen_shot", "screen-shot", "/pictures/screenshots/",
-+    "fb_img", "received_",
++    // NOTE: fb_img / received_ photos are real downloaded portraits for
++    // many users; excluding them emptied People completely.
 +    "/screenrecord", "screen_record", "/recordings/",
 +    "/documents/", "/document/", "/scans/", "/scan/", "scan_", "scanned",
 +    "nid", "passport", "driving_licen", "license_card",
@@ -20627,7 +20721,7 @@ index 0000000..0a24624
 +    val top = box.top.coerceIn(0, bitmap.height - 1)
 +    val width = box.width().coerceAtMost(bitmap.width - left)
 +    val height = box.height().coerceAtMost(bitmap.height - top)
-+    if (width < 24 || height < 24) return null
++    if (width < 16 || height < 16) return null
 +    val crop = runCatching { Bitmap.createBitmap(bitmap, left, top, width, height) }
 +        .getOrNull() ?: return null
 +    val small = runCatching { Bitmap.createScaledBitmap(crop, 16, 16, true) }
@@ -20672,21 +20766,29 @@ index 0000000..0a24624
 +        // show its empty state, never crash the screen.
 +        val detector = runCatching { FaceDetection.getClient(
 +            FaceDetectorOptions.Builder()
-+                .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_ACCURATE)
++                .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
 +                .setLandmarkMode(FaceDetectorOptions.LANDMARK_MODE_ALL)
-+                .setMinFaceSize(0.05f)
++                .setMinFaceSize(0.03f)
 +                .build()
 +        ) }.getOrNull() ?: return@withContext emptyList()
 +        try {
 +            val groups = mutableListOf<FaceGroup>()
 +            val candidates = photos
-+                .filter { it.file.mimeType.startsWith("image/") }
++                .filter {
++                    // Blank MIME happens for downloaded/renamed photos;
++                    // fall back to the file extension instead of dropping
++                    // real portraits.
++                    it.file.mimeType.startsWith("image/") ||
++                        it.file.mimeType.isBlank() ||
++                        it.file.name.substringAfterLast('.', "").lowercase() in
++                        setOf("jpg", "jpeg", "png", "webp", "heic", "heif", "bmp")
++                }
 +                .filterNot { looksLikeNonPhoto(it.scanPath, it.file.name) }
 +                .sortedWith(
 +                    compareBy<PeoplePhoto> { photoPriority(it.file) }
 +                        .thenByDescending { it.file.modifiedAt }
 +                )
-+                .take(700)
++                .take(1000)
 +            for (photo in candidates) {
 +                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
 +                BitmapFactory.decodeFile(photo.scanPath, bounds)
@@ -20742,13 +20844,13 @@ index 0000000..0a24624
 +                        // faces), inside frame, reasonably frontal, and ML Kit
 +                        // must actually find facial landmarks on it — drawn or
 +                        // screenshot "faces" usually have none.
-+                        if (box.width() < bitmap.width * 0.04f) continue
-+                        if (face.allLandmarks.size < 2) continue
++                        if (box.width() < bitmap.width * 0.03f) continue
++                        if (face.allLandmarks.isEmpty()) continue
 +                        if (box.left < 0 || box.top < 0 ||
 +                            box.right > bitmap.width || box.bottom > bitmap.height
 +                        ) continue
-+                        if (abs(face.headEulerAngleY) > 50f) continue
-+                        if (abs(face.headEulerAngleZ) > 50f) continue
++                        if (abs(face.headEulerAngleY) > 60f) continue
++                        if (abs(face.headEulerAngleZ) > 60f) continue
 +                        val signature = faceSignature(bitmap, box) ?: continue
 +                        var best: FaceGroup? = null
 +                        var bestDist = Float.MAX_VALUE
@@ -20756,8 +20858,9 @@ index 0000000..0a24624
 +                            val dist = distance(signature, group.feature)
 +                            if (dist < bestDist) { bestDist = dist; best = group }
 +                        }
-+                        val target = if (best != null && bestDist < 0.85f) best
-+                            else FaceGroup(signature).also { groups.add(it) }
++                        val target = if (best != null && bestDist < 0.95f) {
++                            best.absorb(signature); best
++                        } else FaceGroup(signature).also { groups.add(it) }
 +                        if (photo !in target.photos) target.photos.add(photo)
 +                    }
 +                } catch (e: kotlinx.coroutines.CancellationException) {
@@ -20770,11 +20873,13 @@ index 0000000..0a24624
 +                // No bitmap.recycle(): ML Kit may still be reading it if
 +                // the scan was cancelled; GC reclaims it safely.
 +            }
-+            // A person shows once they have at least 2 photos; singletons are
-+            // mostly false hits and would flood People with screenshots.
-+            groups.map { it.photos.toList() }
-+                .filter { it.size >= 2 }
++            // Prefer people with 2+ photos, but never claim "no faces"
++            // when faces were found: if strict grouping split everyone
++            // into singletons, show those instead of an empty screen.
++            val all = groups.map { it.photos.toList() }
 +                .sortedByDescending { it.size }
++            val repeated = all.filter { it.size >= 2 }
++            if (repeated.isNotEmpty()) repeated else all.take(60)
 +        } catch (e: kotlinx.coroutines.CancellationException) {
 +            throw e
 +        } catch (e: Exception) {
@@ -53932,18 +54037,49 @@ index fbedd85..6e31dcb 100644
                              onValueChange = {
                                  name = it
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileThumbnail.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileThumbnail.kt
-index d109dd4..ecd0525 100644
+index d109dd4..d400422 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileThumbnail.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileThumbnail.kt
-@@ -42,7 +42,7 @@ fun FileThumbnail(
+@@ -2,7 +2,6 @@ package com.drdisagree.teledrive.presentation.components
+ 
+ import androidx.compose.foundation.background
+ import androidx.compose.foundation.layout.Box
+-import androidx.compose.foundation.layout.BoxWithConstraints
+ import androidx.compose.foundation.layout.fillMaxSize
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.size
+@@ -22,6 +21,8 @@ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.layout.ContentScale
++import androidx.compose.ui.layout.onSizeChanged
++import androidx.compose.ui.platform.LocalDensity
+ import androidx.compose.ui.unit.dp
+ import coil3.compose.AsyncImage
+ import com.drdisagree.teledrive.core.media.ThumbnailModel
+@@ -41,11 +42,19 @@ fun FileThumbnail(
+     val supportsThumbnail = ThumbnailSupport.supports(file.name, file.mimeType)
      var failed by remember(file.id) { mutableStateOf(false) }
  
-     BoxWithConstraints(
+-    BoxWithConstraints(
 -        modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh),
-+        modifier = modifier.background(if (file.category == FileCategory.VIDEO) Color(0xFF111216) else MaterialTheme.colorScheme.surfaceContainerHigh),
++    // Plain Box + size callback instead of BoxWithConstraints: no
++    // subcomposition per grid tile, so scrolling stays smooth.
++    var shortestSide by remember(file.id) { mutableStateOf(0.dp) }
++    val density = LocalDensity.current
++    Box(
++        modifier = modifier
++            .background(if (file.category == FileCategory.VIDEO) Color(0xFF111216) else MaterialTheme.colorScheme.surfaceContainerHigh)
++            .onSizeChanged { size ->
++                val side = with(density) { minOf(size.width, size.height).toDp() }
++                if (side != shortestSide) shortestSide = side
++            },
          contentAlignment = Alignment.Center
      ) {
-         val shortestSide = minOf(maxWidth, maxHeight)
+-        val shortestSide = minOf(maxWidth, maxHeight)
+         val badgeSize = (shortestSide * BADGE_RATIO).coerceIn(18.dp, 44.dp)
+         val showDuration = shortestSide >= DURATION_MIN_SIDE
+ 
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderGridItem.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderGridItem.kt
 index 36751b1..45fc568 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderGridItem.kt
@@ -54662,6 +54798,28 @@ index b97edab..566a2bf 100644
          return
      }
      Box(
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/glass/GlassTuning.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/glass/GlassTuning.kt
+index e6253b6..7a9a964 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/glass/GlassTuning.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/glass/GlassTuning.kt
+@@ -4,7 +4,7 @@ import androidx.compose.ui.unit.dp
+ 
+ internal object GlassTuning {
+     val BLUR_RADIUS = 7.dp
+-    const val SATURATION = 3f
++    const val SATURATION = 2.2f
+     const val REFRACT_INTENSITY = 0.75f
+     const val REFRACT_INDEX = 1.5f
+     val MAX_THICKNESS = 11.dp
+@@ -14,6 +14,6 @@ internal object GlassTuning {
+ 
+     fun blurSigma(radius: Float): Float = radius * 0.57735f + 0.5f
+ 
+-    private const val DOWNSAMPLE_PER_DENSITY = 1.8f
+-    private const val MAX_DOWNSAMPLE = 5f
++    private const val DOWNSAMPLE_PER_DENSITY = 2.2f
++    private const val MAX_DOWNSAMPLE = 6f
+ }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/di/SharedUiModule.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/di/SharedUiModule.kt
 index 567bdfb..200d7a5 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/di/SharedUiModule.kt
@@ -55158,7 +55316,7 @@ index 0000000..fa645fa
 +        .toList()
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
-index 82d6044..a162cc8 100644
+index 82d6044..4e360cc 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
 @@ -1,7 +1,15 @@
@@ -55502,7 +55660,7 @@ index 82d6044..a162cc8 100644
                                                      )
                                                  }
                                                  SortMenu(
-@@ -705,6 +830,12 @@ fun FilesScreen(
+@@ -705,6 +830,70 @@ fun FilesScreen(
                                  }
                              )
                          }
@@ -55511,11 +55669,69 @@ index 82d6044..a162cc8 100644
 +                                onOpenStarred = onOpenStarred,
 +                                onOpenTrash = onOpenTrash
 +                            )
++                            // Logged out with files already showing: a clear
++                            // labeled connect option under the chips. (When
++                            // empty, the button under the animation covers it.)
++                            if (!cloudConnected &&
++                                (files.itemCount > 0 || state.folders.isNotEmpty())
++                            ) {
++                                Row(
++                                    modifier = Modifier
++                                        .fillMaxWidth()
++                                        .padding(horizontal = 16.dp, vertical = 4.dp)
++                                        .clip(CircleShape)
++                                        .background(
++                                            com.drdisagree.teledrive.presentation.gochao.G.inverseBox
++                                        )
++                                        .gClickable(role = Role.Button, onClick = onRequireLogin)
++                                        .padding(horizontal = 14.dp, vertical = 10.dp),
++                                    verticalAlignment = Alignment.CenterVertically
++                                ) {
++                                    Box(
++                                        Modifier.size(30.dp).clip(CircleShape)
++                                            .background(
++                                                com.drdisagree.teledrive.presentation.gochao.G.TgBlue
++                                            ),
++                                        contentAlignment = Alignment.Center
++                                    ) {
++                                        Icon(
++                                            com.drdisagree.teledrive.presentation.gochao.GIcons.Telegram,
++                                            contentDescription = null,
++                                            tint = androidx.compose.ui.graphics.Color.White,
++                                            modifier = Modifier.size(15.dp)
++                                                .offset(x = (-1).dp, y = 1.dp)
++                                        )
++                                    }
++                                    Spacer(Modifier.width(10.dp))
++                                    Column(Modifier.weight(1f)) {
++                                        Text(
++                                            "Connect Telegram",
++                                            fontSize = 15.sp,
++                                            fontWeight = FontWeight.Bold,
++                                            color = com.drdisagree.teledrive.presentation.gochao.G.inverseOnBox,
++                                            maxLines = 1
++                                        )
++                                        Text(
++                                            "Your cloud files will appear here",
++                                            fontSize = 12.sp,
++                                            color = com.drdisagree.teledrive.presentation.gochao.G.inverseOnBox
++                                                .copy(alpha = 0.75f),
++                                            maxLines = 1
++                                        )
++                                    }
++                                    Icon(
++                                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
++                                        contentDescription = null,
++                                        tint = com.drdisagree.teledrive.presentation.gochao.G.inverseOnBox,
++                                        modifier = Modifier.size(20.dp)
++                                    )
++                                }
++                            }
 +                        }
                          if (state.breadcrumbs.size > 1) {
                              Breadcrumbs(
                                  crumbs = state.breadcrumbs,
-@@ -721,7 +852,7 @@ fun FilesScreen(
+@@ -721,7 +910,7 @@ fun FilesScreen(
                      ) {
                          FloatingActionButtonMenu(
                              expanded = showAddMenu,
@@ -55524,7 +55740,7 @@ index 82d6044..a162cc8 100644
                                  bottom = fabLift + if (LocalBottomBarInset.current > 0.dp) {
                                      FabBottomBarInset
                                  } else {
-@@ -749,6 +880,19 @@ fun FilesScreen(
+@@ -749,6 +938,19 @@ fun FilesScreen(
                                  }
                              }
                          ) {
@@ -55544,7 +55760,7 @@ index 82d6044..a162cc8 100644
                              FloatingActionButtonMenuItem(
                                  onClick = {
                                      showAddMenu = false
-@@ -770,14 +914,16 @@ fun FilesScreen(
+@@ -770,14 +972,16 @@ fun FilesScreen(
                                  },
                                  text = { Text(stringResource(Res.string.files_add_folder)) }
                              )
@@ -55569,7 +55785,7 @@ index 82d6044..a162cc8 100644
                          }
                      }
                  }
-@@ -797,7 +943,7 @@ fun FilesScreen(
+@@ -797,7 +1001,7 @@ fun FilesScreen(
                  ) {
                      RefreshableContent(
                          isRefreshing = refreshing,
@@ -55578,7 +55794,7 @@ index 82d6044..a162cc8 100644
                          modifier = Modifier.fillMaxSize(),
                          indicatorPadding = PaddingValues(top = contentTop)
                      ) {
-@@ -808,7 +954,7 @@ fun FilesScreen(
+@@ -808,18 +1012,32 @@ fun FilesScreen(
                                      start = 12.dp,
                                      end = 12.dp,
                                      top = 12.dp + contentTop,
@@ -55587,17 +55803,35 @@ index 82d6044..a162cc8 100644
                                              LocalBottomBarInset.current
                                  ),
                                  horizontalSpacing = 10.dp,
-@@ -819,7 +965,8 @@ fun FilesScreen(
+                                 verticalSpacing = 10.dp
+                             )
+                         } else if (isEmpty) {
++                            // Logged out: the connect option sits right under
++                            // the empty-state animation, so it is impossible
++                            // to miss. Logged in: plain empty state as before.
+                             EmptyState(
                                  icon = Icons.Outlined.FolderOff,
-                                 title = stringResource(Res.string.files_nothing_here_yet),
-                                 description = stringResource(Res.string.files_back_import_appear),
+-                                title = stringResource(Res.string.files_nothing_here_yet),
+-                                description = stringResource(Res.string.files_back_import_appear),
 -                                modifier = Modifier.padding(top = contentTop)
++                                title = if (cloudConnected) {
++                                    stringResource(Res.string.files_nothing_here_yet)
++                                } else {
++                                    "Connect Telegram first"
++                                },
++                                description = if (cloudConnected) {
++                                    stringResource(Res.string.files_back_import_appear)
++                                } else {
++                                    "Connect Telegram and your cloud files will appear here."
++                                },
 +                                modifier = Modifier.padding(top = contentTop),
++                                actionLabel = if (cloudConnected) null else "Connect Telegram",
++                                onAction = if (cloudConnected) null else onRequireLogin,
 +                                animated = true
                              )
                          } else {
                              FilesContent(
-@@ -834,12 +981,14 @@ fun FilesScreen(
+@@ -834,12 +1052,14 @@ fun FilesScreen(
                                  files = files,
                                  padding = PaddingValues(
                                      top = contentTop,
@@ -55613,7 +55847,7 @@ index 82d6044..a162cc8 100644
                                  onBack = onBack,
                                  viewModel = viewModel
                              )
-@@ -1057,7 +1206,14 @@ fun FilesScreen(
+@@ -1057,7 +1277,14 @@ fun FilesScreen(
      }
  
      val sharedUris by viewModel.sharedUris.collectAsStateWithLifecycle()
@@ -55629,7 +55863,7 @@ index 82d6044..a162cc8 100644
          FolderPickerHost(
              title = stringResource(Res.string.files_share_destination_title),
              confirmLabel = stringResource(Res.string.files_share_destination_confirm),
-@@ -1191,7 +1347,7 @@ private fun CrumbLabel(
+@@ -1191,7 +1418,7 @@ private fun CrumbLabel(
          text = text,
          style = MaterialTheme.typography.labelLarge,
          color = if (current) {
@@ -55638,7 +55872,7 @@ index 82d6044..a162cc8 100644
          } else {
              MaterialTheme.colorScheme.primary
          },
-@@ -1200,7 +1356,7 @@ private fun CrumbLabel(
+@@ -1200,7 +1427,7 @@ private fun CrumbLabel(
          modifier = modifier
              .clip(MaterialTheme.shapes.small)
              .then(
@@ -55647,7 +55881,7 @@ index 82d6044..a162cc8 100644
              )
              .padding(horizontal = 6.dp, vertical = 4.dp)
      )
-@@ -1223,7 +1379,9 @@ private fun FilesContent(
+@@ -1223,7 +1450,9 @@ private fun FilesContent(
      onOpenFile: (String, PreviewSequence) -> Unit,
      onRequestTrash: () -> Unit,
      onBack: (() -> Unit)?,
@@ -55658,7 +55892,7 @@ index 82d6044..a162cc8 100644
  ) {
      val columns = if (state.viewMode == ViewMode.GRID) state.gridSize else 1
      val keyboard = rememberKeyboardCollection(gridState, columns)
-@@ -1343,8 +1501,11 @@ private fun FilesContent(
+@@ -1343,8 +1572,11 @@ private fun FilesContent(
          onEnd = viewModel::endRangeSelection
      )
      Box(modifier = Modifier.fillMaxSize()) {
@@ -55670,7 +55904,7 @@ index 82d6044..a162cc8 100644
              columns = GridCells.Fixed(columns),
              modifier = Modifier
                  .fillMaxSize()
-@@ -1384,6 +1545,7 @@ private fun FilesContent(
+@@ -1384,6 +1616,7 @@ private fun FilesContent(
                  if (state.viewMode == ViewMode.GRID) {
                      FolderGridItem(
                          folder = folder,
@@ -55678,7 +55912,7 @@ index 82d6044..a162cc8 100644
                          selected = folderSelected,
                          checked = folderSelected && ticks,
                          onClick = {
-@@ -1398,11 +1560,12 @@ private fun FilesContent(
+@@ -1398,11 +1631,12 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(index))
                              .keyboardCollectionItem(keyboard, index)
@@ -55692,7 +55926,7 @@ index 82d6044..a162cc8 100644
                          selected = folderSelected,
                          checked = folderSelected && ticks,
                          onClick = {
-@@ -1417,7 +1580,7 @@ private fun FilesContent(
+@@ -1417,7 +1651,7 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(index))
                              .keyboardCollectionItem(keyboard, index)
@@ -55701,7 +55935,7 @@ index 82d6044..a162cc8 100644
                      )
                  }
              }
-@@ -1458,7 +1621,7 @@ private fun FilesContent(
+@@ -1458,7 +1692,7 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(state.folders.size + index))
                              .keyboardCollectionItem(keyboard, state.folders.size + index)
@@ -55710,7 +55944,7 @@ index 82d6044..a162cc8 100644
                              .focusHighlight(highlighted)
                      )
                  } else {
-@@ -1483,12 +1646,41 @@ private fun FilesContent(
+@@ -1483,12 +1717,41 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(state.folders.size + index))
                              .keyboardCollectionItem(keyboard, state.folders.size + index)
@@ -57444,10 +57678,10 @@ index 0000000..ee81bc2
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 new file mode 100644
-index 0000000..02913d1
+index 0000000..83c4b9d
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
-@@ -0,0 +1,1217 @@
+@@ -0,0 +1,1229 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.AnimatedVisibility
@@ -57717,8 +57951,17 @@ index 0000000..02913d1
 +    val ButtonShape = RoundedCornerShape(14.dp)
 +
 +    @get:Composable val bg: Color get() = MaterialTheme.colorScheme.background
-+    @get:Composable val bgBrush: Brush get() = if (isDark) Brush.verticalGradient(listOf(bg, bg))
-+        else Brush.verticalGradient(smoothBgColors)
++    // Cached: a fresh 49-stop gradient on every recomposition forced the
++    // full-screen background to repaint constantly.
++    @get:Composable val bgBrush: Brush
++        get() {
++            val dark = isDark
++            val base = bg
++            return remember(dark, base) {
++                if (dark) Brush.verticalGradient(listOf(base, base))
++                else LightBgBrush
++            }
++        }
 +    @get:Composable val card: Color get() = MaterialTheme.colorScheme.surfaceContainerLowest
 +    @get:Composable val border: Color get() = MaterialTheme.colorScheme.outlineVariant
 +    @get:Composable val chip: Color get() = MaterialTheme.colorScheme.surfaceContainerHigh
@@ -58665,6 +58908,9 @@ index 0000000..02913d1
 +        tonalElevation = 0.dp
 +    )
 +}
++
++/** Cached light background gradient (see [G.bgBrush]). */
++private val LightBgBrush: Brush by lazy { Brush.verticalGradient(smoothBgColors) }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDevices.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDevices.kt
 new file mode 100644
 index 0000000..5cb8fff
@@ -59370,7 +59616,7 @@ index 0000000..25e3416
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoMotion.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoMotion.kt
 new file mode 100644
-index 0000000..fffcc48
+index 0000000..b660279
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoMotion.kt
 @@ -0,0 +1,233 @@
@@ -59493,7 +59739,7 @@ index 0000000..fffcc48
 +    if (!pop) return@composed this
 +    val p = remember { Animatable(0f) }
 +    LaunchedEffect(Unit) {
-+        delay((index.coerceIn(0, 6) * 28).toLong())
++        delay((index.coerceIn(0, 6) * 16).toLong())
 +        p.animateTo(1f, spring(dampingRatio = 0.84f, stiffness = 360f))
 +    }
 +    graphicsLayer {
@@ -62846,7 +63092,7 @@ index 0000000..4d8e11e
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/MeghPremiumMotion.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/MeghPremiumMotion.kt
 new file mode 100644
-index 0000000..c363234
+index 0000000..00e6c42
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/MeghPremiumMotion.kt
 @@ -0,0 +1,308 @@
@@ -62911,7 +63157,7 @@ index 0000000..c363234
 +    if (!inBatch) return@composed this
 +    val p = remember { Animatable(0f) }
 +    LaunchedEffect(Unit) {
-+        delay((index.coerceIn(0, 6) * 40).toLong())
++        delay((index.coerceIn(0, 6) * 24).toLong())
 +        p.animateTo(1f, spring(dampingRatio = 0.86f, stiffness = 330f))
 +    }
 +    graphicsLayer {
@@ -68832,7 +69078,7 @@ index b361fad..aee936a 100644
 + *  keep the FAB exactly where it was before the inset shrink. */
 +val FabBottomBarInset: Dp = 78.dp
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/NavigationTransitions.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/NavigationTransitions.kt
-index cf899e7..71e9daf 100644
+index cf899e7..7588695 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/NavigationTransitions.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/NavigationTransitions.kt
 @@ -4,84 +4,73 @@ import androidx.compose.animation.AnimatedContentTransitionScope
@@ -68863,8 +69109,8 @@ index cf899e7..71e9daf 100644
 +    // Premium ease-out: fast start, long soft settle. Transform/alpha only,
 +    // so transitions never trigger layout and stay smooth on low-end phones.
 +    private val EaseOut = CubicBezierEasing(0.2f, 0f, 0f, 1f)
-+    private const val MS = 300
-+    private const val TAB_MS = 260
++    private const val MS = 220
++    private const val TAB_MS = 180
 +
 +    /**
 +     * Forward/back page change: the new page fades in, settles from 97%
