@@ -3809,7 +3809,7 @@ index 7764e9b..87af1c1 100644
      }
  }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/MainActivity.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/MainActivity.kt
-index a408c0f..5116af6 100644
+index a408c0f..7620066 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/MainActivity.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/MainActivity.kt
 @@ -10,9 +10,6 @@ import android.view.WindowManager
@@ -62327,10 +62327,10 @@ index 0000000..4ee8518
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoShortcuts.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoShortcuts.kt
 new file mode 100644
-index 0000000..24c31c9
+index 0000000..b937a52
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoShortcuts.kt
-@@ -0,0 +1,130 @@
+@@ -0,0 +1,167 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.foundation.background
@@ -62366,6 +62366,43 @@ index 0000000..24c31c9
 +import kotlinx.coroutines.flow.map
 +import org.koin.compose.koinInject
 +
++/**
++ * The one search-bar shape for the whole app (owner reference): a single
++ * white rounded bar, 16dp corners — never a pill inside another pill.
++ * Every search field (Home pill, Search screen, Telegram Groups) uses
++ * this shape + [gSearchFieldColors] so they all look the same.
++ */
++val GSearchBarShape = RoundedCornerShape(16.dp)
++
++/** Search field height: close to the 48dp Home pill, tall enough that the
++ *  text field's inner padding never clips the placeholder. */
++val GSearchBarHeight = 52.dp
++
++/** Colours matching the Home search pill: white (G.chip) bar, no border. */
++@Composable
++fun gSearchFieldColors(): androidx.compose.material3.TextFieldColors =
++    androidx.compose.material3.OutlinedTextFieldDefaults.colors(
++        focusedContainerColor = G.chip,
++        unfocusedContainerColor = G.chip,
++        disabledContainerColor = G.chip,
++        errorContainerColor = G.chip,
++        focusedBorderColor = Color.Transparent,
++        unfocusedBorderColor = Color.Transparent,
++        disabledBorderColor = Color.Transparent,
++        errorBorderColor = Color.Transparent,
++        focusedTextColor = G.cardText,
++        unfocusedTextColor = G.cardText,
++        disabledTextColor = G.chipFg,
++        cursorColor = G.cardText,
++        errorCursorColor = G.cardText,
++        focusedPlaceholderColor = G.chipFg,
++        unfocusedPlaceholderColor = G.chipFg,
++        focusedLeadingIconColor = G.chipFg,
++        unfocusedLeadingIconColor = G.chipFg,
++        focusedTrailingIconColor = G.chipFg,
++        unfocusedTrailingIconColor = G.chipFg
++    )
++
 +/** Full-width search pill from the v3 mockup: tapping it opens cloud search. */
 +@Composable
 +fun GSearchPill(placeholder: String = "Search your cloud files", onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -62373,7 +62410,7 @@ index 0000000..24c31c9
 +        modifier = modifier
 +            .fillMaxWidth()
 +            .height(48.dp)
-+            .clip(RoundedCornerShape(16.dp))
++            .clip(GSearchBarShape)
 +            .background(G.chip)
 +            .gClickable(role = Role.Button, onClick = onClick)
 +            .padding(horizontal = 16.dp),
@@ -69672,10 +69709,10 @@ index 0000000..06ad7b0
 +    val hasKeys: Boolean get() = apiId.toIntOrNull() != null && apiHash.length >= 16
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/onboarding/OnboardingScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/onboarding/OnboardingScreen.kt
-index 306d793..6617ed2 100644
+index 306d793..c7a5db0 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/onboarding/OnboardingScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/onboarding/OnboardingScreen.kt
-@@ -1,11 +1,36 @@
+@@ -1,11 +1,38 @@
  package com.drdisagree.teledrive.presentation.onboarding
  
 +import com.drdisagree.teledrive.presentation.gochao.progressColor
@@ -69690,6 +69727,8 @@ index 306d793..6617ed2 100644
 +import com.drdisagree.teledrive.presentation.gochao.tr
 +import com.drdisagree.teledrive.presentation.gochao.GText
 +import com.drdisagree.teledrive.presentation.gochao.GIcons
++import com.drdisagree.teledrive.presentation.gochao.GSearchBarHeight
++import com.drdisagree.teledrive.presentation.gochao.GSearchBarShape
 +import com.drdisagree.teledrive.presentation.gochao.GButton
 +import com.drdisagree.teledrive.presentation.gochao.G
 +import androidx.compose.ui.unit.sp
@@ -69712,7 +69751,7 @@ index 306d793..6617ed2 100644
  import androidx.compose.animation.slideOutHorizontally
  import androidx.compose.animation.togetherWith
  import androidx.compose.foundation.background
-@@ -230,10 +255,34 @@ fun OnboardingScreen(
+@@ -230,10 +257,34 @@ fun OnboardingScreen(
      val state by viewModel.uiState.collectAsStateWithLifecycle()
  
      if (state.step == OnboardingStep.DONE) {
@@ -69748,7 +69787,7 @@ index 306d793..6617ed2 100644
      Scaffold { padding ->
          Column(
              modifier = Modifier
-@@ -242,10 +291,6 @@ fun OnboardingScreen(
+@@ -242,10 +293,6 @@ fun OnboardingScreen(
                  .imePadding()
          ) {
              Spacer(Modifier.height(20.dp))
@@ -69759,7 +69798,7 @@ index 306d793..6617ed2 100644
              BoxWithConstraints(modifier = Modifier.weight(1f)) {
                  val availableHeight = maxHeight
                  Box {
-@@ -261,24 +306,39 @@ fun OnboardingScreen(
+@@ -261,24 +308,39 @@ fun OnboardingScreen(
                              contentAlignment = Alignment.Center,
                              targetState = state.step,
                              transitionSpec = {
@@ -69807,7 +69846,7 @@ index 306d793..6617ed2 100644
                                      working = state.working,
                                      error = state.error,
                                      onSubmit = viewModel::submitCredentials
-@@ -305,7 +365,15 @@ fun OnboardingScreen(
+@@ -305,7 +367,15 @@ fun OnboardingScreen(
                                          link = state.qrLink,
                                          onCancel = viewModel::cancelQrLogin
                                      )
@@ -69824,7 +69863,7 @@ index 306d793..6617ed2 100644
                                      countries = state.countries,
                                      selectedCountry = state.selectedCountry,
                                      countryLoadState = state.countryLoadState,
-@@ -376,9 +444,8 @@ fun OnboardingScreen(
+@@ -376,9 +446,8 @@ fun OnboardingScreen(
  }
  
  /** Shown only when the account holds more than one drive, before anything is indexed. */
@@ -69835,7 +69874,7 @@ index 306d793..6617ed2 100644
      channels: List<DriveChannel>,
      selectedChatId: Long?,
      justCreated: Boolean,
-@@ -388,94 +455,16 @@ private fun ChannelSelectStep(
+@@ -388,94 +457,16 @@ private fun ChannelSelectStep(
      onRetry: () -> Unit,
      onContinue: () -> Unit
  ) {
@@ -69940,7 +69979,7 @@ index 306d793..6617ed2 100644
  }
  
  @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@@ -501,7 +490,7 @@ private fun StepHeader(step: OnboardingStep, modifier: Modifier = Modifier) {
+@@ -501,7 +492,7 @@ private fun StepHeader(step: OnboardingStep, modifier: Modifier = Modifier) {
              )
          }
          Spacer(Modifier.height(14.dp))
@@ -69949,7 +69988,7 @@ index 306d793..6617ed2 100644
              progress = { stepNumber.toFloat() / totalSteps },
              modifier = Modifier.fillMaxWidth()
          )
-@@ -534,6 +523,8 @@ private fun OnboardingPage(
+@@ -534,6 +525,8 @@ private fun OnboardingPage(
  private fun HeroShape(icon: ImageVector?, iconPainter: Painter?) {
      Box(
          modifier = Modifier
@@ -69958,7 +69997,7 @@ index 306d793..6617ed2 100644
              .size(96.dp)
              .clip(MaterialShapes.Cookie9Sided.toShape())
              .background(
-@@ -546,7 +537,7 @@ private fun HeroShape(icon: ImageVector?, iconPainter: Painter?) {
+@@ -546,7 +539,7 @@ private fun HeroShape(icon: ImageVector?, iconPainter: Painter?) {
              iconPainter != null -> Icon(
                  painter = iconPainter,
                  contentDescription = null,
@@ -69967,7 +70006,7 @@ index 306d793..6617ed2 100644
                  tint = MaterialTheme.colorScheme.onPrimaryContainer
              )
  
-@@ -565,6 +556,7 @@ private fun HeroShape(icon: ImageVector?, iconPainter: Painter?) {
+@@ -565,6 +558,7 @@ private fun HeroShape(icon: ImageVector?, iconPainter: Painter?) {
  private fun StepTitle(title: String, description: String) {
      Column(
          modifier = Modifier
@@ -69975,7 +70014,7 @@ index 306d793..6617ed2 100644
              .semantics(mergeDescendants = true) { heading() }
              .focusable(enabled = !LocalPlatformCapabilities.current.usesRemoteControl)
      ) {
-@@ -662,7 +654,7 @@ private fun BlockedNetworkCard(onOpenProxy: () -> Unit) {
+@@ -662,7 +656,7 @@ private fun BlockedNetworkCard(onOpenProxy: () -> Unit) {
          modifier = Modifier
              .fillMaxWidth()
              .clip(shape)
@@ -69984,7 +70023,7 @@ index 306d793..6617ed2 100644
      ) {
          Row(
              modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-@@ -835,7 +827,7 @@ private fun QrStep(
+@@ -835,7 +829,7 @@ private fun QrStep(
              ) {
                  Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(QR_PADDING)) {
                      if (link == null) {
@@ -69993,7 +70032,7 @@ index 306d793..6617ed2 100644
                      } else {
                          QrCode(
                              content = link,
-@@ -882,7 +874,7 @@ private fun QrStep(
+@@ -882,7 +876,7 @@ private fun QrStep(
                  verticalAlignment = Alignment.CenterVertically,
                  modifier = Modifier.align(Alignment.CenterHorizontally)
              ) {
@@ -70002,7 +70041,7 @@ index 306d793..6617ed2 100644
                      modifier = Modifier.size(SPINNER_SIZE),
                      strokeWidth = SPINNER_STROKE
                  )
-@@ -1047,7 +1039,7 @@ private fun CountryField(
+@@ -1047,7 +1041,7 @@ private fun CountryField(
      val fieldLabel = stringResource(Res.string.onboarding_country)
      val fieldDescription = country?.name?.let { "$fieldLabel, $it" } ?: fieldLabel
      Box {
@@ -70011,7 +70050,7 @@ index 306d793..6617ed2 100644
              value = country?.name.orEmpty(),
              onValueChange = {},
              readOnly = true,
-@@ -1073,7 +1065,7 @@ private fun CountryField(
+@@ -1073,7 +1067,7 @@ private fun CountryField(
              modifier = Modifier
                  .matchParentSize()
                  .clip(OutlinedTextFieldDefaults.shape)
@@ -70020,7 +70059,7 @@ index 306d793..6617ed2 100644
                  .semantics { contentDescription = fieldDescription }
          )
      }
-@@ -1130,7 +1122,7 @@ private fun CountryPickerSheet(
+@@ -1130,7 +1124,7 @@ private fun CountryPickerSheet(
                                  modifier = Modifier
                                      .fillMaxWidth()
                                      .clip(MaterialTheme.shapes.large)
@@ -70029,7 +70068,7 @@ index 306d793..6617ed2 100644
                                      .padding(horizontal = 8.dp, vertical = 14.dp),
                                  verticalAlignment = Alignment.CenterVertically
                              ) {
-@@ -1265,29 +1257,127 @@ private fun CodeStep(
+@@ -1265,29 +1259,127 @@ private fun CodeStep(
      onResend: () -> Unit
  ) {
      var code by rememberSaveable { mutableStateOf("") }
@@ -70175,7 +70214,7 @@ index 306d793..6617ed2 100644
          TextButton(
              onClick = onResend,
              enabled = !working,
-@@ -1307,8 +1397,9 @@ private fun PasswordStep(
+@@ -1307,8 +1399,9 @@ private fun PasswordStep(
      OnboardingPage(
          icon = Icons.Filled.Lock,
          title = stringResource(Res.string.onboarding_two_step_verification),
@@ -70187,7 +70226,7 @@ index 306d793..6617ed2 100644
      ) {
          OnboardingField(
              value = password,
-@@ -1330,7 +1421,7 @@ private fun PasswordStep(
+@@ -1330,7 +1423,7 @@ private fun PasswordStep(
  
  @OptIn(ExperimentalMaterial3ExpressiveApi::class)
  @Composable
@@ -70196,7 +70235,7 @@ index 306d793..6617ed2 100644
      var mediaRequested by rememberSaveable { mutableStateOf(false) }
      val mediaPermissions = listOf(
          AppPermission.MEDIA_IMAGES,
-@@ -1357,50 +1448,28 @@ private fun PermissionsStep(working: Boolean, onResolved: () -> Unit) {
+@@ -1357,50 +1450,28 @@ private fun PermissionsStep(working: Boolean, onResolved: () -> Unit) {
          lifecycleOwner.lifecycle.addObserver(observer)
          onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
      }
@@ -70265,7 +70304,7 @@ index 306d793..6617ed2 100644
      state: OnboardingUiState,
      onDcim: (Boolean) -> Unit,
      onPictures: (Boolean) -> Unit,
-@@ -1410,43 +1479,22 @@ private fun BackupSetupStep(
+@@ -1410,43 +1481,22 @@ private fun BackupSetupStep(
      onFinish: () -> Unit,
      finishing: Boolean
  ) {
@@ -70325,7 +70364,7 @@ index 306d793..6617ed2 100644
  }
  
  @Composable
-@@ -1487,7 +1535,7 @@ private fun ToggleCard(label: String, checked: Boolean, onChange: (Boolean) -> U
+@@ -1487,7 +1537,7 @@ private fun ToggleCard(label: String, checked: Boolean, onChange: (Boolean) -> U
                      .clearAndSetSemantics {}
              )
              Spacer(Modifier.width(16.dp))
@@ -70334,7 +70373,7 @@ index 306d793..6617ed2 100644
                  checked = checked,
                  onCheckedChange = onChange,
                  modifier = Modifier.semantics { contentDescription = label }
-@@ -1507,7 +1555,7 @@ private fun OnboardingField(
+@@ -1507,7 +1557,7 @@ private fun OnboardingField(
      enabled: Boolean = true,
      prefix: String? = null
  ) {
@@ -70343,7 +70382,7 @@ index 306d793..6617ed2 100644
          value = value,
          onValueChange = onChange,
          enabled = enabled,
-@@ -1590,7 +1638,7 @@ private fun ErrorAndAction(
+@@ -1590,7 +1640,7 @@ private fun ErrorAndAction(
  }
  
  private val EmphasizedEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
@@ -70352,7 +70391,7 @@ index 306d793..6617ed2 100644
  
  private val PAGE_PADDING = 28.dp
  private val PAGE_VERTICAL_PADDING = 24.dp
-@@ -1606,3 +1654,253 @@ private val QR_PADDING = 16.dp
+@@ -1606,3 +1656,256 @@ private val QR_PADDING = 16.dp
  private val QR_STEP_BADGE = 28.dp
  private val QR_BUTTON_ICON = 18.dp
  private const val TELEGRAM_PROBE_URI = "tg://login"
@@ -70577,8 +70616,11 @@ index 306d793..6617ed2 100644
 +                    onValueChange = { query = it },
 +                    singleLine = true,
 +                    placeholder = { Text("Search country or code") },
-+                    shape = RoundedCornerShape(14.dp),
-+                    modifier = Modifier.fillMaxWidth()
++                    leadingIcon = {
++                        Icon(GIcons.Search, null, tint = G.muted, modifier = Modifier.size(20.dp))
++                    },
++                    shape = GSearchBarShape,
++                    modifier = Modifier.fillMaxWidth().height(GSearchBarHeight)
 +                )
 +                Spacer(Modifier.height(10.dp))
 +                androidx.compose.foundation.lazy.LazyColumn(Modifier.height(380.dp)) {
@@ -75972,54 +76014,129 @@ index 2bf6108..5dd25cc 100644
                          onValueChange = { link = it },
                          label = { Text(stringResource(Res.string.proxy_link)) },
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/search/SearchScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/search/SearchScreen.kt
-index c003c46..8d88705 100644
+index c003c46..b4eec62 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/search/SearchScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/search/SearchScreen.kt
-@@ -1,11 +1,16 @@
+@@ -1,5 +1,12 @@
  package com.drdisagree.teledrive.presentation.search
  
-+import com.drdisagree.teledrive.presentation.gochao.gTextFieldColors
++import com.drdisagree.teledrive.presentation.gochao.G
++import com.drdisagree.teledrive.presentation.gochao.GSearchBarHeight
++import com.drdisagree.teledrive.presentation.gochao.GSearchBarShape
++import com.drdisagree.teledrive.presentation.gochao.gSearchFieldColors
 +
 +import com.drdisagree.teledrive.presentation.gochao.gFilterChipColors
 +
  import androidx.compose.ui.unit.Dp
  import androidx.compose.runtime.CompositionLocalProvider
  import androidx.compose.material3.LocalMinimumInteractiveComponentSize
- import com.drdisagree.teledrive.presentation.components.glass.liquidGlass
- import com.drdisagree.teledrive.presentation.components.glass.GlassStyles
- import androidx.compose.foundation.layout.Column
-+import androidx.compose.foundation.shape.RoundedCornerShape
- import androidx.compose.foundation.shape.CircleShape
- import androidx.compose.material3.FilterChipDefaults
- import androidx.compose.foundation.background
-@@ -15,6 +20,7 @@ import androidx.compose.foundation.layout.Box
+@@ -15,7 +22,10 @@ import androidx.compose.foundation.layout.Box
  import androidx.compose.foundation.layout.PaddingValues
  import androidx.compose.foundation.layout.Row
  import androidx.compose.foundation.layout.fillMaxSize
 +import androidx.compose.foundation.layout.imePadding
  import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.size
  import androidx.compose.foundation.layout.padding
  import androidx.compose.foundation.lazy.LazyColumn
-@@ -230,15 +236,16 @@ fun SearchScreen(
-                                     onValueChange = viewModel::setQuery,
-                                     placeholder = { Text(stringResource(Res.string.app_search_files)) },
-                                     singleLine = true,
-+                                    shape = RoundedCornerShape(percent = 50),
-                                     colors = if (glass) {
-                                         OutlinedTextFieldDefaults.colors(
-                                             focusedBorderColor = Color.Transparent,
-                                             unfocusedBorderColor = Color.Transparent
-                                         )
-                                     } else {
+ import androidx.compose.foundation.lazy.itemsIndexed
+@@ -39,7 +49,6 @@ import androidx.compose.material3.IconButton
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.OutlinedTextField
+ import com.drdisagree.teledrive.presentation.components.glass.LocalGlassBackdrop
+-import androidx.compose.material3.OutlinedTextFieldDefaults
+ import androidx.compose.material3.Text
+ import androidx.compose.material3.TopAppBar
+ import androidx.compose.runtime.Composable
+@@ -56,6 +65,7 @@ import androidx.compose.ui.layout.positionInRoot
+ import androidx.compose.ui.semantics.heading
+ import androidx.compose.ui.semantics.semantics
+ import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
+ import androidx.lifecycle.compose.collectAsStateWithLifecycle
+ import com.drdisagree.teledrive.domain.model.FileCategory
+ import com.drdisagree.teledrive.presentation.common.AppBackHandler
+@@ -223,34 +233,52 @@ fun SearchScreen(
+                     TopAppBar(
+                         colors = liftedTopAppBarColors(lifted),
+                         title = {
+-                            val glass = LocalGlassBackdrop.current != null
+-                            GlassToolbarItem(contentPadding = PaddingValues(horizontal = 4.dp)) {
+-                                OutlinedTextField(
+-                                    value = state.query,
+-                                    onValueChange = viewModel::setQuery,
+-                                    placeholder = { Text(stringResource(Res.string.app_search_files)) },
+-                                    singleLine = true,
+-                                    colors = if (glass) {
+-                                        OutlinedTextFieldDefaults.colors(
+-                                            focusedBorderColor = Color.Transparent,
+-                                            unfocusedBorderColor = Color.Transparent
+-                                        )
+-                                    } else {
 -                                        OutlinedTextFieldDefaults.colors()
-+                                        gTextFieldColors()
-                                     },
+-                                    },
 -                                    modifier = Modifier.fillMaxWidth().dpadExit(),
-+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp).dpadExit(),
-                                     trailingIcon = {
-                                         if (state.query.isNotEmpty()) {
-                                             IconButton(onClick = { viewModel.setQuery("") }) {
-@@ -299,6 +306,7 @@ fun SearchScreen(
+-                                    trailingIcon = {
+-                                        if (state.query.isNotEmpty()) {
+-                                            IconButton(onClick = { viewModel.setQuery("") }) {
+-                                                Icon(
+-                                                    Icons.Filled.Close,
+-                                                    contentDescription = stringResource(Res.string.common_clear)
+-                                                )
+-                                            }
++                            // One single white rounded bar, same shape as the
++                            // Home search pill. No GlassToolbarItem wrapper:
++                            // that drew a second pill around the field, so
++                            // the bar looked like a double oval with the
++                            // inner shape clipped at both sides.
++                            OutlinedTextField(
++                                value = state.query,
++                                onValueChange = viewModel::setQuery,
++                                placeholder = {
++                                    Text(
++                                        stringResource(Res.string.app_search_files),
++                                        fontSize = 15.sp
++                                    )
++                                },
++                                leadingIcon = {
++                                    Icon(
++                                        Icons.Outlined.Search,
++                                        contentDescription = null,
++                                        tint = G.chipFg,
++                                        modifier = Modifier.size(20.dp)
++                                    )
++                                },
++                                singleLine = true,
++                                shape = GSearchBarShape,
++                                colors = gSearchFieldColors(),
++                                textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
++                                modifier = Modifier
++                                    .fillMaxWidth()
++                                    .height(GSearchBarHeight)
++                                    .padding(start = 4.dp, end = 12.dp)
++                                    .dpadExit(),
++                                trailingIcon = {
++                                    if (state.query.isNotEmpty()) {
++                                        IconButton(
++                                            onClick = { viewModel.setQuery("") },
++                                            modifier = Modifier.size(40.dp)
++                                        ) {
++                                            Icon(
++                                                Icons.Filled.Close,
++                                                contentDescription = stringResource(Res.string.common_clear),
++                                                modifier = Modifier.size(20.dp)
++                                            )
+                                         }
+                                     }
+-                                )
+-                            }
++                                }
++                            )
+                         },
+                         navigationIcon = {
+                             GlassToolbarItem {
+@@ -299,6 +327,7 @@ fun SearchScreen(
                              state = listState,
                              modifier = Modifier
                                  .fillMaxSize()
@@ -76027,7 +76144,7 @@ index c003c46..8d88705 100644
                                  .keyboardCollection(
                                      keyboard,
                                      state.folders.size + state.results.size,
-@@ -432,7 +440,7 @@ private fun SearchFilters(state: SearchUiState, viewModel: SearchViewModel) {
+@@ -432,7 +461,7 @@ private fun SearchFilters(state: SearchUiState, viewModel: SearchViewModel) {
  private fun SearchFilterChip(selected: Boolean, onClick: () -> Unit, label: String) {
      val backdrop = LocalGlassBackdrop.current
      if (backdrop == null) {
@@ -84177,10 +84294,10 @@ index 0000000..541ed46
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/telegramgroups/TelegramGroupsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/telegramgroups/TelegramGroupsScreen.kt
 new file mode 100644
-index 0000000..26ab2a3
+index 0000000..123fbf6
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/telegramgroups/TelegramGroupsScreen.kt
-@@ -0,0 +1,819 @@
+@@ -0,0 +1,825 @@
 +package com.drdisagree.teledrive.presentation.telegramgroups
 +import com.drdisagree.teledrive.presentation.gochao.GRoundIcon
 +
@@ -84247,6 +84364,9 @@ index 0000000..26ab2a3
 +import com.drdisagree.teledrive.presentation.gallery.PhonePhotoViewerDialog
 +import com.drdisagree.teledrive.presentation.gochao.G
 +import com.drdisagree.teledrive.presentation.gochao.GButton
++import com.drdisagree.teledrive.presentation.gochao.GSearchBarHeight
++import com.drdisagree.teledrive.presentation.gochao.GSearchBarShape
++import com.drdisagree.teledrive.presentation.gochao.gSearchFieldColors
 +import com.drdisagree.teledrive.presentation.gochao.GIcons
 +import com.drdisagree.teledrive.presentation.gochao.GText
 +import com.drdisagree.teledrive.presentation.gochao.gClickable
@@ -84414,16 +84534,19 @@ index 0000000..26ab2a3
 +        }
 +    }
 +    Column(Modifier.fillMaxSize()) {
++        // Same single white rounded search bar as Home/Search screen —
++        // CircleShape on a wide field clipped the sides.
 +        OutlinedTextField(
 +            value = query,
 +            onValueChange = { query = it },
-+            placeholder = { GText("Search groups, channels, people", 14.sp, color = G.muted) },
++            placeholder = { GText("Search groups, channels, people", 15.sp, color = G.chipFg) },
 +            leadingIcon = {
-+                Icon(GIcons.Search, null, tint = G.muted, modifier = Modifier.size(20.dp))
++                Icon(GIcons.Search, null, tint = G.chipFg, modifier = Modifier.size(20.dp))
 +            },
 +            singleLine = true,
-+            shape = CircleShape,
-+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
++            shape = GSearchBarShape,
++            colors = gSearchFieldColors(),
++            modifier = Modifier.fillMaxWidth().height(GSearchBarHeight).padding(horizontal = 20.dp)
 +        )
 +        Spacer(Modifier.height(12.dp))
 +        Row(
