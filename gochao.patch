@@ -52759,10 +52759,10 @@ index 0000000000000000000000000000000000000000..ee81bc20c9a51f9d97d3051ddace9181
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..da8215d3d0b757862f2683c9c16c37c547f4ace8
+index 0000000000000000000000000000000000000000..342feb64223a9593693e61a738681161883d015c
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
-@@ -0,0 +1,1163 @@
+@@ -0,0 +1,1161 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.animateContentSize
@@ -53620,9 +53620,7 @@ index 0000000000000000000000000000000000000000..da8215d3d0b757862f2683c9c16c37c5
 +                                .gClickable(role = Role.Tab) { onSelect(i) },
 +                            contentAlignment = Alignment.Center
 +                        ) {
-+                            Box(Modifier.size(38.dp).gRoundIconBg(), contentAlignment = Alignment.Center) {
-+                                GTabIcon(icon, label, G.NavIdle, 21.dp)
-+                            }
++                            GTabIcon(icon, label, G.NavIdle, 21.dp)
 +                        }
 +                    }
 +                }
@@ -64690,10 +64688,10 @@ index 65c1baeb11b7bb7904ba1f50511f3578ae2bc9ad..30a4e6dcfd4d329e8e92453ed46fcf5b
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneBackupCard.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneBackupCard.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..1a7f5b833a8f6ad3f0f94bc890ad0cea63ace8f0
+index 0000000000000000000000000000000000000000..af5f6fd1c94366210f9fb382755c3c6d236bb113
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneBackupCard.kt
-@@ -0,0 +1,512 @@
+@@ -0,0 +1,528 @@
 +package com.drdisagree.teledrive.presentation.phone
 +
 +import androidx.compose.foundation.background
@@ -64714,6 +64712,8 @@ index 0000000000000000000000000000000000000000..1a7f5b833a8f6ad3f0f94bc890ad0cea
 +import androidx.compose.foundation.shape.CircleShape
 +import androidx.compose.foundation.shape.RoundedCornerShape
 +import androidx.compose.material3.Switch
++import androidx.compose.material3.SwitchDefaults
++import androidx.compose.ui.graphics.Color
 +import androidx.compose.runtime.Composable
 +import androidx.compose.runtime.LaunchedEffect
 +import androidx.compose.runtime.getValue
@@ -64748,7 +64748,6 @@ index 0000000000000000000000000000000000000000..1a7f5b833a8f6ad3f0f94bc890ad0cea
 +import com.drdisagree.teledrive.presentation.gochao.gAgo
 +import com.drdisagree.teledrive.presentation.gochao.gClickable
 +import com.drdisagree.teledrive.presentation.gochao.gCount
-+import com.drdisagree.teledrive.presentation.gochao.gSwitchColors
 +import com.drdisagree.teledrive.presentation.platform.LocalDeleteConsentLauncher
 +import com.drdisagree.teledrive.presentation.pro.LocalProGate
 +import com.drdisagree.teledrive.presentation.pro.ProFeature
@@ -65143,7 +65142,22 @@ index 0000000000000000000000000000000000000000..1a7f5b833a8f6ad3f0f94bc890ad0cea
 +                        viewModel.setAutoBackup(value)
 +                    } else proGate.openPro()
 +                },
-+                colors = gSwitchColors()
++                colors = SwitchDefaults.colors(
++                    checkedThumbColor = Color.White,
++                    checkedTrackColor = Color.Black,
++                    checkedBorderColor = Color.White,
++                    checkedIconColor = Color.Black,
++                    uncheckedThumbColor = Color(0xFFB8C0CC),
++                    uncheckedTrackColor = Color(0xFF111111),
++                    uncheckedBorderColor = Color.White.copy(alpha = 0.75f),
++                    uncheckedIconColor = Color.Black,
++                    disabledCheckedThumbColor = Color.White.copy(alpha = 0.7f),
++                    disabledCheckedTrackColor = Color.Black.copy(alpha = 0.55f),
++                    disabledCheckedBorderColor = Color.White.copy(alpha = 0.55f),
++                    disabledUncheckedThumbColor = Color(0xFFB8C0CC).copy(alpha = 0.7f),
++                    disabledUncheckedTrackColor = Color(0xFF111111).copy(alpha = 0.55f),
++                    disabledUncheckedBorderColor = Color.White.copy(alpha = 0.45f)
++                )
 +            )
 +        }
 +        }
