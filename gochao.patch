@@ -56858,7 +56858,7 @@ index 0000000..7af9d0a
 +            onDeleted = { deleted ->
 +                files = files?.filterNot { it.path == deleted.path }
 +            },
-+            files = list.filter { it.mimeType.startsWith("image/") }
++            files = files.orEmpty().filter { it.mimeType.startsWith("image/") }
 +        )
 +    }
 +}
