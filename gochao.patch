@@ -4907,7 +4907,7 @@ index e8f192d..a78d819 100644
                  if (audioOnly) {
                      TransportRow(
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt
-index 3d826d3..2abdb32 100644
+index 3d826d3..d1e52ff 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt
 @@ -1,5 +1,10 @@
@@ -4921,7 +4921,7 @@ index 3d826d3..2abdb32 100644
  import com.drdisagree.teledrive.presentation.components.glass.rememberGlassBackdrop
  import com.drdisagree.teledrive.presentation.components.glass.glassSource
  import com.drdisagree.teledrive.presentation.components.glass.LocalLiquidGlass
-@@ -44,6 +49,7 @@ import androidx.compose.foundation.layout.Box
+@@ -44,13 +49,16 @@ import androidx.compose.foundation.layout.Box
  import androidx.compose.foundation.layout.Column
  import androidx.compose.foundation.layout.PaddingValues
  import androidx.compose.foundation.layout.Row
@@ -4929,15 +4929,16 @@ index 3d826d3..2abdb32 100644
  import androidx.compose.foundation.layout.WindowInsets
  import androidx.compose.foundation.layout.asPaddingValues
  import androidx.compose.foundation.layout.fillMaxSize
-@@ -51,6 +57,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.fillMaxWidth
  import androidx.compose.foundation.layout.padding
  import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.statusBars
  import androidx.compose.foundation.layout.systemBars
 +import androidx.compose.foundation.layout.windowInsetsPadding
  import androidx.compose.foundation.lazy.LazyColumn
  import androidx.compose.foundation.lazy.items
  import androidx.compose.foundation.pager.HorizontalPager
-@@ -206,6 +213,12 @@ fun PreviewScreen(
+@@ -206,6 +214,12 @@ fun PreviewScreen(
      val state by viewModel.uiState.collectAsStateWithLifecycle()
      val infoTarget by viewModel.infoTarget.collectAsStateWithLifecycle()
      val backgroundPlayback by viewModel.backgroundPlayback.collectAsStateWithLifecycle()
@@ -4950,7 +4951,7 @@ index 3d826d3..2abdb32 100644
      val preferredAudioLanguage by viewModel.preferredAudioLanguage.collectAsStateWithLifecycle()
      val preferredSubtitleLanguage by
      viewModel.preferredSubtitleLanguage.collectAsStateWithLifecycle()
-@@ -221,6 +234,13 @@ fun PreviewScreen(
+@@ -221,6 +235,13 @@ fun PreviewScreen(
      var renameTarget by remember { mutableStateOf<DriveFile?>(null) }
      var deleteTarget by remember { mutableStateOf<DriveFile?>(null) }
      var showOverflow by remember { mutableStateOf(false) }
@@ -4964,7 +4965,7 @@ index 3d826d3..2abdb32 100644
  
      val deleteConsentLauncher = rememberLauncherForActivityResult(
          ActivityResultContracts.StartIntentSenderForResult()
-@@ -258,6 +278,12 @@ fun PreviewScreen(
+@@ -258,12 +279,21 @@ fun PreviewScreen(
          .collectAsStateWithLifecycle(initialValue = pagedFile)
      val currentFile = liveFile ?: pagedFile
  
@@ -4977,9 +4978,27 @@ index 3d826d3..2abdb32 100644
      val immersive = currentFile.category == FileCategory.IMAGE ||
              currentFile.category == FileCategory.VIDEO
      var chromeVisible by remember { mutableStateOf(true) }
-@@ -322,7 +348,11 @@ fun PreviewScreen(
+     val playerSession = remember { PlayerSession() }
+     val inPipMode by koinInject<PipController>().inPipMode.collectAsStateWithLifecycle()
+     val chromeShown = (chromeVisible || !immersive) && !inPipMode
++    LaunchedEffect(isPhoto) {
++        if (isPhoto) chromeVisible = true
++    }
+ 
+     val view = LocalView.current
+     val activity = LocalActivity.current
+@@ -321,8 +351,20 @@ fun PreviewScreen(
+                 beyondViewportPageCount = 1,
                  modifier = Modifier
                      .fillMaxSize()
++                    .then(
++                        // Photo/video sit between the top bar and bottom panel,
++                        // exactly like Phone Gallery (not behind the bars).
++                        if (isPhoto) Modifier
++                            .windowInsetsPadding(WindowInsets.statusBars)
++                            .padding(start = 8.dp, end = 8.dp, top = 72.dp, bottom = 86.dp)
++                        else Modifier
++                    )
                      .glassSource(previewBackdrop)
 -                    .background(MaterialTheme.colorScheme.surfaceContainerLowest)
 +                    // Photos open on the same black stage as Phone Gallery.
@@ -4990,11 +5009,15 @@ index 3d826d3..2abdb32 100644
                      .focusRequester(stageFocus)
                      .onFocusChanged { stageFocused = it.isFocused }
                      .onKeyEvent { event ->
-@@ -380,12 +410,23 @@ fun PreviewScreen(
+@@ -378,14 +420,25 @@ fun PreviewScreen(
+                     preferredSubtitleLanguage = preferredSubtitleLanguage,
+                     onPreferredAudioLanguage = viewModel::setPreferredAudioLanguage,
                      onPreferredSubtitleLanguage = viewModel::setPreferredSubtitleLanguage,
-                     onToggleChrome = { chromeVisible = !chromeVisible },
-                     onChromeRequested = { visible -> chromeVisible = visible },
+-                    onToggleChrome = { chromeVisible = !chromeVisible },
+-                    onChromeRequested = { visible -> chromeVisible = visible },
 -                    playerSession = playerSession
++                    onToggleChrome = { if (!isPhoto) chromeVisible = !chromeVisible },
++                    onChromeRequested = { visible -> if (!isPhoto) chromeVisible = visible },
 +                    playerSession = playerSession,
 +                    onMediaEnded = {
 +                        // Pro playlist: when one song or video ends, the next playable one starts.
@@ -5016,7 +5039,7 @@ index 3d826d3..2abdb32 100644
                  enter = slideInVertically { height -> -height } + fadeIn(),
                  exit = slideOutVertically { height -> -height } + fadeOut(),
                  modifier = Modifier
-@@ -591,13 +632,98 @@ fun PreviewScreen(
+@@ -591,13 +644,100 @@ fun PreviewScreen(
                                  }
                              }
                          },
@@ -5033,14 +5056,16 @@ index 3d826d3..2abdb32 100644
 +            if (isPhoto && chromeShown) {
 +                Column(
 +                    Modifier.fillMaxSize()
-+                        .windowInsetsPadding(WindowInsets.systemBars)
-+                        .padding(start = 8.dp, end = 8.dp, bottom = 12.dp)
++                        .windowInsetsPadding(WindowInsets.statusBars)
++                        .padding(horizontal = 8.dp, vertical = 12.dp)
 +                ) {
 +                    com.drdisagree.teledrive.presentation.gallery.GPhotoViewerTopBar(
 +                        title = currentFile.name,
 +                        onBack = onBack,
-+                        onInfo = { viewModel.showInfo(currentFile) },
-+                        onOverflow = { viewerMore = !viewerMore }
++                        onInfo = {
++                            viewerMessage = currentFile.name + " \u00b7 " +
++                                Formatters.bytes(currentFile.sizeBytes)
++                        }
 +                    )
 +                    Spacer(Modifier.weight(1f))
 +                    com.drdisagree.teledrive.presentation.gallery.GPhotoViewerBottomPanel(
@@ -5120,7 +5145,7 @@ index 3d826d3..2abdb32 100644
                      )
                  }
              }
-@@ -655,7 +781,8 @@ private fun PreviewPage(
+@@ -655,7 +795,8 @@ private fun PreviewPage(
      loadLinkMetadata: suspend (String) -> LinkMetadata?,
      playerSession: PlayerSession,
      storedTextScale: Float,
@@ -5130,7 +5155,7 @@ index 3d826d3..2abdb32 100644
  ) {
      // One state for the screen's life: re-creating it on save would leave the gesture writing to a
      // state nothing renders.
-@@ -747,7 +874,8 @@ private fun PreviewPage(
+@@ -747,7 +888,8 @@ private fun PreviewPage(
                  onPreferredAudioLanguage = onPreferredAudioLanguage,
                  onPreferredSubtitleLanguage = onPreferredSubtitleLanguage,
                  onControlsVisibilityChanged = onChromeRequested,
