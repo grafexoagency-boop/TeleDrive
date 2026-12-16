@@ -55530,7 +55530,7 @@ index b5cad2e..e976ea8 100644
      }
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/AlbumCard.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/AlbumCard.kt
-index 8809874..e58d39b 100644
+index 8809874..26549b3 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/AlbumCard.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/AlbumCard.kt
 @@ -1,5 +1,7 @@
@@ -55562,7 +55562,7 @@ index 8809874..e58d39b 100644
                  .aspectRatio(1f)
 -                .clip(MaterialTheme.shapes.medium)
 -                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-+                .clip(androidx.compose.ui.graphics.RectangleShape)
++                .clip(androidx.compose.ui.graphics.RectangleShape),
              contentAlignment = Alignment.Center
          ) {
              val coverFileId = album.coverFileId
