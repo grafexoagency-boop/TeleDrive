@@ -55158,7 +55158,7 @@ index 0000000..fa645fa
 +        .toList()
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
-index 82d6044..5935d5b 100644
+index 82d6044..a162cc8 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
 @@ -1,7 +1,15 @@
@@ -55578,6 +55578,15 @@ index 82d6044..5935d5b 100644
                          modifier = Modifier.fillMaxSize(),
                          indicatorPadding = PaddingValues(top = contentTop)
                      ) {
+@@ -808,7 +954,7 @@ fun FilesScreen(
+                                     start = 12.dp,
+                                     end = 12.dp,
+                                     top = 12.dp + contentTop,
+-                                    bottom = 100.dp + padding.calculateBottomPadding() +
++                                    bottom = 16.dp + padding.calculateBottomPadding() +
+                                             LocalBottomBarInset.current
+                                 ),
+                                 horizontalSpacing = 10.dp,
 @@ -819,7 +965,8 @@ fun FilesScreen(
                                  icon = Icons.Outlined.FolderOff,
                                  title = stringResource(Res.string.files_nothing_here_yet),
@@ -55588,7 +55597,14 @@ index 82d6044..5935d5b 100644
                              )
                          } else {
                              FilesContent(
-@@ -840,6 +987,8 @@ fun FilesScreen(
+@@ -834,12 +981,14 @@ fun FilesScreen(
+                                 files = files,
+                                 padding = PaddingValues(
+                                     top = contentTop,
+-                                    bottom = padding.calculateBottomPadding() +
++                                    bottom = 16.dp + padding.calculateBottomPadding() +
+                                             LocalBottomBarInset.current
+                                 ),
                                  onOpenFolder = onOpenFolder,
                                  onOpenFile = onOpenFile,
                                  onRequestTrash = { confirmTrash = true },
@@ -57428,7 +57444,7 @@ index 0000000..ee81bc2
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 new file mode 100644
-index 0000000..99934d2
+index 0000000..02913d1
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 @@ -0,0 +1,1217 @@
@@ -58354,8 +58370,8 @@ index 0000000..99934d2
 +    }
 +}
 +
-+/** 28dp top fade + 60dp bar + 10dp bottom margin (see BottomBarHeight). */
-+val GBottomBarHeight: Dp = 98.dp
++/** 60dp bar + 10dp bottom margin; the 28dp top fade is overlay only (see BottomBarHeight). */
++val GBottomBarHeight: Dp = 70.dp
 +
 +/** Lucide-style stroke icons, same paths as the mockup's SVG symbols. */
 +object GIcons {
@@ -60884,7 +60900,7 @@ index 0000000..20e7e5f
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt
 new file mode 100644
-index 0000000..1b0a3b8
+index 0000000..1318497
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt
 @@ -0,0 +1,655 @@
@@ -60983,7 +60999,7 @@ index 0000000..1b0a3b8
 +                // No overscroll stretch: it sprang back as a shake when a fast scroll stopped.
 +                .verticalScroll(rememberScrollState(), overscrollEffect = null)
 +                .windowInsetsPadding(WindowInsets.statusBars)
-+                .padding(start = 20.dp, end = 20.dp, top = 0.dp, bottom = 24.dp + bottomInset)
++                .padding(start = 20.dp, end = 20.dp, top = 0.dp, bottom = 16.dp + bottomInset)
 +        ) { content() }
 +    }
 +}
@@ -61254,7 +61270,7 @@ index 0000000..1b0a3b8
 +                .fillMaxSize()
 +                .windowInsetsPadding(WindowInsets.statusBars)
 +                .padding(horizontal = 20.dp)
-+                .padding(bottom = bottomInset + 22.dp)
++                .padding(bottom = bottomInset + 16.dp)
 +        ) {
 +            Column(Modifier.weight(1f).verticalScroll(rememberScrollState(), overscrollEffect = null), horizontalAlignment = Alignment.CenterHorizontally) {
 +                GText(tr("ক্লাউড", "Cloud"), 26.sp, FontWeight.Bold, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).meghRise(0))
@@ -67123,7 +67139,7 @@ index 0000000..1894ff4
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
-index ab17ce8..98b88c6 100644
+index ab17ce8..7ec9cc4 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
 @@ -1,12 +1,61 @@
@@ -67328,7 +67344,15 @@ index ab17ce8..98b88c6 100644
      ) { padding ->
          if (state.loading) {
              HomeSkeleton(
-@@ -315,8 +350,11 @@ fun HomeScreen(
+@@ -308,26 +343,58 @@ fun HomeScreen(
+                 contentPadding = padding.add(
+                     horizontal = 16.dp,
+                     top = 8.dp,
+-                    bottom = 24.dp + LocalBottomBarInset.current
++                    bottom = 16.dp + LocalBottomBarInset.current
+                 )
+             )
+             return@GlassScaffold
          }
          Box {
              val homeListState = rememberLazyListState()
@@ -67340,7 +67364,9 @@ index ab17ce8..98b88c6 100644
                  modifier = Modifier.fillMaxSize(),
                  contentPadding = padding.add(
                      horizontal = 16.dp,
-@@ -325,9 +363,38 @@ fun HomeScreen(
+                     top = 8.dp,
+-                    bottom = 24.dp + LocalBottomBarInset.current
++                    bottom = 16.dp + LocalBottomBarInset.current
                  ),
                  verticalArrangement = Arrangement.spacedBy(16.dp)
              ) {
@@ -68784,22 +68810,27 @@ index ee6c34d..42570c0 100644
  /** Read per screen, so an outgoing screen's padding stays steady while it animates away. */
  @Composable
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/BottomBarInset.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/BottomBarInset.kt
-index b361fad..84ceb6a 100644
+index b361fad..aee936a 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/BottomBarInset.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/BottomBarInset.kt
-@@ -15,8 +15,10 @@ val LocalBottomBarInset = compositionLocalOf { 0.dp }
+@@ -15,8 +15,13 @@ val LocalBottomBarInset = compositionLocalOf { 0.dp }
   */
  val LocalBottomBarHeight = compositionLocalOf { 0.dp }
  
 -/** 12dp margin, the 64dp bar, and another 12dp margin. */
 -val BottomBarHeight: Dp = 88.dp
-+/** Floating bar footprint: 28dp top fade + 60dp bar + 10dp bottom margin,
-+ *  above the system navigation inset. Must match GBottomBar exactly or the
-+ *  last row of every tab screen hides under the bar. */
-+val BottomBarHeight: Dp = 98.dp
++/** Floating bar footprint: 60dp bar + 10dp bottom margin, above the system
++ *  navigation inset. The 28dp top fade in GBottomBar is only a gradient
++ *  overlay, not layout space — counting it here left a big empty gap
++ *  between the last content row and the bar on Home/Files/More. Screens
++ *  add their own ~16dp breathing room on top of this. */
++val BottomBarHeight: Dp = 70.dp
  
- /** Scaffold already parks a FAB above the system inset with its own margin. */
- val FabBottomBarInset: Dp = BottomBarHeight - 20.dp
+-/** Scaffold already parks a FAB above the system inset with its own margin. */
+-val FabBottomBarInset: Dp = BottomBarHeight - 20.dp
++/** Scaffold already parks a FAB above the system inset with its own margin;
++ *  keep the FAB exactly where it was before the inset shrink. */
++val FabBottomBarInset: Dp = 78.dp
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/NavigationTransitions.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/NavigationTransitions.kt
 index cf899e7..71e9daf 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/NavigationTransitions.kt
@@ -80397,7 +80428,7 @@ index 322276a..809b8ae 100644
              onValueChange = { onChange(it.toInt()) },
              valueRange = range.first.toFloat()..range.last.toFloat(),
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-index 3e7f4de..45e17c9 100644
+index 3e7f4de..b1c1cf4 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 @@ -1,169 +1,937 @@
@@ -80996,7 +81027,7 @@ index 3e7f4de..45e17c9 100644
 +                color = G.muted.copy(alpha = 0.8f),
 +                modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 2.dp)
 +            )
-+            Spacer(Modifier.height(28.dp + LocalBottomBarInset.current))
++            Spacer(Modifier.height(16.dp + LocalBottomBarInset.current))
          }
 +        SnackbarHost(
 +            snackbarHostState,
