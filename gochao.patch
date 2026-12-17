@@ -1212,10 +1212,10 @@ index 8c5d2d0..262fc19 100644
              target
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/media/AudioPlaybackService.kt b/android/src/main/java/com/drdisagree/teledrive/core/media/AudioPlaybackService.kt
 new file mode 100644
-index 0000000..968449c
+index 0000000..fdd2e45
 --- /dev/null
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/media/AudioPlaybackService.kt
-@@ -0,0 +1,457 @@
+@@ -0,0 +1,454 @@
 +package com.drdisagree.teledrive.core.media
 +
 +import android.app.NotificationChannel
@@ -1375,13 +1375,10 @@ index 0000000..968449c
 +                    controller: MediaSession.ControllerInfo
 +                ): MediaSession.ConnectionResult {
 +                    val sessionCommands =
-+                        MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS
++                        MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS
 +                            .buildUpon().add(nextCommand).add(previousCommand).build()
-+                    return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
++                    return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
 +                        .setAvailableSessionCommands(sessionCommands)
-+                        .setAvailablePlayerCommands(
-+                            MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS
-+                        )
 +                        .build()
 +                }
 +
