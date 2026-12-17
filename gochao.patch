@@ -1202,10 +1202,10 @@ index 8c5d2d0..262fc19 100644
              target
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/media/AudioPlaybackService.kt b/android/src/main/java/com/drdisagree/teledrive/core/media/AudioPlaybackService.kt
 new file mode 100644
-index 0000000..a290553
+index 0000000..968449c
 --- /dev/null
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/media/AudioPlaybackService.kt
-@@ -0,0 +1,278 @@
+@@ -0,0 +1,457 @@
 +package com.drdisagree.teledrive.core.media
 +
 +import android.app.NotificationChannel
@@ -1214,9 +1214,12 @@ index 0000000..a290553
 +import android.content.Context
 +import android.content.Intent
 +import android.content.pm.ServiceInfo
++import android.graphics.BitmapFactory
 +import android.os.Build
 +import androidx.core.app.NotificationCompat
++import androidx.core.app.NotificationManagerCompat
 +import androidx.core.content.ContextCompat
++import androidx.media.app.NotificationCompat as MediaNotificationCompat
 +import androidx.media3.common.Player
 +import androidx.media3.common.util.UnstableApi
 +import androidx.media3.session.CommandButton
@@ -1226,6 +1229,7 @@ index 0000000..a290553
 +import androidx.media3.session.SessionCommand
 +import androidx.media3.session.SessionResult
 +import com.drdisagree.teledrive.R
++import com.drdisagree.teledrive.core.common.SafeLog
 +import com.google.common.util.concurrent.Futures
 +import com.google.common.util.concurrent.ListenableFuture
 +
@@ -1234,46 +1238,95 @@ index 0000000..a290553
 + * with notification controls (previous/play/pause/next). Swiping the app
 + * away from recents stops playback and the service.
 + *
-+ * Why the notification never appeared before (build 220):
-+ * 1. The session was built but never handed to this service. Media3 only
-+ *    posts its media notification for sessions it knows about — added via
-+ *    [addSession] or returned from [onGetSession] to a connecting
-+ *    controller. Nothing ever connected a controller, so no notification
-+ *    and the service never became foreground. Now every bound session is
-+ *    added with [addSession].
-+ * 2. It was started with plain startService and onStartCommand never
-+ *    called super, so Media3's foreground promotion never ran. Now it is
-+ *    started as a foreground service, super is called, and a placeholder
-+ *    notification (same id the provider is configured with, so its
-+ *    media-style notification replaces it in the same slot) promotes us immediately.
-+ * 3. Neighbouring pager pages detached unconditionally (fixed in
-+ *    MediaPlayer, and [detach] here only stops for its own player).
++ * Why the notification still never appeared in build 223 (the addSession
++ * fix was already in), and what changed here:
++ * 1. The channel was IMPORTANCE_LOW and the placeholder was PRIORITY_LOW
++ *    + silent. On Samsung/One UI that buries the notification in the
++ *    collapsed "Silent notifications" section with no status-bar icon, so
++ *    to the user it simply never appears. The channel is now a NEW id
++ *    (importance of an existing channel can never be raised by the app,
++ *    and the old LOW channel already exists on the phone) at
++ *    IMPORTANCE_DEFAULT but with no sound/vibration, so it shows like
++ *    other music apps without ever making a noise.
++ * 2. onStartCommand re-posted the plain placeholder on every start,
++ *    overwriting Media3's media-style notification in the same slot.
++ *    If the player was already playing (local file) no further player
++ *    event fired, so the plain placeholder stayed forever. Now the
++ *    placeholder is posted once at creation only, it is itself a real
++ *    MediaStyle notification (session token + previous/play-pause/next
++ *    actions) so controls work even before Media3 posts, and Media3's
++ *    notification then replaces it in the same slot.
++ * 3. Rebinding removed the old session before adding the new one, so
++ *    Media3 cancelled the notification and demoted the service out of
++ *    foreground on every track change. The new session is now added
++ *    first, then the old one removed.
++ * 4. Previous/next used the deprecated custom layout with no slots, so
++ *    the system media player could put them in overflow (or duplicate
++ *    the standard previous button). They are now media button
++ *    preferences in the SLOT_BACK / SLOT_FORWARD slots, with the
++ *    standard play/pause in the centre.
++ * 5. Every failure was swallowed by runCatching. Start/foreground
++ *    failures and a denied POST_NOTIFICATIONS are now logged.
 + */
 +@UnstableApi
 +class AudioPlaybackService : MediaSessionService() {
 +
 +    private var session: MediaSession? = null
++    private var placeholderPosted = false
 +
 +    override fun onCreate() {
 +        super.onCreate()
 +        instance = this
++        ensureChannel()
 +        setMediaNotificationProvider(
 +            DefaultMediaNotificationProvider.Builder(this)
 +                .setNotificationId(NOTIFICATION_ID)
 +                .setChannelId(CHANNEL_ID)
++                .setChannelName(R.string.notification_channel_music)
 +                .build()
 +                .apply { setSmallIcon(R.drawable.ic_notification) }
 +        )
 +        bindSession()
++        // Satisfy the startForegroundService deadline immediately.
++        // Media3 replaces this (same id) with its media notification as
++        // soon as its controller connects / the player reports state.
 +        promoteToForeground()
 +    }
 +
 +    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
++        when (intent?.action) {
++            ACTION_TOGGLE -> {
++                session?.player?.let { player ->
++                    if (player.playWhenReady) player.pause() else player.play()
++                }
++                return START_NOT_STICKY
++            }
++            ACTION_NEXT -> {
++                onNext?.invoke()
++                return START_NOT_STICKY
++            }
++            ACTION_PREVIOUS -> {
++                onPrevious?.invoke()
++                return START_NOT_STICKY
++            }
++            ACTION_STOP -> {
++                // User dismissed the notification: stop the music too,
++                // otherwise it keeps playing with no controls anywhere.
++                session?.player?.pause()
++                stopSelf()
++                return START_NOT_STICKY
++            }
++        }
 +        // A new track attaches while the service is already running:
 +        // onCreate does not run again, so rebind to the new player or the
-+        // notification keeps controlling the released old one.
++        // notification keeps controlling the released old one. Never
++        // re-post the placeholder here: it would overwrite Media3's
++        // media notification and nothing would re-post it while the
++        // song is already playing.
 +        if (session?.player !== pendingPlayer) bindSession()
-+        promoteToForeground()
++        // Only if the first promotion never succeeded; once posted,
++        // re-posting would overwrite Media3's media notification.
++        if (!placeholderPosted) promoteToForeground()
 +        // Media3 handles media-button intents and its own foreground
 +        // promotion here; skipping super broke both.
 +        super.onStartCommand(intent, flags, startId)
@@ -1282,20 +1335,27 @@ index 0000000..a290553
 +
 +    /** Called directly by [attach] when this service is already running. */
 +    private fun rebindIfNeeded() {
-+        if (session?.player !== pendingPlayer) bindSession()
-+        promoteToForeground()
++        if (session?.player !== pendingPlayer) {
++            bindSession()
++        } else {
++            // Same player re-attached (e.g. title/artwork refreshed):
++            // ask Media3 to re-post so the notification catches up.
++            val player = pendingPlayer
++            if (player != null &&
++                player.playbackState != Player.STATE_IDLE &&
++                !player.currentTimeline.isEmpty
++            ) {
++                triggerNotificationUpdate()
++            }
++        }
 +    }
 +
 +    private fun bindSession() {
-+        session?.let { old ->
-+            removeSession(old)
-+            old.release()
-+        }
-+        session = null
 +        val player = pendingPlayer ?: run {
 +            stopSelf()
 +            return
 +        }
++        if (session?.player === player) return
 +        val nextCommand = SessionCommand(ACTION_NEXT, android.os.Bundle.EMPTY)
 +        val previousCommand = SessionCommand(ACTION_PREVIOUS, android.os.Bundle.EMPTY)
 +        val built = MediaSession.Builder(this, player)
@@ -1304,10 +1364,14 @@ index 0000000..a290553
 +                    session: MediaSession,
 +                    controller: MediaSession.ControllerInfo
 +                ): MediaSession.ConnectionResult {
-+                    val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS
-+                        .buildUpon().add(nextCommand).add(previousCommand).build()
++                    val sessionCommands =
++                        MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS
++                            .buildUpon().add(nextCommand).add(previousCommand).build()
 +                    return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
-+                        .setAvailableSessionCommands(commands)
++                        .setAvailableSessionCommands(sessionCommands)
++                        .setAvailablePlayerCommands(
++                            MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS
++                        )
 +                        .build()
 +                }
 +
@@ -1324,15 +1388,21 @@ index 0000000..a290553
 +                    return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
 +                }
 +            })
-+            .setCustomLayout(
++            // Previous/next are app-level (the player holds one song), so
++            // they are custom commands pinned to the back/forward slots;
++            // the standard play/pause fills the centre. Without the
++            // slots the system media player drops them into overflow.
++            .setMediaButtonPreferences(
 +                listOf(
 +                    CommandButton.Builder(CommandButton.ICON_PREVIOUS)
 +                        .setSessionCommand(previousCommand)
 +                        .setDisplayName("Previous")
++                        .setSlots(CommandButton.SLOT_BACK)
 +                        .build(),
 +                    CommandButton.Builder(CommandButton.ICON_NEXT)
 +                        .setSessionCommand(nextCommand)
 +                        .setDisplayName("Next")
++                        .setSlots(CommandButton.SLOT_FORWARD)
 +                        .build()
 +                )
 +            )
@@ -1340,31 +1410,81 @@ index 0000000..a290553
 +                launchIntent()?.let { setSessionActivity(it) }
 +            }
 +            .build()
++        val old = session
 +        session = built
-+        // The missing step: without this Media3 never posts the media
-+        // notification (no controller ever connects to ask for the session).
++        // Add the new session BEFORE removing the old one: removing the
++        // last session makes Media3 cancel the notification and demote
++        // the service out of foreground, which on a background track
++        // change can leave no notification (and a killable service).
 +        addSession(built)
++        if (old != null) {
++            removeSession(old)
++            old.release()
++        }
 +    }
 +
 +    /**
-+     * Immediate foreground promotion with a plain notification carrying the
-+     * song title. Media3 replaces it (same id) with the media-style
-+     * notification with previous/play/pause/next as soon as it updates.
++     * Immediate foreground promotion. This is a full MediaStyle
++     * notification (artwork, title, artist, previous/play-pause/next,
++     * seek via the session token), not a plain placeholder, so the
++     * controls are correct even in the window before Media3 posts its
++     * own notification into the same slot.
 +     */
 +    private fun promoteToForeground() {
-+        if (pendingPlayer == null) return
++        if (pendingPlayer == null || placeholderPosted) return
 +        ensureChannel()
-+        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
++        val player = pendingPlayer
++        val playing = player != null && player.playWhenReady &&
++            player.playbackState != Player.STATE_ENDED
++        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
 +            .setSmallIcon(R.drawable.ic_notification)
-+            .setContentTitle(pendingTitle?.substringBeforeLast('.')?.takeIf { it.isNotBlank() } ?: "Megh Drive")
-+            .setContentText("Megh Drive")
++            .setContentTitle(
++                pendingTitle?.substringBeforeLast('.')?.takeIf { it.isNotBlank() }
++                    ?: "Megh Drive"
++            )
++            .setContentText(pendingArtist?.takeIf { it.isNotBlank() } ?: "Megh Drive")
 +            .setOngoing(true)
 +            .setSilent(true)
-+            .setPriority(NotificationCompat.PRIORITY_LOW)
++            .setOnlyAlertOnce(true)
++            .setShowWhen(false)
++            .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
++            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
 +            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-+            .apply { launchIntent()?.let { setContentIntent(it) } }
-+            .build()
-+        runCatching {
++            .addAction(
++                android.R.drawable.ic_media_previous,
++                "Previous",
++                serviceIntent(ACTION_PREVIOUS, REQUEST_PREVIOUS)
++            )
++            .addAction(
++                if (playing) {
++                    android.R.drawable.ic_media_pause
++                } else {
++                    android.R.drawable.ic_media_play
++                },
++                if (playing) "Pause" else "Play",
++                serviceIntent(ACTION_TOGGLE, REQUEST_TOGGLE)
++            )
++            .addAction(
++                android.R.drawable.ic_media_next,
++                "Next",
++                serviceIntent(ACTION_NEXT, REQUEST_NEXT)
++            )
++            .setDeleteIntent(serviceIntent(ACTION_STOP, REQUEST_STOP))
++        pendingArtwork?.let { bytes ->
++            runCatching {
++                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
++            }.getOrNull()?.let { builder.setLargeIcon(it) }
++        }
++        session?.let { current ->
++            builder.setStyle(
++                MediaNotificationCompat.MediaStyle()
++                    .setMediaSession(current.sessionCompatToken)
++                    .setShowActionsInCompactView(0, 1, 2)
++            )
++        }
++        launchIntent()?.let { builder.setContentIntent(it) }
++        val notification = builder.build()
++        val promoted = runCatching {
 +            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
 +                startForeground(
 +                    NOTIFICATION_ID,
@@ -1374,21 +1494,50 @@ index 0000000..a290553
 +            } else {
 +                startForeground(NOTIFICATION_ID, notification)
 +            }
-+        }
++        }.onFailure { error ->
++            SafeLog.w(TAG, "startForeground(mediaPlayback) failed, retrying plain", error)
++            runCatching { startForeground(NOTIFICATION_ID, notification) }
++                .onFailure { retryError ->
++                    SafeLog.e(TAG, "startForeground failed", retryError)
++                }
++        }.isSuccess
++        if (promoted) placeholderPosted = true
 +    }
 +
 +    private fun ensureChannel() {
 +        val manager = getSystemService(NotificationManager::class.java) ?: return
++        // The old LOW-importance channel already exists on phones that
++        // ran earlier builds and its importance can never be raised by
++        // the app, so the music notification uses a new channel id and
++        // the old one is removed from the app's notification settings.
++        runCatching { manager.deleteNotificationChannel(OLD_CHANNEL_ID) }
 +        if (manager.getNotificationChannel(CHANNEL_ID) == null) {
 +            manager.createNotificationChannel(
 +                NotificationChannel(
 +                    CHANNEL_ID,
-+                    "Megh Drive",
-+                    NotificationManager.IMPORTANCE_LOW
-+                )
++                    getString(R.string.notification_channel_music),
++                    // DEFAULT so it is not buried in the silent section
++                    // (Samsung/One UI) and gets a status-bar icon; the
++                    // channel itself is muted below, so it never sounds.
++                    NotificationManager.IMPORTANCE_DEFAULT
++                ).apply {
++                    description = getString(R.string.notification_channel_music_desc)
++                    setSound(null, null)
++                    enableVibration(false)
++                    setShowBadge(false)
++                    lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
++                }
 +            )
 +        }
 +    }
++
++    private fun serviceIntent(action: String, requestCode: Int): PendingIntent =
++        PendingIntent.getService(
++            this,
++            requestCode,
++            Intent(this, AudioPlaybackService::class.java).setAction(action),
++            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
++        )
 +
 +    private fun launchIntent(): PendingIntent? {
 +        val intent = packageManager.getLaunchIntentForPackage(packageName) ?: return null
@@ -1418,9 +1567,12 @@ index 0000000..a290553
 +            old.release()
 +        }
 +        session = null
++        placeholderPosted = false
 +        if (pendingPlayer === bound) {
 +            pendingPlayer = null
 +            pendingTitle = null
++            pendingArtist = null
++            pendingArtwork = null
 +            onNext = null
 +            onPrevious = null
 +        }
@@ -1429,16 +1581,26 @@ index 0000000..a290553
 +    }
 +
 +    companion object {
++        private const val TAG = "AudioPlaybackService"
 +        private const val ACTION_NEXT = "com.drdisagree.teledrive.NEXT_TRACK"
 +        private const val ACTION_PREVIOUS = "com.drdisagree.teledrive.PREVIOUS_TRACK"
-+        // Placeholder and Media3's media notification share this one slot.
++        private const val ACTION_TOGGLE = "com.drdisagree.teledrive.TOGGLE_PLAYBACK"
++        private const val ACTION_STOP = "com.drdisagree.teledrive.STOP_PLAYBACK"
++        private const val REQUEST_PREVIOUS = 10081
++        private const val REQUEST_TOGGLE = 10082
++        private const val REQUEST_NEXT = 10083
++        private const val REQUEST_STOP = 10084
++        // Our MediaStyle notification and Media3's share this one slot.
 +        // Not Media3's default 1001: the transfer queue already uses that.
 +        private const val NOTIFICATION_ID = 1008
-+        private const val CHANNEL_ID = "megh_drive_music"
++        private const val CHANNEL_ID = "megh_drive_music_v2"
++        private const val OLD_CHANNEL_ID = "megh_drive_music"
 +
 +        private var instance: AudioPlaybackService? = null
 +        private var pendingPlayer: Player? = null
 +        private var pendingTitle: String? = null
++        private var pendingArtist: String? = null
++        private var pendingArtwork: ByteArray? = null
 +        private var onNext: (() -> Unit)? = null
 +        private var onPrevious: (() -> Unit)? = null
 +
@@ -1447,12 +1609,24 @@ index 0000000..a290553
 +            player: Player,
 +            title: String,
 +            next: () -> Unit,
-+            previous: () -> Unit
++            previous: () -> Unit,
++            artist: String? = null,
++            artwork: ByteArray? = null
 +        ) {
 +            pendingPlayer = player
 +            pendingTitle = title
++            pendingArtist = artist
++            pendingArtwork = artwork
 +            onNext = next
 +            onPrevious = previous
++            if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
++                // POST_NOTIFICATIONS denied (or notifications off for the
++                // app): Android hides even the foreground-service media
++                // notification from the shade. MediaPlayer re-asks for
++                // the permission when background playback is used; log
++                // here so a phone report can tell this apart.
++                SafeLog.w(TAG, "Notifications disabled: media notification will be hidden")
++            }
 +            val running = instance
 +            if (running != null) {
 +                // Already running (e.g. notification Next while the app is
@@ -1465,9 +1639,12 @@ index 0000000..a290553
 +                        context,
 +                        Intent(context, AudioPlaybackService::class.java)
 +                    )
-+                }.onFailure {
++                }.onFailure { error ->
++                    SafeLog.w(TAG, "startForegroundService failed, trying startService", error)
 +                    runCatching {
 +                        context.startService(Intent(context, AudioPlaybackService::class.java))
++                    }.onFailure { fallbackError ->
++                        SafeLog.e(TAG, "Audio service could not be started", fallbackError)
 +                    }
 +                }
 +            }
@@ -1478,14 +1655,160 @@ index 0000000..a290553
 +            if (player == null || pendingPlayer !== player) return
 +            pendingPlayer = null
 +            pendingTitle = null
++            pendingArtist = null
++            pendingArtwork = null
 +            onNext = null
 +            onPrevious = null
 +            context.stopService(Intent(context, AudioPlaybackService::class.java))
 +        }
 +    }
 +}
+diff --git a/android/src/main/java/com/drdisagree/teledrive/core/media/LocalPreviewFetcher.kt b/android/src/main/java/com/drdisagree/teledrive/core/media/LocalPreviewFetcher.kt
+new file mode 100644
+index 0000000..c1aa4f0
+--- /dev/null
++++ b/android/src/main/java/com/drdisagree/teledrive/core/media/LocalPreviewFetcher.kt
+@@ -0,0 +1,138 @@
++package com.drdisagree.teledrive.core.media
++
++import android.graphics.Bitmap
++import android.graphics.Color
++import android.graphics.pdf.PdfRenderer
++import android.media.MediaMetadataRetriever
++import android.os.ParcelFileDescriptor
++import coil3.decode.DataSource
++import coil3.decode.ImageSource
++import coil3.fetch.FetchResult
++import coil3.fetch.Fetcher
++import coil3.fetch.SourceFetchResult
++import coil3.request.Options
++import com.drdisagree.teledrive.core.files.MimeTypes
++import java.io.ByteArrayOutputStream
++import java.io.File
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.withContext
++import okio.Buffer
++import okio.FileSystem
++import okio.Path.Companion.toOkioPath
++
++/**
++ * Card previews for phone files, decoded small off the main thread:
++ * photos/videos go through Coil's own decoders (file source), songs use
++ * their embedded artwork, PDFs render page one, office documents use
++ * their embedded preview image. Coil caches the result in memory+disk
++ * under [localPreviewCacheKey], so a tile is decoded once.
++ */
++class LocalPreviewFetcher(
++    private val model: LocalPreviewModel,
++    private val options: Options
++) : Fetcher {
++
++    override suspend fun fetch(): FetchResult? = withContext(Dispatchers.IO) {
++        val file = File(model.path)
++        if (!file.exists()) return@withContext null
++        val mime = MimeTypes.effective(model.mimeType, model.fileName)
++        when {
++            MimeTypes.isImage(mime) || MimeTypes.isVideo(mime) -> SourceFetchResult(
++                source = ImageSource(file.toOkioPath(), FileSystem.SYSTEM),
++                mimeType = mime,
++                dataSource = DataSource.DISK
++            )
++
++            MimeTypes.isAudio(mime) -> audioArtwork(file)?.let { jpegResult(it) }
++            MimeTypes.isPdf(mime) -> pdfFirstPage(file)?.let { jpegResult(it) }
++            ThumbnailSupport.hasEmbeddedPreview(model.fileName) ->
++                EmbeddedPreview.extract(file, model.fileName)?.let { bytes ->
++                    SourceFetchResult(
++                        source = ImageSource(Buffer().write(bytes), FileSystem.SYSTEM),
++                        mimeType = null,
++                        dataSource = DataSource.DISK
++                    )
++                }
++
++            else -> null
++        }
++    }
++
++    private fun jpegResult(bitmap: Bitmap): FetchResult {
++        val bytes = ByteArrayOutputStream().use { output ->
++            bitmap.compress(Bitmap.CompressFormat.JPEG, 82, output)
++            output.toByteArray()
++        }
++        bitmap.recycle()
++        return SourceFetchResult(
++            source = ImageSource(Buffer().write(bytes), FileSystem.SYSTEM),
++            mimeType = "image/jpeg",
++            dataSource = DataSource.DISK
++        )
++    }
++
++    private fun audioArtwork(file: File): Bitmap? {
++        val retriever = MediaMetadataRetriever()
++        val picture = try {
++            retriever.setDataSource(file.absolutePath)
++            retriever.embeddedPicture
++        } catch (e: Exception) {
++            null
++        } finally {
++            runCatching { retriever.release() }
++        } ?: return null
++        return decodeScaled(picture)
++    }
++
++    private fun pdfFirstPage(file: File): Bitmap? = runCatching {
++        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
++            PdfRenderer(descriptor).use { renderer ->
++                if (renderer.pageCount <= 0) return@runCatching null
++                renderer.openPage(0).use { page ->
++                    val scale = MAX_EDGE.toFloat() / maxOf(page.width, page.height, 1)
++                    Bitmap.createBitmap(
++                        (page.width * scale).toInt().coerceAtLeast(1),
++                        (page.height * scale).toInt().coerceAtLeast(1),
++                        Bitmap.Config.ARGB_8888
++                    ).apply {
++                        eraseColor(Color.WHITE)
++                        page.render(this, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
++                    }
++                }
++            }
++        }
++    }.getOrNull()
++
++    private fun decodeScaled(bytes: ByteArray): Bitmap? {
++        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
++        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
++        val sample = maxOf(1, maxOf(bounds.outWidth, bounds.outHeight) / MAX_EDGE)
++        val decoded = android.graphics.BitmapFactory.decodeByteArray(
++            bytes, 0, bytes.size,
++            android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
++        ) ?: return null
++        val longest = maxOf(decoded.width, decoded.height)
++        if (longest <= MAX_EDGE) return decoded
++        val scale = MAX_EDGE.toFloat() / longest
++        val scaled = Bitmap.createScaledBitmap(
++            decoded,
++            (decoded.width * scale).toInt().coerceAtLeast(1),
++            (decoded.height * scale).toInt().coerceAtLeast(1),
++            true
++        )
++        if (scaled !== decoded) decoded.recycle()
++        return scaled
++    }
++
++    class Factory : Fetcher.Factory<LocalPreviewModel> {
++        override fun create(
++            data: LocalPreviewModel,
++            options: Options,
++            imageLoader: coil3.ImageLoader
++        ): Fetcher = LocalPreviewFetcher(data, options)
++    }
++
++    private companion object {
++        const val MAX_EDGE = 384
++    }
++}
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/media/MediaModule.kt b/android/src/main/java/com/drdisagree/teledrive/core/media/MediaModule.kt
-index a74a31b..ddb3e70 100644
+index a74a31b..c0d82e0 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/media/MediaModule.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/media/MediaModule.kt
 @@ -4,7 +4,10 @@ import androidx.media3.common.util.UnstableApi
@@ -1499,7 +1822,7 @@ index a74a31b..ddb3e70 100644
  import org.koin.android.ext.koin.androidContext
  import org.koin.core.module.dsl.factoryOf
  import org.koin.core.module.dsl.singleOf
-@@ -14,12 +17,33 @@ import org.koin.dsl.module
+@@ -14,12 +17,35 @@ import org.koin.dsl.module
  @UnstableApi
  val mediaModule = module {
      single {
@@ -1524,6 +1847,8 @@ index a74a31b..ddb3e70 100644
 +            }
              .components {
                  add(ThumbnailFetcherFactory(get<ThumbnailStore>()))
++                add(LocalPreviewFetcher.Factory())
++                add(Keyer<LocalPreviewModel> { data, _: Options -> localPreviewCacheKey(data) })
 +                // Phone-gallery video tiles: decode a frame from the video file.
 +                add(coil3.video.VideoFrameDecoder.Factory())
                  add(Keyer<ThumbnailModel> { data, _: Options -> thumbnailCacheKey(data.fileId) })
@@ -4195,10 +4520,10 @@ index b44641b..743c714 100644
  }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidPhoneStorage.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidPhoneStorage.kt
 new file mode 100644
-index 0000000..bb5418d
+index 0000000..0444477
 --- /dev/null
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidPhoneStorage.kt
-@@ -0,0 +1,292 @@
+@@ -0,0 +1,297 @@
 +package com.drdisagree.teledrive.presentation.platform
 +
 +import android.Manifest
@@ -4410,7 +4735,8 @@ index 0000000..bb5418d
 +            MediaStore.Files.FileColumns.DISPLAY_NAME,
 +            MediaStore.Files.FileColumns.SIZE,
 +            MediaStore.Files.FileColumns.DATE_MODIFIED,
-+            MediaStore.Files.FileColumns.MIME_TYPE
++            MediaStore.Files.FileColumns.MIME_TYPE,
++            "duration"
 +        )
 +        val selection = "${MediaStore.Files.FileColumns.SIZE} > 0"
 +        runCatching {
@@ -4426,6 +4752,7 @@ index 0000000..bb5418d
 +                val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.SIZE)
 +                val dateCol = cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.DATE_MODIFIED)
 +                val mimeCol = cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.MIME_TYPE)
++                val durationCol = cursor.getColumnIndex("duration")
 +                while (cursor.moveToNext()) {
 +                    val path = cursor.getString(dataCol) ?: continue
 +                    if (path.contains("/Android/data/") || path.contains("/.")) continue
@@ -4439,7 +4766,10 @@ index 0000000..bb5418d
 +                        name = name,
 +                        bytes = cursor.getLong(sizeCol),
 +                        modifiedAt = cursor.getLong(dateCol) * 1000L,
-+                        mimeType = mime
++                        mimeType = mime,
++                        durationMs = if (durationCol >= 0) {
++                            cursor.getLong(durationCol).takeIf { it > 0 }
++                        } else null
 +                    )
 +                    if (!onFile(file)) break
 +                }
@@ -5360,10 +5690,27 @@ index df1f15f..65d0dc1 100644
      }
  }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/MediaPlayer.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/MediaPlayer.kt
-index c36a501..f1245d9 100644
+index c36a501..13b19de 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/MediaPlayer.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/MediaPlayer.kt
-@@ -10,13 +10,28 @@ import androidx.annotation.OptIn
+@@ -1,22 +1,45 @@
+ package com.drdisagree.teledrive.presentation.preview
+ 
++import android.Manifest
++import android.content.pm.PackageManager
++import android.graphics.Bitmap
+ import android.graphics.BitmapFactory
+ import android.graphics.Color
++import android.media.MediaMetadataRetriever
+ import android.net.Uri
++import android.os.Build
+ import android.util.Rational
+ import android.view.WindowManager
+ import androidx.activity.compose.LocalActivity
++import androidx.activity.compose.rememberLauncherForActivityResult
++import androidx.activity.result.contract.ActivityResultContracts
++import androidx.core.content.ContextCompat
+ import androidx.annotation.OptIn
  import androidx.compose.animation.AnimatedVisibility
  import androidx.compose.animation.fadeIn
  import androidx.compose.animation.fadeOut
@@ -5392,7 +5739,7 @@ index c36a501..f1245d9 100644
  import androidx.compose.foundation.layout.navigationBarsPadding
  import androidx.compose.foundation.layout.padding
  import androidx.compose.foundation.layout.size
-@@ -46,6 +61,9 @@ import androidx.compose.ui.Alignment
+@@ -46,6 +69,9 @@ import androidx.compose.ui.Alignment
  import androidx.compose.ui.Modifier
  import androidx.compose.ui.focus.FocusRequester
  import androidx.compose.ui.focus.focusRequester
@@ -5402,7 +5749,7 @@ index c36a501..f1245d9 100644
  import androidx.compose.ui.graphics.Color as ComposeColor
  import androidx.compose.ui.graphics.asImageBitmap
  import androidx.compose.ui.graphics.luminance
-@@ -54,9 +72,12 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
+@@ -54,9 +80,12 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
  import androidx.compose.ui.input.key.type
  import androidx.compose.ui.layout.ContentScale
  import androidx.compose.ui.platform.LocalContext
@@ -5415,15 +5762,30 @@ index c36a501..f1245d9 100644
  import androidx.compose.ui.viewinterop.AndroidView
  import androidx.lifecycle.Lifecycle
  import androidx.lifecycle.LifecycleEventObserver
-@@ -84,6 +105,7 @@ import com.drdisagree.teledrive.core.common.SafeLog
+@@ -84,6 +113,8 @@ import com.drdisagree.teledrive.core.common.SafeLog
  import com.drdisagree.teledrive.core.media.PipController
  import com.drdisagree.teledrive.core.media.TelegramDataSourceFactory
  import com.drdisagree.teledrive.core.media.ThumbnailModel
++import com.drdisagree.teledrive.core.media.ThumbnailStore
 +import com.drdisagree.teledrive.presentation.common.tr
  import com.drdisagree.teledrive.presentation.platform.rememberIsTv
  import com.drdisagree.teledrive.resources.Res
  import com.drdisagree.teledrive.resources.common_retry
-@@ -122,9 +144,19 @@ fun MediaPlayer(
+@@ -95,9 +126,13 @@ import android.view.LayoutInflater
+ import androidx.compose.runtime.key
+ import com.drdisagree.teledrive.R
+ import com.drdisagree.teledrive.presentation.components.glass.LocalLiquidGlass
++import java.io.ByteArrayOutputStream
+ import java.io.File
+ import kotlin.time.Duration.Companion.milliseconds
++import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.delay
++import kotlinx.coroutines.withContext
++import kotlinx.coroutines.withTimeoutOrNull
+ import org.jetbrains.compose.resources.stringResource
+ import org.koin.compose.koinInject
+ 
+@@ -122,9 +157,19 @@ fun MediaPlayer(
      onPreferredSubtitleLanguage: (String) -> Unit = {},
      onControlsVisibilityChanged: (Boolean) -> Unit = {},
      session: PlayerSession = remember { PlayerSession() },
@@ -5444,33 +5806,107 @@ index c36a501..f1245d9 100644
      val activePage by rememberUpdatedState(isActivePage)
      val notifyControls by rememberUpdatedState(onControlsVisibilityChanged)
      val audioLanguage by rememberUpdatedState(preferredAudioLanguage)
-@@ -156,7 +188,11 @@ fun MediaPlayer(
+@@ -132,6 +177,12 @@ fun MediaPlayer(
+ 
+     val holder = remember(content) { mutableStateOf<ExoPlayer?>(null) }
+     val player = holder.value
++    // Cover art / artist resolved before the player is built, so the
++    // media session (and therefore the notification) has them from the
++    // first post instead of only a bare file name.
++    val artworkHolder = remember(content) { mutableStateOf<ByteArray?>(null) }
++    val artistHolder = remember(content) { mutableStateOf<String?>(null) }
++    val thumbnailStore = koinInject<ThumbnailStore>()
+     val failedDecoders = remember(content) { mutableSetOf<String>() }
+ 
+     LaunchedEffect(holder, isActivePage) {
+@@ -148,6 +199,60 @@ fun MediaPlayer(
+             .setTargetBufferBytes(MAX_BUFFER_BYTES)
+             .build()
+         val builder = ExoPlayer.Builder(context, renderers).setLoadControl(loadControl)
++        // Notification metadata: clean title (no ".mp3"), artist and
++        // cover art. Local songs read their embedded tags/art; cloud
++        // songs use the already-cached Telegram thumbnail, capped so a
++        // slow thumbnail fetch can never hold up playback. Artwork is
++        // shrunk before it goes into the session: multi-megabyte
++        // embedded covers overflow the binder transaction to SystemUI
++        // and the media notification silently fails to post.
++        val isAudioContent = when (content) {
++            is PreviewContent.LocalMedia -> content.isAudio
++            is PreviewContent.StreamedMedia -> content.isAudio
++            else -> false
++        }
++        var tagArtist: String? = null
++        var tagAlbum: String? = null
++        var artwork: ByteArray? = null
++        if (isAudioContent) {
++            when (content) {
++                is PreviewContent.LocalMedia -> {
++                    val tags = withContext(Dispatchers.IO) {
++                        extractLocalAudioTags(content.path)
++                    }
++                    tagArtist = tags.artist
++                    tagAlbum = tags.album
++                    artwork = tags.artwork
++                }
++
++                is PreviewContent.StreamedMedia -> {
++                    artwork = withTimeoutOrNull(ARTWORK_TIMEOUT_MS) {
++                        withContext(Dispatchers.IO) {
++                            runCatching { thumbnailStore.thumbnailBytes(fileId) }
++                                .getOrNull()
++                        }
++                    }?.let(::shrinkArtwork)
++                }
++
++                else -> Unit
++            }
++        }
++        artworkHolder.value = artwork
++        artistHolder.value = tagArtist
++        val mediaMetadata = if (isAudioContent) {
++            MediaMetadata.Builder()
++                .setTitle(title.substringBeforeLast('.', title).ifBlank { title })
++                .setArtist(tagArtist ?: "Megh Drive")
++                .setAlbumTitle(tagAlbum ?: "Megh Drive")
++                .apply {
++                    artwork?.let {
++                        setArtworkData(it, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
++                    }
++                }
++                .build()
++        } else {
++            MediaMetadata.Builder().setTitle(title).build()
++        }
+         holder.value = builder.build().apply {
+             trackSelectionParameters = trackSelectionParameters.buildUpon()
+                 .setPreferredAudioLanguage(audioLanguage.ifEmpty { null })
+@@ -156,7 +261,11 @@ fun MediaPlayer(
                  .build()
              when (content) {
                  is PreviewContent.LocalMedia -> {
 -                    setMediaItem(MediaItem.fromUri(Uri.fromFile(File(content.path))))
 +                    setMediaItem(
 +                        MediaItem.Builder().setUri(Uri.fromFile(File(content.path)))
-+                            .setMediaMetadata(MediaMetadata.Builder().setTitle(title).build())
++                            .setMediaMetadata(mediaMetadata)
 +                            .build()
 +                    )
                  }
  
                  is PreviewContent.StreamedMedia -> {
-@@ -169,7 +205,11 @@ fun MediaPlayer(
+@@ -169,7 +278,11 @@ fun MediaPlayer(
                          dataSourceFactory.create(content.remoteFileId)
                      }
                      val source = ProgressiveMediaSource.Factory(factory)
 -                        .createMediaSource(MediaItem.fromUri("telegram://stream"))
 +                        .createMediaSource(
 +                            MediaItem.Builder().setUri("telegram://stream")
-+                                .setMediaMetadata(MediaMetadata.Builder().setTitle(title).build())
++                                .setMediaMetadata(mediaMetadata)
 +                                .build()
 +                        )
                      setMediaSource(source)
                  }
  
-@@ -181,20 +221,45 @@ fun MediaPlayer(
+@@ -181,20 +294,45 @@ fun MediaPlayer(
      }
  
      DisposableEffect(holder) {
@@ -5520,7 +5956,7 @@ index c36a501..f1245d9 100644
              }
          }
          lifecycleOwner.lifecycle.addObserver(observer)
-@@ -207,6 +272,40 @@ fun MediaPlayer(
+@@ -207,6 +345,67 @@ fun MediaPlayer(
          else -> false
      }
  
@@ -5532,15 +5968,42 @@ index c36a501..f1245d9 100644
 +    // notification never appeared and background playback died.
 +    val nextCallback by rememberUpdatedState(onNext)
 +    val previousCallback by rememberUpdatedState(onPrevious)
++    // Without POST_NOTIFICATIONS Android hides even the foreground
++    // media notification from the shade, which looks exactly like
++    // "background playback has no notification". The app only asks
++    // once, early; ask again here, where the user is actually using
++    // background playback. If it was permanently denied this returns
++    // immediately with no dialog.
++    var notificationPermissionAsked by remember(content) { mutableStateOf(false) }
++    val notificationPermissionLauncher = rememberLauncherForActivityResult(
++        ActivityResultContracts.RequestPermission()
++    ) { }
 +    LaunchedEffect(player, audioOnly, allowBackgroundPlayback, isActivePage) {
 +        if (!audioOnly || player == null) return@LaunchedEffect
 +        when {
-+            isActivePage && allowBackgroundPlayback ->
++            isActivePage && allowBackgroundPlayback -> {
++                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
++                    !notificationPermissionAsked &&
++                    ContextCompat.checkSelfPermission(
++                        context,
++                        Manifest.permission.POST_NOTIFICATIONS
++                    ) != PackageManager.PERMISSION_GRANTED
++                ) {
++                    notificationPermissionAsked = true
++                    runCatching {
++                        notificationPermissionLauncher.launch(
++                            Manifest.permission.POST_NOTIFICATIONS
++                        )
++                    }
++                }
 +                com.drdisagree.teledrive.core.media.AudioPlaybackService.attach(
 +                    context, player, title,
 +                    next = { nextCallback() },
-+                    previous = { previousCallback() }
++                    previous = { previousCallback() },
++                    artist = artistHolder.value,
++                    artwork = artworkHolder.value
 +                )
++            }
 +            isActivePage ->
 +                com.drdisagree.teledrive.core.media.AudioPlaybackService.detach(context, player)
 +            else -> {
@@ -5561,7 +6024,7 @@ index c36a501..f1245d9 100644
      var interactionTick by remember { mutableIntStateOf(0) }
      var locked by remember(content) { mutableStateOf(false) }
      var lockHintVisible by remember(content) { mutableStateOf(false) }
-@@ -228,6 +327,10 @@ fun MediaPlayer(
+@@ -228,6 +427,10 @@ fun MediaPlayer(
                  playing = isPlaying
              }
  
@@ -5572,7 +6035,7 @@ index c36a501..f1245d9 100644
              override fun onVideoSizeChanged(videoSize: VideoSize) {
                  sized = videoSize.width > 0 && videoSize.height > 0
                  videoRatio = videoSize.toRational()
-@@ -309,11 +412,8 @@ fun MediaPlayer(
+@@ -309,11 +512,8 @@ fun MediaPlayer(
      }
  
      val darkTheme = MaterialTheme.colorScheme.surface.luminance() < LIGHT_LUMINANCE
@@ -5586,7 +6049,7 @@ index c36a501..f1245d9 100644
  
      val tv = rememberIsTv()
      val stageFocus = remember { FocusRequester() }
-@@ -367,13 +467,6 @@ fun MediaPlayer(
+@@ -367,13 +567,6 @@ fun MediaPlayer(
              }
              .focusable()
      ) {
@@ -5600,7 +6063,7 @@ index c36a501..f1245d9 100644
          if (!audioOnly && player != null) {
              key(glass) {
                  AndroidView(
-@@ -393,6 +486,7 @@ fun MediaPlayer(
+@@ -393,6 +586,7 @@ fun MediaPlayer(
                              PlayerResizeMode.FILL -> AspectRatioFrameLayout.RESIZE_MODE_FILL
                          }
                      },
@@ -5608,7 +6071,7 @@ index c36a501..f1245d9 100644
                      modifier = Modifier.fillMaxSize()
                  )
              }
-@@ -459,7 +553,9 @@ fun MediaPlayer(
+@@ -459,7 +653,9 @@ fun MediaPlayer(
                  onTap = {
                      if (locked) {
                          lockHintVisible = !lockHintVisible
@@ -5619,7 +6082,7 @@ index c36a501..f1245d9 100644
                          notifyControls(!visibleControls)
                      }
                  },
-@@ -469,7 +565,52 @@ fun MediaPlayer(
+@@ -469,7 +665,52 @@ fun MediaPlayer(
                  modifier = Modifier.matchParentSize()
              )
          }
@@ -5673,7 +6136,7 @@ index c36a501..f1245d9 100644
              PlayerControls(
                  player = player,
                  session = session,
-@@ -526,16 +667,26 @@ fun MediaPlayer(
+@@ -526,16 +767,26 @@ fun MediaPlayer(
      }
  }
  
@@ -5702,20 +6165,10 @@ index c36a501..f1245d9 100644
          }
          player.addListener(listener)
          onDispose { player.removeListener(listener) }
-@@ -548,16 +699,30 @@ private fun AudioStage(player: Player, fallbackTitle: String, modifier: Modifier
+@@ -548,16 +799,30 @@ private fun AudioStage(player: Player, fallbackTitle: String, modifier: Modifier
              }.getOrNull()
          }
      }
--
--    Column(
--        modifier = modifier.padding(horizontal = 32.dp),
--        horizontalAlignment = Alignment.CenterHorizontally
--    ) {
--        Surface(
--            shape = MaterialTheme.shapes.extraLarge,
--            color = MaterialTheme.colorScheme.surfaceContainerHigh,
--            tonalElevation = 3.dp,
--            modifier = Modifier.size(ARTWORK_SIZE)
 +    val format = fallbackTitle.substringAfterLast('.', "")
 +        .takeIf { it.isNotBlank() && it.length <= 5 }?.uppercase()
 +    val artist = metadata.artist?.toString()?.takeIf { it.isNotBlank() }
@@ -5728,7 +6181,16 @@ index c36a501..f1245d9 100644
 +    ).joinToString(" \u2022 ")
 +    val displayTitle = metadata.title?.toString()?.takeIf { it.isNotBlank() }
 +        ?: fallbackTitle.substringBeforeLast('.', fallbackTitle)
-+
+ 
+-    Column(
+-        modifier = modifier.padding(horizontal = 32.dp),
+-        horizontalAlignment = Alignment.CenterHorizontally
+-    ) {
+-        Surface(
+-            shape = MaterialTheme.shapes.extraLarge,
+-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+-            tonalElevation = 3.dp,
+-            modifier = Modifier.size(ARTWORK_SIZE)
 +    Column(horizontalAlignment = Alignment.CenterHorizontally) {
 +        Box(
 +            modifier = Modifier
@@ -5743,7 +6205,7 @@ index c36a501..f1245d9 100644
          ) {
              if (artwork != null) {
                  Image(
-@@ -566,46 +731,107 @@ private fun AudioStage(player: Player, fallbackTitle: String, modifier: Modifier
+@@ -566,46 +831,107 @@ private fun AudioStage(player: Player, fallbackTitle: String, modifier: Modifier
                      contentScale = ContentScale.Crop,
                      modifier = Modifier.fillMaxSize()
                  )
@@ -5880,7 +6342,7 @@ index c36a501..f1245d9 100644
              )
          }
      }
-@@ -621,9 +847,6 @@ private const val MAX_BUFFER_BYTES = 32 * 1024 * 1024
+@@ -621,9 +947,6 @@ private const val MAX_BUFFER_BYTES = 32 * 1024 * 1024
  private const val LOCK_ALPHA = 0.7f
  private const val LIGHT_LUMINANCE = 0.5f
  
@@ -5890,6 +6352,90 @@ index c36a501..f1245d9 100644
  
  @OptIn(UnstableApi::class)
  private fun PlaybackException.failedDecoderName(): String? =
+@@ -636,6 +959,83 @@ private fun PlaybackException.failedDecoderName(): String? =
+             }
+         }
+ 
++private class LocalAudioTags(
++    val artist: String?,
++    val album: String?,
++    val artwork: ByteArray?
++)
++
++/** Embedded artist/album/cover of a local song; all optional. */
++private fun extractLocalAudioTags(path: String): LocalAudioTags {
++    val retriever = MediaMetadataRetriever()
++    return try {
++        retriever.setDataSource(path)
++        LocalAudioTags(
++            artist = retriever
++                .extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)
++                ?.takeIf { it.isNotBlank() },
++            album = retriever
++                .extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)
++                ?.takeIf { it.isNotBlank() },
++            artwork = retriever.embeddedPicture?.let(::shrinkArtwork)
++        )
++    } catch (error: Exception) {
++        LocalAudioTags(null, null, null)
++    } finally {
++        runCatching { retriever.release() }
++    }
++}
++
++/**
++ * Downscales cover art to at most [ARTWORK_MAX_EDGE]px JPEG. Raw
++ * embedded covers can be several megabytes; putting those in the media
++ * session metadata overflows the binder transaction to SystemUI and
++ * the notification (and lock-screen controls) silently never post.
++ */
++private fun shrinkArtwork(bytes: ByteArray): ByteArray? {
++    if (bytes.isEmpty()) return null
++    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
++    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
++    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
++        return bytes.takeIf { it.size <= ARTWORK_MAX_BYTES }
++    }
++    var sample = 1
++    while (bounds.outWidth / (sample * 2) >= ARTWORK_MAX_EDGE &&
++        bounds.outHeight / (sample * 2) >= ARTWORK_MAX_EDGE
++    ) {
++        sample *= 2
++    }
++    val decoded = BitmapFactory.decodeByteArray(
++        bytes,
++        0,
++        bytes.size,
++        BitmapFactory.Options().apply { inSampleSize = sample }
++    ) ?: return bytes.takeIf { it.size <= ARTWORK_MAX_BYTES }
++    val scaled = if (decoded.width > ARTWORK_MAX_EDGE ||
++        decoded.height > ARTWORK_MAX_EDGE
++    ) {
++        val scale = ARTWORK_MAX_EDGE.toFloat() /
++            maxOf(decoded.width, decoded.height)
++        Bitmap.createScaledBitmap(
++            decoded,
++            (decoded.width * scale).toInt().coerceAtLeast(1),
++            (decoded.height * scale).toInt().coerceAtLeast(1),
++            true
++        )
++    } else {
++        decoded
++    }
++    val output = ByteArrayOutputStream()
++    val compressed = scaled.compress(Bitmap.CompressFormat.JPEG, 82, output)
++    if (scaled !== decoded) scaled.recycle()
++    decoded.recycle()
++    return if (compressed) output.toByteArray() else null
++}
++
++private const val ARTWORK_TIMEOUT_MS = 900L
++private const val ARTWORK_MAX_EDGE = 512
++private const val ARTWORK_MAX_BYTES = 300 * 1024
++
+ private fun createPlayerView(context: Context, textureSurface: Boolean): PlayerView =
+     if (textureSurface) {
+         LayoutInflater.from(context).inflate(R.layout.texture_player_view, null) as PlayerView
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PdfPreview.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PdfPreview.kt
 index 90ef72d..d35bc12 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PdfPreview.kt
@@ -17125,7 +17671,7 @@ index 5fd755e..0000000
 -    <color name="launcher_monet_under">#8AB4E4</color>
 -</resources>
 diff --git a/android/src/main/res/values/strings.xml b/android/src/main/res/values/strings.xml
-index 934a616..bc0f055 100644
+index 934a616..bd81469 100644
 --- a/android/src/main/res/values/strings.xml
 +++ b/android/src/main/res/values/strings.xml
 @@ -1,6 +1,6 @@
@@ -17145,6 +17691,15 @@ index 934a616..bc0f055 100644
      <string name="transfer_error_upload_ended">Upload ended unexpectedly</string>
      <string name="transfer_error_upload_stalled">Upload stopped responding</string>
      <string name="transfer_error_upload_damaged">The upload didn\'t match the original file. Retry to upload it again.</string>
+@@ -66,6 +66,8 @@
+     <string name="notification_streaming_stop">Stop</string>
+     <string name="notification_channel_streaming">Streaming</string>
+     <string name="notification_channel_streaming_desc">Shows while a video plays in another app</string>
++    <string name="notification_channel_music">Music</string>
++    <string name="notification_channel_music_desc">Shows the playing song with previous, play/pause and next controls</string>
+     <string name="notification_uploading_many">Uploading %1$d of %2$d files</string>
+     <string name="notification_uploading_one">Uploading a file</string>
+ </resources>
 diff --git a/android/src/main/res/values/themes.xml b/android/src/main/res/values/themes.xml
 index a69e7c7..79a36ca 100644
 --- a/android/src/main/res/values/themes.xml
@@ -17352,6 +17907,21 @@ index 8c66f4a..d11d87f 100644
 +    <string name="tray_running_title">Megh Drive is still running</string>
      <string name="tray_running_message">Backups and transfers keep going in the background. Use the tray icon to open or quit.</string>
  </resources>
+diff --git a/desktop/src/main/kotlin/com/drdisagree/teledrive/desktop/Main.kt b/desktop/src/main/kotlin/com/drdisagree/teledrive/desktop/Main.kt
+index 7ffb5cf..7c5bb44 100644
+--- a/desktop/src/main/kotlin/com/drdisagree/teledrive/desktop/Main.kt
++++ b/desktop/src/main/kotlin/com/drdisagree/teledrive/desktop/Main.kt
+@@ -221,6 +221,10 @@ fun main(args: Array<String>) {
+                 ImageLoader.Builder(context)
+                     .components {
+                         add(ThumbnailFetcherFactory(getKoin().get<ThumbnailStore>()))
++                        add(com.drdisagree.teledrive.core.media.LocalPreviewBasicFetcher.Factory())
++                        add(Keyer<com.drdisagree.teledrive.core.media.LocalPreviewModel> { data, _: Options ->
++                            com.drdisagree.teledrive.core.media.localPreviewCacheKey(data)
++                        })
+                         add(Keyer<ThumbnailModel> { data, _: Options ->
+                             thumbnailCacheKey(data.fileId)
+                         })
 diff --git a/desktop/src/main/kotlin/com/drdisagree/teledrive/desktop/di/DesktopModules.kt b/desktop/src/main/kotlin/com/drdisagree/teledrive/desktop/di/DesktopModules.kt
 index 04b77f2..53d0fc6 100644
 --- a/desktop/src/main/kotlin/com/drdisagree/teledrive/desktop/di/DesktopModules.kt
@@ -18801,6 +19371,29 @@ index 444b9a2..05879cd 100644
      )
  
      fun fromFileName(fileName: String): String {
+diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/media/LocalPreviewModel.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/media/LocalPreviewModel.kt
+new file mode 100644
+index 0000000..6cab2b0
+--- /dev/null
++++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/media/LocalPreviewModel.kt
+@@ -0,0 +1,17 @@
++package com.drdisagree.teledrive.core.media
++
++/**
++ * A file on this phone whose card preview Coil should resolve: photo and
++ * video frames, embedded song artwork, PDF first page, office-document
++ * embedded preview. The fetcher decodes small (tile size) and Coil's
++ * memory/disk caches make scrolling back instant.
++ */
++data class LocalPreviewModel(
++    val path: String,
++    val modifiedAt: Long,
++    val mimeType: String,
++    val fileName: String
++)
++
++fun localPreviewCacheKey(model: LocalPreviewModel): String =
++    "local-preview:${model.path}:${model.modifiedAt}"
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/telegram/TelegramClient.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/telegram/TelegramClient.kt
 index ac2e77a..91fba63 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/telegram/TelegramClient.kt
@@ -39437,6 +40030,66 @@ index 0000000..b275bde
 +        }
 +    }
 +}
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/media/LocalPreviewBasicFetcher.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/media/LocalPreviewBasicFetcher.kt
+new file mode 100644
+index 0000000..384eccb
+--- /dev/null
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/media/LocalPreviewBasicFetcher.kt
+@@ -0,0 +1,54 @@
++package com.drdisagree.teledrive.core.media
++
++import coil3.decode.DataSource
++import coil3.decode.ImageSource
++import coil3.fetch.FetchResult
++import coil3.fetch.Fetcher
++import coil3.fetch.SourceFetchResult
++import coil3.request.Options
++import com.drdisagree.teledrive.core.files.MimeTypes
++import java.io.File
++import okio.Buffer
++import okio.FileSystem
++import okio.Path.Companion.toOkioPath
++
++/**
++ * Desktop fallback for [LocalPreviewModel]: the file itself for photos,
++ * the embedded preview for office documents. Android registers its own
++ * richer fetcher (song artwork, PDF first page, video frames).
++ */
++class LocalPreviewBasicFetcher(
++    private val model: LocalPreviewModel
++) : Fetcher {
++    override suspend fun fetch(): FetchResult? {
++        val file = File(model.path)
++        if (!file.exists()) return null
++        val mime = MimeTypes.effective(model.mimeType, model.fileName)
++        return when {
++            MimeTypes.isImage(mime) -> SourceFetchResult(
++                source = ImageSource(file.toOkioPath(), FileSystem.SYSTEM),
++                mimeType = mime,
++                dataSource = DataSource.DISK
++            )
++
++            ThumbnailSupport.hasEmbeddedPreview(model.fileName) ->
++                EmbeddedPreview.extract(file, model.fileName)?.let { bytes ->
++                    SourceFetchResult(
++                        source = ImageSource(Buffer().write(bytes), FileSystem.SYSTEM),
++                        mimeType = null,
++                        dataSource = DataSource.DISK
++                    )
++                }
++
++            else -> null
++        }
++    }
++
++    class Factory : Fetcher.Factory<LocalPreviewModel> {
++        override fun create(
++            data: LocalPreviewModel,
++            options: Options,
++            imageLoader: coil3.ImageLoader
++        ): Fetcher = LocalPreviewBasicFetcher(data)
++    }
++}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/permissions/AppPermission.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/permissions/AppPermission.kt
 index 9aa147c..2c81773 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/permissions/AppPermission.kt
@@ -42549,7 +43202,7 @@ index 231f859..71352bc 100644
                                      stringResource(Res.string.channels_remove_picture),
                                      modifier = Modifier.padding(start = 8.dp)
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt
-index 02e818b..ee17914 100644
+index 02e818b..c31618f 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt
 @@ -1,16 +1,61 @@
@@ -42866,7 +43519,7 @@ index 02e818b..ee17914 100644
              EmptyState(
                  icon = viewModel.type.icon,
                  title = stringResource(
-@@ -228,7 +327,264 @@ fun CollectionScreen(
+@@ -228,7 +327,274 @@ fun CollectionScreen(
                  description = stringResource(viewModel.type.emptyMessageRes),
                  modifier = Modifier.padding(padding)
              )
@@ -43007,24 +43660,6 @@ index 02e818b..ee17914 100644
 +                                )
 +                            }
 +                        }
-+                        // Audio/document tiles carry their name, like a
-+                        // caption; photos/videos stay clean like Gallery.
-+                        if (file.category != FileCategory.IMAGE &&
-+                            file.category != FileCategory.VIDEO
-+                        ) {
-+                            Box(
-+                                Modifier.align(Alignment.BottomCenter)
-+                                    .padding(start = 6.dp, end = 6.dp, bottom = 26.dp)
-+                                    .clip(CircleShape)
-+                                    .background(Color.Black.copy(alpha = 0.45f))
-+                                    .padding(horizontal = 8.dp, vertical = 3.dp)
-+                            ) {
-+                                GText(
-+                                    file.name, 11.sp, FontWeight.Medium,
-+                                    color = Color.White, maxLines = 1
-+                                )
-+                            }
-+                        }
 +                    }
 +                }
 +            }
@@ -43085,25 +43720,53 @@ index 02e818b..ee17914 100644
 +                    },
 +                    key = { "phone-${it.path}" }
 +                ) { pf ->
-+                    Box(
-+                        Modifier.aspectRatio(1f)
-+                            .background(Color.Black.copy(alpha = 0.08f))
-+                            .clickable {
-+                                val mime = pf.effectiveMimeType
-+                                when {
-+                                    mime.startsWith("image/") ||
-+                                        mime.startsWith("video/") ->
-+                                        openPhoneFavorite = pf
++                    val mime = pf.effectiveMimeType
++                    com.drdisagree.teledrive.presentation.components.MeghMediaCard(
++                        kind = when {
++                            mime.startsWith("image/") ->
++                                com.drdisagree.teledrive.presentation.components.MeghCardKind.PHOTO
++                            mime.startsWith("video/") ->
++                                com.drdisagree.teledrive.presentation.components.MeghCardKind.VIDEO
++                            mime.startsWith("audio/") ->
++                                com.drdisagree.teledrive.presentation.components.MeghCardKind.MUSIC
++                            else ->
++                                com.drdisagree.teledrive.presentation.components.MeghCardKind.DOCUMENT
++                        },
++                        name = pf.name,
++                        durationMs = pf.durationMs,
++                        typeLabel = com.drdisagree.teledrive.presentation.components
++                            .meghTypeLabel(pf.name),
++                        onClick = {
++                            when {
++                                mime.startsWith("image/") ||
++                                    mime.startsWith("video/") ->
++                                    openPhoneFavorite = pf
 +
-+                                    pf.opensInAppViewer() ->
-+                                        openPhoneDocFavorite = pf
++                                pf.opensInAppViewer() ->
++                                    openPhoneDocFavorite = pf
 +
-+                                    else -> phoneStorage?.open(pf)
-+                                }
++                                else -> phoneStorage?.open(pf)
 +                            }
++                        }
 +                    ) {
++                        when {
++                            mime.startsWith("audio/") ->
++                                com.drdisagree.teledrive.presentation.components
++                                    .MusicCoverFallback()
++                            !mime.startsWith("image/") && !mime.startsWith("video/") ->
++                                com.drdisagree.teledrive.presentation.components
++                                    .DocumentCoverFallback(
++                                        com.drdisagree.teledrive.presentation.components
++                                            .meghTypeLabel(pf.name)
++                                    )
++                            else -> Box(Modifier.fillMaxSize().background(G.innerBox))
++                        }
 +                        AsyncImage(
-+                            model = File(pf.path),
++                            model = com.drdisagree.teledrive.presentation.components
++                                .rememberPhoneThumbRequest(
++                                    pf.path, pf.modifiedAt,
++                                    mimeType = pf.mimeType, fileName = pf.name
++                                ),
 +                            contentDescription = pf.name,
 +                            contentScale = ContentScale.Crop,
 +                            modifier = Modifier.fillMaxSize()
@@ -43132,7 +43795,7 @@ index 02e818b..ee17914 100644
          }
          val dragSelect = rememberDragSelect(
              listState = listState,
-@@ -268,7 +624,7 @@ fun CollectionScreen(
+@@ -268,7 +634,7 @@ fun CollectionScreen(
              onBack = onBack,
              onClear = if (selectionMode) viewModel::clearSelection else null
          )
@@ -43141,7 +43804,7 @@ index 02e818b..ee17914 100644
              LazyColumn(
                  state = listState,
                  modifier = Modifier
-@@ -282,6 +638,14 @@ fun CollectionScreen(
+@@ -282,6 +648,14 @@ fun CollectionScreen(
                      bottom = 8.dp + padding.calculateBottomPadding()
                  )
              ) {
@@ -43156,7 +43819,7 @@ index 02e818b..ee17914 100644
                  itemsIndexed(folders, key = { _, it -> "folder-${it.id}" }) { index, folder ->
                      FolderRow(
                          folder = folder,
-@@ -295,7 +659,7 @@ fun CollectionScreen(
+@@ -295,7 +669,7 @@ fun CollectionScreen(
                          onLongClick = { viewModel.toggleFolderSelection(folder.id) },
                          modifier = Modifier
                              .keyboardCollectionItem(keyboard, index)
@@ -43165,7 +43828,7 @@ index 02e818b..ee17914 100644
                      )
                  }
                  items(
-@@ -327,7 +691,7 @@ fun CollectionScreen(
+@@ -327,7 +701,7 @@ fun CollectionScreen(
                          },
                          modifier = Modifier
                              .keyboardCollectionItem(keyboard, folders.size + index)
@@ -43349,10 +44012,10 @@ index 09b45c2..bca7780 100644
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/HiddenVaultScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/HiddenVaultScreen.kt
 new file mode 100644
-index 0000000..d60c701
+index 0000000..2cd138c
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/HiddenVaultScreen.kt
-@@ -0,0 +1,1149 @@
+@@ -0,0 +1,1181 @@
 +package com.drdisagree.teledrive.presentation.collection
 +
 +import com.drdisagree.teledrive.presentation.common.trf
@@ -44179,7 +44842,35 @@ index 0000000..d60c701
 +                verticalArrangement = Arrangement.spacedBy(10.dp),
 +                modifier = Modifier.weight(1f)
 +            ) {
-+                items(visible, key = { it.id }) { entry ->
++                val grouped = visible.sortedByDescending { it.createdAt }
++                    .groupBy {
++                        com.drdisagree.teledrive.presentation.common.Formatters
++                            .dayStart(it.createdAt)
++                    }
++                grouped.forEach { (day, dayEntries) ->
++                item(
++                    span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) },
++                    key = "day-$day"
++                ) {
++                    val label = when (
++                        val bucket = com.drdisagree.teledrive.presentation.common
++                            .Formatters.dayBucket(day)
++                    ) {
++                        is com.drdisagree.teledrive.presentation.common.DayBucket.Today ->
++                            tr("Today")
++                        is com.drdisagree.teledrive.presentation.common.DayBucket.Yesterday ->
++                            tr("Yesterday")
++                        is com.drdisagree.teledrive.presentation.common.DayBucket.DaysAgo ->
++                            trf("%1\$s days ago", bucket.days)
++                        is com.drdisagree.teledrive.presentation.common.DayBucket.Absolute ->
++                            bucket.text
++                    }
++                    GText(
++                        label, 14.sp, FontWeight.SemiBold, color = G.muted,
++                        modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 4.dp)
++                    )
++                }
++                items(dayEntries, key = { it.id }) { entry ->
 +                    VaultCell(
 +                        entry = entry,
 +                        selected = entry.id in selected,
@@ -44215,6 +44906,7 @@ index 0000000..d60c701
 +                            else selected + entry.id
 +                        }
 +                    )
++                }
 +                }
 +            }
 +        }
@@ -44305,7 +44997,8 @@ index 0000000..d60c701
 +    onLongClick: () -> Unit = onClick
 +) {
 +    val vault = koinInject<HiddenVaultRepository>()
-+    val proGate = LocalProGate.current
++    // Preview only ever loads here, inside the unlocked vault; nothing
++    // hidden is cached or shown outside this screen.
 +    val thumb by produceState<ImageBitmap?>(null, entry.id) {
 +        value = if (entry.fileCategory == FileCategory.IMAGE) {
 +            vault.previewBytes(entry)?.let { bytes ->
@@ -44313,47 +45006,49 @@ index 0000000..d60c701
 +            }
 +        } else null
 +    }
-+    Column(
-+        Modifier.clip(RoundedCornerShape(16.dp))
-+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-+            .padding(4.dp),
-+        horizontalAlignment = Alignment.CenterHorizontally
++    val kind = when (entry.fileCategory) {
++        FileCategory.IMAGE ->
++            com.drdisagree.teledrive.presentation.components.MeghCardKind.PHOTO
++        FileCategory.VIDEO ->
++            com.drdisagree.teledrive.presentation.components.MeghCardKind.VIDEO
++        FileCategory.AUDIO ->
++            com.drdisagree.teledrive.presentation.components.MeghCardKind.MUSIC
++        else -> com.drdisagree.teledrive.presentation.components.MeghCardKind.DOCUMENT
++    }
++    com.drdisagree.teledrive.presentation.components.MeghMediaCard(
++        kind = kind,
++        name = entry.name,
++        typeLabel = com.drdisagree.teledrive.presentation.components
++            .meghTypeLabel(entry.name),
++        selected = selected,
++        onClick = onClick,
++        onLongClick = onLongClick
 +    ) {
-+        Box(
-+            Modifier.fillMaxWidth().aspectRatio(1f)
-+                .clip(RoundedCornerShape(16.dp))
-+                .background(G.card)
-+                .border(
-+                    if (selected) 2.dp else 1.dp,
-+                    if (selected) G.TgBlue else G.border,
-+                    RoundedCornerShape(16.dp)
-+                ),
-+            contentAlignment = Alignment.Center
-+        ) {
-+            if (thumb != null) {
-+                Image(
-+                    bitmap = thumb!!,
-+                    contentDescription = entry.name,
-+                    contentScale = ContentScale.Crop,
-+                    modifier = Modifier.fillMaxSize()
++        if (thumb != null) {
++            Image(
++                bitmap = thumb!!,
++                contentDescription = entry.name,
++                contentScale = ContentScale.Crop,
++                modifier = Modifier.fillMaxSize()
++            )
++        } else when (kind) {
++            com.drdisagree.teledrive.presentation.components.MeghCardKind.MUSIC ->
++                com.drdisagree.teledrive.presentation.components.MusicCoverFallback()
++            com.drdisagree.teledrive.presentation.components.MeghCardKind.DOCUMENT ->
++                com.drdisagree.teledrive.presentation.components.DocumentCoverFallback(
++                    com.drdisagree.teledrive.presentation.components
++                        .meghTypeLabel(entry.name)
 +                )
-+            } else {
-+                Icon(categoryIcon(entry.fileCategory), null, tint = G.Violet, modifier = Modifier.size(30.dp))
-+            }
-+            if (selected) {
++            else -> Box(
++                Modifier.fillMaxSize().background(G.innerBox),
++                contentAlignment = Alignment.Center
++            ) {
 +                Icon(
-+                    Icons.Filled.CheckCircle, null, tint = G.TgBlue,
-+                    modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(20.dp)
-+                        .background(G.card, CircleShape)
++                    categoryIcon(entry.fileCategory), null,
++                    tint = G.chipFg, modifier = Modifier.size(30.dp)
 +                )
 +            }
 +        }
-+        Spacer(Modifier.height(6.dp))
-+        GText(
-+            entry.name, 11.5.sp, maxLines = 2,
-+            align = TextAlign.Center, modifier = Modifier.fillMaxWidth()
-+        )
-+        GText(Formatters.bytes(entry.sizeBytes), 11.sp, color = G.muted)
 +    }
 +}
 +
@@ -47669,10 +48364,10 @@ index c5dfc42..b566191 100644
          title = { Text(stringResource(Res.string.upload_damaged_title)) },
          text = {
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileGridItem.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileGridItem.kt
-index 2077771..d82ea7b 100644
+index 2077771..8e8862b 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileGridItem.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileGridItem.kt
-@@ -1,7 +1,17 @@
+@@ -1,9 +1,20 @@
  package com.drdisagree.teledrive.presentation.components
  
 +import com.drdisagree.teledrive.presentation.gochao.gPressable
@@ -47689,11 +48384,52 @@ index 2077771..d82ea7b 100644
 +import androidx.compose.foundation.border
  import androidx.compose.foundation.combinedClickable
  import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.fillMaxSize
  import androidx.compose.foundation.layout.Column
-@@ -49,13 +59,15 @@ fun FileGridItem(
+ import androidx.compose.foundation.layout.Row
+ import androidx.compose.foundation.layout.Spacer
+@@ -49,24 +60,63 @@ fun FileGridItem(
      compact: Boolean = false,
      checked: Boolean = selected
  ) {
++    if (compact) {
++        // Approved compact card: preview first, no name/size on photo and
++        // video cards, name + duration/type on music and documents.
++        Box(modifier) {
++            MeghMediaCard(
++                kind = when (file.category) {
++                    com.drdisagree.teledrive.domain.model.FileCategory.IMAGE -> MeghCardKind.PHOTO
++                    com.drdisagree.teledrive.domain.model.FileCategory.VIDEO -> MeghCardKind.VIDEO
++                    com.drdisagree.teledrive.domain.model.FileCategory.AUDIO -> MeghCardKind.MUSIC
++                    com.drdisagree.teledrive.domain.model.FileCategory.DOCUMENT -> MeghCardKind.DOCUMENT
++                    else -> MeghCardKind.OTHER
++                },
++                name = file.name,
++                durationMs = file.durationMs,
++                typeLabel = meghTypeLabel(file.name),
++                selected = checked,
++                onClick = onClick,
++                onLongClick = onLongClick
++            ) {
++                FileThumbnail(
++                    file = file,
++                    contentDescription = file.name,
++                    showBadges = false,
++                    modifier = Modifier.fillMaxSize()
++                )
++            }
++            if (file.backupState != BackupState.BACKED_UP) {
++                BackupStateBadge(
++                    file = file,
++                    modifier = Modifier
++                        .align(Alignment.TopStart)
++                        .padding(10.dp)
++                        .alpha(BADGE_ALPHA)
++                )
++            }
++        }
++        return
++    }
 +    val tileShape = androidx.compose.ui.graphics.RectangleShape
      Column(
          modifier = modifier
@@ -47708,7 +48444,19 @@ index 2077771..d82ea7b 100644
              .combinedClickable(
                  onLongClickLabel = stringResource(Res.string.common_select),
                  onClick = onClick,
-@@ -79,7 +91,7 @@ fun FileGridItem(
+                 onLongClick = onLongClick
+             )
+-            .then(if (compact) Modifier.semantics { tileRole() } else Modifier)
+     ) {
+         Box {
+             FileThumbnail(
+                 file = file,
+-                contentDescription = if (compact) file.name else null,
++                contentDescription = null,
+                 modifier = Modifier
+                     .fillMaxWidth()
+                     .aspectRatio(1f)
+@@ -79,7 +129,7 @@ fun FileGridItem(
                          .align(Alignment.TopEnd)
                          .padding(6.dp)
                          .size(22.dp),
@@ -47717,42 +48465,90 @@ index 2077771..d82ea7b 100644
                  )
              }
              if (file.backupState != BackupState.BACKED_UP) {
-@@ -91,12 +103,35 @@ fun FileGridItem(
-                         .alpha(BADGE_ALPHA)
+@@ -92,47 +142,46 @@ fun FileGridItem(
                  )
              }
-+            if (compact && file.mimeType.startsWith("video/")) {
-+                Box(
-+                    Modifier.align(Alignment.Center).size(34.dp).clip(CircleShape)
-+                        .background(Color.Black.copy(alpha = 0.45f)),
-+                    contentAlignment = Alignment.Center
-+                ) {
+         }
+-        if (!compact) {
+-            Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+-                Row(verticalAlignment = Alignment.CenterVertically) {
+-                    Text(
+-                        text = file.name,
+-                        style = MaterialTheme.typography.bodyMedium,
+-                        maxLines = 1,
+-                        overflow = TextOverflow.Ellipsis,
+-                        modifier = Modifier.weight(1f)
+-                    )
+-                    if (file.isFavorite && showFavorite) {
+-                        Spacer(Modifier.width(4.dp))
+-                        Icon(
+-                            imageVector = Icons.Filled.Star,
+-                            contentDescription = stringResource(
+-                                Res.string.common_content_description_favorite
+-                            ),
+-                            modifier = Modifier.size(14.dp),
+-                            tint = MaterialTheme.colorScheme.tertiary
+-                        )
+-                    }
+-                    if (file.isAvailableOffline) {
+-                        Spacer(Modifier.width(4.dp))
+-                        Icon(
+-                            imageVector = Icons.Filled.OfflinePin,
+-                            contentDescription = stringResource(
+-                                Res.string.common_content_description_available_offline
+-                            ),
+-                            modifier = Modifier.size(14.dp),
+-                            tint = MaterialTheme.colorScheme.secondary
+-                        )
+-                    }
+-                }
++        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
++            Row(verticalAlignment = Alignment.CenterVertically) {
+                 Text(
+-                    text = Formatters.bytes(file.sizeBytes),
+-                    style = MaterialTheme.typography.bodySmall,
+-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
++                    text = file.name,
++                    color = MaterialTheme.colorScheme.onSurface,
++                    style = MaterialTheme.typography.bodyMedium,
+                     maxLines = 1,
+-                    overflow = TextOverflow.Ellipsis
++                    overflow = TextOverflow.Ellipsis,
++                    modifier = Modifier.weight(1f)
+                 )
++                if (file.isFavorite && showFavorite) {
++                    Spacer(Modifier.width(4.dp))
 +                    Icon(
-+                        GIcons.Video, null, tint = Color.White,
-+                        modifier = Modifier.size(18.dp)
++                        imageVector = Icons.Filled.Star,
++                        contentDescription = stringResource(
++                            Res.string.common_content_description_favorite
++                        ),
++                        modifier = Modifier.size(14.dp),
++                        tint = MaterialTheme.colorScheme.tertiary
 +                    )
 +                }
-+            }
-+            if (compact) {
-+                Box(
-+                    Modifier.align(Alignment.BottomStart).padding(6.dp)
-+                        .clip(CircleShape)
-+                        .background(Color.Black.copy(alpha = 0.35f))
-+                        .padding(horizontal = 7.dp, vertical = 2.dp)
-+                ) {
-+                    GText(Formatters.bytes(file.sizeBytes), 10.sp, color = Color.White, maxLines = 1)
++                if (file.isAvailableOffline) {
++                    Spacer(Modifier.width(4.dp))
++                    Icon(
++                        imageVector = Icons.Filled.OfflinePin,
++                        contentDescription = stringResource(
++                            Res.string.common_content_description_available_offline
++                        ),
++                        modifier = Modifier.size(14.dp),
++                        tint = MaterialTheme.colorScheme.secondary
++                    )
 +                }
-+            }
+             }
++            Text(
++                text = Formatters.bytes(file.sizeBytes),
++                style = MaterialTheme.typography.bodySmall,
++                color = MaterialTheme.colorScheme.onSurfaceVariant,
++                maxLines = 1,
++                overflow = TextOverflow.Ellipsis
++            )
          }
-         if (!compact) {
-             Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-                 Row(verticalAlignment = Alignment.CenterVertically) {
-                     Text(
-                         text = file.name,
-+                        color = MaterialTheme.colorScheme.onSurface,
-                         style = MaterialTheme.typography.bodyMedium,
-                         maxLines = 1,
-                         overflow = TextOverflow.Ellipsis,
+     }
+ }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileInfoSheet.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileInfoSheet.kt
 index 66f3688..e6fe3d3 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileInfoSheet.kt
@@ -47920,7 +48716,7 @@ index fbedd85..4534cad 100644
                              onValueChange = {
                                  name = it
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileThumbnail.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileThumbnail.kt
-index d109dd4..10e81cc 100644
+index d109dd4..dac0f82 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileThumbnail.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FileThumbnail.kt
 @@ -2,7 +2,6 @@ package com.drdisagree.teledrive.presentation.components
@@ -47944,7 +48740,15 @@ index d109dd4..10e81cc 100644
  import com.drdisagree.teledrive.core.media.ThumbnailModel
  import com.drdisagree.teledrive.core.media.ThumbnailSupport
  import com.drdisagree.teledrive.domain.model.DriveFile
-@@ -41,17 +44,36 @@ fun FileThumbnail(
+@@ -35,28 +38,54 @@ fun FileThumbnail(
+     file: DriveFile,
+     modifier: Modifier = Modifier,
+     contentScale: ContentScale = ContentScale.Crop,
+-    contentDescription: String? = file.name
++    contentDescription: String? = file.name,
++    showBadges: Boolean = true
+ ) {
+     // Text can carry one too: a note holding a link previews as that link.
      val supportsThumbnail = ThumbnailSupport.supports(file.name, file.mimeType)
      var failed by remember(file.id) { mutableStateOf(false) }
  
@@ -47985,6 +48789,26 @@ index d109dd4..10e81cc 100644
                  contentDescription = contentDescription,
                  modifier = Modifier.fillMaxSize(),
                  contentScale = contentScale,
+                 onError = { failed = true }
+             )
++        } else if (file.category == FileCategory.AUDIO) {
++            MusicCoverFallback()
++        } else if (file.category == FileCategory.DOCUMENT ||
++            file.category == FileCategory.OTHER
++        ) {
++            DocumentCoverFallback(meghTypeLabel(file.name))
+         } else {
+             Icon(
+                 imageVector = iconFor(file.name, file.mimeType, file.category),
+@@ -66,7 +95,7 @@ fun FileThumbnail(
+             )
+         }
+ 
+-        if (file.category == FileCategory.VIDEO) {
++        if (showBadges && file.category == FileCategory.VIDEO) {
+             Box(
+                 modifier = Modifier
+                     .size(badgeSize)
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderGridItem.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderGridItem.kt
 index 36751b1..85342bd 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/FolderGridItem.kt
@@ -48364,6 +49188,173 @@ index 08875c4..f3d1070 100644
      }
  }
  
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/MeghMediaCard.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/MeghMediaCard.kt
+new file mode 100644
+index 0000000..084220e
+--- /dev/null
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/MeghMediaCard.kt
+@@ -0,0 +1,161 @@
++package com.drdisagree.teledrive.presentation.components
++
++import androidx.compose.foundation.ExperimentalFoundationApi
++import androidx.compose.foundation.background
++import androidx.compose.foundation.border
++import androidx.compose.foundation.combinedClickable
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.BoxScope
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.Spacer
++import androidx.compose.foundation.layout.aspectRatio
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.shape.CircleShape
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material.icons.Icons
++import androidx.compose.material.icons.filled.CheckCircle
++import androidx.compose.material.icons.filled.PlayArrow
++import androidx.compose.material3.Icon
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.graphics.Brush
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
++import com.drdisagree.teledrive.presentation.common.Formatters
++import com.drdisagree.teledrive.presentation.gochao.G
++import com.drdisagree.teledrive.presentation.gochao.GIcons
++import com.drdisagree.teledrive.presentation.gochao.GText
++import com.drdisagree.teledrive.presentation.gochao.gPressable
++
++enum class MeghCardKind { PHOTO, VIDEO, MUSIC, DOCUMENT, OTHER }
++
++/**
++ * Approved compact media card (2026-12-17 design round): same small box
++ * everywhere, 3 per row, fixed 4:3 preview that centre-crops portrait,
++ * landscape and square media with no empty bars and no stretching.
++ * Photo/video cards carry no name and no size; music keeps its one-line
++ * name + duration, documents their name + type badge. The name row keeps
++ * a fixed height so mixed grids stay perfectly aligned.
++ */
++@OptIn(ExperimentalFoundationApi::class)
++@Composable
++fun MeghMediaCard(
++    kind: MeghCardKind,
++    name: String,
++    modifier: Modifier = Modifier,
++    durationMs: Long? = null,
++    typeLabel: String? = null,
++    selected: Boolean = false,
++    onClick: () -> Unit,
++    onLongClick: (() -> Unit)? = null,
++    preview: @Composable BoxScope.() -> Unit
++) {
++    val shape = RoundedCornerShape(16.dp)
++    Column(
++        modifier = modifier
++            .clip(shape)
++            .background(if (selected) G.chip else G.card)
++            .border(1.dp, if (selected) G.accentOnCard else G.thinBorder, shape)
++            .gPressable()
++            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
++            .padding(5.dp)
++    ) {
++        Box(
++            Modifier.fillMaxWidth().aspectRatio(4f / 3f)
++                .clip(RoundedCornerShape(12.dp))
++                .background(G.innerBox)
++        ) {
++            preview()
++            if (kind == MeghCardKind.VIDEO) {
++                Box(
++                    Modifier.align(Alignment.Center).size(32.dp).clip(CircleShape)
++                        .background(Color.Black.copy(alpha = 0.45f)),
++                    contentAlignment = Alignment.Center
++                ) {
++                    Icon(Icons.Filled.PlayArrow, null, tint = Color.White, modifier = Modifier.size(19.dp))
++                }
++            }
++            if ((kind == MeghCardKind.VIDEO || kind == MeghCardKind.MUSIC) &&
++                durationMs != null && durationMs > 0
++            ) {
++                CardBadge(
++                    Formatters.duration(durationMs),
++                    Modifier.align(Alignment.BottomEnd)
++                )
++            }
++            if (kind == MeghCardKind.DOCUMENT && !typeLabel.isNullOrBlank()) {
++                CardBadge(typeLabel, Modifier.align(Alignment.TopStart))
++            }
++            if (selected) {
++                Icon(
++                    Icons.Filled.CheckCircle, null, tint = G.accentOnCard,
++                    modifier = Modifier.align(Alignment.TopEnd).padding(5.dp).size(21.dp)
++                        .background(G.card, CircleShape)
++                )
++            }
++        }
++        Row(
++            Modifier.fillMaxWidth().height(21.dp).padding(horizontal = 3.dp, vertical = 3.dp),
++            verticalAlignment = Alignment.CenterVertically
++        ) {
++            if (kind == MeghCardKind.MUSIC || kind == MeghCardKind.DOCUMENT ||
++                kind == MeghCardKind.OTHER
++            ) {
++                GText(
++                    name, 11.5.sp, FontWeight.Medium, color = G.cardText,
++                    maxLines = 1, modifier = Modifier.weight(1f)
++                )
++            }
++        }
++    }
++}
++
++@Composable
++private fun CardBadge(text: String, modifier: Modifier) {
++    Box(
++        modifier.padding(5.dp).clip(CircleShape)
++            .background(Color.Black.copy(alpha = 0.55f))
++            .padding(horizontal = 6.dp, vertical = 2.dp)
++    ) {
++        GText(text, 9.5.sp, FontWeight.Bold, color = Color.White, maxLines = 1)
++    }
++}
++
++/** Nice fallback behind a song with no embedded artwork. */
++@Composable
++fun MusicCoverFallback(modifier: Modifier = Modifier) {
++    Box(
++        modifier.fillMaxSize().background(
++            Brush.linearGradient(listOf(Color(0xFF3B5BFF), Color(0xFF8B5CF6)))
++        ),
++        contentAlignment = Alignment.Center
++    ) {
++        Icon(GIcons.Music, null, tint = Color.White, modifier = Modifier.size(30.dp))
++    }
++}
++
++/** Nice fallback behind a document with no first-page preview. */
++@Composable
++fun DocumentCoverFallback(typeLabel: String?, modifier: Modifier = Modifier) {
++    Box(modifier.fillMaxSize().background(G.innerBox), contentAlignment = Alignment.Center) {
++        Column(horizontalAlignment = Alignment.CenterHorizontally) {
++            Icon(GIcons.Doc, null, tint = G.chipFg, modifier = Modifier.size(28.dp))
++            if (!typeLabel.isNullOrBlank()) {
++                Spacer(Modifier.height(4.dp))
++                GText(typeLabel, 10.sp, FontWeight.Bold, color = G.cardMuted, maxLines = 1)
++            }
++        }
++    }
++}
++
++fun meghTypeLabel(name: String): String =
++    name.substringAfterLast('.', "").uppercase().take(5).ifBlank { "FILE" }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/PermissionWarningCard.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/PermissionWarningCard.kt
 index 27d8c00..bcfe48c 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/PermissionWarningCard.kt
@@ -48534,31 +49525,41 @@ index 5efa0a3..4e2cef4 100644
          if (actionLabel != null && onAction != null) {
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/ThumbRequest.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/ThumbRequest.kt
 new file mode 100644
-index 0000000..5ca94a6
+index 0000000..63c4db8
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/ThumbRequest.kt
-@@ -0,0 +1,27 @@
+@@ -0,0 +1,37 @@
 +package com.drdisagree.teledrive.presentation.components
 +
 +import androidx.compose.runtime.Composable
 +import androidx.compose.runtime.remember
 +import coil3.compose.LocalPlatformContext
 +import coil3.request.ImageRequest
-+import java.io.File
++import com.drdisagree.teledrive.core.media.LocalPreviewModel
++import com.drdisagree.teledrive.core.media.localPreviewCacheKey
 +
 +/**
-+ * Grid-tile image request (Topic 1 speed): decode at tile size instead of
-+ * the full photo/video frame, with a stable cache key (path + modified
-+ * time) so scrolling back is a memory/disk-cache hit, never a re-decode.
-+ * 384 px covers a 3-column tile on a 3x-density phone without blur.
++ * Grid-tile preview request: decode at tile size instead of the full
++ * photo/video frame, with a stable cache key (path + modified time) so
++ * scrolling back is a memory/disk-cache hit, never a re-decode. Songs
++ * resolve to their embedded artwork and PDFs/documents to a first-page
++ * preview through [LocalPreviewModel], so every card shows what it is
++ * before it is tapped. 384 px covers a 3-column tile on a 3x phone.
 + */
 +@Composable
-+fun rememberPhoneThumbRequest(path: String, modifiedAt: Long, edgePx: Int = 384): ImageRequest {
++fun rememberPhoneThumbRequest(
++    path: String,
++    modifiedAt: Long,
++    edgePx: Int = 384,
++    mimeType: String = "",
++    fileName: String = path.substringAfterLast('/')
++): ImageRequest {
 +    val context = LocalPlatformContext.current
-+    return remember(path, modifiedAt, edgePx) {
-+        val key = "phone-thumb:$path:$modifiedAt:$edgePx"
++    return remember(path, modifiedAt, edgePx, mimeType, fileName) {
++        val model = LocalPreviewModel(path, modifiedAt, mimeType, fileName)
++        val key = localPreviewCacheKey(model)
 +        ImageRequest.Builder(context)
-+            .data(File(path))
++            .data(model)
 +            .size(edgePx, edgePx)
 +            .memoryCacheKey(key)
 +            .diskCacheKey(key)
@@ -50379,10 +51380,10 @@ index 8809874..26549b3 100644
                  overflow = TextOverflow.Ellipsis
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
 new file mode 100644
-index 0000000..112a353
+index 0000000..10b9a56
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
-@@ -0,0 +1,751 @@
+@@ -0,0 +1,729 @@
 +package com.drdisagree.teledrive.presentation.gallery
 +
 +import com.drdisagree.teledrive.presentation.common.trf
@@ -50838,70 +51839,48 @@ index 0000000..112a353
 +
 +@Composable
 +private fun PhoneGalleryTile(file: PhoneFile, onClick: () -> Unit) {
-+    val ext = file.name.substringAfterLast('.', "").lowercase()
-+    val isVideo = file.mimeType.startsWith("video/") ||
-+        ext in setOf("mp4", "mov", "webm", "mkv", "avi", "3gp", "wmv", "flv", "mpg", "mpeg", "m4v", "ts", "m2ts")
-+    val isImage = !isVideo && (file.mimeType.startsWith("image/") ||
-+        ext in setOf("jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif"))
-+    val isAudio = file.mimeType.startsWith("audio/") ||
-+        ext in setOf("mp3", "m4a", "aac", "wav", "ogg", "opus", "flac", "amr")
++    val mime = file.effectiveMimeType
++    val kind = when {
++        mime.startsWith("image/") -> com.drdisagree.teledrive.presentation.components.MeghCardKind.PHOTO
++        mime.startsWith("video/") -> com.drdisagree.teledrive.presentation.components.MeghCardKind.VIDEO
++        mime.startsWith("audio/") -> com.drdisagree.teledrive.presentation.components.MeghCardKind.MUSIC
++        else -> com.drdisagree.teledrive.presentation.components.MeghCardKind.DOCUMENT
++    }
 +    val apkIcon = com.drdisagree.teledrive.presentation.phone.rememberApkIcon(file)
-+    Box(
-+        Modifier
-+            .aspectRatio(1f)
-+            .gClickable(role = Role.Button, onClick = onClick)
++    com.drdisagree.teledrive.presentation.components.MeghMediaCard(
++        kind = kind,
++        name = file.name,
++        durationMs = file.durationMs,
++        typeLabel = com.drdisagree.teledrive.presentation.components.meghTypeLabel(file.name),
++        onClick = onClick
 +    ) {
-+        if (isImage || isVideo) {
++        // Fallback first, real preview on top: song artwork, PDF first
++        // page, video frame and photo all resolve through the cached
++        // local-preview fetcher, so the card shows what it is at once.
++        when (kind) {
++            com.drdisagree.teledrive.presentation.components.MeghCardKind.MUSIC ->
++                com.drdisagree.teledrive.presentation.components.MusicCoverFallback()
++            com.drdisagree.teledrive.presentation.components.MeghCardKind.DOCUMENT ->
++                com.drdisagree.teledrive.presentation.components.DocumentCoverFallback(
++                    com.drdisagree.teledrive.presentation.components.meghTypeLabel(file.name)
++                )
++            else -> Box(Modifier.fillMaxSize().background(G.innerBox))
++        }
++        if (apkIcon != null) {
++            androidx.compose.foundation.Image(
++                bitmap = apkIcon, contentDescription = null,
++                modifier = Modifier.align(Alignment.Center).size(52.dp)
++            )
++        } else {
 +            AsyncImage(
-+                model = rememberPhoneThumbRequest(file.path, file.modifiedAt),
++                model = rememberPhoneThumbRequest(
++                    file.path, file.modifiedAt,
++                    mimeType = file.mimeType, fileName = file.name
++                ),
 +                contentDescription = file.name,
 +                contentScale = ContentScale.Crop,
 +                modifier = Modifier.fillMaxSize()
 +            )
-+        } else {
-+            Column(
-+                Modifier.fillMaxSize().padding(10.dp),
-+                horizontalAlignment = Alignment.CenterHorizontally,
-+                verticalArrangement = Arrangement.Center
-+            ) {
-+                if (apkIcon != null) {
-+                    androidx.compose.foundation.Image(
-+                        bitmap = apkIcon, contentDescription = null,
-+                        modifier = Modifier.size(52.dp)
-+                    )
-+                } else Icon(
-+                    if (isAudio) GIcons.Music else GIcons.Doc,
-+                    null,
-+                    tint = G.chipFg,
-+                    modifier = Modifier.size(30.dp)
-+                )
-+                Spacer(Modifier.height(8.dp))
-+                GText(file.name, 12.sp, FontWeight.Medium, color = G.chipFg, maxLines = 2)
-+                Spacer(Modifier.height(2.dp))
-+                GText(Formatters.bytes(file.bytes), 11.sp, color = G.chipFg.copy(alpha = .75f), maxLines = 1)
-+            }
-+        }
-+        if (isVideo) {
-+            Box(
-+                Modifier.align(Alignment.Center).size(34.dp).clip(CircleShape)
-+                    .background(Color.Black.copy(alpha = 0.45f)),
-+                contentAlignment = Alignment.Center
-+            ) {
-+                Icon(
-+                    GIcons.Video, null, tint = Color.White,
-+                    modifier = Modifier.size(18.dp)
-+                )
-+            }
-+        }
-+        if (isImage || isVideo) {
-+            Box(
-+                Modifier.align(Alignment.BottomStart).padding(6.dp)
-+                    .clip(CircleShape)
-+                    .background(Color.Black.copy(alpha = 0.35f))
-+                    .padding(horizontal = 7.dp, vertical = 2.dp)
-+            ) {
-+                GText(Formatters.bytes(file.bytes), 10.sp, color = Color.White, maxLines = 1)
-+            }
 +        }
 +    }
 +}
@@ -55515,13 +56494,14 @@ index 0000000..20e7e5f
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt
 new file mode 100644
-index 0000000..82c4f1b
+index 0000000..b2e9d5c
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt
-@@ -0,0 +1,818 @@
+@@ -0,0 +1,854 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import com.drdisagree.teledrive.presentation.common.tr
++import com.drdisagree.teledrive.presentation.common.trf
 +
 +import androidx.compose.foundation.Canvas
 +import androidx.compose.foundation.background
@@ -56257,7 +57237,7 @@ index 0000000..82c4f1b
 +            storage.files(
 +                com.drdisagree.teledrive.presentation.platform.PhoneCategory.AUDIO,
 +                limit = 5000
-+            ).sortedBy { it.name.lowercase() }
++            ).sortedByDescending { it.modifiedAt }
 +        }.getOrDefault(emptyList())
 +    }
 +    Box(Modifier.fillMaxSize().background(G.bgBrush)) {
@@ -56297,33 +57277,68 @@ index 0000000..82c4f1b
 +                list.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
 +                    GText(tr("No songs on this phone yet"), 15.sp, color = G.muted, align = TextAlign.Center)
 +                }
-+                else -> androidx.compose.foundation.lazy.LazyColumn(
++                else -> androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
++                    columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(3),
 +                    overscrollEffect = null,
 +                    modifier = Modifier.fillMaxSize(),
 +                    contentPadding = PaddingValues(bottom = 24.dp),
-+                    verticalArrangement = Arrangement.spacedBy(10.dp)
++                    horizontalArrangement = Arrangement.spacedBy(8.dp),
++                    verticalArrangement = Arrangement.spacedBy(8.dp)
 +                ) {
-+                    items(list.size, key = { list[it].path }) { index ->
-+                        val song = list[index]
-+                        GCard(
-+                            Modifier.fillMaxWidth(),
-+                            padding = PaddingValues(horizontal = 14.dp, vertical = 11.dp),
-+                            shape = RoundedCornerShape(18.dp),
-+                            onClick = { playing = song }
++                    // No category bar here: Home/Files Music is music
++                    // only. Date sections on top, compact cards below.
++                    val grouped = list.groupBy {
++                        com.drdisagree.teledrive.presentation.common.Formatters
++                            .dayStart(it.modifiedAt)
++                    }
++                    grouped.forEach { (day, daySongs) ->
++                        item(
++                            span = {
++                                androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan)
++                            },
++                            key = "day-$day"
 +                        ) {
-+                            Row(verticalAlignment = Alignment.CenterVertically) {
-+                                GRoundIcon(GIcons.Music, size = 44.dp, iconSize = 21.dp)
-+                                Spacer(Modifier.width(12.dp))
-+                                Column(Modifier.weight(1f)) {
-+                                    GText(song.name, 15.sp, FontWeight.SemiBold, maxLines = 1)
-+                                    GText(
-+                                        com.drdisagree.teledrive.presentation.common.Formatters.bytes(song.bytes),
-+                                        12.5.sp, color = G.muted, maxLines = 1
-+                                    )
-+                                }
-+                                Icon(
-+                                    GIcons.Play, contentDescription = null,
-+                                    tint = G.muted, modifier = Modifier.size(20.dp)
++                            val label = when (
++                                val bucket = com.drdisagree.teledrive.presentation.common
++                                    .Formatters.dayBucket(day)
++                            ) {
++                                is com.drdisagree.teledrive.presentation.common.DayBucket.Today ->
++                                    tr("Today")
++                                is com.drdisagree.teledrive.presentation.common.DayBucket.Yesterday ->
++                                    tr("Yesterday")
++                                is com.drdisagree.teledrive.presentation.common.DayBucket.DaysAgo ->
++                                    trf("%1\$s days ago", bucket.days)
++                                is com.drdisagree.teledrive.presentation.common.DayBucket.Absolute ->
++                                    bucket.text
++                            }
++                            GText(
++                                label, 14.sp, FontWeight.SemiBold, color = G.muted,
++                                modifier = Modifier.padding(
++                                    start = 4.dp, top = 12.dp, bottom = 4.dp
++                                )
++                            )
++                        }
++                        items(daySongs.size, key = { daySongs[it].path }) { index ->
++                            val song = daySongs[index]
++                            com.drdisagree.teledrive.presentation.components.MeghMediaCard(
++                                kind = com.drdisagree.teledrive.presentation.components
++                                    .MeghCardKind.MUSIC,
++                                name = song.name,
++                                durationMs = song.durationMs,
++                                onClick = { playing = song }
++                            ) {
++                                com.drdisagree.teledrive.presentation.components
++                                    .MusicCoverFallback()
++                                coil3.compose.AsyncImage(
++                                    model = com.drdisagree.teledrive.presentation.components
++                                        .rememberPhoneThumbRequest(
++                                            song.path, song.modifiedAt,
++                                            mimeType = song.mimeType,
++                                            fileName = song.name
++                                        ),
++                                    contentDescription = song.name,
++                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
++                                    modifier = Modifier.fillMaxSize()
 +                                )
 +                            }
 +                        }
@@ -66162,10 +67177,10 @@ index 0000000..aebf8c5
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneScreens.kt
 new file mode 100644
-index 0000000..3b9c366
+index 0000000..93a5e15
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneScreens.kt
-@@ -0,0 +1,982 @@
+@@ -0,0 +1,993 @@
 +package com.drdisagree.teledrive.presentation.phone
 +
 +import com.drdisagree.teledrive.presentation.common.trf
@@ -66649,16 +67664,44 @@ index 0000000..3b9c366
 +                overscrollEffect = null,
 +                modifier = Modifier.fillMaxSize(),
 +                contentPadding = PaddingValues(
-+                    start = 16.dp,
-+                    end = 16.dp,
++                    start = 14.dp,
++                    end = 14.dp,
 +                    top = padding.calculateTopPadding() + 4.dp,
 +                    bottom = 24.dp + padding.calculateBottomPadding()
 +                ),
-+                horizontalArrangement = Arrangement.spacedBy(10.dp),
-+                verticalArrangement = Arrangement.spacedBy(10.dp)
++                horizontalArrangement = Arrangement.spacedBy(8.dp),
++                verticalArrangement = Arrangement.spacedBy(8.dp)
 +            ) {
-+                items(list.size, key = { list[it].path }) { index ->
-+                    val file = list[index]
++                // Date sections only: Today / Yesterday / date on top,
++                // the cards themselves carry no date and no size.
++                val grouped = list.sortedByDescending { it.modifiedAt }
++                    .groupBy { Formatters.dayStart(it.modifiedAt) }
++                grouped.forEach { (day, dayFiles) ->
++                    item(
++                        span = {
++                            androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan)
++                        },
++                        key = "day-$day"
++                    ) {
++                        val label = when (
++                            val bucket = Formatters.dayBucket(day)
++                        ) {
++                            is com.drdisagree.teledrive.presentation.common.DayBucket.Today ->
++                                tr("Today")
++                            is com.drdisagree.teledrive.presentation.common.DayBucket.Yesterday ->
++                                tr("Yesterday")
++                            is com.drdisagree.teledrive.presentation.common.DayBucket.DaysAgo ->
++                                trf("%1\$s days ago", bucket.days)
++                            is com.drdisagree.teledrive.presentation.common.DayBucket.Absolute ->
++                                bucket.text
++                        }
++                        GText(
++                            label, 14.sp, FontWeight.SemiBold, color = G.muted,
++                            modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 4.dp)
++                        )
++                    }
++                    items(dayFiles.size, key = { dayFiles[it].path }) { index ->
++                    val file = dayFiles[index]
 +                    FileGridTile(
 +                        file = file,
 +                        category = type,
@@ -66677,6 +67720,7 @@ index 0000000..3b9c366
 +                        },
 +                        onShare = { storage?.share(file) }
 +                    )
++                    }
 +                }
 +            }
 +        }
@@ -67069,83 +68113,65 @@ index 0000000..3b9c366
 +    else -> PhoneCategory.OTHER
 +}
 +
-+/** One file in a category grid: preview box on top, name and size below. */
++/** One file in a category grid: approved compact card, preview first. */
 +@Composable
 +private fun FileGridTile(file: PhoneFile, category: PhoneCategory?, onOpen: () -> Unit, onShare: () -> Unit) {
-+    val type = category ?: guessCategory(file)
++    val mime = file.effectiveMimeType
++    val kind = when {
++        mime.startsWith("image/") ->
++            com.drdisagree.teledrive.presentation.components.MeghCardKind.PHOTO
++        mime.startsWith("video/") ->
++            com.drdisagree.teledrive.presentation.components.MeghCardKind.VIDEO
++        mime.startsWith("audio/") ->
++            com.drdisagree.teledrive.presentation.components.MeghCardKind.MUSIC
++        else -> com.drdisagree.teledrive.presentation.components.MeghCardKind.DOCUMENT
++    }
 +    val apkIcon = rememberApkIcon(file)
-+    val ext = file.name.substringAfterLast('.', "").lowercase()
-+    val isVideo = file.mimeType.startsWith("video/") ||
-+        ext in setOf("mp4", "mov", "webm", "mkv", "avi", "3gp", "wmv", "flv", "mpg", "mpeg", "m4v", "ts", "m2ts")
-+    val isImage = !isVideo && (file.mimeType.startsWith("image/") ||
-+        ext in setOf("jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif"))
-+    Column(
-+        modifier = Modifier
-+            .background(MaterialTheme.colorScheme.surface)
-+            .border(1.dp, G.thinBorder)
-+            .gClickable(role = Role.Button, onClick = onOpen)
-+            .padding(6.dp)
++    com.drdisagree.teledrive.presentation.components.MeghMediaCard(
++        kind = kind,
++        name = file.name,
++        durationMs = file.durationMs,
++        typeLabel = com.drdisagree.teledrive.presentation.components.meghTypeLabel(file.name),
++        onClick = onOpen
 +    ) {
++        when (kind) {
++            com.drdisagree.teledrive.presentation.components.MeghCardKind.MUSIC ->
++                com.drdisagree.teledrive.presentation.components.MusicCoverFallback()
++            com.drdisagree.teledrive.presentation.components.MeghCardKind.DOCUMENT ->
++                com.drdisagree.teledrive.presentation.components.DocumentCoverFallback(
++                    com.drdisagree.teledrive.presentation.components.meghTypeLabel(file.name)
++                )
++            else -> Box(Modifier.fillMaxSize().background(G.innerBox))
++        }
++        if (apkIcon != null) {
++            androidx.compose.foundation.Image(
++                bitmap = apkIcon, contentDescription = null,
++                modifier = Modifier.align(Alignment.Center).size(52.dp)
++            )
++        } else {
++            coil3.compose.AsyncImage(
++                model = com.drdisagree.teledrive.presentation.components
++                    .rememberPhoneThumbRequest(
++                        file.path, file.modifiedAt,
++                        mimeType = file.mimeType, fileName = file.name
++                    ),
++                contentDescription = file.name,
++                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
++                modifier = Modifier.fillMaxSize()
++            )
++        }
 +        Box(
-+            Modifier.fillMaxWidth().aspectRatio(1f)
-+                .background(G.inverseBox)
-+                .border(1.dp, G.thinBorder),
++            Modifier.align(Alignment.TopEnd).padding(4.dp).size(26.dp)
++                .clip(CircleShape)
++                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f))
++                .gClickable(role = Role.Button, onClick = onShare),
 +            contentAlignment = Alignment.Center
 +        ) {
-+            when {
-+                isImage || isVideo -> coil3.compose.AsyncImage(
-+                    model = com.drdisagree.teledrive.presentation.components
-+                        .rememberPhoneThumbRequest(file.path, file.modifiedAt),
-+                    contentDescription = file.name,
-+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-+                    modifier = Modifier.fillMaxSize()
-+                )
-+                apkIcon != null -> androidx.compose.foundation.Image(
-+                    bitmap = apkIcon, contentDescription = null,
-+                    modifier = Modifier.size(52.dp)
-+                )
-+                else -> Icon(
-+                    type.icon, null,
-+                    tint = G.inverseOnBox,
-+                    modifier = Modifier.size(34.dp)
-+                )
-+            }
-+            if (isVideo) {
-+                Box(
-+                    Modifier.align(Alignment.BottomEnd).padding(6.dp)
-+                        .clip(CircleShape).background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f))
-+                        .padding(horizontal = 7.dp, vertical = 3.dp)
-+                ) {
-+                    GText("▶", 10.sp, FontWeight.Bold, color = androidx.compose.ui.graphics.Color.White)
-+                }
-+            }
-+            Box(
-+                Modifier.align(Alignment.TopEnd).padding(4.dp).size(28.dp)
-+                    .clip(CircleShape)
-+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f))
-+                    .gClickable(role = Role.Button, onClick = onShare),
-+                contentAlignment = Alignment.Center
-+            ) {
-+                Icon(
-+                    Icons.Filled.Share, contentDescription = tr("Share"),
-+                    tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(15.dp)
-+                )
-+            }
++            Icon(
++                Icons.Filled.Share, contentDescription = tr("Share"),
++                tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(14.dp)
++            )
 +        }
-+        Spacer(Modifier.height(7.dp))
-+        Text(
-+            file.name, color = MaterialTheme.colorScheme.onSurface,
-+            style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium,
-+            maxLines = 1, overflow = TextOverflow.Ellipsis,
-+            modifier = Modifier.padding(horizontal = 2.dp)
-+        )
-+        Text(
-+            Formatters.bytes(file.bytes),
-+            style = MaterialTheme.typography.labelSmall,
-+            color = MaterialTheme.colorScheme.onSurfaceVariant,
-+            maxLines = 1,
-+            modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp)
-+        )
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/BiometricUnlocker.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/BiometricUnlocker.kt
@@ -67266,10 +68292,10 @@ index 0000000..6b488c1
 +val LocalDocumentScanner = staticCompositionLocalOf<DocumentScanner?> { null }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/PhoneStorage.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/PhoneStorage.kt
 new file mode 100644
-index 0000000..452bc75
+index 0000000..69e3fba
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/platform/PhoneStorage.kt
-@@ -0,0 +1,75 @@
+@@ -0,0 +1,77 @@
 +package com.drdisagree.teledrive.presentation.platform
 +
 +import androidx.compose.runtime.staticCompositionLocalOf
@@ -67302,7 +68328,9 @@ index 0000000..452bc75
 +    val name: String,
 +    val bytes: Long,
 +    val modifiedAt: Long,
-+    val mimeType: String
++    val mimeType: String,
++    /** Song/video length from MediaStore, for the card duration badge. */
++    val durationMs: Long? = null
 +)
 +
 +/**
@@ -82194,7 +83222,7 @@ index 20fd790..f33132c 100644
                      amplitude = { if (transfer.state == TransferState.RUNNING) 1f else 0f },
                      modifier = Modifier.fillMaxWidth()
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/trash/TrashScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/trash/TrashScreen.kt
-index 7722880..ec3e7ff 100644
+index 7722880..33d300f 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/trash/TrashScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/trash/TrashScreen.kt
 @@ -1,9 +1,23 @@
@@ -82441,7 +83469,7 @@ index 7722880..ec3e7ff 100644
                                          row.expandable -> viewModel.toggleExpanded(item.id)
                                      }
                                  },
-@@ -328,57 +426,106 @@ fun TrashScreen(
+@@ -328,57 +426,104 @@ fun TrashScreen(
                                      if (row.selectable) viewModel.toggleSelection(item.id)
                                  }
                              )
@@ -82458,7 +83486,7 @@ index 7722880..ec3e7ff 100644
 -                                    .clip(MaterialTheme.shapes.medium)
 -                            )
 +                        Box(
-+                            Modifier.fillMaxWidth().aspectRatio(1f)
++                            Modifier.fillMaxWidth().aspectRatio(4f / 3f)
 +                                .clip(MaterialTheme.shapes.medium)
 +                                .background(G.inverseBox)
 +                                .border(1.dp, G.thinBorder, MaterialTheme.shapes.medium),
@@ -82511,57 +83539,54 @@ index 7722880..ec3e7ff 100644
                          }
 -                        Spacer(Modifier.width(14.dp))
 -                        Column(modifier = Modifier.weight(1f)) {
-+                        Spacer(Modifier.height(7.dp))
-+                        Text(
-+                            text = item.name,
-+                            color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
-+                            style = MaterialTheme.typography.bodySmall,
-+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
-+                            maxLines = 1,
-+                            overflow = TextOverflow.Ellipsis,
-+                            modifier = Modifier.padding(horizontal = 2.dp)
-+                        )
-+                        Text(
-+                            text = if (row.depth == 0) {
-+                                stringResource(
-+                                    Res.string.trash_trashed_at,
-+                                    Formatters.dateTime(item.trashedAt)
-+                                )
-+                            } else {
-+                                stringResource(Res.string.trash_restores_with_folder)
-+                            },
-+                            style = MaterialTheme.typography.labelSmall,
-+                            color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.75f) else G.muted,
-+                            maxLines = 1,
-+                            overflow = TextOverflow.Ellipsis,
-+                            modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp)
-+                        )
-+                        if (row.depth == 0) {
-+                            val elapsed = ((System.currentTimeMillis() - item.trashedAt) / 86_400_000L).toInt()
-+                            val daysLeft = minOf(retentionDays, retentionCap - elapsed).coerceAtLeast(0)
++                        // No name, no delete date, no size on the card:
++                        // only how many days are left, centred and clear.
++                        if (row.depth > 0) {
                              Text(
 -                                text = item.name,
 -                                style = MaterialTheme.typography.bodyLarge,
-+                                text = if (daysLeft <= 0) tr("Ends today") else trf("%1\$s days left", daysLeft),
++                                text = stringResource(Res.string.trash_restores_with_folder),
 +                                style = MaterialTheme.typography.labelSmall,
-+                                fontWeight = if (daysLeft <= 0) FontWeight.Bold else FontWeight.Medium,
-+                                color = if (daysLeft <= 1) G.Danger else G.muted,
++                                color = G.muted,
                                  maxLines = 1,
 -                                overflow = TextOverflow.Ellipsis
--                            )
++                                overflow = TextOverflow.Ellipsis,
++                                modifier = Modifier.padding(horizontal = 2.dp, vertical = 4.dp)
++                                    .align(Alignment.CenterHorizontally)
+                             )
 -                            Text(
 -                                text = if (row.depth == 0) {
 -                                    stringResource(
 -                                        Res.string.trash_trashed_at,
 -                                        Formatters.dateTime(item.trashedAt)
--                                    )
++                        }
++                        if (row.depth == 0) {
++                            val elapsed = ((System.currentTimeMillis() - item.trashedAt) / 86_400_000L).toInt()
++                            val daysLeft = minOf(retentionDays, retentionCap - elapsed).coerceAtLeast(0)
++                            Spacer(Modifier.height(7.dp))
++                            Box(
++                                Modifier.align(Alignment.CenterHorizontally)
++                                    .clip(CircleShape)
++                                    .background(
++                                        if (daysLeft <= 0) G.Danger else G.inverseBox
+                                     )
 -                                } else {
 -                                    stringResource(Res.string.trash_restores_with_folder)
 -                                },
 -                                style = MaterialTheme.typography.bodySmall,
 -                                color = MaterialTheme.colorScheme.onSurfaceVariant
-+                                modifier = Modifier.padding(horizontal = 2.dp)
-                             )
+-                            )
++                                    .padding(horizontal = 10.dp, vertical = 4.dp),
++                                contentAlignment = Alignment.Center
++                            ) {
++                                GText(
++                                    if (daysLeft <= 0) tr("Ends today")
++                                    else trf("%1\$s days left", daysLeft),
++                                    11.sp, FontWeight.Bold,
++                                    color = if (daysLeft <= 0) Color.White else G.inverseOnBox,
++                                    maxLines = 1
++                                )
++                            }
                          }
 -                        if (row.expandable) {
 -                            IconButton(
