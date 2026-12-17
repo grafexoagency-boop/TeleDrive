@@ -43345,7 +43345,7 @@ index 231f859..71352bc 100644
                                      stringResource(Res.string.channels_remove_picture),
                                      modifier = Modifier.padding(start = 8.dp)
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt
-index 02e818b..3fb4620 100644
+index 02e818b..56f8d55 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt
 @@ -1,16 +1,61 @@
@@ -43817,8 +43817,8 @@ index 02e818b..3fb4620 100644
 +                            }
 +                        }
 +                    }
-+                    }
 +                }
++            }
 +            return@Scaffold
 +        }
 +        // Favorites: big round-frame photo grid like Gallery, not a plain
