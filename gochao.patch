@@ -43345,7 +43345,7 @@ index 231f859..71352bc 100644
                                      stringResource(Res.string.channels_remove_picture),
                                      modifier = Modifier.padding(start = 8.dp)
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt
-index 02e818b..56f8d55 100644
+index 02e818b..9761bc7 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt
 @@ -1,16 +1,61 @@
@@ -43736,7 +43736,6 @@ index 02e818b..56f8d55 100644
 +                        )
 +                    }
 +                }
-+                }
 +                for (index in 0 until files.itemCount) {
 +                    val dayFile = files.peek(index)
 +                    val prevDayFile = if (index > 0) files.peek(index - 1) else null
@@ -43818,6 +43817,7 @@ index 02e818b..56f8d55 100644
 +                        }
 +                    }
 +                }
++            }
 +            }
 +            return@Scaffold
 +        }
@@ -44220,10 +44220,10 @@ index 09b45c2..bca7780 100644
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/HiddenVaultScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/HiddenVaultScreen.kt
 new file mode 100644
-index 0000000..4f9cb03
+index 0000000..d2d8187
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/HiddenVaultScreen.kt
-@@ -0,0 +1,1217 @@
+@@ -0,0 +1,1220 @@
 +package com.drdisagree.teledrive.presentation.collection
 +
 +import com.drdisagree.teledrive.presentation.common.trf
@@ -44546,7 +44546,10 @@ index 0000000..4f9cb03
 +            }
 +            status is HiddenVaultRepository.Status.NeedsSetup &&
 +                !(status as HiddenVaultRepository.Status.NeedsSetup).cloudVaultExists &&
-+                recoveryComplete == null -> Column(Modifier.fillMaxSize()) {
++                status is HiddenVaultRepository.Status.NeedsSetup &&
++                    !(status as HiddenVaultRepository.Status.NeedsSetup)
++                        .cloudVaultExists &&
++                    recoveryComplete == null -> Column(Modifier.fillMaxSize()) {
 +                TopBar(tr("Hidden files"), onBack, centerTitle = true)
 +                Box(
 +                    Modifier.weight(1f).fillMaxWidth(),
