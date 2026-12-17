@@ -1212,7 +1212,7 @@ index 8c5d2d0..262fc19 100644
              target
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/media/AudioPlaybackService.kt b/android/src/main/java/com/drdisagree/teledrive/core/media/AudioPlaybackService.kt
 new file mode 100644
-index 0000000..fdd2e45
+index 0000000..a395341
 --- /dev/null
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/media/AudioPlaybackService.kt
 @@ -0,0 +1,454 @@
@@ -1404,12 +1404,12 @@ index 0000000..fdd2e45
 +                    CommandButton.Builder(CommandButton.ICON_PREVIOUS)
 +                        .setSessionCommand(previousCommand)
 +                        .setDisplayName("Previous")
-+                        .setSlots(CommandButton.SLOT_BACK)
++                        .setSlots(intArrayOf(CommandButton.SLOT_BACK))
 +                        .build(),
 +                    CommandButton.Builder(CommandButton.ICON_NEXT)
 +                        .setSessionCommand(nextCommand)
 +                        .setDisplayName("Next")
-+                        .setSlots(CommandButton.SLOT_FORWARD)
++                        .setSlots(intArrayOf(CommandButton.SLOT_FORWARD))
 +                        .build()
 +                )
 +            )
