@@ -41767,10 +41767,10 @@ index 0000000..c160d7d
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLockUi.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLockUi.kt
 new file mode 100644
-index 0000000..d3268a7
+index 0000000..fe6c48c
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLockUi.kt
-@@ -0,0 +1,1292 @@
+@@ -0,0 +1,1337 @@
 +package com.drdisagree.teledrive.presentation.applock
 +
 +import com.drdisagree.teledrive.presentation.common.trf
@@ -41823,6 +41823,8 @@ index 0000000..d3268a7
 +import androidx.compose.material.icons.filled.Fingerprint
 +import androidx.compose.material.icons.filled.Key
 +import androidx.compose.material.icons.filled.Send
++import androidx.compose.material.icons.filled.Visibility
++import androidx.compose.material.icons.filled.VisibilityOff
 +import androidx.compose.material3.CircularProgressIndicator
 +import androidx.compose.material3.Icon
 +import androidx.compose.material3.MaterialTheme
@@ -42065,7 +42067,17 @@ index 0000000..d3268a7
 +            GText(subtitle, 12.sp, color = G.muted, align = TextAlign.Center, modifier = Modifier.gEnter(1))
 +            Spacer(Modifier.height(if (folderHeader) 14.dp else 20.dp))
 +            if (kind == GochaoLock.Kind.PIN) {
-+                GPinDots(pinLength, entry.length, error != null)
++                var showPin by remember { mutableStateOf(false) }
++                Row(
++                    verticalAlignment = Alignment.CenterVertically,
++                    horizontalArrangement = Arrangement.spacedBy(10.dp)
++                ) {
++                    GPinDots(
++                        pinLength, entry.length, error != null,
++                        entry = entry, showDigits = showPin
++                    )
++                    PinEyeToggle(showPin) { showPin = !showPin }
++                }
 +            } else {
 +                GSecretInput(entry, tr("Password"), isPin = false, error = error != null, enabled = enabled, onChange = onEntry)
 +            }
@@ -42130,14 +42142,15 @@ index 0000000..d3268a7
 +    val blue = if (G.isDark) Color(0xFF6FB1FF) else Color(0xFF2563EB)
 +    Box(
 +        modifier.fillMaxSize().background(G.bgBrush).safeDrawingPadding().imePadding()
-+            .padding(horizontal = 16.dp, vertical = 8.dp)
++            .padding(horizontal = 18.dp, vertical = 16.dp),
++        contentAlignment = Alignment.Center
 +    ) {
 +        Column(
-+            Modifier.fillMaxSize()
++            Modifier.fillMaxWidth()
 +                .clip(RoundedCornerShape(24.dp))
 +                .background(G.card)
 +                .border(1.dp, G.innerBorder, RoundedCornerShape(24.dp))
-+                .padding(horizontal = 20.dp, vertical = 14.dp),
++                .padding(horizontal = 20.dp, vertical = 18.dp),
 +            horizontalAlignment = Alignment.CenterHorizontally
 +        ) {
 +            if (onCancel != null) {
@@ -42151,7 +42164,6 @@ index 0000000..d3268a7
 +            // block on one screen (no scroll); Forgot PIN stays pinned
 +            // at the very bottom. Before, a single weight above the
 +            // keypad pushed the buttons to the bottom (build 220 video).
-+            Spacer(Modifier.weight(1f))
 +            Box(Modifier.height(92.dp), contentAlignment = Alignment.Center) {
 +                Box(Modifier.graphicsLayer { scaleX = 0.85f; scaleY = 0.85f }) {
 +                    HiddenFolderMark()
@@ -42162,7 +42174,17 @@ index 0000000..d3268a7
 +            Spacer(Modifier.height(4.dp))
 +            GText(subtitle, 12.6.sp, color = G.muted, align = TextAlign.Center, modifier = Modifier.gEnter(1))
 +            Spacer(Modifier.height(14.dp))
-+            GPinDots(pinLength, entry.length, error != null, activeBlue = true)
++            var showPin by remember { mutableStateOf(false) }
++            Row(
++                verticalAlignment = Alignment.CenterVertically,
++                horizontalArrangement = Arrangement.spacedBy(10.dp)
++            ) {
++                GPinDots(
++                    pinLength, entry.length, error != null, activeBlue = true,
++                    entry = entry, showDigits = showPin
++                )
++                PinEyeToggle(showPin) { showPin = !showPin }
++            }
 +            Spacer(Modifier.height(8.dp))
 +            Box(Modifier.height(24.dp), contentAlignment = Alignment.Center) {
 +                if (error != null) GText(error, 13.sp, FontWeight.Medium, color = G.Danger, align = TextAlign.Center)
@@ -42176,11 +42198,11 @@ index 0000000..d3268a7
 +                compact = true
 +            )
 +            extraContent()
-+            Spacer(Modifier.weight(1f))
-+            // Fixed-height slot: layout never shifts when Forgot PIN
-+            // appears after the status check, and it sits at the bottom.
-+            Box(Modifier.height(40.dp), contentAlignment = Alignment.Center) {
-+                if (onForgot != null) {
++            // Forgot PIN directly below with a small gap (mockups
++            // 49-52); absent entirely while creating a PIN.
++            if (onForgot != null) {
++                Spacer(Modifier.height(14.dp))
++                Box(contentAlignment = Alignment.Center) {
 +                    GText(
 +                        forgotLabel, 14.sp, FontWeight.Bold, color = blue,
 +                        modifier = Modifier.clip(RoundedCornerShape(10.dp))
@@ -42331,7 +42353,24 @@ index 0000000..d3268a7
 +}
 +
 +@Composable
-+fun GPinDots(length: Int, filled: Int, error: Boolean, activeBlue: Boolean = false) {
++private fun PinEyeToggle(show: Boolean, onToggle: () -> Unit) {
++    Box(
++        Modifier.size(40.dp).clip(CircleShape)
++            .background(G.innerBox)
++            .border(1.dp, G.innerBorder, CircleShape)
++            .gClickable(onClick = onToggle),
++        contentAlignment = Alignment.Center
++    ) {
++        Icon(
++            if (show) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
++            contentDescription = if (show) tr("Hide PIN") else tr("Show PIN"),
++            tint = G.text, modifier = Modifier.size(20.dp)
++        )
++    }
++}
++
++@Composable
++fun GPinDots(length: Int, filled: Int, error: Boolean, activeBlue: Boolean = false, entry: String = "", showDigits: Boolean = false) {
 +    val shake = remember { Animatable(0f) }
 +    LaunchedEffect(error) {
 +        if (error) for (x in listOf(10f, -10f, 7f, -7f, 3f, 0f)) shake.animateTo(x, tween(45))
@@ -42355,7 +42394,13 @@ index 0000000..d3268a7
 +                    ),
 +                contentAlignment = Alignment.Center,
 +            ) {
-+                if (on || error) {
++                if (on && showDigits && i < entry.length) {
++                    // Eye on: the typed digit itself, inverse on the box.
++                    GText(
++                        entry[i].toString(), 18.sp, FontWeight.Bold,
++                        color = if (error) Color.White else G.inverseOnBox
++                    )
++                } else if (on || error) {
 +                    // Inverse dot: white on the black filled box (light),
 +                    // black on the white filled box (dark).
 +                    Box(
@@ -45504,10 +45549,10 @@ index 1fac333..bccd23e 100644
      private const val MAX_BADGE_COUNT = 99
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Tr.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Tr.kt
 new file mode 100644
-index 0000000..c9fb38e
+index 0000000..75161b7
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Tr.kt
-@@ -0,0 +1,2860 @@
+@@ -0,0 +1,2864 @@
 +package com.drdisagree.teledrive.presentation.common
 +
 +import com.drdisagree.teledrive.domain.model.AppLanguage
@@ -46123,6 +46168,8 @@ index 0000000..c9fb38e
 +        "Fingerprint unlock failed. Enter your Hidden PIN." to "আঙুলের ছাপে খোলা যায়নি। লুকানোর পিন দিন।",
 +        "Couldn't unlock. Use your recovery code if the PIN is lost." to "খোলা যায়নি। পিন হারালে ফিরিয়ে আনার কোড ব্যবহার করুন।",
 +        "Forgot PIN?" to "পিন ভুলে গেছেন?",
++        "Show PIN" to "পিন দেখুন",
++        "Hide PIN" to "পিন লুকান",
 +        "All" to "সব",
 +        "Photos" to "ছবি",
 +        "Videos" to "ভিডিও",
@@ -47542,6 +47589,8 @@ index 0000000..c9fb38e
 +        "Fingerprint unlock failed. Enter your Hidden PIN." to "उँगली के निशान से नहीं खुला। छिपाने का पिन दें।",
 +        "Couldn't unlock. Use your recovery code if the PIN is lost." to "नहीं खुला। पिन खो गया हो तो वापसी कोड इस्तेमाल करें।",
 +        "Forgot PIN?" to "पिन भूल गए?",
++        "Show PIN" to "पिन देखें",
++        "Hide PIN" to "पिन छिपाएँ",
 +        "All" to "सभी",
 +        "Photos" to "फ़ोटो",
 +        "Videos" to "वीडियो",
