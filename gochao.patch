@@ -41767,10 +41767,10 @@ index 0000000..c160d7d
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLockUi.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLockUi.kt
 new file mode 100644
-index 0000000..f15b9da
+index 0000000..ad61b77
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLockUi.kt
-@@ -0,0 +1,1340 @@
+@@ -0,0 +1,1350 @@
 +package com.drdisagree.teledrive.presentation.applock
 +
 +import com.drdisagree.teledrive.presentation.common.trf
@@ -42187,7 +42187,17 @@ index 0000000..f15b9da
 +            Spacer(Modifier.height(4.dp))
 +            GText(subtitle, 12.6.sp, color = G.muted, align = TextAlign.Center, modifier = Modifier.gEnter(1))
 +            Spacer(Modifier.height(14.dp))
-+            GPinDots(pinLength, entry.length, error != null, activeBlue = true)
++            var showPin by remember { mutableStateOf(false) }
++            Row(
++                verticalAlignment = Alignment.CenterVertically,
++                horizontalArrangement = Arrangement.spacedBy(10.dp)
++            ) {
++                GPinDots(
++                    pinLength, entry.length, error != null, activeBlue = true,
++                    entry = entry, showDigits = showPin
++                )
++                PinEyeToggle(showPin) { showPin = !showPin }
++            }
 +            Spacer(Modifier.height(8.dp))
 +            Box(Modifier.height(24.dp), contentAlignment = Alignment.Center) {
 +                if (error != null) GText(error, 13.sp, FontWeight.Medium, color = G.Danger, align = TextAlign.Center)
