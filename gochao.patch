@@ -1212,10 +1212,10 @@ index 8c5d2d0..262fc19 100644
              target
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/media/AudioPlaybackService.kt b/android/src/main/java/com/drdisagree/teledrive/core/media/AudioPlaybackService.kt
 new file mode 100644
-index 0000000..bff219f
+index 0000000..7db18cb
 --- /dev/null
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/media/AudioPlaybackService.kt
-@@ -0,0 +1,455 @@
+@@ -0,0 +1,506 @@
 +package com.drdisagree.teledrive.core.media
 +
 +import android.app.NotificationChannel
@@ -1323,6 +1323,7 @@ index 0000000..bff219f
 +                // User dismissed the notification: stop the music too,
 +                // otherwise it keeps playing with no controls anywhere.
 +                session?.player?.pause()
++                releaseAdopted()
 +                stopSelf()
 +                return START_NOT_STICKY
 +            }
@@ -1417,6 +1418,16 @@ index 0000000..bff219f
 +                launchIntent()?.let { setSessionActivity(it) }
 +            }
 +            .build()
++        player.addListener(object : Player.Listener {
++            override fun onPlaybackStateChanged(playbackState: Int) {
++                if (playbackState == Player.STATE_ENDED &&
++                    adoptedPlayer === player
++                ) {
++                    releaseAdopted()
++                    stopSelf()
++                }
++            }
++        })
 +        val old = session
 +        session = built
 +        // Add the new session BEFORE removing the old one: removing the
@@ -1564,11 +1575,15 @@ index 0000000..bff219f
 +    override fun onTaskRemoved(rootIntent: Intent?) {
 +        // Recents swipe-kill: music stops, service goes away.
 +        session?.player?.pause()
++        releaseAdopted()
 +        stopSelf()
 +        super.onTaskRemoved(rootIntent)
 +    }
 +
 +    override fun onDestroy() {
++        // Notification swiped away while paused / service stopped:
++        // an adopted (Back-kept) player must not outlive its controls.
++        releaseAdopted()
 +        val bound = session?.player
 +        session?.let { old ->
 +            removeSession(old)
@@ -1612,6 +1627,37 @@ index 0000000..bff219f
 +        private var onNext: (() -> Unit)? = null
 +        private var onPrevious: (() -> Unit)? = null
 +
++        /**
++         * Player handed over by the player screen on Back: the screen is
++         * gone (no mini player), the song keeps playing and only the
++         * notification controls it. Released on notification swipe,
++         * recents swipe-kill, track end, or when a new song attaches.
++         * Pausing from the notification does not release it, so Play
++         * works again from the same notification.
++         */
++        private var adoptedPlayer: Player? = null
++
++        fun adopt(player: Player?) {
++            if (player != null && pendingPlayer === player) {
++                adoptedPlayer = player
++            }
++        }
++
++        private fun releaseAdopted() {
++            val adopted = adoptedPlayer ?: return
++            adoptedPlayer = null
++            runCatching { adopted.pause() }
++            runCatching { adopted.release() }
++            if (pendingPlayer === adopted) {
++                pendingPlayer = null
++                pendingTitle = null
++                pendingArtist = null
++                pendingArtwork = null
++                onNext = null
++                onPrevious = null
++            }
++        }
++
 +        fun attach(
 +            context: Context,
 +            player: Player,
@@ -1621,6 +1667,9 @@ index 0000000..bff219f
 +            artist: String? = null,
 +            artwork: ByteArray? = null
 +        ) {
++            if (adoptedPlayer != null && adoptedPlayer !== player) {
++                releaseAdopted()
++            }
 +            pendingPlayer = player
 +            pendingTitle = title
 +            pendingArtist = artist
@@ -1661,6 +1710,8 @@ index 0000000..bff219f
 +        /** Stops the service only if [player] is the one it is bound to. */
 +        fun detach(context: Context, player: Player?) {
 +            if (player == null || pendingPlayer !== player) return
++            // Back-kept player: the screen leaving must not stop it.
++            if (adoptedPlayer === player) return
 +            pendingPlayer = null
 +            pendingTitle = null
 +            pendingArtist = null
@@ -5698,7 +5749,7 @@ index df1f15f..65d0dc1 100644
      }
  }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/MediaPlayer.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/MediaPlayer.kt
-index c36a501..13b19de 100644
+index c36a501..86c0651 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/MediaPlayer.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/MediaPlayer.kt
 @@ -1,22 +1,45 @@
@@ -5914,18 +5965,44 @@ index c36a501..13b19de 100644
                      setMediaSource(source)
                  }
  
-@@ -181,20 +294,45 @@ fun MediaPlayer(
+@@ -180,21 +293,71 @@ fun MediaPlayer(
+         }
      }
  
++    // Latest values for the dispose decision below (Back vs swipe).
++    val disposeAudioOnly by rememberUpdatedState(
++        when (content) {
++            is PreviewContent.LocalMedia -> content.isAudio
++            is PreviewContent.StreamedMedia -> content.isAudio
++            else -> false
++        }
++    )
++    val disposeBackground by rememberUpdatedState(allowBackgroundPlayback)
++    val disposeActive by rememberUpdatedState(isActivePage)
      DisposableEffect(holder) {
 -        onDispose { holder.value?.release() }
 +        onDispose {
-+            // Only detach our own player: a neighbouring pager page being
-+            // disposed must not kill the playing page's service/notification.
-+            com.drdisagree.teledrive.core.media.AudioPlaybackService.detach(
-+                context, holder.value
-+            )
-+            holder.value?.release()
++            val leaving = holder.value
++            if (disposeAudioOnly && disposeBackground && disposeActive &&
++                leaving != null &&
++                leaving.playbackState != Player.STATE_ENDED &&
++                leaving.playbackState != Player.STATE_IDLE
++            ) {
++                // Back from the player: hand the song to the service.
++                // It keeps playing with notification controls only
++                // (no mini player); notification pause keeps the
++                // notification, swipe/recents-kill stops it.
++                com.drdisagree.teledrive.core.media.AudioPlaybackService
++                    .adopt(leaving)
++            } else {
++                // Only detach our own player: a neighbouring pager page
++                // being disposed must not kill the playing page's
++                // service/notification.
++                com.drdisagree.teledrive.core.media.AudioPlaybackService.detach(
++                    context, leaving
++                )
++                leaving?.release()
++            }
 +        }
      }
  
@@ -5964,7 +6041,7 @@ index c36a501..13b19de 100644
              }
          }
          lifecycleOwner.lifecycle.addObserver(observer)
-@@ -207,6 +345,67 @@ fun MediaPlayer(
+@@ -207,6 +370,67 @@ fun MediaPlayer(
          else -> false
      }
  
@@ -6032,7 +6109,7 @@ index c36a501..13b19de 100644
      var interactionTick by remember { mutableIntStateOf(0) }
      var locked by remember(content) { mutableStateOf(false) }
      var lockHintVisible by remember(content) { mutableStateOf(false) }
-@@ -228,6 +427,10 @@ fun MediaPlayer(
+@@ -228,6 +452,10 @@ fun MediaPlayer(
                  playing = isPlaying
              }
  
@@ -6043,7 +6120,7 @@ index c36a501..13b19de 100644
              override fun onVideoSizeChanged(videoSize: VideoSize) {
                  sized = videoSize.width > 0 && videoSize.height > 0
                  videoRatio = videoSize.toRational()
-@@ -309,11 +512,8 @@ fun MediaPlayer(
+@@ -309,11 +537,8 @@ fun MediaPlayer(
      }
  
      val darkTheme = MaterialTheme.colorScheme.surface.luminance() < LIGHT_LUMINANCE
@@ -6057,7 +6134,7 @@ index c36a501..13b19de 100644
  
      val tv = rememberIsTv()
      val stageFocus = remember { FocusRequester() }
-@@ -367,13 +567,6 @@ fun MediaPlayer(
+@@ -367,13 +592,6 @@ fun MediaPlayer(
              }
              .focusable()
      ) {
@@ -6071,7 +6148,7 @@ index c36a501..13b19de 100644
          if (!audioOnly && player != null) {
              key(glass) {
                  AndroidView(
-@@ -393,6 +586,7 @@ fun MediaPlayer(
+@@ -393,6 +611,7 @@ fun MediaPlayer(
                              PlayerResizeMode.FILL -> AspectRatioFrameLayout.RESIZE_MODE_FILL
                          }
                      },
@@ -6079,7 +6156,7 @@ index c36a501..13b19de 100644
                      modifier = Modifier.fillMaxSize()
                  )
              }
-@@ -459,7 +653,9 @@ fun MediaPlayer(
+@@ -459,7 +678,9 @@ fun MediaPlayer(
                  onTap = {
                      if (locked) {
                          lockHintVisible = !lockHintVisible
@@ -6090,7 +6167,7 @@ index c36a501..13b19de 100644
                          notifyControls(!visibleControls)
                      }
                  },
-@@ -469,7 +665,52 @@ fun MediaPlayer(
+@@ -469,7 +690,52 @@ fun MediaPlayer(
                  modifier = Modifier.matchParentSize()
              )
          }
@@ -6144,7 +6221,7 @@ index c36a501..13b19de 100644
              PlayerControls(
                  player = player,
                  session = session,
-@@ -526,16 +767,26 @@ fun MediaPlayer(
+@@ -526,16 +792,26 @@ fun MediaPlayer(
      }
  }
  
@@ -6173,7 +6250,7 @@ index c36a501..13b19de 100644
          }
          player.addListener(listener)
          onDispose { player.removeListener(listener) }
-@@ -548,16 +799,30 @@ private fun AudioStage(player: Player, fallbackTitle: String, modifier: Modifier
+@@ -548,16 +824,30 @@ private fun AudioStage(player: Player, fallbackTitle: String, modifier: Modifier
              }.getOrNull()
          }
      }
@@ -6213,7 +6290,7 @@ index c36a501..13b19de 100644
          ) {
              if (artwork != null) {
                  Image(
-@@ -566,46 +831,107 @@ private fun AudioStage(player: Player, fallbackTitle: String, modifier: Modifier
+@@ -566,46 +856,107 @@ private fun AudioStage(player: Player, fallbackTitle: String, modifier: Modifier
                      contentScale = ContentScale.Crop,
                      modifier = Modifier.fillMaxSize()
                  )
@@ -6284,15 +6361,6 @@ index c36a501..13b19de 100644
 +            // Fixed two-line space: a one-line title (or metadata arriving
 +            // late) must not move the controls below.
 +            modifier = Modifier.padding(top = 18.dp).height(42.dp)
-+        )
-+        Text(
-+            text = subtitle,
-+            fontSize = 12.6.sp,
-+            color = MaterialTheme.colorScheme.onSurfaceVariant,
-+            textAlign = TextAlign.Center,
-+            maxLines = 1,
-+            overflow = TextOverflow.Ellipsis,
-+            modifier = Modifier.padding(top = 4.dp).height(18.dp)
          )
 -        metadata.artist?.toString()?.let { artist ->
 -            Text(
@@ -6303,6 +6371,15 @@ index c36a501..13b19de 100644
 -                maxLines = 1,
 -                overflow = TextOverflow.Ellipsis,
 -                modifier = Modifier.padding(top = 6.dp)
++        Text(
++            text = subtitle,
++            fontSize = 12.6.sp,
++            color = MaterialTheme.colorScheme.onSurfaceVariant,
++            textAlign = TextAlign.Center,
++            maxLines = 1,
++            overflow = TextOverflow.Ellipsis,
++            modifier = Modifier.padding(top = 4.dp).height(18.dp)
++        )
 +    }
 +}
 +
@@ -6350,7 +6427,7 @@ index c36a501..13b19de 100644
              )
          }
      }
-@@ -621,9 +947,6 @@ private const val MAX_BUFFER_BYTES = 32 * 1024 * 1024
+@@ -621,9 +972,6 @@ private const val MAX_BUFFER_BYTES = 32 * 1024 * 1024
  private const val LOCK_ALPHA = 0.7f
  private const val LIGHT_LUMINANCE = 0.5f
  
@@ -6360,7 +6437,7 @@ index c36a501..13b19de 100644
  
  @OptIn(UnstableApi::class)
  private fun PlaybackException.failedDecoderName(): String? =
-@@ -636,6 +959,83 @@ private fun PlaybackException.failedDecoderName(): String? =
+@@ -636,6 +984,83 @@ private fun PlaybackException.failedDecoderName(): String? =
              }
          }
  
@@ -43210,7 +43287,7 @@ index 231f859..71352bc 100644
                                      stringResource(Res.string.channels_remove_picture),
                                      modifier = Modifier.padding(start = 8.dp)
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt
-index 02e818b..c31618f 100644
+index 02e818b..3fb4620 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt
 @@ -1,16 +1,61 @@
@@ -43527,7 +43604,7 @@ index 02e818b..c31618f 100644
              EmptyState(
                  icon = viewModel.type.icon,
                  title = stringResource(
-@@ -228,7 +327,274 @@ fun CollectionScreen(
+@@ -228,7 +327,309 @@ fun CollectionScreen(
                  description = stringResource(viewModel.type.emptyMessageRes),
                  modifier = Modifier.padding(padding)
              )
@@ -43601,12 +43678,25 @@ index 02e818b..c31618f 100644
 +                        )
 +                    }
 +                }
-+                items(
-+                    count = files.itemCount,
-+                    key = files.itemKey { it.id }
-+                ) { index ->
-+                    val file = files[index] ?: return@items
-+                    Box {
++                }
++                for (index in 0 until files.itemCount) {
++                    val dayFile = files.peek(index)
++                    val prevDayFile = if (index > 0) files.peek(index - 1) else null
++                    if (dayFile != null &&
++                        (prevDayFile == null ||
++                            collectionDayStart(prevDayFile.modifiedAt) !=
++                            collectionDayStart(dayFile.modifiedAt))
++                    ) {
++                        val day = collectionDayStart(dayFile.modifiedAt)
++                        item(
++                            key = "offline-day-$day",
++                            span = { GridItemSpan(maxLineSpan) }
++                        ) { CollectionDayHeader(day) }
++                    }
++                    item(key = files.peek(index)?.id?.let { "offline-$it" }
++                        ?: "offline-index-$index") {
++                    val file = files[index]
++                    if (file != null) Box {
 +                        FileGridItem(
 +                            file = file,
 +                            selected = file.id in selection,
@@ -43669,8 +43759,8 @@ index 02e818b..c31618f 100644
 +                            }
 +                        }
 +                    }
++                    }
 +                }
-+            }
 +            return@Scaffold
 +        }
 +        // Favorites: big round-frame photo grid like Gallery, not a plain
@@ -43712,8 +43802,7 @@ index 02e818b..c31618f 100644
 +                        onLongClick = { viewModel.toggleFolderSelection(folder.id) }
 +                    )
 +                }
-+                gridItems(
-+                    phoneFavorites.filter { pf ->
++                val phoneFavVisible = phoneFavorites.filter { pf ->
 +                        val mime = pf.effectiveMimeType
 +                        when (offlineCat) {
 +                            OfflineCategory.ALL -> true
@@ -43725,7 +43814,16 @@ index 02e818b..c31618f 100644
 +                                    !mime.startsWith("video/") &&
 +                                    !mime.startsWith("audio/")
 +                        }
-+                    },
++                    }
++                val phoneFavGrouped = phoneFavVisible
++                    .groupBy { collectionDayStart(it.modifiedAt) }
++                phoneFavGrouped.forEach { (day, dayFiles) ->
++                    item(
++                        key = "phone-fav-day-$day",
++                        span = { GridItemSpan(maxLineSpan) }
++                    ) { CollectionDayHeader(day) }
++                gridItems(
++                    dayFiles,
 +                    key = { "phone-${it.path}" }
 +                ) { pf ->
 +                    val mime = pf.effectiveMimeType
@@ -43781,12 +43879,25 @@ index 02e818b..c31618f 100644
 +                        )
 +                    }
 +                }
-+                items(
-+                    count = files.itemCount,
-+                    key = files.itemKey { it.id }
-+                ) { index ->
-+                    val file = files[index] ?: return@items
-+                    FileGridItem(
++                }
++                for (index in 0 until files.itemCount) {
++                    val dayFile = files.peek(index)
++                    val prevDayFile = if (index > 0) files.peek(index - 1) else null
++                    if (dayFile != null &&
++                        (prevDayFile == null ||
++                            collectionDayStart(prevDayFile.modifiedAt) !=
++                            collectionDayStart(dayFile.modifiedAt))
++                    ) {
++                        val day = collectionDayStart(dayFile.modifiedAt)
++                        item(
++                            key = "fav-day-$day",
++                            span = { GridItemSpan(maxLineSpan) }
++                        ) { CollectionDayHeader(day) }
++                    }
++                    item(key = files.peek(index)?.id?.let { "fav-$it" }
++                        ?: "fav-index-$index") {
++                    val file = files[index]
++                    if (file != null) FileGridItem(
 +                        file = file,
 +                        selected = file.id in selection,
 +                        showFavorite = false,
@@ -43797,13 +43908,14 @@ index 02e818b..c31618f 100644
 +                        },
 +                        onLongClick = { viewModel.toggleSelection(file.id) }
 +                    )
++                    }
 +                }
 +            }
 +            return@Scaffold
          }
          val dragSelect = rememberDragSelect(
              listState = listState,
-@@ -268,7 +634,7 @@ fun CollectionScreen(
+@@ -268,7 +669,7 @@ fun CollectionScreen(
              onBack = onBack,
              onClear = if (selectionMode) viewModel::clearSelection else null
          )
@@ -43812,7 +43924,7 @@ index 02e818b..c31618f 100644
              LazyColumn(
                  state = listState,
                  modifier = Modifier
-@@ -282,6 +648,14 @@ fun CollectionScreen(
+@@ -282,6 +683,14 @@ fun CollectionScreen(
                      bottom = 8.dp + padding.calculateBottomPadding()
                  )
              ) {
@@ -43827,7 +43939,7 @@ index 02e818b..c31618f 100644
                  itemsIndexed(folders, key = { _, it -> "folder-${it.id}" }) { index, folder ->
                      FolderRow(
                          folder = folder,
-@@ -295,7 +669,7 @@ fun CollectionScreen(
+@@ -295,7 +704,7 @@ fun CollectionScreen(
                          onLongClick = { viewModel.toggleFolderSelection(folder.id) },
                          modifier = Modifier
                              .keyboardCollectionItem(keyboard, index)
@@ -43836,7 +43948,7 @@ index 02e818b..c31618f 100644
                      )
                  }
                  items(
-@@ -327,7 +701,7 @@ fun CollectionScreen(
+@@ -327,7 +736,7 @@ fun CollectionScreen(
                          },
                          modifier = Modifier
                              .keyboardCollectionItem(keyboard, folders.size + index)
@@ -43845,6 +43957,36 @@ index 02e818b..c31618f 100644
                      )
                  }
              }
+@@ -335,3 +744,29 @@ fun CollectionScreen(
+         }
+     }
+ }
++
++
++/** Date section header, same look as Gallery/Hidden (Today/Yesterday/date). */
++@androidx.compose.runtime.Composable
++private fun CollectionDayHeader(dayStartMillis: Long) {
++    val label = when (
++        val bucket = com.drdisagree.teledrive.presentation.common
++            .Formatters.dayBucket(dayStartMillis)
++    ) {
++        is com.drdisagree.teledrive.presentation.common.DayBucket.Today ->
++            tr("Today")
++        is com.drdisagree.teledrive.presentation.common.DayBucket.Yesterday ->
++            tr("Yesterday")
++        is com.drdisagree.teledrive.presentation.common.DayBucket.DaysAgo ->
++            trf("%1\$s days ago", bucket.days)
++        is com.drdisagree.teledrive.presentation.common.DayBucket.Absolute ->
++            bucket.text
++    }
++    GText(
++        label, 14.sp, FontWeight.SemiBold, color = G.muted,
++        modifier = Modifier.padding(start = 4.dp, top = 12.dp, bottom = 4.dp)
++    )
++}
++
++private fun collectionDayStart(millis: Long): Long =
++    com.drdisagree.teledrive.presentation.common.Formatters.dayStart(millis)
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionType.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionType.kt
 index 3f764c0..5042af0 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionType.kt
@@ -44020,10 +44162,10 @@ index 09b45c2..bca7780 100644
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/HiddenVaultScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/HiddenVaultScreen.kt
 new file mode 100644
-index 0000000..2cd138c
+index 0000000..4f9cb03
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/HiddenVaultScreen.kt
-@@ -0,0 +1,1181 @@
+@@ -0,0 +1,1217 @@
 +package com.drdisagree.teledrive.presentation.collection
 +
 +import com.drdisagree.teledrive.presentation.common.trf
@@ -44152,6 +44294,7 @@ index 0000000..2cd138c
 +
 +    var maskedGmail by remember { mutableStateOf<String?>(null) }
 +    var forgotMode by remember { mutableStateOf(false) }
++    var showRecoverySetup by remember { mutableStateOf(false) }
 +    fun refreshStatus() {
 +        // Local status first (PIN screen shows at once); the network
 +        // recovery check runs beside it, never in front of it.
@@ -44204,6 +44347,23 @@ index 0000000..2cd138c
 +        else -> null
 +    }
 +
++    if (showRecoverySetup) {
++        com.drdisagree.teledrive.presentation.applock.GFullScreen(
++            onDismiss = { showRecoverySetup = false }
++        ) {
++            com.drdisagree.teledrive.presentation.security.RecoverySetupScreen(
++                backend = recoveryBackend,
++                onBack = { showRecoverySetup = false },
++                onComplete = { status ->
++                    recoveryComplete = status.complete
++                    maskedGmail = status.maskedGmail
++                    showRecoverySetup = false
++                    refreshStatus()
++                }
++            )
++        }
++        return
++    }
 +    Box(Modifier.fillMaxSize().background(G.bgBrush).safeDrawingPadding()) {
 +        when {
 +            forgotMode -> com.drdisagree.teledrive.presentation.security.ForgotRecoveryHost(
@@ -44267,14 +44427,16 @@ index 0000000..2cd138c
 +            )
 +            status == null -> Column(Modifier.fillMaxSize()) {
 +                TopBar(tr("Hidden files"), onBack, centerTitle = true)
-+                // Same first interface while the local status loads, so
-+                // there is no second page swap when setup/unlock resolves.
-+                GLockContent(
-+                    title = tr("Enter your PIN"), kind = GochaoLock.Kind.PIN,
-+                    pinLength = 6, entry = "", error = null, enabled = false,
-+                    showBiometric = false, subtitle = tr("Only for Hidden files"),
-+                    folderHeader = true, modifier = Modifier.weight(1f)
-+                )
++                // Neutral loading only: showing "Enter your PIN" here was
++                // wrong for a phone with no PIN set yet (it flashed Enter
++                // + Forgot PIN before Create PIN). The real first screen
++                // (Create or Enter) appears once the status is known.
++                Box(
++                    Modifier.weight(1f).fillMaxWidth(),
++                    contentAlignment = Alignment.Center
++                ) {
++                    CircularProgressIndicator(color = G.TgBlue)
++                }
 +            }
 +            restoreMode -> RestorePane(
 +                onBack = { restoreMode = false },
@@ -44326,11 +44488,27 @@ index 0000000..2cd138c
 +            }
 +            status is HiddenVaultRepository.Status.NeedsSetup &&
 +                !(status as HiddenVaultRepository.Status.NeedsSetup).cloudVaultExists &&
-+                recoveryComplete != true -> InfoPane(
-+                title = tr("Set up recovery first"),
-+                body = tr("Hidden files need the one-time Gmail, Telegram and Authenticator recovery setup before they can be turned on. Open More → Security to check recovery setup. Existing Hidden files are not changed."),
-+                onBack = onBack
-+            )
++                recoveryComplete == null -> Column(Modifier.fillMaxSize()) {
++                TopBar(tr("Hidden files"), onBack, centerTitle = true)
++                Box(
++                    Modifier.weight(1f).fillMaxWidth(),
++                    contentAlignment = Alignment.Center
++                ) {
++                    CircularProgressIndicator(color = G.TgBlue)
++                }
++            }
++            status is HiddenVaultRepository.Status.NeedsSetup &&
++                !(status as HiddenVaultRepository.Status.NeedsSetup).cloudVaultExists &&
++                recoveryComplete != true -> Column {
++                InfoPane(
++                    title = tr("Set up recovery first"),
++                    body = tr("Hidden files need the one-time Gmail, Telegram and Authenticator recovery setup before they can be turned on. Open More → Security to check recovery setup. Existing Hidden files are not changed."),
++                    onBack = onBack
++                )
++                Box(Modifier.padding(horizontal = 16.dp)) {
++                    GButton(tr("Set up recovery")) { showRecoverySetup = true }
++                }
++            }
 +            status is HiddenVaultRepository.Status.NeedsSetup -> SetupPane(
 +                cloudVaultExists =
 +                    (status as HiddenVaultRepository.Status.NeedsSetup).cloudVaultExists,
@@ -49198,10 +49376,10 @@ index 08875c4..f3d1070 100644
  
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/MeghMediaCard.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/MeghMediaCard.kt
 new file mode 100644
-index 0000000..084220e
+index 0000000..c134b5f
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/MeghMediaCard.kt
-@@ -0,0 +1,161 @@
+@@ -0,0 +1,162 @@
 +package com.drdisagree.teledrive.presentation.components
 +
 +import androidx.compose.foundation.ExperimentalFoundationApi
@@ -49244,11 +49422,11 @@ index 0000000..084220e
 +
 +/**
 + * Approved compact media card (2026-12-17 design round): same small box
-+ * everywhere, 3 per row, fixed 4:3 preview that centre-crops portrait,
++ * everywhere, 3 per row, fixed 1:1 square preview that centre-crops portrait,
 + * landscape and square media with no empty bars and no stretching.
 + * Photo/video cards carry no name and no size; music keeps its one-line
-+ * name + duration, documents their name + type badge. The name row keeps
-+ * a fixed height so mixed grids stay perfectly aligned.
++ * name + duration, documents their name + type badge. Photo/video
++ * cards end at the thumbnail with no empty bar below.
 + */
 +@OptIn(ExperimentalFoundationApi::class)
 +@Composable
@@ -49274,7 +49452,7 @@ index 0000000..084220e
 +            .padding(5.dp)
 +    ) {
 +        Box(
-+            Modifier.fillMaxWidth().aspectRatio(4f / 3f)
++            Modifier.fillMaxWidth().aspectRatio(1f)
 +                .clip(RoundedCornerShape(12.dp))
 +                .background(G.innerBox)
 +        ) {
@@ -49307,12 +49485,13 @@ index 0000000..084220e
 +                )
 +            }
 +        }
-+        Row(
-+            Modifier.fillMaxWidth().height(21.dp).padding(horizontal = 3.dp, vertical = 3.dp),
-+            verticalAlignment = Alignment.CenterVertically
++        // Photo/video cards end at the thumbnail: no empty bar below.
++        if (kind == MeghCardKind.MUSIC || kind == MeghCardKind.DOCUMENT ||
++            kind == MeghCardKind.OTHER
 +        ) {
-+            if (kind == MeghCardKind.MUSIC || kind == MeghCardKind.DOCUMENT ||
-+                kind == MeghCardKind.OTHER
++            Row(
++                Modifier.fillMaxWidth().height(21.dp).padding(horizontal = 3.dp, vertical = 3.dp),
++                verticalAlignment = Alignment.CenterVertically
 +            ) {
 +                GText(
 +                    name, 11.5.sp, FontWeight.Medium, color = G.cardText,
@@ -50470,7 +50649,7 @@ index 0000000..3499495
 +        .toList()
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
-index 82d6044..200d844 100644
+index 82d6044..5c9c9c3 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
 @@ -1,7 +1,19 @@
@@ -51125,7 +51304,15 @@ index 82d6044..200d844 100644
                      )
                  }
              }
-@@ -1458,7 +1682,7 @@ private fun FilesContent(
+@@ -1441,6 +1665,7 @@ private fun FilesContent(
+                     FileGridItem(
+                         file = file,
+                         selected = selected,
++                        compact = true,
+                         checked = selected && ticks,
+                         onClick = {
+                             if (state.selectionMode && !pointer) viewModel.toggleSelection(file.id)
+@@ -1458,7 +1683,7 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(state.folders.size + index))
                              .keyboardCollectionItem(keyboard, state.folders.size + index)
@@ -51134,7 +51321,7 @@ index 82d6044..200d844 100644
                              .focusHighlight(highlighted)
                      )
                  } else {
-@@ -1483,12 +1707,41 @@ private fun FilesContent(
+@@ -1483,12 +1708,41 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(state.folders.size + index))
                              .keyboardCollectionItem(keyboard, state.folders.size + index)
@@ -52952,7 +53139,7 @@ index 0000000..f704307
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 new file mode 100644
-index 0000000..3c046b8
+index 0000000..96a7a3b
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 @@ -0,0 +1,1255 @@
@@ -53650,7 +53837,7 @@ index 0000000..3c046b8
 +    ) {
 +        GIconTile(icon, color, size = 50.dp, shape = G.QuickShape, alpha = alpha, background = Brush.linearGradient(listOf(if (G.isDark) Color.White else Color.Black, if (G.isDark) Color.White else Color.Black)), iconColor = if (G.isDark) Color.Black else Color.White)
 +        Spacer(Modifier.height(6.dp))
-+        GText(label, 13.sp, maxLines = 1, align = TextAlign.Center)
++        GText(label, 12.sp, maxLines = 2, align = TextAlign.Center, lineHeight = 14.sp)
 +    }
 +}
 +
@@ -56502,7 +56689,7 @@ index 0000000..20e7e5f
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt
 new file mode 100644
-index 0000000..b2e9d5c
+index 0000000..d2c20c2
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt
 @@ -0,0 +1,854 @@
@@ -56660,7 +56847,7 @@ index 0000000..b2e9d5c
 +            if (shown > 0f) drawArc(
 +                arcColor, -90f, 360f * shown, false,
 +                Offset(inset, inset), arcSize,
-+                style = Stroke(stroke, cap = StrokeCap.Butt)
++                style = Stroke(stroke, cap = StrokeCap.Round)
 +            )
 +        }
 +        GText(label, 22.sp, FontWeight.Bold, color = G.inverseOnBox)
@@ -66757,10 +66944,10 @@ index 65c1bae..a5ee76a 100644
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneBackupCard.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneBackupCard.kt
 new file mode 100644
-index 0000000..aebf8c5
+index 0000000..e1ff786
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneBackupCard.kt
-@@ -0,0 +1,422 @@
+@@ -0,0 +1,424 @@
 +package com.drdisagree.teledrive.presentation.phone
 +
 +import com.drdisagree.teledrive.presentation.common.trf
@@ -67144,10 +67331,10 @@ index 0000000..aebf8c5
 +                    }
 +                } else Modifier
 +            )
-+            .padding(14.dp),
++            .padding(horizontal = 16.dp, vertical = 15.dp),
 +        verticalAlignment = Alignment.CenterVertically
 +    ) {
-+        GRoundIcon(GIcons.Sync, size = 44.dp, iconSize = 21.dp)
++        GRoundIcon(GIcons.Sync, size = 46.dp, iconSize = 22.dp)
 +        Spacer(Modifier.width(12.dp))
 +        Column(Modifier.weight(1f)) {
 +            Row(verticalAlignment = Alignment.CenterVertically) {
@@ -67162,14 +67349,16 @@ index 0000000..aebf8c5
 +                    }
 +                }
 +            }
++            Spacer(Modifier.height(3.dp))
 +            GText(
 +                backupStatusLine(state), 12.5.sp,
-+                color = if (inverse) G.inverseOnBox.copy(alpha = .75f) else G.cardMuted,
++                color = if (inverse) G.inverseOnBox.copy(alpha = .88f) else G.cardMuted,
 +                maxLines = 1
 +            )
++            Spacer(Modifier.height(2.dp))
 +            GText(
 +                backupLastLine(state), 12.sp,
-+                color = if (inverse) G.inverseOnBox.copy(alpha = .75f) else G.cardMuted,
++                color = if (inverse) G.inverseOnBox.copy(alpha = .62f) else G.cardMuted,
 +                maxLines = 1
 +            )
 +        }
@@ -83230,7 +83419,7 @@ index 20fd790..f33132c 100644
                      amplitude = { if (transfer.state == TransferState.RUNNING) 1f else 0f },
                      modifier = Modifier.fillMaxWidth()
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/trash/TrashScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/trash/TrashScreen.kt
-index 7722880..33d300f 100644
+index 7722880..6cdc873 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/trash/TrashScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/trash/TrashScreen.kt
 @@ -1,9 +1,23 @@
@@ -83494,7 +83683,7 @@ index 7722880..33d300f 100644
 -                                    .clip(MaterialTheme.shapes.medium)
 -                            )
 +                        Box(
-+                            Modifier.fillMaxWidth().aspectRatio(4f / 3f)
++                            Modifier.fillMaxWidth().aspectRatio(1f)
 +                                .clip(MaterialTheme.shapes.medium)
 +                                .background(G.inverseBox)
 +                                .border(1.dp, G.thinBorder, MaterialTheme.shapes.medium),
