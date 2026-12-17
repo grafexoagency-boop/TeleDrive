@@ -45608,7 +45608,7 @@ index 1fac333..bccd23e 100644
      private const val MAX_BADGE_COUNT = 99
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Tr.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Tr.kt
 new file mode 100644
-index 0000000..b972a41
+index 0000000..db5dd17
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Tr.kt
 @@ -0,0 +1,2880 @@
@@ -45639,8 +45639,8 @@ index 0000000..b972a41
 +        "Resume all" to "সব আবার শুরু করুন",
 +        "Pause all" to "সব থামান",
 +        "Transferring" to "পাঠানো হচ্ছে",
-+        "%1$s files · %2$s left" to "%1$sটি ফাইল · %2$s বাকি",
-+        "%1$s files" to "%1$sটি ফাইল",
++        "%1\$s files · %2\$s left" to "%1\$sটি ফাইল · %2\$s বাকি",
++        "%1\$s files" to "%1\$sটি ফাইল",
 +        "Android, apps and app data" to "অ্যান্ড্রয়েড, অ্যাপ ও অ্যাপের তথ্য",
 +        "Open phone storage settings" to "ফোনের স্টোরেজ সেটিংস খুলুন",
 +        "These are Android itself, your installed apps and their data. Android does not let Megh Drive list or delete them here — manage them in the phone's storage settings." to "এগুলো অ্যান্ড্রয়েড নিজে, আপনার বসানো অ্যাপ ও তাদের তথ্য। অ্যান্ড্রয়েড মেঘ ড্রাইভকে এখানে এগুলো দেখাতে বা মুছতে দেয় না — ফোনের স্টোরেজ সেটিংস থেকে সামলান।",
@@ -47068,8 +47068,8 @@ index 0000000..b972a41
 +        "Resume all" to "सभी फिर शुरू करें",
 +        "Pause all" to "सभी रोकें",
 +        "Transferring" to "भेजा जा रहा है",
-+        "%1$s files · %2$s left" to "%1$s फ़ाइलें · %2$s बाकी",
-+        "%1$s files" to "%1$s फ़ाइलें",
++        "%1\$s files · %2\$s left" to "%1\$s फ़ाइलें · %2\$s बाकी",
++        "%1\$s files" to "%1\$s फ़ाइलें",
 +        "Android, apps and app data" to "एंड्रॉइड, ऐप और ऐप डेटा",
 +        "Open phone storage settings" to "फ़ोन स्टोरेज सेटिंग्स खोलें",
 +        "These are Android itself, your installed apps and their data. Android does not let Megh Drive list or delete them here — manage them in the phone's storage settings." to "ये एंड्रॉइड खुद, आपके लगाए ऐप और उनका डेटा हैं। एंड्रॉइड मेघ ड्राइव को इन्हें यहाँ दिखाने या मिटाने नहीं देता — फ़ोन की स्टोरेज सेटिंग्स से संभालें।",
