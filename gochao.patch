@@ -1212,10 +1212,10 @@ index 8c5d2d0..262fc19 100644
              target
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/media/AudioPlaybackService.kt b/android/src/main/java/com/drdisagree/teledrive/core/media/AudioPlaybackService.kt
 new file mode 100644
-index 0000000..a395341
+index 0000000..bff219f
 --- /dev/null
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/media/AudioPlaybackService.kt
-@@ -0,0 +1,454 @@
+@@ -0,0 +1,455 @@
 +package com.drdisagree.teledrive.core.media
 +
 +import android.app.NotificationChannel
@@ -1229,13 +1229,13 @@ index 0000000..a395341
 +import androidx.core.app.NotificationCompat
 +import androidx.core.app.NotificationManagerCompat
 +import androidx.core.content.ContextCompat
-+import androidx.media.app.NotificationCompat as MediaNotificationCompat
 +import androidx.media3.common.Player
 +import androidx.media3.common.util.UnstableApi
 +import androidx.media3.session.CommandButton
 +import androidx.media3.session.DefaultMediaNotificationProvider
 +import androidx.media3.session.MediaSession
 +import androidx.media3.session.MediaSessionService
++import androidx.media3.session.MediaStyleNotificationHelper
 +import androidx.media3.session.SessionCommand
 +import androidx.media3.session.SessionResult
 +import com.drdisagree.teledrive.R
@@ -1404,12 +1404,12 @@ index 0000000..a395341
 +                    CommandButton.Builder(CommandButton.ICON_PREVIOUS)
 +                        .setSessionCommand(previousCommand)
 +                        .setDisplayName("Previous")
-+                        .setSlots(intArrayOf(CommandButton.SLOT_BACK))
++                        .setSlots(CommandButton.SLOT_BACK)
 +                        .build(),
 +                    CommandButton.Builder(CommandButton.ICON_NEXT)
 +                        .setSessionCommand(nextCommand)
 +                        .setDisplayName("Next")
-+                        .setSlots(intArrayOf(CommandButton.SLOT_FORWARD))
++                        .setSlots(CommandButton.SLOT_FORWARD)
 +                        .build()
 +                )
 +            )
@@ -1484,8 +1484,9 @@ index 0000000..a395341
 +        }
 +        session?.let { current ->
 +            builder.setStyle(
-+                MediaNotificationCompat.MediaStyle()
-+                    .setMediaSession(current.sessionCompatToken)
++                // media3 1.11 removed getSessionCompatToken(); the
++                // session-taking MediaStyle is its replacement.
++                MediaStyleNotificationHelper.MediaStyle(current)
 +                    .setShowActionsInCompactView(0, 1, 2)
 +            )
 +        }
