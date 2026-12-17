@@ -43349,10 +43349,10 @@ index 09b45c2..bca7780 100644
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/HiddenVaultScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/HiddenVaultScreen.kt
 new file mode 100644
-index 0000000..3f08e22
+index 0000000..d60c701
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/HiddenVaultScreen.kt
-@@ -0,0 +1,1144 @@
+@@ -0,0 +1,1149 @@
 +package com.drdisagree.teledrive.presentation.collection
 +
 +import com.drdisagree.teledrive.presentation.common.trf
@@ -43464,6 +43464,7 @@ index 0000000..3f08e22
 +fun HiddenVaultScreen(onBack: () -> Unit) {
 +    SecureWindow()
 +    val vault = koinInject<HiddenVaultRepository>()
++    val proGate = LocalProGate.current
 +    val recoveryBackend = koinInject<HttpRecoveryBackend>()
 +    val biometric = LocalBiometricUnlocker.current
 +    val scope = rememberCoroutineScope()
@@ -43642,14 +43643,14 @@ index 0000000..3f08e22
 +            // expiry never traps the user's own files.
 +            status is HiddenVaultRepository.Status.NeedsSetup &&
 +                !(status as HiddenVaultRepository.Status.NeedsSetup).cloudVaultExists &&
-+                LocalProGate.current.locked(ProFeature.VAULT) -> Column {
++                proGate.locked(ProFeature.VAULT) -> Column {
 +                InfoPane(
 +                    title = tr("Hidden files is a Pro feature"),
 +                    body = tr("Get Pro to turn on Hidden files. Your existing files are not changed."),
 +                    onBack = onBack
 +                )
 +                Box(Modifier.padding(horizontal = 16.dp)) {
-+                    GButton(tr("Get Pro")) { LocalProGate.current.openPro() }
++                    GButton(tr("Get Pro")) { proGate.openPro() }
 +                }
 +            }
 +            status is HiddenVaultRepository.Status.NeedsSetup &&
@@ -43952,6 +43953,7 @@ index 0000000..3f08e22
 +) {
 +    val lock = koinInject<GochaoLock>()
 +    val vault = koinInject<HiddenVaultRepository>()
++    val proGate = LocalProGate.current
 +    val biometric = LocalBiometricUnlocker.current
 +    val scope = rememberCoroutineScope()
 +    val bioOn by lock.hiddenBiometric(userId).collectAsState(initial = false)
@@ -44066,6 +44068,7 @@ index 0000000..3f08e22
 +    onBindBiometric: (Long) -> Unit
 +) {
 +    val vault = koinInject<HiddenVaultRepository>()
++    val proGate = LocalProGate.current
 +    val lock = koinInject<GochaoLock>()
 +    val scope = rememberCoroutineScope()
 +    var entries by remember { mutableStateOf<List<HiddenVaultRepository.Entry>?>(null) }
@@ -44302,6 +44305,7 @@ index 0000000..3f08e22
 +    onLongClick: () -> Unit = onClick
 +) {
 +    val vault = koinInject<HiddenVaultRepository>()
++    val proGate = LocalProGate.current
 +    val thumb by produceState<ImageBitmap?>(null, entry.id) {
 +        value = if (entry.fileCategory == FileCategory.IMAGE) {
 +            vault.previewBytes(entry)?.let { bytes ->
@@ -44371,6 +44375,7 @@ index 0000000..3f08e22
 +) {
 +    val lock = koinInject<GochaoLock>()
 +    val vault = koinInject<HiddenVaultRepository>()
++    val proGate = LocalProGate.current
 +    val biometric = LocalBiometricUnlocker.current
 +    val scope = rememberCoroutineScope()
 +    val bioOn by lock.hiddenBiometric(userId).collectAsState(initial = false)
