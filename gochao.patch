@@ -81312,14 +81312,14 @@ index 0000000..1a5374b
 +    BackupItemState.FAILED -> tr("Failed")
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
-index b6aa9f1..f2f5e6f 100644
+index b6aa9f1..77da3a9 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/theme/Theme.kt
 @@ -1,14 +1,22 @@
  package com.drdisagree.teledrive.presentation.theme
  
 +import androidx.compose.foundation.ExperimentalFoundationApi
-+import androidx.compose.foundation.LocalOverscrollConfiguration
++import androidx.compose.foundation.LocalOverscrollFactory
 +import androidx.compose.material3.ColorScheme
  import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
  import androidx.compose.material3.MaterialExpressiveTheme
@@ -81393,7 +81393,7 @@ index b6aa9f1..f2f5e6f 100644
 +        CompositionLocalProvider(
 +            // No overscroll stretch anywhere: it sprang back as a shake
 +            // when a fast scroll stopped (whole-app smooth scroll).
-+            LocalOverscrollConfiguration provides null,
++            LocalOverscrollFactory provides null,
 +            LocalContentColor provides colorScheme.onBackground,
 +            LocalMeghThemeKind provides kind,
 +            content = content
