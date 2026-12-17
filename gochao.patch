@@ -10,7 +10,7 @@ index 0000000..c8bd12d
 +supplied at build time, upstream update check switched off, Inter font (SIL OFL 1.1),
 +Bangla language, redesigned home header.
 diff --git a/android/build.gradle.kts b/android/build.gradle.kts
-index 8562ea8..aec0643 100644
+index 8562ea8..aae4701 100644
 --- a/android/build.gradle.kts
 +++ b/android/build.gradle.kts
 @@ -12,12 +12,21 @@ android {
@@ -68,6 +68,15 @@ index 8562ea8..aec0643 100644
      implementation(libs.androidx.datastore.preferences)
      implementation(libs.androidx.paging.runtime)
  
+@@ -149,6 +165,8 @@ dependencies {
+     implementation(libs.androidx.media3.exoplayer.hls)
+     implementation(libs.androidx.media3.ui)
+     implementation(libs.androidx.media3.session)
++    // MediaStyle + session token for the music notification.
++    implementation("androidx.media:media:1.7.0")
+     implementation(libs.androidx.media3.datasource)
+     if (providers.gradleProperty("withFfmpegDecoder").isPresent) {
+         implementation(libs.androidx.media3.decoder.ffmpeg)
 diff --git a/android/proguard-rules.pro b/android/proguard-rules.pro
 index 0f21f30..ff9c1e1 100644
 --- a/android/proguard-rules.pro
