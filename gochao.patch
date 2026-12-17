@@ -8643,155 +8643,6 @@ index 02a3b89..bcd294e 100644
  }
  
  private const val TAG = "ZoomableImage"
-diff --git a/android/src/main/res/drawable/ic_launcher_foreground.xml b/android/src/main/res/drawable/ic_launcher_foreground.xml
-new file mode 100644
-index 0000000..7551629
---- /dev/null
-+++ b/android/src/main/res/drawable/ic_launcher_foreground.xml
-@@ -0,0 +1,29 @@
-+<?xml version="1.0" encoding="utf-8"?>
-+<!-- Megh Drive adaptive-icon foreground: vector mark, centred with generous
-+     equal padding (ink 52dp wide in the 108dp canvas, inside the 66dp safe
-+     zone) so launchers never crop or crowd it and it stays crisp. -->
-+<vector xmlns:android="http://schemas.android.com/apk/res/android"
-+    android:width="108dp"
-+    android:height="108dp"
-+    android:viewportWidth="108"
-+    android:viewportHeight="108">
-+    <group
-+        android:scaleX="0.07951"
-+        android:scaleY="0.07951"
-+        android:translateX="14.24"
-+        android:translateY="22.98">
-+        <path
-+            android:pathData="M425,565 H330 C250,565 195,510 195,445 C195,385 240,345 300,340 C330,265 410,215 500,215 C595,215 670,270 695,345 C760,350 805,400 805,460 C805,520 755,565 685,565 H575"
-+            android:strokeColor="#1E2A4A"
-+            android:strokeWidth="44"
-+            android:strokeLineCap="round"
-+            android:fillColor="#00000000" />
-+        <path
-+            android:pathData="M425,500 V385 L500,462 L575,385 V500"
-+            android:strokeColor="#1293D8"
-+            android:strokeWidth="40"
-+            android:strokeLineCap="round"
-+            android:strokeLineJoin="round"
-+            android:fillColor="#00000000" />
-+    </group>
-+</vector>
-diff --git a/android/src/main/res/drawable/ic_launcher_monet_foreground.xml b/android/src/main/res/drawable/ic_launcher_monet_foreground.xml
-deleted file mode 100644
-index 743dd1b..0000000
---- a/android/src/main/res/drawable/ic_launcher_monet_foreground.xml
-+++ /dev/null
-@@ -1,26 +0,0 @@
--<?xml version="1.0" encoding="utf-8"?>
--<vector xmlns:android="http://schemas.android.com/apk/res/android"
--    android:width="108dp"
--    android:height="108dp"
--    android:viewportWidth="797"
--    android:viewportHeight="797">
--    <group
--        android:translateX="142.25"
--        android:translateY="141.25">
--        <path
--            android:fillColor="@color/launcher_monet_cloud"
--            android:pathData="M135.18632414093312,353.03568864904787 A57.213544329535864,57.213544329535864 0 0 1 114.97,242.30 A7,7 0 0 0 119.21,237.76 A64.92457415262467,64.92457415262467 0 0 1 184.32,191.56 A7,7 0 0 0 191.22,186.94 A97.28536089766646,97.28536089766646 0 0 1 378.93,234.73 A2.5019895631203406,2.5019895631203406 0 0 0 381.55,237.62 A57.76450254354398,57.76450254354398 0 1 1 385.10,353.04 Z" />
--        <group>
--            <clip-path android:pathData="M139.673,299.101 A5.631220521461931,5.631220521461931 0 0 1 139.521,288.524 L392.966,191.729 A4.041110634282775,4.041110634282775 0 0 1 398.002,197.352 L301.641,384.686 A8.072637105268154,8.072637105268154 0 0 1 288.888,386.834 L255.258,354.737 L216.011,381.148 A1.2171990229689647,1.2171990229689647 0 0 1 214.183,380.541 L192.051,317.401 Z" />
--            <path
--                android:fillColor="@color/launcher_monet_plane"
--                android:pathData="M139.673,299.101 A5.631220521461931,5.631220521461931 0 0 1 139.521,288.524 L392.966,191.729 A4.041110634282775,4.041110634282775 0 0 1 398.002,197.352 L301.641,384.686 A8.072637105268154,8.072637105268154 0 0 1 288.888,386.834 L255.258,354.737 L216.011,381.148 A1.2171990229689647,1.2171990229689647 0 0 1 214.183,380.541 L192.051,317.401 Z" />
--            <path
--                android:fillColor="@color/launcher_monet_fold"
--                android:pathData="M191.005,319.078 L214.704,382.028 L230.312,332.116 L378.721,208.418 A1.8,1.8 0 0 0 376.629,205.500 Z" />
--            <path
--                android:fillColor="@color/launcher_monet_under"
--                android:pathData="M214.704,382.028 L230.312,332.116 L255.258,354.737 Z" />
--        </group>
--    </group>
--</vector>
-diff --git a/android/src/main/res/drawable/ic_launcher_monochrome.xml b/android/src/main/res/drawable/ic_launcher_monochrome.xml
-new file mode 100644
-index 0000000..4e76cf3
---- /dev/null
-+++ b/android/src/main/res/drawable/ic_launcher_monochrome.xml
-@@ -0,0 +1,27 @@
-+<?xml version="1.0" encoding="utf-8"?>
-+<!-- Monochrome (themed icon) version of the Megh Drive mark, same padding. -->
-+<vector xmlns:android="http://schemas.android.com/apk/res/android"
-+    android:width="108dp"
-+    android:height="108dp"
-+    android:viewportWidth="108"
-+    android:viewportHeight="108">
-+    <group
-+        android:scaleX="0.07951"
-+        android:scaleY="0.07951"
-+        android:translateX="14.24"
-+        android:translateY="22.98">
-+        <path
-+            android:pathData="M425,565 H330 C250,565 195,510 195,445 C195,385 240,345 300,340 C330,265 410,215 500,215 C595,215 670,270 695,345 C760,350 805,400 805,460 C805,520 755,565 685,565 H575"
-+            android:strokeColor="#000000"
-+            android:strokeWidth="44"
-+            android:strokeLineCap="round"
-+            android:fillColor="#00000000" />
-+        <path
-+            android:pathData="M425,500 V385 L500,462 L575,385 V500"
-+            android:strokeColor="#000000"
-+            android:strokeWidth="40"
-+            android:strokeLineCap="round"
-+            android:strokeLineJoin="round"
-+            android:fillColor="#00000000" />
-+    </group>
-+</vector>
-diff --git a/android/src/main/res/drawable/megh_mark.xml b/android/src/main/res/drawable/megh_mark.xml
-new file mode 100644
-index 0000000..922cd68
---- /dev/null
-+++ b/android/src/main/res/drawable/megh_mark.xml
-@@ -0,0 +1,25 @@
-+<?xml version="1.0" encoding="utf-8"?>
-+<!-- Megh Drive logo mark: navy cloud outline with blue M (viewBox 1000, cropped to the ink). -->
-+<vector xmlns:android="http://schemas.android.com/apk/res/android"
-+    android:width="164dp"
-+    android:height="99dp"
-+    android:viewportWidth="654"
-+    android:viewportHeight="394">
-+    <group
-+        android:translateX="-173"
-+        android:translateY="-193">
-+        <path
-+            android:pathData="M425,565 H330 C250,565 195,510 195,445 C195,385 240,345 300,340 C330,265 410,215 500,215 C595,215 670,270 695,345 C760,350 805,400 805,460 C805,520 755,565 685,565 H575"
-+            android:strokeColor="#1E2A4A"
-+            android:strokeWidth="44"
-+            android:strokeLineCap="round"
-+            android:fillColor="#00000000" />
-+        <path
-+            android:pathData="M425,500 V385 L500,462 L575,385 V500"
-+            android:strokeColor="#1293D8"
-+            android:strokeWidth="40"
-+            android:strokeLineCap="round"
-+            android:strokeLineJoin="round"
-+            android:fillColor="#00000000" />
-+    </group>
-+</vector>
-diff --git a/android/src/main/res/drawable/splash_blank.xml b/android/src/main/res/drawable/splash_blank.xml
-new file mode 100644
-index 0000000..490c5d6
---- /dev/null
-+++ b/android/src/main/res/drawable/splash_blank.xml
-@@ -0,0 +1,12 @@
-+<?xml version="1.0" encoding="utf-8"?>
-+<!-- Blank system-splash icon: the only opening logo is the in-app Compose
-+     animation, so the mark never shows twice (static, then animated). -->
-+<vector xmlns:android="http://schemas.android.com/apk/res/android"
-+    android:width="108dp"
-+    android:height="108dp"
-+    android:viewportWidth="108"
-+    android:viewportHeight="108">
-+    <path
-+        android:pathData="M0,0h108v108h-108z"
-+        android:fillColor="#00000000" />
-+</vector>
 diff --git a/android/src/main/res/drawable-hdpi/ic_notification.webp b/android/src/main/res/drawable-hdpi/ic_notification.webp
 index f3a4273393f628bc4e80ccac009a6b014f3e04c0..e01014c2a17a383b2fc0bd67278253b12b501b8e 100644
 GIT binary patch
@@ -9032,6 +8883,155 @@ zdi`W^wa@(y4Z6V~zpbXE-m_NzjB4&yiZxk*YTXOJpSJv5%N+MT#riCz;^w@!w6gk5
 zn&Ae(iq&Rqu+$#ifboEN?bnKdT{@ML`cKlTcmK&G@Ru8wm7<yqQJQnlYybJtmtTK1
 uLcjjvgBP#dc@`-JHJqX(<uPMN?C2;-DQXB~&OswO<Qz2QVMOcyF9QH-{POYu
 
+diff --git a/android/src/main/res/drawable/ic_launcher_foreground.xml b/android/src/main/res/drawable/ic_launcher_foreground.xml
+new file mode 100644
+index 0000000..7551629
+--- /dev/null
++++ b/android/src/main/res/drawable/ic_launcher_foreground.xml
+@@ -0,0 +1,29 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Megh Drive adaptive-icon foreground: vector mark, centred with generous
++     equal padding (ink 52dp wide in the 108dp canvas, inside the 66dp safe
++     zone) so launchers never crop or crowd it and it stays crisp. -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="108dp"
++    android:height="108dp"
++    android:viewportWidth="108"
++    android:viewportHeight="108">
++    <group
++        android:scaleX="0.07951"
++        android:scaleY="0.07951"
++        android:translateX="14.24"
++        android:translateY="22.98">
++        <path
++            android:pathData="M425,565 H330 C250,565 195,510 195,445 C195,385 240,345 300,340 C330,265 410,215 500,215 C595,215 670,270 695,345 C760,350 805,400 805,460 C805,520 755,565 685,565 H575"
++            android:strokeColor="#1E2A4A"
++            android:strokeWidth="44"
++            android:strokeLineCap="round"
++            android:fillColor="#00000000" />
++        <path
++            android:pathData="M425,500 V385 L500,462 L575,385 V500"
++            android:strokeColor="#1293D8"
++            android:strokeWidth="40"
++            android:strokeLineCap="round"
++            android:strokeLineJoin="round"
++            android:fillColor="#00000000" />
++    </group>
++</vector>
+diff --git a/android/src/main/res/drawable/ic_launcher_monet_foreground.xml b/android/src/main/res/drawable/ic_launcher_monet_foreground.xml
+deleted file mode 100644
+index 743dd1b..0000000
+--- a/android/src/main/res/drawable/ic_launcher_monet_foreground.xml
++++ /dev/null
+@@ -1,26 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<vector xmlns:android="http://schemas.android.com/apk/res/android"
+-    android:width="108dp"
+-    android:height="108dp"
+-    android:viewportWidth="797"
+-    android:viewportHeight="797">
+-    <group
+-        android:translateX="142.25"
+-        android:translateY="141.25">
+-        <path
+-            android:fillColor="@color/launcher_monet_cloud"
+-            android:pathData="M135.18632414093312,353.03568864904787 A57.213544329535864,57.213544329535864 0 0 1 114.97,242.30 A7,7 0 0 0 119.21,237.76 A64.92457415262467,64.92457415262467 0 0 1 184.32,191.56 A7,7 0 0 0 191.22,186.94 A97.28536089766646,97.28536089766646 0 0 1 378.93,234.73 A2.5019895631203406,2.5019895631203406 0 0 0 381.55,237.62 A57.76450254354398,57.76450254354398 0 1 1 385.10,353.04 Z" />
+-        <group>
+-            <clip-path android:pathData="M139.673,299.101 A5.631220521461931,5.631220521461931 0 0 1 139.521,288.524 L392.966,191.729 A4.041110634282775,4.041110634282775 0 0 1 398.002,197.352 L301.641,384.686 A8.072637105268154,8.072637105268154 0 0 1 288.888,386.834 L255.258,354.737 L216.011,381.148 A1.2171990229689647,1.2171990229689647 0 0 1 214.183,380.541 L192.051,317.401 Z" />
+-            <path
+-                android:fillColor="@color/launcher_monet_plane"
+-                android:pathData="M139.673,299.101 A5.631220521461931,5.631220521461931 0 0 1 139.521,288.524 L392.966,191.729 A4.041110634282775,4.041110634282775 0 0 1 398.002,197.352 L301.641,384.686 A8.072637105268154,8.072637105268154 0 0 1 288.888,386.834 L255.258,354.737 L216.011,381.148 A1.2171990229689647,1.2171990229689647 0 0 1 214.183,380.541 L192.051,317.401 Z" />
+-            <path
+-                android:fillColor="@color/launcher_monet_fold"
+-                android:pathData="M191.005,319.078 L214.704,382.028 L230.312,332.116 L378.721,208.418 A1.8,1.8 0 0 0 376.629,205.500 Z" />
+-            <path
+-                android:fillColor="@color/launcher_monet_under"
+-                android:pathData="M214.704,382.028 L230.312,332.116 L255.258,354.737 Z" />
+-        </group>
+-    </group>
+-</vector>
+diff --git a/android/src/main/res/drawable/ic_launcher_monochrome.xml b/android/src/main/res/drawable/ic_launcher_monochrome.xml
+new file mode 100644
+index 0000000..4e76cf3
+--- /dev/null
++++ b/android/src/main/res/drawable/ic_launcher_monochrome.xml
+@@ -0,0 +1,27 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Monochrome (themed icon) version of the Megh Drive mark, same padding. -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="108dp"
++    android:height="108dp"
++    android:viewportWidth="108"
++    android:viewportHeight="108">
++    <group
++        android:scaleX="0.07951"
++        android:scaleY="0.07951"
++        android:translateX="14.24"
++        android:translateY="22.98">
++        <path
++            android:pathData="M425,565 H330 C250,565 195,510 195,445 C195,385 240,345 300,340 C330,265 410,215 500,215 C595,215 670,270 695,345 C760,350 805,400 805,460 C805,520 755,565 685,565 H575"
++            android:strokeColor="#000000"
++            android:strokeWidth="44"
++            android:strokeLineCap="round"
++            android:fillColor="#00000000" />
++        <path
++            android:pathData="M425,500 V385 L500,462 L575,385 V500"
++            android:strokeColor="#000000"
++            android:strokeWidth="40"
++            android:strokeLineCap="round"
++            android:strokeLineJoin="round"
++            android:fillColor="#00000000" />
++    </group>
++</vector>
+diff --git a/android/src/main/res/drawable/megh_mark.xml b/android/src/main/res/drawable/megh_mark.xml
+new file mode 100644
+index 0000000..922cd68
+--- /dev/null
++++ b/android/src/main/res/drawable/megh_mark.xml
+@@ -0,0 +1,25 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Megh Drive logo mark: navy cloud outline with blue M (viewBox 1000, cropped to the ink). -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="164dp"
++    android:height="99dp"
++    android:viewportWidth="654"
++    android:viewportHeight="394">
++    <group
++        android:translateX="-173"
++        android:translateY="-193">
++        <path
++            android:pathData="M425,565 H330 C250,565 195,510 195,445 C195,385 240,345 300,340 C330,265 410,215 500,215 C595,215 670,270 695,345 C760,350 805,400 805,460 C805,520 755,565 685,565 H575"
++            android:strokeColor="#1E2A4A"
++            android:strokeWidth="44"
++            android:strokeLineCap="round"
++            android:fillColor="#00000000" />
++        <path
++            android:pathData="M425,500 V385 L500,462 L575,385 V500"
++            android:strokeColor="#1293D8"
++            android:strokeWidth="40"
++            android:strokeLineCap="round"
++            android:strokeLineJoin="round"
++            android:fillColor="#00000000" />
++    </group>
++</vector>
+diff --git a/android/src/main/res/drawable/splash_blank.xml b/android/src/main/res/drawable/splash_blank.xml
+new file mode 100644
+index 0000000..490c5d6
+--- /dev/null
++++ b/android/src/main/res/drawable/splash_blank.xml
+@@ -0,0 +1,12 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Blank system-splash icon: the only opening logo is the in-app Compose
++     animation, so the mark never shows twice (static, then animated). -->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="108dp"
++    android:height="108dp"
++    android:viewportWidth="108"
++    android:viewportHeight="108">
++    <path
++        android:pathData="M0,0h108v108h-108z"
++        android:fillColor="#00000000" />
++</vector>
 diff --git a/android/src/main/res/mipmap-anydpi-v26/ic_launcher.xml b/android/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
 index 4df90c3..10bc7a5 100644
 --- a/android/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
@@ -17372,84 +17372,6 @@ z=ZK(1Ugc+UmH7|CWyRoG=ql}C9edY4IG?^_!^MXB92Owj0n?{_$Z*85_wwLbVrqJZ
 zQ&zO-MgYWwLIqB-B;KR$^5}_gdL3vMCG<;&BUz{4NN2~=M1XJ!C|J0tpWs~=Lho<m
 fgbqS!lpIi}?m@T`b)X<CN6LfR|ND)DfCKbDy|Bb@
 
-diff --git a/android/src/main/res/values/colors.xml b/android/src/main/res/values/colors.xml
-index cd97f1c..1108dc6 100644
---- a/android/src/main/res/values/colors.xml
-+++ b/android/src/main/res/values/colors.xml
-@@ -1,4 +1,6 @@
- <?xml version="1.0" encoding="utf-8"?>
- <resources>
--    <color name="window_background">@android:color/background_light</color>
-+    <color name="window_background">#EAEFF2</color>
-+    <!-- Megh Drive blue, tints the notification small icon. -->
-+    <color name="notification_color">#1293D8</color>
- </resources>
-diff --git a/android/src/main/res/values/ic_launcher_background.xml b/android/src/main/res/values/ic_launcher_background.xml
-index 90b6681..c5d5899 100644
---- a/android/src/main/res/values/ic_launcher_background.xml
-+++ b/android/src/main/res/values/ic_launcher_background.xml
-@@ -1,4 +1,4 @@
- <?xml version="1.0" encoding="utf-8"?>
- <resources>
--    <color name="ic_launcher_background">#0F172A</color>
-+    <color name="ic_launcher_background">#FFFFFF</color>
- </resources>
-\ No newline at end of file
-diff --git a/android/src/main/res/values/launcher_monet_colors.xml b/android/src/main/res/values/launcher_monet_colors.xml
-deleted file mode 100644
-index 5fd755e..0000000
---- a/android/src/main/res/values/launcher_monet_colors.xml
-+++ /dev/null
-@@ -1,8 +0,0 @@
--<?xml version="1.0" encoding="utf-8"?>
--<resources>
--    <color name="launcher_monet_background">#DCE8F8</color>
--    <color name="launcher_monet_cloud">#2A6FC0</color>
--    <color name="launcher_monet_plane">#F8FBFF</color>
--    <color name="launcher_monet_fold">#B5D2F2</color>
--    <color name="launcher_monet_under">#8AB4E4</color>
--</resources>
-diff --git a/android/src/main/res/values/strings.xml b/android/src/main/res/values/strings.xml
-index 934a616..bd81469 100644
---- a/android/src/main/res/values/strings.xml
-+++ b/android/src/main/res/values/strings.xml
-@@ -1,6 +1,6 @@
- <resources>
-     <!-- App-wide -->
--    <string name="app_name">TeleDrive</string>
-+    <string name="app_name">Megh Drive</string>
- 
-     <!-- Shared labels and dialogs -->
-     <string name="common_actions">More actions</string>
-@@ -30,7 +30,7 @@
-     <string name="transfer_error_verify_failed">The downloaded file doesn\'t match the original. Try downloading it again.</string>
-     <string name="transfer_error_unexpected">The transfer stopped because of an unexpected error. Try again.</string>
-     <string name="transfer_error_destination_full">Not enough free space where downloads are saved. Needs %1$s.</string>
--    <string name="transfer_error_cache_full">Not enough free space for TeleDrive\'s temporary files. Needs %1$s.</string>
-+    <string name="transfer_error_cache_full">Not enough free space for Megh Drive\'s temporary files. Needs %1$s.</string>
-     <string name="transfer_error_upload_ended">Upload ended unexpectedly</string>
-     <string name="transfer_error_upload_stalled">Upload stopped responding</string>
-     <string name="transfer_error_upload_damaged">The upload didn\'t match the original file. Retry to upload it again.</string>
-@@ -66,6 +66,8 @@
-     <string name="notification_streaming_stop">Stop</string>
-     <string name="notification_channel_streaming">Streaming</string>
-     <string name="notification_channel_streaming_desc">Shows while a video plays in another app</string>
-+    <string name="notification_channel_music">Music</string>
-+    <string name="notification_channel_music_desc">Shows the playing song with previous, play/pause and next controls</string>
-     <string name="notification_uploading_many">Uploading %1$d of %2$d files</string>
-     <string name="notification_uploading_one">Uploading a file</string>
- </resources>
-diff --git a/android/src/main/res/values/themes.xml b/android/src/main/res/values/themes.xml
-index a69e7c7..79a36ca 100644
---- a/android/src/main/res/values/themes.xml
-+++ b/android/src/main/res/values/themes.xml
-@@ -4,5 +4,6 @@
-         <item name="android:windowBackground">@color/window_background</item>
-         <item name="android:statusBarColor">@android:color/transparent</item>
-         <item name="android:navigationBarColor">@android:color/transparent</item>
-+            <item name="android:windowSplashScreenBackground">#EAEFF2</item>
-     </style>
- </resources>
 diff --git a/android/src/main/res/values-bn/strings.xml b/android/src/main/res/values-bn/strings.xml
 new file mode 100644
 index 0000000..1a572f8
@@ -17651,27 +17573,6 @@ index 140ad25..58f2a53 100644
      <string name="transfer_error_upload_ended">Caricamento terminato in modo imprevisto</string>
      <string name="transfer_error_upload_stalled">Il caricamento ha smesso di rispondere</string>
      <string name="transfer_error_upload_damaged">Il caricamento non corrisponde al file originale. Riprova per caricarlo di nuovo.</string>
-diff --git a/android/src/main/res/values-night/colors.xml b/android/src/main/res/values-night/colors.xml
-index 8ae691a..68d7044 100644
---- a/android/src/main/res/values-night/colors.xml
-+++ b/android/src/main/res/values-night/colors.xml
-@@ -1,4 +1,4 @@
- <?xml version="1.0" encoding="utf-8"?>
- <resources>
--    <color name="window_background">@android:color/background_dark</color>
-+    <color name="window_background">#000000</color>
- </resources>
-diff --git a/android/src/main/res/values-night/themes.xml b/android/src/main/res/values-night/themes.xml
-index 8ca8e7c..c6226c4 100644
---- a/android/src/main/res/values-night/themes.xml
-+++ b/android/src/main/res/values-night/themes.xml
-@@ -4,5 +4,6 @@
-         <item name="android:windowBackground">@color/window_background</item>
-         <item name="android:statusBarColor">@android:color/transparent</item>
-         <item name="android:navigationBarColor">@android:color/transparent</item>
-+            <item name="android:windowSplashScreenBackground">#000000</item>
-     </style>
- </resources>
 diff --git a/android/src/main/res/values-night-v31/colors.xml b/android/src/main/res/values-night-v31/colors.xml
 index 4652f98..68d7044 100644
 --- a/android/src/main/res/values-night-v31/colors.xml
@@ -17711,6 +17612,27 @@ index 3ca1699..7978fd4 100644
          <item name="android:statusBarColor">@android:color/transparent</item>
          <item name="android:navigationBarColor">@android:color/transparent</item>
      </style>
+diff --git a/android/src/main/res/values-night/colors.xml b/android/src/main/res/values-night/colors.xml
+index 8ae691a..68d7044 100644
+--- a/android/src/main/res/values-night/colors.xml
++++ b/android/src/main/res/values-night/colors.xml
+@@ -1,4 +1,4 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+-    <color name="window_background">@android:color/background_dark</color>
++    <color name="window_background">#000000</color>
+ </resources>
+diff --git a/android/src/main/res/values-night/themes.xml b/android/src/main/res/values-night/themes.xml
+index 8ca8e7c..c6226c4 100644
+--- a/android/src/main/res/values-night/themes.xml
++++ b/android/src/main/res/values-night/themes.xml
+@@ -4,5 +4,6 @@
+         <item name="android:windowBackground">@color/window_background</item>
+         <item name="android:statusBarColor">@android:color/transparent</item>
+         <item name="android:navigationBarColor">@android:color/transparent</item>
++            <item name="android:windowSplashScreenBackground">#000000</item>
+     </style>
+ </resources>
 diff --git a/android/src/main/res/values-pt-rBR/strings.xml b/android/src/main/res/values-pt-rBR/strings.xml
 index 531d3ab..8f6e070 100644
 --- a/android/src/main/res/values-pt-rBR/strings.xml
@@ -17813,33 +17735,83 @@ index 9283c5b..a299f79 100644
      <string name="transfer_error_upload_ended">上传意外中断</string>
      <string name="transfer_error_upload_stalled">上传无响应</string>
      <string name="transfer_error_upload_damaged">上传的文件与原文件不一致，请重新上传。</string>
-diff --git a/desktop/src/main/composeResources/values/strings.xml b/desktop/src/main/composeResources/values/strings.xml
-index 8c66f4a..d11d87f 100644
---- a/desktop/src/main/composeResources/values/strings.xml
-+++ b/desktop/src/main/composeResources/values/strings.xml
-@@ -1,7 +1,7 @@
+diff --git a/android/src/main/res/values/colors.xml b/android/src/main/res/values/colors.xml
+index cd97f1c..1108dc6 100644
+--- a/android/src/main/res/values/colors.xml
++++ b/android/src/main/res/values/colors.xml
+@@ -1,4 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+-    <color name="window_background">@android:color/background_light</color>
++    <color name="window_background">#EAEFF2</color>
++    <!-- Megh Drive blue, tints the notification small icon. -->
++    <color name="notification_color">#1293D8</color>
+ </resources>
+diff --git a/android/src/main/res/values/ic_launcher_background.xml b/android/src/main/res/values/ic_launcher_background.xml
+index 90b6681..c5d5899 100644
+--- a/android/src/main/res/values/ic_launcher_background.xml
++++ b/android/src/main/res/values/ic_launcher_background.xml
+@@ -1,4 +1,4 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
+-    <color name="ic_launcher_background">#0F172A</color>
++    <color name="ic_launcher_background">#FFFFFF</color>
+ </resources>
+\ No newline at end of file
+diff --git a/android/src/main/res/values/launcher_monet_colors.xml b/android/src/main/res/values/launcher_monet_colors.xml
+deleted file mode 100644
+index 5fd755e..0000000
+--- a/android/src/main/res/values/launcher_monet_colors.xml
++++ /dev/null
+@@ -1,8 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<resources>
+-    <color name="launcher_monet_background">#DCE8F8</color>
+-    <color name="launcher_monet_cloud">#2A6FC0</color>
+-    <color name="launcher_monet_plane">#F8FBFF</color>
+-    <color name="launcher_monet_fold">#B5D2F2</color>
+-    <color name="launcher_monet_under">#8AB4E4</color>
+-</resources>
+diff --git a/android/src/main/res/values/strings.xml b/android/src/main/res/values/strings.xml
+index 934a616..bd81469 100644
+--- a/android/src/main/res/values/strings.xml
++++ b/android/src/main/res/values/strings.xml
+@@ -1,6 +1,6 @@
  <resources>
      <!-- App-wide -->
 -    <string name="app_name">TeleDrive</string>
--    <string name="app_already_running">TeleDrive is already running.</string>
 +    <string name="app_name">Megh Drive</string>
-+    <string name="app_already_running">Megh Drive is already running.</string>
  
-     <!-- Navigation -->
-     <string name="nav_files">Files</string>
-@@ -75,10 +75,10 @@
-     <string name="transfer_error_verify_failed">The downloaded file doesn't match the original. Try downloading it again.</string>
+     <!-- Shared labels and dialogs -->
+     <string name="common_actions">More actions</string>
+@@ -30,7 +30,7 @@
+     <string name="transfer_error_verify_failed">The downloaded file doesn\'t match the original. Try downloading it again.</string>
      <string name="transfer_error_unexpected">The transfer stopped because of an unexpected error. Try again.</string>
      <string name="transfer_error_destination_full">Not enough free space where downloads are saved. Needs %1$s.</string>
--    <string name="transfer_error_cache_full">Not enough free space for TeleDrive's temporary files. Needs %1$s.</string>
--    <string name="tray_open">Open TeleDrive</string>
-+    <string name="transfer_error_cache_full">Not enough free space for Megh Drive's temporary files. Needs %1$s.</string>
-+    <string name="tray_open">Open Megh Drive</string>
-     <string name="tray_back_up_now">Back up now</string>
-     <string name="tray_quit">Quit</string>
--    <string name="tray_running_title">TeleDrive is still running</string>
-+    <string name="tray_running_title">Megh Drive is still running</string>
-     <string name="tray_running_message">Backups and transfers keep going in the background. Use the tray icon to open or quit.</string>
+-    <string name="transfer_error_cache_full">Not enough free space for TeleDrive\'s temporary files. Needs %1$s.</string>
++    <string name="transfer_error_cache_full">Not enough free space for Megh Drive\'s temporary files. Needs %1$s.</string>
+     <string name="transfer_error_upload_ended">Upload ended unexpectedly</string>
+     <string name="transfer_error_upload_stalled">Upload stopped responding</string>
+     <string name="transfer_error_upload_damaged">The upload didn\'t match the original file. Retry to upload it again.</string>
+@@ -66,6 +66,8 @@
+     <string name="notification_streaming_stop">Stop</string>
+     <string name="notification_channel_streaming">Streaming</string>
+     <string name="notification_channel_streaming_desc">Shows while a video plays in another app</string>
++    <string name="notification_channel_music">Music</string>
++    <string name="notification_channel_music_desc">Shows the playing song with previous, play/pause and next controls</string>
+     <string name="notification_uploading_many">Uploading %1$d of %2$d files</string>
+     <string name="notification_uploading_one">Uploading a file</string>
+ </resources>
+diff --git a/android/src/main/res/values/themes.xml b/android/src/main/res/values/themes.xml
+index a69e7c7..79a36ca 100644
+--- a/android/src/main/res/values/themes.xml
++++ b/android/src/main/res/values/themes.xml
+@@ -4,5 +4,6 @@
+         <item name="android:windowBackground">@color/window_background</item>
+         <item name="android:statusBarColor">@android:color/transparent</item>
+         <item name="android:navigationBarColor">@android:color/transparent</item>
++            <item name="android:windowSplashScreenBackground">#EAEFF2</item>
+     </style>
  </resources>
 diff --git a/desktop/src/main/composeResources/values-es/strings.xml b/desktop/src/main/composeResources/values-es/strings.xml
 index c3f0974..a22498e 100644
@@ -18008,6 +17980,34 @@ index d7f17b6..2ed996e 100644
 -    <string name="tray_running_title">TeleDrive 仍在运行</string>
 +    <string name="tray_running_title">Megh Drive 仍在运行</string>
      <string name="tray_running_message">备份和传输会在后台继续。使用托盘图标打开或退出。</string>
+ </resources>
+diff --git a/desktop/src/main/composeResources/values/strings.xml b/desktop/src/main/composeResources/values/strings.xml
+index 8c66f4a..d11d87f 100644
+--- a/desktop/src/main/composeResources/values/strings.xml
++++ b/desktop/src/main/composeResources/values/strings.xml
+@@ -1,7 +1,7 @@
+ <resources>
+     <!-- App-wide -->
+-    <string name="app_name">TeleDrive</string>
+-    <string name="app_already_running">TeleDrive is already running.</string>
++    <string name="app_name">Megh Drive</string>
++    <string name="app_already_running">Megh Drive is already running.</string>
+ 
+     <!-- Navigation -->
+     <string name="nav_files">Files</string>
+@@ -75,10 +75,10 @@
+     <string name="transfer_error_verify_failed">The downloaded file doesn't match the original. Try downloading it again.</string>
+     <string name="transfer_error_unexpected">The transfer stopped because of an unexpected error. Try again.</string>
+     <string name="transfer_error_destination_full">Not enough free space where downloads are saved. Needs %1$s.</string>
+-    <string name="transfer_error_cache_full">Not enough free space for TeleDrive's temporary files. Needs %1$s.</string>
+-    <string name="tray_open">Open TeleDrive</string>
++    <string name="transfer_error_cache_full">Not enough free space for Megh Drive's temporary files. Needs %1$s.</string>
++    <string name="tray_open">Open Megh Drive</string>
+     <string name="tray_back_up_now">Back up now</string>
+     <string name="tray_quit">Quit</string>
+-    <string name="tray_running_title">TeleDrive is still running</string>
++    <string name="tray_running_title">Megh Drive is still running</string>
+     <string name="tray_running_message">Backups and transfers keep going in the background. Use the tray icon to open or quit.</string>
  </resources>
 diff --git a/desktop/src/main/kotlin/com/drdisagree/teledrive/desktop/Main.kt b/desktop/src/main/kotlin/com/drdisagree/teledrive/desktop/Main.kt
 index 7ffb5cf..7c5bb44 100644
@@ -21175,10 +21175,10 @@ index a64f7bb..2bf157f 100644
  }
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/security/recovery/Recovery.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/security/recovery/Recovery.kt
 new file mode 100644
-index 0000000..b88c6dd
+index 0000000..ccb3476
 --- /dev/null
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/security/recovery/Recovery.kt
-@@ -0,0 +1,493 @@
+@@ -0,0 +1,523 @@
 +package com.drdisagree.teledrive.core.security.recovery
 +
 +/**
@@ -21275,6 +21275,21 @@ index 0000000..b88c6dd
 +    val finished: Boolean get() = !running && total > 0 && completed + failed >= total
 +}
 +
++/**
++ * Checked BEFORE recovery setup starts (before any Gmail code), so the
++ * user never verifies all three factors only to fail at the last step.
++ * [OldVault] is the trapped state: an old cloud Hidden vault exists but
++ * this phone never restored it, so its key cannot be escrowed — the
++ * user must restore it with its recovery code or explicitly reset it.
++ */
++sealed interface RecoveryPreflight {
++    data object Ready : RecoveryPreflight
++    data object Checking : RecoveryPreflight
++    data class OldVault(val fileCount: Int) : RecoveryPreflight
++    data class Locked(val message: String) : RecoveryPreflight
++    data class Failed(val message: String) : RecoveryPreflight
++}
++
 +interface RecoveryBackend {
 +    val availability: RecoveryAvailability
 +
@@ -21321,6 +21336,18 @@ index 0000000..b88c6dd
 +
 +    /** Marks the one-time setup complete after all three verifications. */
 +    suspend fun completeSetup(): RecoverySetupStatus
++
++    /** Preflight before setup starts; see [RecoveryPreflight]. */
++    suspend fun preflightRecoverySetup(): RecoveryPreflight =
++        RecoveryPreflight.Ready
++
++    /**
++     * Explicit, user-confirmed reset of an old unrestored Hidden vault.
++     * Deletes its cloud documents; hidden files in it are lost forever.
++     * Never called silently.
++     */
++    suspend fun resetOldHiddenVault(): Unit =
++        throw RecoveryUnavailableException("Reset is not available.")
 +
 +    /**
 +     * Forgot-password: verifies all three codes, sends warnings to Gmail
@@ -21407,6 +21434,9 @@ index 0000000..b88c6dd
 +    override suspend fun beginAuthenticatorEnrollment(maskedGmail: String): TotpEnrollment = fail()
 +    override suspend fun verifyAuthenticatorCode(code: String, purpose: RecoveryPurpose): Unit = fail()
 +    override suspend fun completeSetup(): RecoverySetupStatus = fail()
++    override suspend fun preflightRecoverySetup(): RecoveryPreflight =
++        RecoveryPreflight.Failed(MESSAGE)
++    override suspend fun resetOldHiddenVault(): Unit = fail()
 +
 +    override suspend fun startRecovery(
 +        gmailCode: String?,
@@ -35477,452 +35507,6 @@ HQWpMS{rHfY
 literal 0
 HcmV?d00001
 
-diff --git a/ui/src/commonMain/composeResources/values/strings.xml b/ui/src/commonMain/composeResources/values/strings.xml
-index 69f9ac5..65dc2a6 100644
---- a/ui/src/commonMain/composeResources/values/strings.xml
-+++ b/ui/src/commonMain/composeResources/values/strings.xml
-@@ -1,6 +1,6 @@
- <resources>
-     <!-- App-wide -->
--    <string name="app_name">TeleDrive</string>
-+    <string name="app_name">Megh Drive</string>
-     <string name="app_backed_up">Backed up</string>
-     <string name="app_drive_recreated">Your drive was deleted in Telegram, so a new empty one was created</string>
-     <string name="app_no_results">No results</string>
-@@ -133,7 +133,7 @@
-     <string name="common_select">Select</string>
-     <string name="common_selection_count">%1$d selected</string>
-     <string name="common_share">Share</string>
--    <string name="common_storage_channels">Storage channels</string>
-+    <string name="common_storage_channels">Cloud drives</string>
-     <string name="common_try_again">Try again</string>
-     <string name="common_upload">Upload</string>
- 
-@@ -144,8 +144,8 @@
- 
-     <!-- App lock -->
-     <string name="lock_no_screen_lock">Screen lock is not available on this device. Unlocking.</string>
--    <string name="lock_prompt_title">Unlock TeleDrive</string>
--    <string name="lock_screen_title">TeleDrive is locked</string>
-+    <string name="lock_prompt_title">Unlock Megh Drive</string>
-+    <string name="lock_screen_title">Megh Drive is locked</string>
-     <string name="lock_too_many_attempts">Too many attempts. Try again later.</string>
-     <string name="lock_unlock">Unlock</string>
-     <string name="session_broken_action">Sign in again</string>
-@@ -174,7 +174,7 @@
-     <string name="onboarding_api_id">API ID</string>
-     <string name="onboarding_api_id_number">API ID must be a number</string>
-     <string name="onboarding_choose_api_dev_tools">Choose &quot;API development tools&quot; and create an app. Any name works.</string>
--    <string name="onboarding_copy_api_keys">Copy the api_id and api_hash into TeleDrive.</string>
-+    <string name="onboarding_copy_api_keys">Copy the api_id and api_hash into Megh Drive.</string>
-     <string name="onboarding_get_api_keys">Get your API keys</string>
-     <string name="onboarding_my_telegram_org">my.telegram.org</string>
-     <string name="onboarding_one_time_setup_keys">One-time setup. Your keys stay on this device, encrypted.</string>
-@@ -238,7 +238,7 @@
-     <string name="onboarding_allow_media">Allow media access</string>
-     <string name="onboarding_files_access_covers_documents">All-files access covers documents, downloads and SD card folders. Without it those folders cannot be backed up.</string>
-     <string name="onboarding_storage_access">Storage access</string>
--    <string name="onboarding_teledrive_needs_media_files">TeleDrive needs your media and your files to back them up, and notifications to show transfer progress.</string>
-+    <string name="onboarding_teledrive_needs_media_files">Megh Drive needs your media and your files to back them up, and notifications to show transfer progress.</string>
- 
-     <!-- Onboarding: drive setup -->
-     <string name="onboarding_channel_files_in_channel">%1$d files in this channel</string>
-@@ -247,7 +247,7 @@
-     <string name="onboarding_drive_ready">Your drive is ready</string>
-     <string name="onboarding_looking_for_drives">Looking for your drives</string>
-     <string name="onboarding_no_drive_yet">No drive could be created</string>
--    <string name="onboarding_pick_drive_desc">Your account already has TeleDrive channels. Pick the one to open on this device; you can switch or add more in Settings.</string>
-+    <string name="onboarding_pick_drive_desc">Your account already has Megh Drive channels. Pick the one to open on this device; you can switch or add more in Settings.</string>
-     <string name="onboarding_single_drive_desc">Files back up to this private channel on your account. You can add more drives later in Settings.</string>
- 
-     <!-- Onboarding: backup setup -->
-@@ -531,7 +531,7 @@
-     <string name="collection_favorites_title">Favorites</string>
-     <string name="collection_hidden_empty">Hidden files are excluded from browsing and the gallery.</string>
-     <string name="collection_hidden_subtitle">Only visible here</string>
--    <string name="collection_hidden_title">Hidden</string>
-+    <string name="collection_hidden_title">Hidden files</string>
-     <string name="collection_offline_title">Offline files</string>
-     <string name="collection_offline_subtitle">Open without internet</string>
-     <string name="collection_offline_empty">Make a file or folder available offline to open it without internet.</string>
-@@ -590,7 +590,7 @@
- 
-     <!-- Drives and channels -->
-     <string name="channels_channel_container">channel-container</string>
--    <string name="channels_create_one_teledrive_store">Create one and TeleDrive will store your files in that private channel.</string>
-+    <string name="channels_create_one_teledrive_store">Create one and Megh Drive will store your files in that private channel.</string>
-     <string name="channels_creates_private_channel_account">Creates a private channel on your account. The name helps you tell your drives apart.</string>
-     <string name="channels_creating_drive">Creating drive</string>
-     <string name="channels_delete_confirm_hint">Type %1$s to confirm</string>
-@@ -643,15 +643,15 @@
-     <string name="settings_log">Log out</string>
-     <string name="settings_log_telegram">Log out of Telegram?</string>
-     <string name="settings_reading_channel">Reading your storage channel</string>
--    <string name="settings_rebuild_index_telegram">Rebuild index from Telegram</string>
-+    <string name="settings_rebuild_index_telegram">Restore file list</string>
-     <string name="settings_removes_session_stored_api">Removes the session and stored API credentials</string>
--    <string name="settings_restores_file_list">Restores the file list from your storage channel</string>
--    <string name="settings_shown_channels_private_owned">Shown channels are private, owned by you, and named TeleDrive.</string>
-+    <string name="settings_restores_file_list">Rescan your Telegram cloud and rebuild the file list — use after reinstalling or on a new phone</string>
-+    <string name="settings_shown_channels_private_owned">Shown channels are private, owned by you, and named Megh Drive.</string>
-     <string name="settings_state_connected">Connected</string>
-     <string name="settings_state_connecting">Connecting</string>
-     <string name="settings_state_syncing">Syncing</string>
-     <string name="settings_state_waiting_network">Waiting for network</string>
--    <string name="settings_switch_drives_create_another">Switch drives, create another, or remove one</string>
-+    <string name="settings_switch_drives_create_another">Switch, create or remove cloud drives</string>
-     <string name="settings_telegram_account">Telegram account</string>
- 
-     <!-- Settings: backup -->
-@@ -672,7 +672,7 @@
-     <string name="settings_group_rules">Rules</string>
-     <string name="settings_group_network">Network</string>
-     <string name="settings_group_transfers">Transfers</string>
--    <string name="settings_group_debugging">Debugging</string>
-+    <string name="settings_group_debugging">Problem solving</string>
-     <string name="settings_backup_interval">Backup interval</string>
-     <string name="settings_folder_unreadable">That folder cannot be read directly</string>
-     <string name="settings_no_folders_selected">No folders selected, so folder backup does nothing. Manual uploads from Files are unaffected.</string>
-@@ -694,7 +694,7 @@
-     <string name="settings_clear_cache_action">Clear cache</string>
-     <string name="settings_clear_cache_title">Clear cache?</string>
-     <string name="settings_download_location">Download location</string>
--    <string name="settings_download_location_default">Downloads/TeleDrive</string>
-+    <string name="settings_download_location_default">Downloads/Megh Drive</string>
-     <string name="settings_download_location_reset">Reset download location</string>
-     <string name="settings_free_up_subtitle">%1$s of backed-up files stored locally</string>
-     <string name="settings_free_up_none">No backed-up files are taking local space</string>
-@@ -703,7 +703,7 @@
-     <string name="settings_free_up_space_started">Freeing up space in the background</string>
-     <string name="settings_free_up_space_title">Free up %1$s?</string>
-     <string name="settings_keep_folder_structure">Keep folder structure</string>
--    <string name="settings_keep_folder_structure_summary">Recreates your TeleDrive folders when downloading. When off, files are saved directly in the TeleDrive folder.</string>
-+    <string name="settings_keep_folder_structure_summary">Recreates your Megh Drive folders when downloading. When off, files are saved directly in the Megh Drive folder.</string>
-     <string name="settings_delete_after_upload">Delete local copy after backup</string>
-     <string name="settings_delete_after_upload_summary">Removes the file from this device once it is stored in the channel and its hash still matches. Files available offline are never removed.</string>
-     <string name="settings_gallery_previews_regenerated_browse">Gallery previews will be regenerated as you browse. Your files are not affected.</string>
-@@ -773,7 +773,7 @@
-     <string name="settings_pure_black">Pure black</string>
-     <string name="settings_pure_black_summary">Use a black background in dark mode.</string>
-     <string name="settings_app_icon_note_android">Some launchers remove the home screen shortcut when the icon changes.</string>
--    <string name="settings_app_icon_note_desktop">Changes the window and taskbar icon while TeleDrive is running.</string>
-+    <string name="settings_app_icon_note_desktop">Changes the window and taskbar icon while Megh Drive is running.</string>
-     <string name="language_system">System default</string>
-     <string name="language_english">English</string>
-     <string name="language_russian">Русский</string>
-@@ -796,18 +796,21 @@
-     <string name="settings_failures">Failures</string>
- 
-     <!-- Settings: advanced -->
--    <string name="settings_debug_logging">Debug logging</string>
--    <string name="settings_share_debug_log">Share log</string>
--    <string name="settings_share_debug_log_subtitle">Send the debug log to attach to a bug report</string>
-+    <string name="settings_debug_logging">Debug log (for support)</string>
-+    <string name="settings_share_debug_log">Share debug log</string>
-+    <string name="settings_share_debug_log_subtitle">Send this file to us only if we ask for it to fix a problem</string>
-     <string name="settings_debug_log_empty">Nothing logged yet. Reproduce the problem, then share the log.</string>
-     <string name="settings_link_previews">Link previews</string>
-     <string name="settings_link_previews_subtitle">Telegram fetches the title and image for saved links</string>
--    <string name="settings_parallel_transfers">Parallel transfers</string>
--    <string name="settings_proxy">Proxy</string>
--    <string name="settings_proxy_subtitle">Reach Telegram where it is blocked</string>
--    <string name="settings_retry_attempts">Retry attempts</string>
--    <string name="settings_transfers_wi_fi_only">Transfer on Wi-Fi only</string>
--    <string name="settings_transfers_wi_fi_only_summary">Applies to uploads and downloads you start yourself</string>
-+    <string name="settings_parallel_transfers">Files at the same time</string>
-+    <string name="settings_proxy">Proxy (advanced network)</string>
-+    <string name="settings_proxy_subtitle">Only if Telegram is blocked on your network — most people never need this</string>
-+    <string name="settings_retry_attempts">Retry failed transfers</string>
-+    <string name="settings_parallel_transfers_subtitle">How many uploads/downloads run together — more is faster but uses more data</string>
-+    <string name="settings_retry_attempts_subtitle">If an upload or download fails, try again this many times by itself</string>
-+    <string name="settings_debug_logging_subtitle">Records app activity to help fix problems — leave off unless we ask</string>
-+    <string name="settings_transfers_wi_fi_only">Uploads &amp; downloads on Wi-Fi only</string>
-+    <string name="settings_transfers_wi_fi_only_summary">Save mobile data: files you send or download yourself wait for Wi-Fi</string>
- 
-     <!-- Exclusions -->
-     <string name="exclusions_change_file">Change file</string>
-@@ -887,9 +890,11 @@
-     <!-- Permissions -->
-     <string name="permission_all_files_rationale">Needed to back up documents, downloads and SD card folders</string>
-     <string name="permission_all_files_title">All files access</string>
--    <string name="permission_battery_rationale">Keeps uploads and syncing going after you close TeleDrive</string>
-+    <string name="permission_battery_rationale">Keeps uploads and syncing going after you close Megh Drive</string>
-     <string name="permission_battery_title">Unrestricted battery use</string>
--    <string name="permission_missing_message">TeleDrive cannot read your %1$s without permission.</string>
-+    <string name="permission_camera_rationale">Needed to scan the QR code when sending files to another phone</string>
-+    <string name="permission_camera_title">Camera</string>
-+    <string name="permission_missing_message">Megh Drive cannot read your %1$s without permission.</string>
-     <string name="permission_not_allowed">Not allowed \u00b7 %1$s</string>
-     <string name="permission_notifications_rationale">Shows transfer and backup progress</string>
-     <string name="permission_notifications_title">Notifications</string>
-@@ -1025,14 +1030,9 @@
-         <item>Follow system</item>
-     </string-array>
-     <string-array name="language_labels">
--        <item>System default</item>
-         <item>English</item>
--        <item>Русский</item>
--        <item>Português (Brasil)</item>
--        <item>简体中文</item>
--        <item>Español</item>
--        <item>Bahasa Indonesia</item>
--        <item>Italiano</item>
-+        <item>বাংলা</item>
-+        <item>हिन्दी</item>
-     </string-array>
-     <string-array name="launcher_icon_labels">
-         <item>Classic</item>
-@@ -1073,4 +1073,250 @@
-         <item>Rainbow</item>
-         <item>Fruit salad</item>
-     </string-array>
-+    <string name="language_bangla">বাংলা</string>
-+    <string name="language_hindi">हिन्दी</string>
-+    <string name="home_hero_title">Safely stored in Telegram</string>
-+    <string name="home_hero_action">Browse all files</string>
-+    <string name="pro_title">Megh Drive Pro</string>
-+    <string name="pro_badge_free">FREE</string>
-+    <string name="pro_badge_pro">PRO</string>
-+    <string name="pro_active">Pro is active</string>
-+    <string name="pro_free_plan">Free plan</string>
-+    <string name="pro_free_note">Upgrade to unlock every Pro feature.</string>
-+    <string name="pro_plan_label">Plan</string>
-+    <string name="pro_started">Started</string>
-+    <string name="pro_ends">Ends</string>
-+    <string name="pro_left">Time left</string>
-+    <string name="pro_never">Never</string>
-+    <string name="pro_days_left">%1$d days</string>
-+    <string name="pro_plan_month">1 month</string>
-+    <string name="pro_plan_half">6 months</string>
-+    <string name="pro_plan_year">1 year</string>
-+    <string name="pro_plan_life">Lifetime</string>
-+    <string name="pro_tag_year">Best value</string>
-+    <string name="pro_tag_life">Limited offer</string>
-+    <string name="pro_choose_plan">Choose a plan</string>
-+    <string name="pro_get">Get Pro \u00b7 \u09f3%1$s</string>
-+    <string name="pro_features_title">What you get</string>
-+    <string name="pro_feat_folders">Bulk move, copy and delete many files at once</string>
-+    <string name="pro_feat_backup">Auto backup — pick folders, Wi‑Fi only option</string>
-+    <string name="pro_feat_lock">App lock (PIN/fingerprint) and encrypted uploads</string>
-+    <string name="pro_feat_playlists">Background music and auto‑play next</string>
-+    <string name="pro_feat_dupes">Duplicate finder and free up phone space</string>
-+    <string name="pro_feat_accounts">Premium colors and app icons</string>
-+    <string name="pay_step_send">1. Send money</string>
-+    <string name="pay_step_details">2. Enter payment details</string>
-+    <string name="pay_bkash">bKash</string>
-+    <string name="pay_nagad">Nagad</string>
-+    <string name="pay_number">%1$s number (Send Money)</string>
-+    <string name="pay_amount">Amount \u00b7 %1$s</string>
-+    <string name="pay_copy">Copy</string>
-+    <string name="pay_copied">Copied</string>
-+    <string name="pay_sender">Your sender number (01XXXXXXXXX)</string>
-+    <string name="pay_trx">Transaction ID</string>
-+    <string name="pay_submit">Submit for approval</string>
-+    <string name="pay_error_input">Enter an 11-digit number starting with 01 and a valid Transaction ID.</string>
-+    <string name="pay_error_failed">Could not submit. Check the Transaction ID is new and try again.</string>
-+    <string name="pay_pending_note">Your payment is waiting for approval.</string>
-+    <string name="pay_history">Payments</string>
-+    <string name="pay_status_pending">Pending</string>
-+    <string name="pay_status_approved">Approved</string>
-+    <string name="pay_status_rejected">Rejected</string>
-+    <string name="pay_load_failed">Could not load Pro info. Check your internet connection.</string>
-+    <string name="plan_chip_free">Free plan</string>
-+    <string name="plan_chip_pro_until">PRO · until %1$s</string>
-+    <string name="plan_chip_pro_life">PRO · Lifetime</string>
-+    <string name="plan_banner_free_title">Upgrade to Megh Drive Pro</string>
-+    <string name="plan_banner_free_sub">Auto backup, app lock, themes, duplicate finder and more</string>
-+    <string name="plan_banner_pro_title">Megh Drive Pro is active</string>
-+    <string name="pro_locked_summary">Pro feature · tap to unlock</string>
-+    <string name="dupes_title">Duplicate files</string>
-+    <string name="dupes_summary">%1$d extra copies · %2$s</string>
-+    <string name="dupes_clean_all">Remove all extra copies</string>
-+    <string name="dupes_clean_confirm">%1$d selected copies will move to the Recycle Bin. One copy of each file stays. You can restore them from the Recycle Bin.</string>
-+    <string name="dupes_you_can_free">You can free</string>
-+    <string name="dupes_copies">%1$d copies</string>
-+    <string name="dupes_groups">%1$d groups</string>
-+    <string name="dupes_keep_one">Keep 1</string>
-+    <string name="dupes_group_summary">%1$d copies · %2$s each</string>
-+    <string name="dupes_selected">%1$d selected</string>
-+    <string name="dupes_free">Free %1$s</string>
-+    <string name="dupes_delete_selected">Delete selected</string>
-+    <string name="dupes_delete_title">Delete selected copies?</string>
-+    <string name="dupes_none_in_category">No duplicates here.</string>
-+    <string name="dupes_clean_group">Remove extras (%1$s)</string>
-+    <string name="dupes_keep">KEEP</string>
-+    <string name="dupes_empty">No duplicate files found</string>
-+    <string name="dupes_locked">Duplicate finder is a Pro feature</string>
-+    <string name="dupes_unlock">Get Pro</string>
-+    <string name="dupes_subtitle">Same file, more than one copy</string>
-+    <string name="settings_grp_account">Account &amp; plan</string>
-+    <string name="settings_grp_storage">Storage &amp; backup</string>
-+    <string name="settings_grp_security">Security</string>
-+    <string name="settings_grp_appearance">Appearance &amp; playback</string>
-+    <string name="settings_grp_language">Language</string>
-+    <string name="settings_grp_about">About</string>
-+    <string name="pro_themes_locked">Premium colors &amp; app icons</string>
-+    <string name="settings_auto_play_next">Play next automatically</string>
-+    <string name="settings_auto_play_next_summary">When a song or video ends, the next one in the list starts — a simple playlist</string>
-+    <string name="plan_chip_pro_days">PRO · %1$d days</string>
-+    <string name="home_pro_teaser_title">Turn on automatic backup</string>
-+    <string name="home_pro_teaser_body">Photos and folders upload by themselves, even on Wi‑Fi only. Plus app lock, themes and more with Pro.</string>
-+    <string name="home_pro_teaser_action">See Pro plans</string>
-+    <string name="home_tools_title">Smart tools</string>
-+    <string name="home_tool_dupes">Duplicates</string>
-+    <string name="home_tool_free_space">Free up space</string>
-+    <string name="vault_title">Hidden files</string>
-+    <string name="vault_prompt">Unlock to see your hidden files</string>
-+    <string name="vault_unlock">Unlock</string>
-+    <string name="gupd_available">Update available</string>
-+    <string name="gupd_downloading">Downloading update…</string>
-+    <string name="gupd_ready">Update downloaded</string>
-+    <string name="gupd_permission">Allow Megh Drive to install updates</string>
-+    <string name="gupd_permission_action">Allow, then install</string>
-+    <string name="gupd_permission_help">Turn on "Allow from this source" for Megh Drive, come back, and tap Install again.</string>
-+    <string name="gupd_failed">Update download failed</string>
-+    <string name="gupd_install">Install</string>
-+    <string name="gupd_update">Update</string>
-+    <string name="gupd_retry">Try again</string>
-+    <string name="gupd_later">Later</string>
-+    <string name="gupd_version">New version %1$s</string>
-+    <string name="gupd_check">Check for updates</string>
-+    <string name="gupd_checking">Checking…</string>
-+    <string name="gupd_up_to_date">You have the latest version (%1$s)</string>
-+    <string name="gupd_current">Current version %1$s</string>
-+    <string name="gpro_fast_locked">Free plan uploads one file at a time · Pro uploads several at once</string>
-+    <string name="gpro_promo_title">Get more with Megh Drive Pro</string>
-+    <string name="gpro_promo_close">Close</string>
-+    <string name="gpro_promo_action">See plans</string>
-+    <string name="gpro_chip_trial">PRO trial · %1$d days</string>
-+    <string name="gpro_f_auto_backup">Auto backup of camera &amp; WhatsApp</string>
-+    <string name="gpro_f_phone_backup">Phone Backup &amp; one-tap restore</string>
-+    <string name="gpro_f_app_lock">App lock with PIN / fingerprint</string>
-+    <string name="gpro_f_vault">Private vault &amp; encrypted uploads</string>
-+    <string name="gpro_f_big_files">Upload files larger than 500 MB</string>
-+    <string name="gpro_f_fast_upload">Fast upload, several files at once</string>
-+    <string name="gpro_f_cleanup">Free up phone space after backup</string>
-+    <string name="gpro_f_duplicates">Duplicate finder</string>
-+    <string name="gpro_f_scanner">Document scanner (camera → PDF)</string>
-+    <string name="gpro_f_music">Background music &amp; notification control</string>
-+    <string name="gpro_f_themes">Premium themes &amp; app icons</string>
-+    <string name="gpro_f_bulk">Bulk move / copy of many files</string>
-+    <string name="gpro_f_share_links">Share link password &amp; expiry</string>
-+    <string name="gpro_f_recycle">30-day Recycle Bin</string>
-+    <string name="gpro_f_encrypt_all">Encrypt all new files (locked before upload)</string>
-+    <string name="gpro_f_offline">Offline files without internet</string>
-+    <string name="gpro_f_parallel">More simultaneous file transfers</string>
-+    <string name="gpro_free_forever_note">You have Megh Drive Pro free for life. Enjoy!</string>
-+    <string name="gpro_trial_note">Free trial is running (%1$s). Pick a plan to keep Pro after it ends.</string>
-+    <string name="gpro_free_limit">Free plan: up to %1$d MB per file</string>
-+    <string name="gpro_always_free">Storage has no limit, and viewing or downloading your files is always free.</string>
-+    <string name="gpro_too_big">%1$d file(s) are bigger than %2$d MB, the free plan limit. Get Pro to upload big files.</string>
-+    <string name="gscan_title">Scan document</string>
-+    <string name="gbackup_whatsapp_images">WhatsApp photos</string>
-+    <string name="gbackup_whatsapp_video">WhatsApp videos</string>
-+    <string name="gupd_force_title">New update available</string>
-+    <string name="gupd_force_body">Please update to keep using Megh Drive. Tap Update: it downloads by itself and the installer opens. Your login and files stay as they are.</string>
-+    <string name="pay_error_duplicate">This Transaction ID has already been used</string>
-+    <string name="gmaint_title">Under maintenance</string>
-+    <string name="gmaint_body">Megh Drive is being improved right now. Please try again a little later. Your files are safe.</string>
-+    <string name="about_made_by">Made by %1$s</string>
-+    <string name="about_section_company">Company</string>
-+    <string name="about_section_founders">Founders</string>
-+    <string name="about_section_contact">Contact</string>
-+    <string name="about_website">Website</string>
-+    <string name="about_facebook">Facebook page</string>
-+    <string name="about_email">Email</string>
-+    <string name="about_parent">Parent company</string>
-+    <string name="about_unit">Creative agency</string>
-+    <string name="about_app_maker">Makes this app</string>
-+    <string name="nav_phone">Files</string>
-+    <string name="nav_cloud">Cloud</string>
-+    <string name="nav_more">More</string>
-+    <string name="gphone_morning">Good morning</string>
-+    <string name="gphone_noon">Good afternoon</string>
-+    <string name="gphone_evening">Good evening</string>
-+    <string name="gphone_night">Good night</string>
-+    <string name="gphone_unavailable">Phone storage can\'t be read on this device.</string>
-+    <string name="gphone_access_title">Allow file access</string>
-+    <string name="gphone_access_body">Megh Drive needs permission to read your phone\'s files to show what is taking space. Nothing leaves your phone.</string>
-+    <string name="gphone_access_button">Allow</string>
-+    <string name="gphone_storage_title">Phone storage</string>
-+    <string name="gphone_of_total">of %1$s</string>
-+    <string name="gphone_almost_full">Almost full</string>
-+    <string name="gphone_free_space">%1$s free</string>
-+    <string name="gphone_tile_files">Files</string>
-+    <string name="gphone_tile_largest">Big files</string>
-+    <string name="gphone_tile_whatsapp">WhatsApp</string>
-+    <string name="gphone_tile_cloud">Cloud</string>
-+    <string name="gphone_categories_title">What is taking space</string>
-+    <string name="gphone_connect_title">Connect Telegram</string>
-+    <string name="gphone_connect_body">Back up photos and files to your own Telegram, no storage limit.</string>
-+    <string name="gphone_title_files">Phone files</string>
-+    <string name="gphone_largest">Largest files</string>
-+    <string name="gphone_largest_subtitle">Free up space fast</string>
-+    <string name="gphone_count_files">%1$d files</string>
-+    <string name="gphone_empty">No files here.</string>
-+    <string name="gphone_cat_images">Photos</string>
-+    <string name="gphone_cat_videos">Videos</string>
-+    <string name="gphone_cat_audio">Audio</string>
-+    <string name="gphone_cat_documents">Documents</string>
-+    <string name="gphone_cat_whatsapp">WhatsApp</string>
-+    <string name="gphone_cat_apks">APK files</string>
-+    <string name="gphone_cat_downloads">Downloads</string>
-+    <string name="gphone_cat_other">Other</string>
-+    <string name="gphone_cloud_title">Connect Telegram</string>
-+    <string name="gphone_cloud_body">Your files are kept in your own Telegram · no storage limit</string>
-+    <string name="gphone_cloud_benefit_1">Auto backup of photos and videos</string>
-+    <string name="gphone_cloud_benefit_2">See your files from any phone</string>
-+    <string name="gphone_cloud_benefit_3">Free up space on your phone</string>
-+    <string name="gphone_cloud_button">Continue with Telegram</string>
-+    <string name="home_gallery_subtitle">Photos and videos in your cloud</string>
-+    <string name="gtheme_mode">Theme</string>
-+    <string name="gtheme_light">Light</string>
-+    <string name="gtheme_dark">Dark</string>
-+    <string name="gtheme_system">System</string>
-+    <string name="gtheme_accent">Accent colour</string>
-+    <string name="gtheme_text_size">Text size</string>
-+    <string name="gtheme_text_small">Small</string>
-+    <string name="gtheme_text_normal">Normal</string>
-+    <string name="gtheme_text_large">Large</string>
-+    <string name="gtheme_text_xlarge">Extra large</string>
-+    <string name="gset_title">More</string>
-+    <string name="gset_grp_backup">Backup</string>
-+    <string name="gset_grp_security">Security</string>
-+    <string name="gset_grp_look">Theme</string>
-+    <string name="gset_grp_storage">Storage</string>
-+    <string name="gset_grp_sub">Subscription</string>
-+    <string name="gset_grp_help">Help</string>
-+    <string name="gset_grp_other">Advanced</string>
-+    <string name="gset_auto_backup">Auto backup</string>
-+    <string name="gset_backup_folders">Backup folders</string>
-+    <string name="gset_folders_count">%1$d</string>
-+    <string name="gset_wifi_only">Wi-Fi only</string>
-+    <string name="gset_app_lock">App lock</string>
-+    <string name="gset_on">On</string>
-+    <string name="gset_off">Off</string>
-+    <string name="gset_vault">Hidden files</string>
-+    <string name="gset_theme">Theme</string>
-+    <string name="gset_music">Background music</string>
-+    <string name="gset_cleanup">Clean up</string>
-+    <string name="gset_duplicates">Duplicate files</string>
-+    <string name="gset_clear_cache">Clear cache</string>
-+    <string name="gset_my_plan">My plan</string>
-+    <string name="gset_help_contact">Help &amp; contact</string>
-+    <string name="gset_check_update">Check for update</string>
-+    <string name="gset_logout">Log out of Telegram</string>
-+    <string name="gset_tg_connected">Telegram connected</string>
-+    <string name="gset_tg_not_connected">Telegram not connected · tap to connect</string>
-+    <string name="gpro_hero_tagline">Faster, safer, hassle-free</string>
-+    <string name="gpro_popular">Most popular</string>
-+    <string name="gpro_save">Save %1$d%%</string>
-+    <string name="gpro_month_sub">Month to month</string>
-+    <string name="gpro_per_month">৳%1$s / month</string>
-+    <string name="gpro_pay_note">bKash / Nagad · no automatic charges</string>
-+    <string name="language_subtitle">Choose the app language</string>
-+    <string name="referral_sub_ready">Reward ready — claim %1$d days of Pro</string>
-+    <string name="referral_sub_joined">%1$d friends joined with your code</string>
-+    <string name="referral_sub_offer">Friend gets %1$d days free · you get %2$d after %3$d friends</string>
- </resources>
 diff --git a/ui/src/commonMain/composeResources/values-bn/strings.xml b/ui/src/commonMain/composeResources/values-bn/strings.xml
 new file mode 100644
 index 0000000..c740b39
@@ -38427,6 +38011,452 @@ index 0000000..25a1d17
 +        <item>फलों का सलाद</item>
 +    </string-array>
 +</resources>
+diff --git a/ui/src/commonMain/composeResources/values/strings.xml b/ui/src/commonMain/composeResources/values/strings.xml
+index 69f9ac5..65dc2a6 100644
+--- a/ui/src/commonMain/composeResources/values/strings.xml
++++ b/ui/src/commonMain/composeResources/values/strings.xml
+@@ -1,6 +1,6 @@
+ <resources>
+     <!-- App-wide -->
+-    <string name="app_name">TeleDrive</string>
++    <string name="app_name">Megh Drive</string>
+     <string name="app_backed_up">Backed up</string>
+     <string name="app_drive_recreated">Your drive was deleted in Telegram, so a new empty one was created</string>
+     <string name="app_no_results">No results</string>
+@@ -133,7 +133,7 @@
+     <string name="common_select">Select</string>
+     <string name="common_selection_count">%1$d selected</string>
+     <string name="common_share">Share</string>
+-    <string name="common_storage_channels">Storage channels</string>
++    <string name="common_storage_channels">Cloud drives</string>
+     <string name="common_try_again">Try again</string>
+     <string name="common_upload">Upload</string>
+ 
+@@ -144,8 +144,8 @@
+ 
+     <!-- App lock -->
+     <string name="lock_no_screen_lock">Screen lock is not available on this device. Unlocking.</string>
+-    <string name="lock_prompt_title">Unlock TeleDrive</string>
+-    <string name="lock_screen_title">TeleDrive is locked</string>
++    <string name="lock_prompt_title">Unlock Megh Drive</string>
++    <string name="lock_screen_title">Megh Drive is locked</string>
+     <string name="lock_too_many_attempts">Too many attempts. Try again later.</string>
+     <string name="lock_unlock">Unlock</string>
+     <string name="session_broken_action">Sign in again</string>
+@@ -174,7 +174,7 @@
+     <string name="onboarding_api_id">API ID</string>
+     <string name="onboarding_api_id_number">API ID must be a number</string>
+     <string name="onboarding_choose_api_dev_tools">Choose &quot;API development tools&quot; and create an app. Any name works.</string>
+-    <string name="onboarding_copy_api_keys">Copy the api_id and api_hash into TeleDrive.</string>
++    <string name="onboarding_copy_api_keys">Copy the api_id and api_hash into Megh Drive.</string>
+     <string name="onboarding_get_api_keys">Get your API keys</string>
+     <string name="onboarding_my_telegram_org">my.telegram.org</string>
+     <string name="onboarding_one_time_setup_keys">One-time setup. Your keys stay on this device, encrypted.</string>
+@@ -238,7 +238,7 @@
+     <string name="onboarding_allow_media">Allow media access</string>
+     <string name="onboarding_files_access_covers_documents">All-files access covers documents, downloads and SD card folders. Without it those folders cannot be backed up.</string>
+     <string name="onboarding_storage_access">Storage access</string>
+-    <string name="onboarding_teledrive_needs_media_files">TeleDrive needs your media and your files to back them up, and notifications to show transfer progress.</string>
++    <string name="onboarding_teledrive_needs_media_files">Megh Drive needs your media and your files to back them up, and notifications to show transfer progress.</string>
+ 
+     <!-- Onboarding: drive setup -->
+     <string name="onboarding_channel_files_in_channel">%1$d files in this channel</string>
+@@ -247,7 +247,7 @@
+     <string name="onboarding_drive_ready">Your drive is ready</string>
+     <string name="onboarding_looking_for_drives">Looking for your drives</string>
+     <string name="onboarding_no_drive_yet">No drive could be created</string>
+-    <string name="onboarding_pick_drive_desc">Your account already has TeleDrive channels. Pick the one to open on this device; you can switch or add more in Settings.</string>
++    <string name="onboarding_pick_drive_desc">Your account already has Megh Drive channels. Pick the one to open on this device; you can switch or add more in Settings.</string>
+     <string name="onboarding_single_drive_desc">Files back up to this private channel on your account. You can add more drives later in Settings.</string>
+ 
+     <!-- Onboarding: backup setup -->
+@@ -531,7 +531,7 @@
+     <string name="collection_favorites_title">Favorites</string>
+     <string name="collection_hidden_empty">Hidden files are excluded from browsing and the gallery.</string>
+     <string name="collection_hidden_subtitle">Only visible here</string>
+-    <string name="collection_hidden_title">Hidden</string>
++    <string name="collection_hidden_title">Hidden files</string>
+     <string name="collection_offline_title">Offline files</string>
+     <string name="collection_offline_subtitle">Open without internet</string>
+     <string name="collection_offline_empty">Make a file or folder available offline to open it without internet.</string>
+@@ -590,7 +590,7 @@
+ 
+     <!-- Drives and channels -->
+     <string name="channels_channel_container">channel-container</string>
+-    <string name="channels_create_one_teledrive_store">Create one and TeleDrive will store your files in that private channel.</string>
++    <string name="channels_create_one_teledrive_store">Create one and Megh Drive will store your files in that private channel.</string>
+     <string name="channels_creates_private_channel_account">Creates a private channel on your account. The name helps you tell your drives apart.</string>
+     <string name="channels_creating_drive">Creating drive</string>
+     <string name="channels_delete_confirm_hint">Type %1$s to confirm</string>
+@@ -643,15 +643,15 @@
+     <string name="settings_log">Log out</string>
+     <string name="settings_log_telegram">Log out of Telegram?</string>
+     <string name="settings_reading_channel">Reading your storage channel</string>
+-    <string name="settings_rebuild_index_telegram">Rebuild index from Telegram</string>
++    <string name="settings_rebuild_index_telegram">Restore file list</string>
+     <string name="settings_removes_session_stored_api">Removes the session and stored API credentials</string>
+-    <string name="settings_restores_file_list">Restores the file list from your storage channel</string>
+-    <string name="settings_shown_channels_private_owned">Shown channels are private, owned by you, and named TeleDrive.</string>
++    <string name="settings_restores_file_list">Rescan your Telegram cloud and rebuild the file list — use after reinstalling or on a new phone</string>
++    <string name="settings_shown_channels_private_owned">Shown channels are private, owned by you, and named Megh Drive.</string>
+     <string name="settings_state_connected">Connected</string>
+     <string name="settings_state_connecting">Connecting</string>
+     <string name="settings_state_syncing">Syncing</string>
+     <string name="settings_state_waiting_network">Waiting for network</string>
+-    <string name="settings_switch_drives_create_another">Switch drives, create another, or remove one</string>
++    <string name="settings_switch_drives_create_another">Switch, create or remove cloud drives</string>
+     <string name="settings_telegram_account">Telegram account</string>
+ 
+     <!-- Settings: backup -->
+@@ -672,7 +672,7 @@
+     <string name="settings_group_rules">Rules</string>
+     <string name="settings_group_network">Network</string>
+     <string name="settings_group_transfers">Transfers</string>
+-    <string name="settings_group_debugging">Debugging</string>
++    <string name="settings_group_debugging">Problem solving</string>
+     <string name="settings_backup_interval">Backup interval</string>
+     <string name="settings_folder_unreadable">That folder cannot be read directly</string>
+     <string name="settings_no_folders_selected">No folders selected, so folder backup does nothing. Manual uploads from Files are unaffected.</string>
+@@ -694,7 +694,7 @@
+     <string name="settings_clear_cache_action">Clear cache</string>
+     <string name="settings_clear_cache_title">Clear cache?</string>
+     <string name="settings_download_location">Download location</string>
+-    <string name="settings_download_location_default">Downloads/TeleDrive</string>
++    <string name="settings_download_location_default">Downloads/Megh Drive</string>
+     <string name="settings_download_location_reset">Reset download location</string>
+     <string name="settings_free_up_subtitle">%1$s of backed-up files stored locally</string>
+     <string name="settings_free_up_none">No backed-up files are taking local space</string>
+@@ -703,7 +703,7 @@
+     <string name="settings_free_up_space_started">Freeing up space in the background</string>
+     <string name="settings_free_up_space_title">Free up %1$s?</string>
+     <string name="settings_keep_folder_structure">Keep folder structure</string>
+-    <string name="settings_keep_folder_structure_summary">Recreates your TeleDrive folders when downloading. When off, files are saved directly in the TeleDrive folder.</string>
++    <string name="settings_keep_folder_structure_summary">Recreates your Megh Drive folders when downloading. When off, files are saved directly in the Megh Drive folder.</string>
+     <string name="settings_delete_after_upload">Delete local copy after backup</string>
+     <string name="settings_delete_after_upload_summary">Removes the file from this device once it is stored in the channel and its hash still matches. Files available offline are never removed.</string>
+     <string name="settings_gallery_previews_regenerated_browse">Gallery previews will be regenerated as you browse. Your files are not affected.</string>
+@@ -773,7 +773,7 @@
+     <string name="settings_pure_black">Pure black</string>
+     <string name="settings_pure_black_summary">Use a black background in dark mode.</string>
+     <string name="settings_app_icon_note_android">Some launchers remove the home screen shortcut when the icon changes.</string>
+-    <string name="settings_app_icon_note_desktop">Changes the window and taskbar icon while TeleDrive is running.</string>
++    <string name="settings_app_icon_note_desktop">Changes the window and taskbar icon while Megh Drive is running.</string>
+     <string name="language_system">System default</string>
+     <string name="language_english">English</string>
+     <string name="language_russian">Русский</string>
+@@ -796,18 +796,21 @@
+     <string name="settings_failures">Failures</string>
+ 
+     <!-- Settings: advanced -->
+-    <string name="settings_debug_logging">Debug logging</string>
+-    <string name="settings_share_debug_log">Share log</string>
+-    <string name="settings_share_debug_log_subtitle">Send the debug log to attach to a bug report</string>
++    <string name="settings_debug_logging">Debug log (for support)</string>
++    <string name="settings_share_debug_log">Share debug log</string>
++    <string name="settings_share_debug_log_subtitle">Send this file to us only if we ask for it to fix a problem</string>
+     <string name="settings_debug_log_empty">Nothing logged yet. Reproduce the problem, then share the log.</string>
+     <string name="settings_link_previews">Link previews</string>
+     <string name="settings_link_previews_subtitle">Telegram fetches the title and image for saved links</string>
+-    <string name="settings_parallel_transfers">Parallel transfers</string>
+-    <string name="settings_proxy">Proxy</string>
+-    <string name="settings_proxy_subtitle">Reach Telegram where it is blocked</string>
+-    <string name="settings_retry_attempts">Retry attempts</string>
+-    <string name="settings_transfers_wi_fi_only">Transfer on Wi-Fi only</string>
+-    <string name="settings_transfers_wi_fi_only_summary">Applies to uploads and downloads you start yourself</string>
++    <string name="settings_parallel_transfers">Files at the same time</string>
++    <string name="settings_proxy">Proxy (advanced network)</string>
++    <string name="settings_proxy_subtitle">Only if Telegram is blocked on your network — most people never need this</string>
++    <string name="settings_retry_attempts">Retry failed transfers</string>
++    <string name="settings_parallel_transfers_subtitle">How many uploads/downloads run together — more is faster but uses more data</string>
++    <string name="settings_retry_attempts_subtitle">If an upload or download fails, try again this many times by itself</string>
++    <string name="settings_debug_logging_subtitle">Records app activity to help fix problems — leave off unless we ask</string>
++    <string name="settings_transfers_wi_fi_only">Uploads &amp; downloads on Wi-Fi only</string>
++    <string name="settings_transfers_wi_fi_only_summary">Save mobile data: files you send or download yourself wait for Wi-Fi</string>
+ 
+     <!-- Exclusions -->
+     <string name="exclusions_change_file">Change file</string>
+@@ -887,9 +890,11 @@
+     <!-- Permissions -->
+     <string name="permission_all_files_rationale">Needed to back up documents, downloads and SD card folders</string>
+     <string name="permission_all_files_title">All files access</string>
+-    <string name="permission_battery_rationale">Keeps uploads and syncing going after you close TeleDrive</string>
++    <string name="permission_battery_rationale">Keeps uploads and syncing going after you close Megh Drive</string>
+     <string name="permission_battery_title">Unrestricted battery use</string>
+-    <string name="permission_missing_message">TeleDrive cannot read your %1$s without permission.</string>
++    <string name="permission_camera_rationale">Needed to scan the QR code when sending files to another phone</string>
++    <string name="permission_camera_title">Camera</string>
++    <string name="permission_missing_message">Megh Drive cannot read your %1$s without permission.</string>
+     <string name="permission_not_allowed">Not allowed \u00b7 %1$s</string>
+     <string name="permission_notifications_rationale">Shows transfer and backup progress</string>
+     <string name="permission_notifications_title">Notifications</string>
+@@ -1025,14 +1030,9 @@
+         <item>Follow system</item>
+     </string-array>
+     <string-array name="language_labels">
+-        <item>System default</item>
+         <item>English</item>
+-        <item>Русский</item>
+-        <item>Português (Brasil)</item>
+-        <item>简体中文</item>
+-        <item>Español</item>
+-        <item>Bahasa Indonesia</item>
+-        <item>Italiano</item>
++        <item>বাংলা</item>
++        <item>हिन्दी</item>
+     </string-array>
+     <string-array name="launcher_icon_labels">
+         <item>Classic</item>
+@@ -1073,4 +1073,250 @@
+         <item>Rainbow</item>
+         <item>Fruit salad</item>
+     </string-array>
++    <string name="language_bangla">বাংলা</string>
++    <string name="language_hindi">हिन्दी</string>
++    <string name="home_hero_title">Safely stored in Telegram</string>
++    <string name="home_hero_action">Browse all files</string>
++    <string name="pro_title">Megh Drive Pro</string>
++    <string name="pro_badge_free">FREE</string>
++    <string name="pro_badge_pro">PRO</string>
++    <string name="pro_active">Pro is active</string>
++    <string name="pro_free_plan">Free plan</string>
++    <string name="pro_free_note">Upgrade to unlock every Pro feature.</string>
++    <string name="pro_plan_label">Plan</string>
++    <string name="pro_started">Started</string>
++    <string name="pro_ends">Ends</string>
++    <string name="pro_left">Time left</string>
++    <string name="pro_never">Never</string>
++    <string name="pro_days_left">%1$d days</string>
++    <string name="pro_plan_month">1 month</string>
++    <string name="pro_plan_half">6 months</string>
++    <string name="pro_plan_year">1 year</string>
++    <string name="pro_plan_life">Lifetime</string>
++    <string name="pro_tag_year">Best value</string>
++    <string name="pro_tag_life">Limited offer</string>
++    <string name="pro_choose_plan">Choose a plan</string>
++    <string name="pro_get">Get Pro \u00b7 \u09f3%1$s</string>
++    <string name="pro_features_title">What you get</string>
++    <string name="pro_feat_folders">Bulk move, copy and delete many files at once</string>
++    <string name="pro_feat_backup">Auto backup — pick folders, Wi‑Fi only option</string>
++    <string name="pro_feat_lock">App lock (PIN/fingerprint) and encrypted uploads</string>
++    <string name="pro_feat_playlists">Background music and auto‑play next</string>
++    <string name="pro_feat_dupes">Duplicate finder and free up phone space</string>
++    <string name="pro_feat_accounts">Premium colors and app icons</string>
++    <string name="pay_step_send">1. Send money</string>
++    <string name="pay_step_details">2. Enter payment details</string>
++    <string name="pay_bkash">bKash</string>
++    <string name="pay_nagad">Nagad</string>
++    <string name="pay_number">%1$s number (Send Money)</string>
++    <string name="pay_amount">Amount \u00b7 %1$s</string>
++    <string name="pay_copy">Copy</string>
++    <string name="pay_copied">Copied</string>
++    <string name="pay_sender">Your sender number (01XXXXXXXXX)</string>
++    <string name="pay_trx">Transaction ID</string>
++    <string name="pay_submit">Submit for approval</string>
++    <string name="pay_error_input">Enter an 11-digit number starting with 01 and a valid Transaction ID.</string>
++    <string name="pay_error_failed">Could not submit. Check the Transaction ID is new and try again.</string>
++    <string name="pay_pending_note">Your payment is waiting for approval.</string>
++    <string name="pay_history">Payments</string>
++    <string name="pay_status_pending">Pending</string>
++    <string name="pay_status_approved">Approved</string>
++    <string name="pay_status_rejected">Rejected</string>
++    <string name="pay_load_failed">Could not load Pro info. Check your internet connection.</string>
++    <string name="plan_chip_free">Free plan</string>
++    <string name="plan_chip_pro_until">PRO · until %1$s</string>
++    <string name="plan_chip_pro_life">PRO · Lifetime</string>
++    <string name="plan_banner_free_title">Upgrade to Megh Drive Pro</string>
++    <string name="plan_banner_free_sub">Auto backup, app lock, themes, duplicate finder and more</string>
++    <string name="plan_banner_pro_title">Megh Drive Pro is active</string>
++    <string name="pro_locked_summary">Pro feature · tap to unlock</string>
++    <string name="dupes_title">Duplicate files</string>
++    <string name="dupes_summary">%1$d extra copies · %2$s</string>
++    <string name="dupes_clean_all">Remove all extra copies</string>
++    <string name="dupes_clean_confirm">%1$d selected copies will move to the Recycle Bin. One copy of each file stays. You can restore them from the Recycle Bin.</string>
++    <string name="dupes_you_can_free">You can free</string>
++    <string name="dupes_copies">%1$d copies</string>
++    <string name="dupes_groups">%1$d groups</string>
++    <string name="dupes_keep_one">Keep 1</string>
++    <string name="dupes_group_summary">%1$d copies · %2$s each</string>
++    <string name="dupes_selected">%1$d selected</string>
++    <string name="dupes_free">Free %1$s</string>
++    <string name="dupes_delete_selected">Delete selected</string>
++    <string name="dupes_delete_title">Delete selected copies?</string>
++    <string name="dupes_none_in_category">No duplicates here.</string>
++    <string name="dupes_clean_group">Remove extras (%1$s)</string>
++    <string name="dupes_keep">KEEP</string>
++    <string name="dupes_empty">No duplicate files found</string>
++    <string name="dupes_locked">Duplicate finder is a Pro feature</string>
++    <string name="dupes_unlock">Get Pro</string>
++    <string name="dupes_subtitle">Same file, more than one copy</string>
++    <string name="settings_grp_account">Account &amp; plan</string>
++    <string name="settings_grp_storage">Storage &amp; backup</string>
++    <string name="settings_grp_security">Security</string>
++    <string name="settings_grp_appearance">Appearance &amp; playback</string>
++    <string name="settings_grp_language">Language</string>
++    <string name="settings_grp_about">About</string>
++    <string name="pro_themes_locked">Premium colors &amp; app icons</string>
++    <string name="settings_auto_play_next">Play next automatically</string>
++    <string name="settings_auto_play_next_summary">When a song or video ends, the next one in the list starts — a simple playlist</string>
++    <string name="plan_chip_pro_days">PRO · %1$d days</string>
++    <string name="home_pro_teaser_title">Turn on automatic backup</string>
++    <string name="home_pro_teaser_body">Photos and folders upload by themselves, even on Wi‑Fi only. Plus app lock, themes and more with Pro.</string>
++    <string name="home_pro_teaser_action">See Pro plans</string>
++    <string name="home_tools_title">Smart tools</string>
++    <string name="home_tool_dupes">Duplicates</string>
++    <string name="home_tool_free_space">Free up space</string>
++    <string name="vault_title">Hidden files</string>
++    <string name="vault_prompt">Unlock to see your hidden files</string>
++    <string name="vault_unlock">Unlock</string>
++    <string name="gupd_available">Update available</string>
++    <string name="gupd_downloading">Downloading update…</string>
++    <string name="gupd_ready">Update downloaded</string>
++    <string name="gupd_permission">Allow Megh Drive to install updates</string>
++    <string name="gupd_permission_action">Allow, then install</string>
++    <string name="gupd_permission_help">Turn on "Allow from this source" for Megh Drive, come back, and tap Install again.</string>
++    <string name="gupd_failed">Update download failed</string>
++    <string name="gupd_install">Install</string>
++    <string name="gupd_update">Update</string>
++    <string name="gupd_retry">Try again</string>
++    <string name="gupd_later">Later</string>
++    <string name="gupd_version">New version %1$s</string>
++    <string name="gupd_check">Check for updates</string>
++    <string name="gupd_checking">Checking…</string>
++    <string name="gupd_up_to_date">You have the latest version (%1$s)</string>
++    <string name="gupd_current">Current version %1$s</string>
++    <string name="gpro_fast_locked">Free plan uploads one file at a time · Pro uploads several at once</string>
++    <string name="gpro_promo_title">Get more with Megh Drive Pro</string>
++    <string name="gpro_promo_close">Close</string>
++    <string name="gpro_promo_action">See plans</string>
++    <string name="gpro_chip_trial">PRO trial · %1$d days</string>
++    <string name="gpro_f_auto_backup">Auto backup of camera &amp; WhatsApp</string>
++    <string name="gpro_f_phone_backup">Phone Backup &amp; one-tap restore</string>
++    <string name="gpro_f_app_lock">App lock with PIN / fingerprint</string>
++    <string name="gpro_f_vault">Private vault &amp; encrypted uploads</string>
++    <string name="gpro_f_big_files">Upload files larger than 500 MB</string>
++    <string name="gpro_f_fast_upload">Fast upload, several files at once</string>
++    <string name="gpro_f_cleanup">Free up phone space after backup</string>
++    <string name="gpro_f_duplicates">Duplicate finder</string>
++    <string name="gpro_f_scanner">Document scanner (camera → PDF)</string>
++    <string name="gpro_f_music">Background music &amp; notification control</string>
++    <string name="gpro_f_themes">Premium themes &amp; app icons</string>
++    <string name="gpro_f_bulk">Bulk move / copy of many files</string>
++    <string name="gpro_f_share_links">Share link password &amp; expiry</string>
++    <string name="gpro_f_recycle">30-day Recycle Bin</string>
++    <string name="gpro_f_encrypt_all">Encrypt all new files (locked before upload)</string>
++    <string name="gpro_f_offline">Offline files without internet</string>
++    <string name="gpro_f_parallel">More simultaneous file transfers</string>
++    <string name="gpro_free_forever_note">You have Megh Drive Pro free for life. Enjoy!</string>
++    <string name="gpro_trial_note">Free trial is running (%1$s). Pick a plan to keep Pro after it ends.</string>
++    <string name="gpro_free_limit">Free plan: up to %1$d MB per file</string>
++    <string name="gpro_always_free">Storage has no limit, and viewing or downloading your files is always free.</string>
++    <string name="gpro_too_big">%1$d file(s) are bigger than %2$d MB, the free plan limit. Get Pro to upload big files.</string>
++    <string name="gscan_title">Scan document</string>
++    <string name="gbackup_whatsapp_images">WhatsApp photos</string>
++    <string name="gbackup_whatsapp_video">WhatsApp videos</string>
++    <string name="gupd_force_title">New update available</string>
++    <string name="gupd_force_body">Please update to keep using Megh Drive. Tap Update: it downloads by itself and the installer opens. Your login and files stay as they are.</string>
++    <string name="pay_error_duplicate">This Transaction ID has already been used</string>
++    <string name="gmaint_title">Under maintenance</string>
++    <string name="gmaint_body">Megh Drive is being improved right now. Please try again a little later. Your files are safe.</string>
++    <string name="about_made_by">Made by %1$s</string>
++    <string name="about_section_company">Company</string>
++    <string name="about_section_founders">Founders</string>
++    <string name="about_section_contact">Contact</string>
++    <string name="about_website">Website</string>
++    <string name="about_facebook">Facebook page</string>
++    <string name="about_email">Email</string>
++    <string name="about_parent">Parent company</string>
++    <string name="about_unit">Creative agency</string>
++    <string name="about_app_maker">Makes this app</string>
++    <string name="nav_phone">Files</string>
++    <string name="nav_cloud">Cloud</string>
++    <string name="nav_more">More</string>
++    <string name="gphone_morning">Good morning</string>
++    <string name="gphone_noon">Good afternoon</string>
++    <string name="gphone_evening">Good evening</string>
++    <string name="gphone_night">Good night</string>
++    <string name="gphone_unavailable">Phone storage can\'t be read on this device.</string>
++    <string name="gphone_access_title">Allow file access</string>
++    <string name="gphone_access_body">Megh Drive needs permission to read your phone\'s files to show what is taking space. Nothing leaves your phone.</string>
++    <string name="gphone_access_button">Allow</string>
++    <string name="gphone_storage_title">Phone storage</string>
++    <string name="gphone_of_total">of %1$s</string>
++    <string name="gphone_almost_full">Almost full</string>
++    <string name="gphone_free_space">%1$s free</string>
++    <string name="gphone_tile_files">Files</string>
++    <string name="gphone_tile_largest">Big files</string>
++    <string name="gphone_tile_whatsapp">WhatsApp</string>
++    <string name="gphone_tile_cloud">Cloud</string>
++    <string name="gphone_categories_title">What is taking space</string>
++    <string name="gphone_connect_title">Connect Telegram</string>
++    <string name="gphone_connect_body">Back up photos and files to your own Telegram, no storage limit.</string>
++    <string name="gphone_title_files">Phone files</string>
++    <string name="gphone_largest">Largest files</string>
++    <string name="gphone_largest_subtitle">Free up space fast</string>
++    <string name="gphone_count_files">%1$d files</string>
++    <string name="gphone_empty">No files here.</string>
++    <string name="gphone_cat_images">Photos</string>
++    <string name="gphone_cat_videos">Videos</string>
++    <string name="gphone_cat_audio">Audio</string>
++    <string name="gphone_cat_documents">Documents</string>
++    <string name="gphone_cat_whatsapp">WhatsApp</string>
++    <string name="gphone_cat_apks">APK files</string>
++    <string name="gphone_cat_downloads">Downloads</string>
++    <string name="gphone_cat_other">Other</string>
++    <string name="gphone_cloud_title">Connect Telegram</string>
++    <string name="gphone_cloud_body">Your files are kept in your own Telegram · no storage limit</string>
++    <string name="gphone_cloud_benefit_1">Auto backup of photos and videos</string>
++    <string name="gphone_cloud_benefit_2">See your files from any phone</string>
++    <string name="gphone_cloud_benefit_3">Free up space on your phone</string>
++    <string name="gphone_cloud_button">Continue with Telegram</string>
++    <string name="home_gallery_subtitle">Photos and videos in your cloud</string>
++    <string name="gtheme_mode">Theme</string>
++    <string name="gtheme_light">Light</string>
++    <string name="gtheme_dark">Dark</string>
++    <string name="gtheme_system">System</string>
++    <string name="gtheme_accent">Accent colour</string>
++    <string name="gtheme_text_size">Text size</string>
++    <string name="gtheme_text_small">Small</string>
++    <string name="gtheme_text_normal">Normal</string>
++    <string name="gtheme_text_large">Large</string>
++    <string name="gtheme_text_xlarge">Extra large</string>
++    <string name="gset_title">More</string>
++    <string name="gset_grp_backup">Backup</string>
++    <string name="gset_grp_security">Security</string>
++    <string name="gset_grp_look">Theme</string>
++    <string name="gset_grp_storage">Storage</string>
++    <string name="gset_grp_sub">Subscription</string>
++    <string name="gset_grp_help">Help</string>
++    <string name="gset_grp_other">Advanced</string>
++    <string name="gset_auto_backup">Auto backup</string>
++    <string name="gset_backup_folders">Backup folders</string>
++    <string name="gset_folders_count">%1$d</string>
++    <string name="gset_wifi_only">Wi-Fi only</string>
++    <string name="gset_app_lock">App lock</string>
++    <string name="gset_on">On</string>
++    <string name="gset_off">Off</string>
++    <string name="gset_vault">Hidden files</string>
++    <string name="gset_theme">Theme</string>
++    <string name="gset_music">Background music</string>
++    <string name="gset_cleanup">Clean up</string>
++    <string name="gset_duplicates">Duplicate files</string>
++    <string name="gset_clear_cache">Clear cache</string>
++    <string name="gset_my_plan">My plan</string>
++    <string name="gset_help_contact">Help &amp; contact</string>
++    <string name="gset_check_update">Check for update</string>
++    <string name="gset_logout">Log out of Telegram</string>
++    <string name="gset_tg_connected">Telegram connected</string>
++    <string name="gset_tg_not_connected">Telegram not connected · tap to connect</string>
++    <string name="gpro_hero_tagline">Faster, safer, hassle-free</string>
++    <string name="gpro_popular">Most popular</string>
++    <string name="gpro_save">Save %1$d%%</string>
++    <string name="gpro_month_sub">Month to month</string>
++    <string name="gpro_per_month">৳%1$s / month</string>
++    <string name="gpro_pay_note">bKash / Nagad · no automatic charges</string>
++    <string name="language_subtitle">Choose the app language</string>
++    <string name="referral_sub_ready">Reward ready — claim %1$d days of Pro</string>
++    <string name="referral_sub_joined">%1$d friends joined with your code</string>
++    <string name="referral_sub_offer">Friend gets %1$d days free · you get %2$d after %3$d friends</string>
+ </resources>
 diff --git a/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/applock/AuthBoundKeyStore.desktop.kt b/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/applock/AuthBoundKeyStore.desktop.kt
 new file mode 100644
 index 0000000..d40bfe2
@@ -41133,10 +41163,10 @@ index 0000000..7bebb3d
 +expect fun elapsedRealtimeMs(): Long
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLock.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLock.kt
 new file mode 100644
-index 0000000..c160d7d
+index 0000000..ab64963
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLock.kt
-@@ -0,0 +1,664 @@
+@@ -0,0 +1,672 @@
 +package com.drdisagree.teledrive.presentation.applock
 +
 +import com.drdisagree.teledrive.presentation.common.trf
@@ -41338,6 +41368,14 @@ index 0000000..c160d7d
 +        hiddenLockoutKey(userId), hiddenLockoutElapsedKey(userId),
 +        hiddenLockoutCountKey(userId)
 +    )
++
++    /** Removes this account's Hidden PIN (explicit old-vault reset only). */
++    suspend fun clearHiddenPin(userId: Long) = dataStore.edit {
++        it.remove(hiddenSaltKey(userId)); it.remove(hiddenHashKey(userId))
++        it.remove(hiddenFailsKey(userId)); it.remove(hiddenLockoutKey(userId))
++        it.remove(hiddenLockoutCountKey(userId))
++        it.remove(hiddenLockoutElapsedKey(userId)); it.remove(hiddenBioKey(userId))
++    }
 +
 +    suspend fun setHiddenBiometric(userId: Long, enabled: Boolean) =
 +        dataStore.edit { it[hiddenBioKey(userId)] = enabled }
@@ -44256,10 +44294,10 @@ index 09b45c2..bca7780 100644
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/HiddenVaultScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/HiddenVaultScreen.kt
 new file mode 100644
-index 0000000..a42ab92
+index 0000000..9abed3b
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/HiddenVaultScreen.kt
-@@ -0,0 +1,1227 @@
+@@ -0,0 +1,1327 @@
 +package com.drdisagree.teledrive.presentation.collection
 +
 +import com.drdisagree.teledrive.presentation.common.trf
@@ -44302,6 +44340,7 @@ index 0000000..a42ab92
 +import androidx.compose.material.icons.filled.Visibility
 +import androidx.compose.material.icons.filled.VisibilityOff
 +import androidx.compose.material3.AlertDialog
++import androidx.compose.material3.Checkbox
 +import androidx.compose.material3.CircularProgressIndicator
 +import androidx.compose.material3.Icon
 +import androidx.compose.material3.IconButton
@@ -44347,6 +44386,7 @@ index 0000000..a42ab92
 +import com.drdisagree.teledrive.presentation.applock.GOutlineButton
 +import com.drdisagree.teledrive.presentation.applock.GPinDots
 +import com.drdisagree.teledrive.presentation.gochao.GText
++import com.drdisagree.teledrive.presentation.gochao.gCheckboxColors
 +import com.drdisagree.teledrive.presentation.gochao.gClickable
 +import com.drdisagree.teledrive.presentation.gochao.gSwitchColors
 +import com.drdisagree.teledrive.presentation.hidden.HiddenVaultRepository
@@ -44407,7 +44447,10 @@ index 0000000..a42ab92
 +            runCatching { recoveryBackend.setupStatus() }.onSuccess {
 +                recoveryComplete = it.complete
 +                maskedGmail = it.maskedGmail
-+            }.onFailure { recoveryComplete = false }
++            }.onFailure {
++                // Transient failure must not erase a confirmed complete.
++                if (recoveryComplete != true) recoveryComplete = false
++            }
 +        }
 +    }
 +    LaunchedEffect(Unit) { refreshStatus() }
@@ -44463,6 +44506,10 @@ index 0000000..a42ab92
 +                    maskedGmail = status.maskedGmail
 +                    showRecoverySetup = false
 +                    refreshStatus()
++                },
++                onRestoreOldVault = {
++                    showRecoverySetup = false
++                    restoreMode = true
 +                }
 +            )
 +        }
@@ -44603,6 +44650,25 @@ index 0000000..a42ab92
 +                }
 +            }
 +            status is HiddenVaultRepository.Status.NeedsSetup &&
++                (status as HiddenVaultRepository.Status.NeedsSetup).cloudVaultExists &&
++                recoveryComplete != true -> TrappedOldVaultPane(
++                onBack = onBack,
++                onRestore = { restoreMode = true },
++                onReset = {
++                    busy = tr("Deleting the old Hidden vault…")
++                    scope.launch {
++                        vault.resetOldVault()
++                            .onSuccess {
++                                message = tr("Old Hidden vault deleted. Now set up recovery, then create your Hidden PIN.")
++                                refreshStatus()
++                                showRecoverySetup = true
++                            }
++                            .onFailure { message = it.message }
++                        busy = null
++                    }
++                }
++            )
++            status is HiddenVaultRepository.Status.NeedsSetup &&
 +                recoveryComplete != true -> Column {
 +                InfoPane(
 +                    title = tr("Set up recovery first"),
@@ -44617,7 +44683,7 @@ index 0000000..a42ab92
 +                cloudVaultExists =
 +                    (status as HiddenVaultRepository.Status.NeedsSetup).cloudVaultExists,
 +                onBack = onBack,
-+                onRestore = { forgotMode = true },
++                onRestore = { restoreMode = true },
 +                onSetup = { pin, useBiometric ->
 +                    setupBiometric = useBiometric
 +                    busy = tr("Preparing your encrypted vault…")
@@ -44822,6 +44888,78 @@ index 0000000..a42ab92
 +                }
 +            }
 +        )
++    }
++}
++
++/**
++ * Trapped state: old cloud vault + no local PIN + recovery incomplete.
++ * Restore keeps the files; reset deletes them forever and only runs
++ * after the explicit warning + tick + confirm. Never silent.
++ */
++@Composable
++private fun TrappedOldVaultPane(
++    onBack: () -> Unit,
++    onRestore: () -> Unit,
++    onReset: () -> Unit
++) {
++    var confirmReset by remember { mutableStateOf(false) }
++    var understood by remember { mutableStateOf(false) }
++    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState(), overscrollEffect = null)) {
++        TopBar(tr("Hidden files"), onBack, centerTitle = true)
++        Column(Modifier.padding(horizontal = 16.dp)) {
++            GIconTile(Icons.Filled.Lock, G.Violet, size = 52.dp, iconSize = 25.dp)
++            Spacer(Modifier.height(14.dp))
++            GText(tr("Old Hidden files found"), 18.sp, FontWeight.Bold)
++            Spacer(Modifier.height(10.dp))
++            GText(
++                tr("An old Hidden vault exists for this Telegram account, but it is not set up on this phone. Recovery setup cannot finish until you restore it or reset it."),
++                14.sp, color = G.muted, lineHeight = 19.sp
++            )
++            Spacer(Modifier.height(10.dp))
++            GText(
++                tr("Restore keeps your old hidden files. Reset deletes them forever — they cannot be recovered."),
++                13.5.sp, color = G.Danger, lineHeight = 18.sp
++            )
++            Spacer(Modifier.height(16.dp))
++            GButton(tr("Restore with recovery code")) { onRestore() }
++            Spacer(Modifier.height(10.dp))
++            if (!confirmReset) {
++                GOutlineButton(tr("Reset old Hidden vault"), Icons.Filled.Delete) {
++                    confirmReset = true
++                }
++            } else {
++                GText(
++                    tr("Reset deletes the old Hidden vault and every file hidden in it, forever. This cannot be undone."),
++                    13.5.sp, color = G.Danger, lineHeight = 18.sp
++                )
++                Spacer(Modifier.height(8.dp))
++                Row(
++                    Modifier.fillMaxWidth(),
++                    verticalAlignment = Alignment.CenterVertically
++                ) {
++                    Checkbox(
++                        checked = understood,
++                        onCheckedChange = { understood = it },
++                        colors = gCheckboxColors()
++                    )
++                    Spacer(Modifier.size(6.dp))
++                    GText(
++                        tr("I understand my old hidden files will be deleted forever."),
++                        13.sp, modifier = Modifier.weight(1f)
++                    )
++                }
++                Spacer(Modifier.height(10.dp))
++                GButton(tr("Delete old vault and continue"), enabled = understood) {
++                    onReset()
++                }
++                Spacer(Modifier.height(10.dp))
++                GOutlineButton(tr("Cancel"), Icons.AutoMirrored.Filled.ArrowBack) {
++                    confirmReset = false
++                    understood = false
++                }
++            }
++            Spacer(Modifier.height(22.dp))
++        }
 +    }
 +}
 +
@@ -45608,10 +45746,10 @@ index 1fac333..bccd23e 100644
      private const val MAX_BADGE_COUNT = 99
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Tr.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Tr.kt
 new file mode 100644
-index 0000000..db5dd17
+index 0000000..0607677
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Tr.kt
-@@ -0,0 +1,2880 @@
+@@ -0,0 +1,2919 @@
 +package com.drdisagree.teledrive.presentation.common
 +
 +import com.drdisagree.teledrive.domain.model.AppLanguage
@@ -45636,6 +45774,25 @@ index 0000000..db5dd17
 +    String.format(java.util.Locale.US, tr(englishTemplate), *args)
 +
 +private val BANGLA: Map<String, String> = mapOf(
++        "Checking Hidden files…" to "লুকানো ফাইল যাচাই করা হচ্ছে…",
++        "One moment — checking before setup starts." to "একটু অপেক্ষা করুন — সেটআপ শুরুর আগে যাচাই করা হচ্ছে।",
++        "Old Hidden files found" to "পুরনো লুকানো ফাইল পাওয়া গেছে",
++        "An old Hidden vault exists for this Telegram account, but it is not set up on this phone. Recovery setup cannot finish until you restore it or reset it." to "এই টেলিগ্রাম অ্যাকাউন্টে পুরনো লুকানো ভল্ট আছে, কিন্তু এই ফোনে সেটআপ করা নেই। ফিরিয়ে না আনলে বা রিসেট না করলে ফিরিয়ে আনার সেটআপ শেষ হবে না।",
++        "Restore keeps your old hidden files. Reset deletes them forever — they cannot be recovered." to "ফিরিয়ে আনলে পুরনো লুকানো ফাইল থাকবে। রিসেট করলে চিরতরে মুছে যাবে — আর ফেরত পাওয়া যাবে না।",
++        "To restore, open Hidden files and use your recovery code." to "ফেরত আনতে লুকানো ফাইল খুলে আপনার ফিরিয়ে আনার কোড ব্যবহার করুন।",
++        "Reset old Hidden vault" to "পুরনো লুকানো ভল্ট রিসেট করুন",
++        "Reset deletes the old Hidden vault and every file hidden in it, forever. This cannot be undone." to "রিসেট করলে পুরনো লুকানো ভল্ট ও তার সব লুকানো ফাইল চিরতরে মুছে যাবে। এটা আর ফেরানো যাবে না।",
++        "I understand my old hidden files will be deleted forever." to "আমি বুঝেছি, আমার পুরনো লুকানো ফাইল চিরতরে মুছে যাবে।",
++        "Delete old vault and continue" to "পুরনো ভল্ট মুছে এগিয়ে যান",
++        "Unlock Hidden files first" to "আগে লুকানো ফাইল খুলুন",
++        "Setup cannot start yet" to "সেটআপ এখন শুরু করা যাচ্ছে না",
++        "Setup is not finished yet." to "সেটআপ এখনো শেষ হয়নি।",
++        "Deleting the old Hidden vault…" to "পুরনো লুকানো ভল্ট মোছা হচ্ছে…",
++        "Old Hidden vault deleted. Now set up recovery, then create your Hidden PIN." to "পুরনো লুকানো ভল্ট মোছা হয়েছে। এখন ফিরিয়ে আনার সেটআপ করুন, তারপর লুকানোর পিন তৈরি করুন।",
++        "Hidden files are open on this phone. Lock them first." to "এই ফোনে লুকানো ফাইল খোলা আছে। আগে বন্ধ করুন।",
++        "Couldn't check your Telegram storage completely. Nothing was deleted. Try again on a better connection." to "টেলিগ্রাম স্টোরেজ পুরোপুরি যাচাই করা যায়নি। কিছু মোছা হয়নি। ভালো সংযোগে আবার চেষ্টা করুন।",
++        "The old Hidden vault could not be fully deleted. Nothing was set up. Try the reset again." to "পুরনো লুকানো ভল্ট পুরোপুরি মোছা যায়নি। কিছু সেটআপ হয়নি। আবার রিসেট চেষ্টা করুন।",
++        "The old Hidden vault could not be deleted. Try again." to "পুরনো লুকানো ভল্ট মোছা যায়নি। আবার চেষ্টা করুন।",
 +        "Resume all" to "সব আবার শুরু করুন",
 +        "Pause all" to "সব থামান",
 +        "Transferring" to "পাঠানো হচ্ছে",
@@ -47065,6 +47222,26 @@ index 0000000..db5dd17
 +)
 +
 +private val HINDI: Map<String, String> = mapOf(
++        "Checking Hidden files…" to "छिपी फ़ाइलें जाँची जा रही हैं…",
++        "One moment — checking before setup starts." to "एक पल — सेटअप शुरू होने से पहले जाँच हो रही है।",
++        "Old Hidden files found" to "पुरानी छिपी फ़ाइलें मिलीं",
++        "An old Hidden vault exists for this Telegram account, but it is not set up on this phone. Recovery setup cannot finish until you restore it or reset it." to "इस टेलीग्राम खाते में पुराना छिपा वॉल्ट है, लेकिन इस फ़ोन पर सेटअप नहीं है। उसे वापस लाए या रीसेट किए बिना वापसी सेटअप पूरा नहीं होगा।",
++        "Restore keeps your old hidden files. Reset deletes them forever — they cannot be recovered." to "वापस लाने से पुरानी छिपी फ़ाइलें रहेंगी। रीसेट से वे हमेशा के लिए मिट जाएँगी — वापस नहीं मिलेंगी।",
++        "Restore with recovery code" to "वापसी कोड से वापस लाएँ",
++        "To restore, open Hidden files and use your recovery code." to "वापस लाने के लिए छिपी फ़ाइलें खोलकर अपना वापसी कोड इस्तेमाल करें।",
++        "Reset old Hidden vault" to "पुराना छिपा वॉल्ट रीसेट करें",
++        "Reset deletes the old Hidden vault and every file hidden in it, forever. This cannot be undone." to "रीसेट से पुराना छिपा वॉल्ट और उसमें छिपी हर फ़ाइल हमेशा के लिए मिट जाएगी। यह वापस नहीं होगा।",
++        "I understand my old hidden files will be deleted forever." to "मैं समझता हूँ कि मेरी पुरानी छिपी फ़ाइलें हमेशा के लिए मिट जाएँगी।",
++        "Delete old vault and continue" to "पुराना वॉल्ट मिटाकर आगे बढ़ें",
++        "Unlock Hidden files first" to "पहले छिपी फ़ाइलें खोलें",
++        "Setup cannot start yet" to "सेटअप अभी शुरू नहीं हो सकता",
++        "Setup is not finished yet." to "सेटअप अभी पूरा नहीं हुआ है।",
++        "Deleting the old Hidden vault…" to "पुराना छिपा वॉल्ट मिटाया जा रहा है…",
++        "Old Hidden vault deleted. Now set up recovery, then create your Hidden PIN." to "पुराना छिपा वॉल्ट मिट गया। अब वापसी सेटअप करें, फिर छिपाने का पिन बनाएँ।",
++        "Hidden files are open on this phone. Lock them first." to "इस फ़ोन पर छिपी फ़ाइलें खुली हैं। पहले बंद करें।",
++        "Couldn't check your Telegram storage completely. Nothing was deleted. Try again on a better connection." to "टेलीग्राम स्टोरेज पूरी तरह जाँचा नहीं जा सका। कुछ नहीं मिटा। बेहतर कनेक्शन पर फिर कोशिश करें।",
++        "The old Hidden vault could not be fully deleted. Nothing was set up. Try the reset again." to "पुराना छिपा वॉल्ट पूरी तरह नहीं मिट सका। कुछ सेटअप नहीं हुआ। रीसेट फिर कोशिश करें।",
++        "The old Hidden vault could not be deleted. Try again." to "पुराना छिपा वॉल्ट नहीं मिट सका। फिर कोशिश करें।",
 +        "Resume all" to "सभी फिर शुरू करें",
 +        "Pause all" to "सभी रोकें",
 +        "Transferring" to "भेजा जा रहा है",
@@ -61808,10 +61985,10 @@ index 0000000..c4ed711
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/hidden/HiddenVaultRepository.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/hidden/HiddenVaultRepository.kt
 new file mode 100644
-index 0000000..c8cc6ff
+index 0000000..9f1f09d
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/hidden/HiddenVaultRepository.kt
-@@ -0,0 +1,1555 @@
+@@ -0,0 +1,1664 @@
 +package com.drdisagree.teledrive.presentation.hidden
 +
 +import com.drdisagree.teledrive.presentation.common.trf
@@ -62101,14 +62278,16 @@ index 0000000..c8cc6ff
 +        check(!hasLocalVault) {
 +            tr("Unlock Hidden files first, then finish recovery setup.")
 +        }
-+        pendingRecoveryPayload(userId)?.let { return@runCatching it }
 +        val scan = scanVaultDocs()
 +        check(!scan.truncated) {
 +            tr("Couldn't check your Telegram storage completely. Try again on a better connection.")
 +        }
++        // Even a pending payload must not escrow over an existing cloud
++        // vault: the escrow would not match that vault's key.
 +        check(scan.docs.none { it.kind == DocKind.KEY }) {
 +            tr("Hidden files already exist for this Telegram account. Restore them first, then set up recovery.")
 +        }
++        pendingRecoveryPayload(userId)?.let { return@runCatching it }
 +        val pair = vaultCrypto.generateKeyPair()
 +        val payload = HiddenKeyPayload(
 +            privateKey = HiddenVaultCrypto.b64(pair.privatePkcs8),
@@ -62123,6 +62302,113 @@ index 0000000..c8cc6ff
 +        val wrapped = streamCrypto.encryptBytes(outerKey, plain)
 +        dataStore.edit { it[pendingPayloadKey(userId)] = HiddenVaultCrypto.b64(wrapped) }
 +        payload
++    }
++
++    /** Result of the recovery-setup preflight; see HttpRecoveryBackend. */
++    sealed interface RecoveryPreflight {
++        data object Ready : RecoveryPreflight
++        data class OldVault(val fileCount: Int) : RecoveryPreflight
++        data class Locked(val message: String) : RecoveryPreflight
++        data class Failed(val message: String) : RecoveryPreflight
++    }
++
++    /**
++     * Checked before recovery setup sends any code. Ready also prepares
++     * (and device-wraps) the pending payload, so the final escrow step
++     * cannot fail on vault state. OldVault = trapped: a cloud vault key
++     * exists but this phone has no local vault, so its key cannot be
++     * escrowed until it is restored or explicitly reset.
++     */
++    suspend fun recoveryPreflight(): RecoveryPreflight {
++        val userId = runCatching { requireUserId() }.getOrElse {
++            return RecoveryPreflight.Failed(
++                it.message ?: tr("Connect Telegram first, then use Hidden files.")
++            )
++        }
++        if (sessionPayload != null && sessionUserId == userId) {
++            return RecoveryPreflight.Ready
++        }
++        val prefs = dataStore.data.first()
++        val hasLocalVault = gochaoLock.hiddenHasPin(userId).first() ||
++            prefs[publicKeyKey(userId)] != null || prefs[privPinKey(userId)] != null
++        if (hasLocalVault) {
++            return RecoveryPreflight.Locked(
++                tr("Unlock Hidden files first, then finish recovery setup.")
++            )
++        }
++        val scan = runCatching { scanVaultDocs() }.getOrElse {
++            return RecoveryPreflight.Failed(
++                tr("Couldn't check your Telegram storage completely. Try again on a better connection.")
++            )
++        }
++        if (scan.truncated) {
++            return RecoveryPreflight.Failed(
++                tr("Couldn't check your Telegram storage completely. Try again on a better connection.")
++            )
++        }
++        if (scan.docs.any { it.kind == DocKind.KEY }) {
++            cachedCloudVault = true
++            val files = scan.docs.count {
++                it.kind == DocKind.ENTRY || it.kind == DocKind.CIPHERTEXT
++            }
++            return RecoveryPreflight.OldVault(files)
++        }
++        cachedCloudVault = false
++        // Prepare the pending payload now so completeSetup cannot fail.
++        return payloadForRecoveryEscrow().fold(
++            onSuccess = { RecoveryPreflight.Ready },
++            onFailure = {
++                RecoveryPreflight.Failed(
++                    it.message ?: tr("Couldn't check your Telegram storage completely. Try again on a better connection.")
++                )
++            }
++        )
++    }
++
++    /**
++     * Explicit reset of an old, unrestored Hidden vault (user confirmed
++     * the data-loss warning). Deletes every vault document in Telegram —
++     * entries/ciphertext/header first, the key document LAST, so a
++     * failure midway leaves the vault still detectable and the reset
++     * safely retryable — then clears this phone's local vault state.
++     * Hidden files in the old vault are lost forever. Never silent.
++     */
++    suspend fun resetOldVault(): Result<Unit> = mutex.withLock {
++        runCatching {
++            val userId = requireUserId()
++            check(sessionPayload == null || sessionUserId != userId) {
++                tr("Hidden files are open on this phone. Lock them first.")
++            }
++            val scan = scanVaultDocs()
++            check(!scan.truncated) {
++                tr("Couldn't check your Telegram storage completely. Nothing was deleted. Try again on a better connection.")
++            }
++            val ordered = scan.docs.sortedBy { if (it.kind == DocKind.KEY) 1 else 0 }
++            for (doc in ordered) {
++                deleteDoc(doc.remote.messageId)
++            }
++            // Prove the key document is really gone before clearing local
++            // state; otherwise a fresh setup would trap again.
++            val after = scanVaultDocs()
++            check(after.docs.none { it.kind == DocKind.KEY }) {
++                tr("The old Hidden vault could not be fully deleted. Nothing was set up. Try the reset again.")
++            }
++            lock()
++            clearPendingRecoveryPayload(userId)
++            dataStore.edit {
++                it.remove(publicKeyKey(userId))
++                it.remove(privPinKey(userId))
++                it.remove(privBioKey(userId))
++                it.remove(tombstonedKey(userId))
++                it.remove(pendingOrphanKey(userId))
++                it.remove(pendingPlainDeleteKey(userId))
++            }
++            runCatching { clearBiometric(userId) }
++            gochaoLock.clearHiddenPin(userId)
++            cachedCloudVault = false
++            cachedStatus = Status.NeedsSetup(userId, cloudVaultExists = false)
++            Unit
++        }
 +    }
 +
 +    private suspend fun pendingRecoveryPayload(userId: Long): HiddenKeyPayload? {
@@ -73034,10 +73320,10 @@ index c003c46..1736ad3 100644
      CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/HttpRecoveryBackend.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/HttpRecoveryBackend.kt
 new file mode 100644
-index 0000000..7ff96ff
+index 0000000..112c7b2
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/HttpRecoveryBackend.kt
-@@ -0,0 +1,1242 @@
+@@ -0,0 +1,1272 @@
 +package com.drdisagree.teledrive.presentation.security
 +
 +import com.drdisagree.teledrive.presentation.common.tr
@@ -73054,6 +73340,7 @@ index 0000000..7ff96ff
 +import com.drdisagree.teledrive.core.security.recovery.RecoveryAvailability
 +import com.drdisagree.teledrive.core.security.recovery.RecoveryBackend
 +import com.drdisagree.teledrive.core.security.recovery.RecoveryKeyRelease
++import com.drdisagree.teledrive.core.security.recovery.RecoveryPreflight
 +import com.drdisagree.teledrive.core.security.recovery.RecoveryPurpose
 +import com.drdisagree.teledrive.core.security.recovery.RecoveryRequest
 +import com.drdisagree.teledrive.core.security.recovery.RecoveryServerPin
@@ -73308,6 +73595,9 @@ index 0000000..7ff96ff
 +        "telegram_not_bound" -> RecoveryVerificationException(
 +            tr("Open the Megh Drive bot in Telegram and tap Start first, then come back.")
 +        )
++        "telegram_account_mismatch" -> RecoveryVerificationException(
++            tr("Recovery was set up for a different Telegram account. Open the bot with the Telegram account you use in Megh Drive.")
++        )
 +        "already_enrolled" -> RecoveryVerificationException(
 +            tr("Recovery is already set up for this Telegram account.")
 +        )
@@ -73475,6 +73765,10 @@ index 0000000..7ff96ff
 +                    buildJsonObject {
 +                        put("email", email)
 +                        put("emailSessionSecret", secret)
++                        // Worker binds only via bot webhook from.id; this
++                        // expected id lets it refuse a wrong-account bind
++                        // BEFORE any account is created.
++                        put("expectedTelegramId", telegramId().toString())
 +                    },
 +                    bearer = firebaseToken(),
 +                )
@@ -73757,6 +74051,26 @@ index 0000000..7ff96ff
 +        })
 +    }
 +
++    override suspend fun preflightRecoverySetup(): RecoveryPreflight =
++        when (val r = hiddenVault.recoveryPreflight()) {
++            is HiddenVaultRepository.RecoveryPreflight.Ready ->
++                RecoveryPreflight.Ready
++            is HiddenVaultRepository.RecoveryPreflight.OldVault ->
++                RecoveryPreflight.OldVault(r.fileCount)
++            is HiddenVaultRepository.RecoveryPreflight.Locked ->
++                RecoveryPreflight.Locked(r.message)
++            is HiddenVaultRepository.RecoveryPreflight.Failed ->
++                RecoveryPreflight.Failed(r.message)
++        }
++
++    override suspend fun resetOldHiddenVault() {
++        hiddenVault.resetOldVault().getOrElse {
++            throw RecoveryVerificationException(
++                it.message ?: tr("The old Hidden vault could not be deleted. Try again.")
++            )
++        }
++    }
++
 +    override suspend fun completeSetup(): RecoverySetupStatus {
 +        val session = loadEnroll()
 +            ?: throw RecoveryVerificationException(tr("Recovery setup session has ended. Start again."))
@@ -73779,6 +74093,7 @@ index 0000000..7ff96ff
 +        )
 +        val obj = post("/v1/enroll/complete", buildJsonObject {
 +            put("enrollmentId", session.enrollmentId)
++            put("expectedTelegramId", userId.toString())
 +            put("serverKeyId", RecoveryServerPin.KEY_ID)
 +            put("escrowBlob", blobs.escrowBlob)
 +            put("wrappedKeysBlob", blobs.wrappedKeysBlob)
@@ -73799,6 +74114,7 @@ index 0000000..7ff96ff
 +            prefs[statusMaskedKey(userId)] = masked
 +        }
 +        return RecoverySetupStatus(complete = true, maskedGmail = masked)
++            .also { cachedSetupStatus = it }
 +    }
 +
 +    // ------------------------------------------------------------ verify + wait
@@ -74282,10 +74598,10 @@ index 0000000..7ff96ff
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/SecurityRecoveryScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/SecurityRecoveryScreens.kt
 new file mode 100644
-index 0000000..67b63bb
+index 0000000..b8b949f
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/SecurityRecoveryScreens.kt
-@@ -0,0 +1,2560 @@
+@@ -0,0 +1,2709 @@
 +package com.drdisagree.teledrive.presentation.security
 +
 +import com.drdisagree.teledrive.presentation.common.trf
@@ -74368,6 +74684,7 @@ index 0000000..67b63bb
 +import com.drdisagree.teledrive.core.security.recovery.RecoveryBackend
 +import com.drdisagree.teledrive.core.security.recovery.RecoveryGate
 +import com.drdisagree.teledrive.core.security.recovery.RecoveryGateDecision
++import com.drdisagree.teledrive.core.security.recovery.RecoveryPreflight
 +import com.drdisagree.teledrive.core.security.recovery.RecoveryPurpose
 +import com.drdisagree.teledrive.core.security.recovery.RecoveryRequest
 +import com.drdisagree.teledrive.core.security.recovery.RecoverySetupStatus
@@ -75304,6 +75621,8 @@ index 0000000..67b63bb
 +    backend: RecoveryBackend = UnavailableRecoveryBackend,
 +    onBack: () -> Unit,
 +    onComplete: (RecoverySetupStatus) -> Unit,
++    /** Trapped old vault: open the restore-with-recovery-code flow. */
++    onRestoreOldVault: (() -> Unit)? = null,
 +) {
 +    val scope = rememberCoroutineScope()
 +    val now = rememberNowTicking()
@@ -75321,6 +75640,15 @@ index 0000000..67b63bb
 +    var telegramSentAt by remember { mutableStateOf<Long?>(null) }
 +
 +    var enrollment by remember { mutableStateOf<TotpEnrollment?>(null) }
++    // Preflight runs before any code is sent: an old unrestored Hidden
++    // vault cannot be escrowed, so setup must not start (it used to
++    // fail only at the last step and loop forever).
++    var preflight by remember {
++        mutableStateOf<RecoveryPreflight>(RecoveryPreflight.Checking)
++    }
++    var completedStatus by remember { mutableStateOf<RecoverySetupStatus?>(null) }
++    var resetUnderstood by remember { mutableStateOf(false) }
++    var confirmReset by remember { mutableStateOf(false) }
 +    var authenticatorCode by remember { mutableStateOf("") }
 +    var qrEnlarged by remember { mutableStateOf(false) }
 +    var showIntro by remember { mutableStateOf(true) }
@@ -75339,6 +75667,17 @@ index 0000000..67b63bb
 +            } finally {
 +                busy = false
 +            }
++        }
++    }
++
++    LaunchedEffect(Unit) {
++        if (backendAvailable) {
++            preflight = runCatching { backend.preflightRecoverySetup() }
++                .getOrElse {
++                    RecoveryPreflight.Failed(
++                        it.message ?: tr("Couldn't check your Telegram storage completely. Try again on a better connection.")
++                    )
++                }
 +        }
 +    }
 +
@@ -75361,6 +75700,116 @@ index 0000000..67b63bb
 +    }
 +
 +    ScreenScaffold(tr("Recovery setup"), "", onBack) {
++        if (showIntro && state.step == SetupStep.GMAIL &&
++            preflight !is RecoveryPreflight.Ready && backendAvailable
++        ) {
++            when (val pf = preflight) {
++                is RecoveryPreflight.Checking -> Card {
++                    CardHeader(
++                        icon = { IconBadge(GIcons.Shield) },
++                        title = tr("Checking Hidden files…"),
++                        body = tr("One moment — checking before setup starts."),
++                    )
++                    Spacer(Modifier.height(12.dp))
++                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
++                        CircularProgressIndicator(color = G.text)
++                    }
++                }
++                is RecoveryPreflight.OldVault -> Card {
++                    CardHeader(
++                        icon = { IconBadge(Icons.Filled.WarningAmber, tint = G.Danger) },
++                        title = tr("Old Hidden files found"),
++                        body = tr("An old Hidden vault exists for this Telegram account, but it is not set up on this phone. Recovery setup cannot finish until you restore it or reset it."),
++                    )
++                    Spacer(Modifier.height(11.dp))
++                    RiskStrip(
++                        tr("Restore keeps your old hidden files. Reset deletes them forever — they cannot be recovered."),
++                        danger = true,
++                    )
++                    Spacer(Modifier.height(12.dp))
++                    if (onRestoreOldVault != null) {
++                        GButton(tr("Restore with recovery code")) { onRestoreOldVault() }
++                        Spacer(Modifier.height(10.dp))
++                    } else {
++                        GText(
++                            tr("To restore, open Hidden files and use your recovery code."),
++                            12.5.sp, color = G.cardMuted, lineHeight = 17.sp,
++                        )
++                        Spacer(Modifier.height(10.dp))
++                    }
++                    if (!confirmReset) {
++                        SecondaryButton(tr("Reset old Hidden vault")) {
++                            confirmReset = true
++                        }
++                    } else {
++                        RiskStrip(
++                            tr("Reset deletes the old Hidden vault and every file hidden in it, forever. This cannot be undone."),
++                            danger = true,
++                        )
++                        Spacer(Modifier.height(10.dp))
++                        Row(
++                            Modifier.fillMaxWidth()
++                                .gClickable(role = Role.Checkbox) {
++                                    resetUnderstood = !resetUnderstood
++                                }
++                                .padding(vertical = 4.dp),
++                            verticalAlignment = Alignment.CenterVertically,
++                        ) {
++                            Checkbox(
++                                checked = resetUnderstood,
++                                onCheckedChange = { resetUnderstood = it },
++                                colors = gCheckboxColors(),
++                            )
++                            Spacer(Modifier.width(6.dp))
++                            GText(
++                                tr("I understand my old hidden files will be deleted forever."),
++                                13.sp, modifier = Modifier.weight(1f),
++                            )
++                        }
++                        Spacer(Modifier.height(10.dp))
++                        GButton(
++                            text = tr("Delete old vault and continue"),
++                            enabled = resetUnderstood && !busy,
++                            onClick = {
++                                run {
++                                    backend.resetOldHiddenVault()
++                                    confirmReset = false
++                                    resetUnderstood = false
++                                    preflight = backend.preflightRecoverySetup()
++                                }
++                            },
++                        )
++                        Spacer(Modifier.height(10.dp))
++                        SecondaryButton(tr("Cancel")) {
++                            confirmReset = false
++                            resetUnderstood = false
++                        }
++                    }
++                    ErrorText(error)
++                }
++                is RecoveryPreflight.Locked -> Card {
++                    CardHeader(
++                        icon = { IconBadge(GIcons.Shield) },
++                        title = tr("Unlock Hidden files first"),
++                        body = pf.message,
++                    )
++                }
++                is RecoveryPreflight.Failed -> Card {
++                    CardHeader(
++                        icon = { IconBadge(Icons.Filled.WarningAmber, tint = G.Danger) },
++                        title = tr("Setup cannot start yet"),
++                        body = pf.message,
++                    )
++                    Spacer(Modifier.height(12.dp))
++                    GButton(tr("Try again"), enabled = !busy) {
++                        run { preflight = backend.preflightRecoverySetup() }
++                    }
++                    ErrorText(error)
++                }
++                is RecoveryPreflight.Ready -> Unit
++            }
++            return@ScreenScaffold
++        }
 +        if (showIntro && state.step == SetupStep.GMAIL) {
 +            Card {
 +                CardHeader(
@@ -75684,13 +76133,26 @@ index 0000000..67b63bb
 +                        enabled = backendAvailable && !busy &&
 +                            OtpEntry.isComplete(authenticatorCode),
 +                        onClick = {
-+                            run {
-+                                backend.verifyAuthenticatorCode(
-+                                    authenticatorCode,
-+                                    RecoveryPurpose.SETUP,
-+                                )
-+                                state = state.onAuthenticatorVerified()
-+                                onComplete(backend.completeSetup())
++                            if (!busy) {
++                            busy = true
++                            error = null
++                            scope.launch {
++                                try {
++                                    backend.verifyAuthenticatorCode(
++                                        authenticatorCode,
++                                        RecoveryPurpose.SETUP,
++                                    )
++                                    completedStatus = backend.completeSetup()
++                                    state = state.onAuthenticatorVerified()
++                                } catch (e: Exception) {
++                                    // Stay here, clearly not finished: setup
++                                    // is complete only on the Done screen.
++                                    error = tr("Setup is not finished yet.") + " " +
++                                        (e.message ?: tr("Something went wrong. Please try again."))
++                                } finally {
++                                    busy = false
++                                }
++                            }
 +                            }
 +                        },
 +                    )
@@ -75711,7 +76173,10 @@ index 0000000..67b63bb
 +                }
 +                RiskStrip(tr("Lose Gmail, Telegram or Authenticator = no recovery."), danger = true)
 +                Spacer(Modifier.height(12.dp))
-+                GButton(tr("Done"), onClick = onBack)
++                GButton(tr("Done")) {
++                    val done = completedStatus
++                    if (done != null) onComplete(done) else onBack()
++                }
 +            }
 +        }
 +
