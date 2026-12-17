@@ -59864,10 +59864,10 @@ index 0000000..c4ed711
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/hidden/HiddenVaultRepository.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/hidden/HiddenVaultRepository.kt
 new file mode 100644
-index 0000000..9779577
+index 0000000..12a2952
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/hidden/HiddenVaultRepository.kt
-@@ -0,0 +1,1537 @@
+@@ -0,0 +1,1538 @@
 +package com.drdisagree.teledrive.presentation.hidden
 +
 +import com.drdisagree.teledrive.presentation.common.trf
@@ -61009,11 +61009,12 @@ index 0000000..9779577
 +                val doc = getDoc(record.messageId) ?: return null
 +                val cipherFile = downloadToTemp(doc) ?: return null
 +                val dir = File(vaultTempDir(), "view-${UUID.randomUUID()}").apply { mkdirs() }
-+                plainFile = File(dir, record.name.substringAfterLast('/').ifBlank { "file" })
++                val target = File(dir, record.name.substringAfterLast('/').ifBlank { "file" })
++                plainFile = target
 +                try {
 +                    withContext(Dispatchers.IO) {
 +                        cipherFile.inputStream().use { input ->
-+                            plainFile.outputStream().use { output ->
++                            target.outputStream().use { output ->
 +                                streamCrypto.decryptStream(fileKey, input, output)
 +                            }
 +                        }
@@ -61021,12 +61022,12 @@ index 0000000..9779577
 +                } finally {
 +                    cipherFile.delete()
 +                }
-+                val ok = withContext(Dispatchers.IO) { sha256(plainFile) } == record.plainHash
++                val ok = withContext(Dispatchers.IO) { sha256(target) } == record.plainHash
 +                if (!ok || sessionPayload == null) {
-+                    plainFile.parentFile?.deleteRecursively()
++                    target.parentFile?.deleteRecursively()
 +                    return null
 +                }
-+                return plainFile
++                return target
 +            } finally {
 +                fileKey.fill(0)
 +            }
