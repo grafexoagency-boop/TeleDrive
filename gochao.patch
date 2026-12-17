@@ -5822,7 +5822,7 @@ index 0000000..f2f061d
 +import androidx.compose.foundation.verticalScroll
 +import androidx.compose.material.icons.Icons
 +import androidx.compose.material.icons.automirrored.filled.ArrowBack
-+import androidx.compose.material.icons.automirrored.filled.Share
++import androidx.compose.material.icons.filled.Share
 +import androidx.compose.material.icons.filled.MoreVert
 +import androidx.compose.material.icons.outlined.Description
 +import androidx.compose.material3.DropdownMenu
@@ -6110,7 +6110,7 @@ index 0000000..f2f061d
 +                            if (isPdf && allowShare) {
 +                                CircleIconButton(onClick = { storage?.share(file) }) {
 +                                    Icon(
-+                                        Icons.AutoMirrored.Filled.Share,
++                                        Icons.Filled.Share,
 +                                        contentDescription = tr("Share")
 +                                    )
 +                                }
@@ -7032,7 +7032,7 @@ index 3d826d3..3e317e5 100644
  import androidx.compose.foundation.verticalScroll
  import androidx.compose.material.icons.Icons
  import androidx.compose.material.icons.automirrored.filled.ArrowBack
-+import androidx.compose.material.icons.automirrored.filled.Share
++import androidx.compose.material.icons.filled.Share
  import androidx.compose.material.icons.filled.Download
  import androidx.compose.material.icons.filled.Edit
  import androidx.compose.material.icons.filled.ExpandMore
@@ -7281,7 +7281,7 @@ index 3d826d3..3e317e5 100644
 +                                            shareFile(context, currentFile, shareChooserTitle)
 +                                        }) {
 +                                            Icon(
-+                                                Icons.AutoMirrored.Filled.Share,
++                                                Icons.Filled.Share,
 +                                                contentDescription = tr("Share")
 +                                            )
 +                                        }
