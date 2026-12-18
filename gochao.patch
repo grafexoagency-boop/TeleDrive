@@ -70854,7 +70854,7 @@ index 9584472..1f077e9 100644
 +
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/AppNavHost.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/AppNavHost.kt
-index ee6c34d..ba1b76a 100644
+index ee6c34d..90ba87a 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/AppNavHost.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/AppNavHost.kt
 @@ -1,10 +1,30 @@
@@ -70977,7 +70977,7 @@ index ee6c34d..ba1b76a 100644
 +        // during use still prompts without needing a restart.
 +        while (true) {
 +            appUpdater.check(manual = false)
-+            kotlinx.coroutines.delay(1_800_000) // 30 min: 2-min polling woke the network all day
++            kotlinx.coroutines.delay(120_000) // 2 min: a release published while the app is open must arrive promptly
 +        }
 +    }
 +    val updaterState by appUpdater.state.collectAsStateWithLifecycle()
