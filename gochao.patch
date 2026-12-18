@@ -61694,10 +61694,10 @@ index 0000000..d73fc79
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt
 new file mode 100644
-index 0000000..025c820
+index 0000000..1c85857
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt
-@@ -0,0 +1,1599 @@
+@@ -0,0 +1,1600 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.core.Animatable
@@ -61923,7 +61923,7 @@ index 0000000..025c820
 +        ) {
 +            MeghMark(width = 64.dp)
 +        }
-+        Spacer(Modifier.height(24.dp))
++        Spacer(Modifier.height(14.dp))
 +        GText(title, 27.sp, FontWeight.ExtraBold, align = TextAlign.Center, lineHeight = 33.sp)
 +        Spacer(Modifier.height(10.dp))
 +        GText(subtitle, 15.sp, color = G.muted, align = TextAlign.Center)
@@ -62548,10 +62548,10 @@ index 0000000..025c820
 +                            val sc = scale * (0.88f + 0.12f * sceneP)
 +                            scaleX = sc
 +                            scaleY = sc
-+                            alpha = if (visit.page == 2 || visit.page == 3) sceneP.coerceAtLeast(0.18f) else sceneP
++                            alpha = if (visit.page == 2 || visit.page == 4) sceneP.coerceAtLeast(0.18f) else sceneP
 +                            // si keyframes: blur(6px) -> none. Pages 3-4 skip
 +                            // renderEffect entirely (defensive: no blank scene).
-+                            renderEffect = if (sceneP < 1f && visit.page != 2 && visit.page != 3) {
++                            renderEffect = if (sceneP < 1f && visit.page != 2 && visit.page != 4) {
 +                                val r = (1f - sceneP) * 6.dp.toPx()
 +                                BlurEffect(r, r, TileMode.Decal)
 +                            } else null
@@ -62993,17 +62993,17 @@ index 0000000..025c820
 +    var sorted by remember { mutableStateOf(GMotion.reduced) }
 +    LaunchedEffect(Unit) {
 +        if (GMotion.reduced) return@LaunchedEffect
-+        delay(550)
++        delay(650)
 +        sorted = true
 +        while (true) {
-+            delay(5200)
++            delay(4600)
 +            sorted = false
-+            delay(1100)
++            delay(900)
 +            sorted = true
 +        }
 +    }
 +    val panelAlpha by animateFloatAsState(
-+        if (sorted) 1f else 0.35f, tween(1100, easing = EaseCss), label = "panelA"
++        if (sorted) 1f else 0f, tween(1000, easing = EaseCss), label = "panelA"
 +    )
 +    val dotsAlpha by animateFloatAsState(
 +        if (sorted) 0.55f else 0f,
@@ -63047,10 +63047,11 @@ index 0000000..025c820
 +
 +    // Curated small offsets: tiles drift a short way into the grid —
 +    // smooth and professional, never flying across the stage.
++    // Reference scatter offsets/rotations, hubahu.
 +    val offsets = listOf(
-+        Triple(-20f, -14f, -4f), Triple(14f, -18f, 3.5f), Triple(22f, -9f, -3f),
-+        Triple(-24f, 10f, 3.5f), Triple(0f, 16f, -2.5f), Triple(24f, 8f, 4f),
-+        Triple(-18f, 18f, -3.5f), Triple(13f, 20f, 3f), Triple(21f, 15f, -4f)
++        Triple(-38f, -28f, -8f), Triple(26f, -34f, 7f), Triple(42f, -16f, -6f),
++        Triple(-45f, 18f, 7f), Triple(0f, 30f, -5f), Triple(45f, 15f, 8f),
++        Triple(-35f, 35f, -7f), Triple(24f, 38f, 6f), Triple(40f, 28f, -8f)
 +    )
 +    val icons = listOf(ObIcons.TilePhoto, ObIcons.TileVideo, ObIcons.TileDoc)
 +    val labels = listOf("Photos", "Videos", "Files")
@@ -63060,12 +63061,12 @@ index 0000000..025c820
 +        val gridX = 20f + col * 97f
 +        val gridY = 35f + row * 77f
 +        val (ox, oy, rotation) = offsets[k]
-+        val spec = tween<androidx.compose.ui.unit.Dp>(1050, delayMillis = k * 85, easing = TileEasing)
++        val spec = tween<androidx.compose.ui.unit.Dp>(750, delayMillis = k * 70, easing = TileEasing)
 +        val x by animateDpAsState((if (sorted) gridX else gridX + ox).dp, spec, label = "tileX$k")
 +        val y by animateDpAsState((if (sorted) gridY else gridY + oy).dp, spec, label = "tileY$k")
 +        val rot by animateFloatAsState(
 +            if (sorted) 0f else rotation,
-+            tween(1050, delayMillis = k * 85, easing = TileEasing), label = "tileR$k"
++            tween(750, delayMillis = k * 70, easing = TileEasing), label = "tileR$k"
 +        )
 +        val tileScale by animateFloatAsState(
 +            if (sorted) 1f else 0.94f,
@@ -63102,7 +63103,7 @@ index 0000000..025c820
 +            tween(900, delayMillis = k * 70, easing = EaseCss), label = "tileFg$k"
 +        )
 +        val tileAlpha by animateFloatAsState(
-+            if (sorted) 1f else 0.96f,
++            if (sorted) 1f else 0.88f,
 +            tween(900, delayMillis = k * 70, easing = EaseCss), label = "tileAlpha$k"
 +        )
 +        val tileShadow by animateDpAsState(
@@ -63285,7 +63286,7 @@ index 0000000..025c820
 +        }
 +    }
 +    Box(
-+        Modifier.align(Alignment.BottomCenter).offset(y = (-7).dp)
++        Modifier.align(Alignment.BottomCenter).offset(y = (-13).dp)
 +            .shadow(16.dp, RoundedCornerShape(999.dp), ambientColor = Color.Black.copy(alpha = 0.4f))
 +            .clip(RoundedCornerShape(999.dp))
 +            .background(Color.White)
