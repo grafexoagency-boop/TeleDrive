@@ -97,7 +97,7 @@ index 0f21f30..ff9c1e1 100644
 +-keep class com.google.mlkit.common.** { *; }
 +-keep class * implements android.os.Parcelable { public static final ** CREATOR; }
 diff --git a/android/src/main/AndroidManifest.xml b/android/src/main/AndroidManifest.xml
-index a78c520..c3ac83c 100644
+index a78c520..0abc2a4 100644
 --- a/android/src/main/AndroidManifest.xml
 +++ b/android/src/main/AndroidManifest.xml
 @@ -3,13 +3,33 @@
@@ -328,7 +328,7 @@ index a78c520..c3ac83c 100644
 +        <!-- FCM notifications shown by the system (app in background): Megh Drive mark. -->
 +        <meta-data
 +            android:name="com.google.firebase.messaging.default_notification_icon"
-+            android:resource="@drawable/ic_notification" />
++            android:resource="@drawable/ic_stat_megh" />
 +        <meta-data
 +            android:name="com.google.firebase.messaging.default_notification_color"
 +            android:resource="@color/notification_color" />
@@ -637,28 +637,34 @@ index 0000000..3632c83
 +fun Context.appString(@StringRes resId: Int, vararg formatArgs: Any): String =
 +    AppLanguageMirror.localized(this).getString(resId, *formatArgs)
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/common/AppNotifications.kt b/android/src/main/java/com/drdisagree/teledrive/core/common/AppNotifications.kt
-index d26f114..f7eb864 100644
+index d26f114..e04e7e9 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/common/AppNotifications.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/common/AppNotifications.kt
-@@ -26,4 +26,7 @@ class AppNotifications(
+@@ -25,5 +25,8 @@ class AppNotifications(
+         if (!hasPermission()) return
          val notification = NotificationCompat.Builder(context, CHANNEL_FAILURES)
-             .setSmallIcon(R.drawable.ic_notification)
+-            .setSmallIcon(R.drawable.ic_notification)
++            .setSmallIcon(R.drawable.ic_stat_megh)
 +            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
 +            .setColor(0xFF1293D8.toInt())
 +            .setLargeIcon(NotificationIcons.largeIcon(context))
              .setContentTitle(title)
              .setContentText(message)
-@@ -41,4 +44,7 @@ class AppNotifications(
+@@ -40,5 +43,8 @@ class AppNotifications(
+         if (!hasPermission()) return
          val notification = NotificationCompat.Builder(context, CHANNEL_BACKUP)
-             .setSmallIcon(R.drawable.ic_notification)
+-            .setSmallIcon(R.drawable.ic_notification)
++            .setSmallIcon(R.drawable.ic_stat_megh)
 +            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
 +            .setColor(0xFF1293D8.toInt())
 +            .setLargeIcon(NotificationIcons.largeIcon(context))
              .setContentTitle(title)
              .setContentText(message)
-@@ -56,4 +62,7 @@ class AppNotifications(
+@@ -55,5 +61,8 @@ class AppNotifications(
+         if (!hasPermission()) return
          val notification = NotificationCompat.Builder(context, CHANNEL_UPDATES)
-             .setSmallIcon(R.drawable.ic_notification)
+-            .setSmallIcon(R.drawable.ic_notification)
++            .setSmallIcon(R.drawable.ic_stat_megh)
 +            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
 +            .setColor(0xFF1293D8.toInt())
 +            .setLargeIcon(NotificationIcons.largeIcon(context))
@@ -728,7 +734,7 @@ index d26f114..f7eb864 100644
      }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/common/NotificationIcons.kt b/android/src/main/java/com/drdisagree/teledrive/core/common/NotificationIcons.kt
 new file mode 100644
-index 0000000..c9676cd
+index 0000000..bb3715e
 --- /dev/null
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/common/NotificationIcons.kt
 @@ -0,0 +1,26 @@
@@ -741,8 +747,8 @@ index 0000000..c9676cd
 +
 +/**
 + * Notification branding: the small (status-bar) icon is
-+ * [R.drawable.ic_notification] — the Megh Drive cloud+M mark as a white
-+ * silhouette on transparent. The large icon is the full-colour app logo.
++ * [R.drawable.ic_stat_megh] — the Megh Drive cloud+M mark as a white
++ * silhouette on transparent (vector). The large icon is the full-colour app logo.
 + */
 +object NotificationIcons {
 +
@@ -863,7 +869,7 @@ index 0000000..17cb1e3
 +    }
 +}
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/files/FreeUpSpaceWorker.kt b/android/src/main/java/com/drdisagree/teledrive/core/files/FreeUpSpaceWorker.kt
-index eac0c60..131ff6b 100644
+index eac0c60..5f69a2b 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/files/FreeUpSpaceWorker.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/files/FreeUpSpaceWorker.kt
 @@ -1,4 +1,6 @@
@@ -873,12 +879,21 @@ index eac0c60..131ff6b 100644
 +
  import android.content.Context
  import android.content.pm.ServiceInfo
-@@ -39,7 +41,9 @@ class FreeUpSpaceWorker(
+@@ -10,4 +12,5 @@ import androidx.work.WorkerParameters
+ import com.drdisagree.teledrive.R
+ import com.drdisagree.teledrive.core.common.AppNotifications
++import com.drdisagree.teledrive.core.common.NotificationIcons
+ import com.drdisagree.teledrive.core.common.AppResult
+ import com.drdisagree.teledrive.domain.repository.FileRepository
+@@ -38,8 +41,11 @@ class FreeUpSpaceWorker(
+             AppNotifications.CHANNEL_TRANSFERS
          )
-             .setSmallIcon(R.drawable.ic_notification)
+-            .setSmallIcon(R.drawable.ic_notification)
 -            .setContentTitle(applicationContext.getString(R.string.notification_free_up_space_title))
++            .setSmallIcon(R.drawable.ic_stat_megh)
 +            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
 +            .setColor(0xFF1293D8.toInt())
++            .setLargeIcon(NotificationIcons.largeIcon(applicationContext))
 +            .setContentTitle(applicationContext.appString(R.string.notification_free_up_space_title))
              .setContentText(
 -                applicationContext.getString(R.string.notification_free_up_space_running)
@@ -1855,7 +1870,7 @@ index a74a31b..c0d82e0 100644
              .build()
      }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/media/StreamingService.kt b/android/src/main/java/com/drdisagree/teledrive/core/media/StreamingService.kt
-index 3067cd4..8d992cf 100644
+index 3067cd4..6ad1318 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/media/StreamingService.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/media/StreamingService.kt
 @@ -1,4 +1,6 @@
@@ -1871,10 +1886,12 @@ index 3067cd4..8d992cf 100644
 +import com.drdisagree.teledrive.core.common.NotificationIcons
  import kotlin.time.Duration.Companion.milliseconds
  import kotlinx.coroutines.CoroutineScope
-@@ -60,10 +63,13 @@ class StreamingService : Service() {
+@@ -59,11 +62,14 @@ class StreamingService : Service() {
+     private fun notification(fileName: String) =
          NotificationCompat.Builder(this, AppNotifications.CHANNEL_STREAMING)
-             .setSmallIcon(R.drawable.ic_notification)
+-            .setSmallIcon(R.drawable.ic_notification)
 -            .setContentTitle(getString(R.string.notification_streaming_title, fileName))
++            .setSmallIcon(R.drawable.ic_stat_megh)
 +            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
 +            .setColor(0xFF1293D8.toInt())
 +            .setLargeIcon(NotificationIcons.largeIcon(this))
@@ -1911,7 +1928,7 @@ index ccd56e8..d133be1 100644
          AppPermission.NOTIFICATIONS ->
              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/publish/PublishOutboxWorker.kt b/android/src/main/java/com/drdisagree/teledrive/core/publish/PublishOutboxWorker.kt
-index 0ec5d2b..4da85af 100644
+index 0ec5d2b..203ef77 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/publish/PublishOutboxWorker.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/publish/PublishOutboxWorker.kt
 @@ -1,4 +1,6 @@
@@ -1921,32 +1938,41 @@ index 0ec5d2b..4da85af 100644
 +
  import android.content.Context
  import android.content.pm.ServiceInfo
-@@ -51,5 +53,5 @@ class PublishOutboxWorker(
+@@ -10,4 +12,5 @@ import androidx.work.WorkerParameters
+ import com.drdisagree.teledrive.R
+ import com.drdisagree.teledrive.core.common.AppNotifications
++import com.drdisagree.teledrive.core.common.NotificationIcons
+ import com.drdisagree.teledrive.core.telegram.TelegramSession
+ 
+@@ -51,5 +54,5 @@ class PublishOutboxWorker(
          waitSeconds: Int? = null
      ): ForegroundInfo {
 -        val progressText = applicationContext.getString(
 +        val progressText = applicationContext.appString(
              R.string.notification_publish_progress,
              published,
-@@ -57,5 +59,5 @@ class PublishOutboxWorker(
+@@ -57,5 +60,5 @@ class PublishOutboxWorker(
          )
          val text = waitSeconds?.let {
 -            applicationContext.getString(
 +            applicationContext.appString(
                  R.string.notification_publish_waiting,
                  "%d:%02d".format(it / 60, it % 60)
-@@ -67,5 +69,7 @@ class PublishOutboxWorker(
+@@ -66,6 +69,9 @@ class PublishOutboxWorker(
+             AppNotifications.CHANNEL_TRANSFERS
          )
-             .setSmallIcon(R.drawable.ic_notification)
+-            .setSmallIcon(R.drawable.ic_notification)
 -            .setContentTitle(applicationContext.getString(R.string.notification_publish_title))
++            .setSmallIcon(R.drawable.ic_stat_megh)
 +            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
 +            .setColor(0xFF1293D8.toInt())
++            .setLargeIcon(NotificationIcons.largeIcon(applicationContext))
 +            .setContentTitle(applicationContext.appString(R.string.notification_publish_title))
              .setContentText(text)
              .setSubText(if (waitSeconds != null && total > 0) progressText else null)
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/push/GochaoNotifier.kt b/android/src/main/java/com/drdisagree/teledrive/core/push/GochaoNotifier.kt
 new file mode 100644
-index 0000000..b822c82
+index 0000000..a886607
 --- /dev/null
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/push/GochaoNotifier.kt
 @@ -0,0 +1,126 @@
@@ -2062,7 +2088,7 @@ index 0000000..b822c82
 +        val requestCode = 7000 + (id.hashCode() and 0x0FFF)
 +        val tap = AppNotifications(context).screenIntent(destination, requestCode)
 +        val n = NotificationCompat.Builder(context, CHANNEL)
-+            .setSmallIcon(R.drawable.ic_notification)
++            .setSmallIcon(R.drawable.ic_stat_megh)
 +            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
 +            .setColor(0xFF1293D8.toInt())
 +            .setLargeIcon(NotificationIcons.largeIcon(context))
@@ -3669,7 +3695,7 @@ index b77d62c..e0451ed 100644
          }
      }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/transfer/TransferQueueWorker.kt b/android/src/main/java/com/drdisagree/teledrive/core/transfer/TransferQueueWorker.kt
-index b7c4d2e..8f7583a 100644
+index b7c4d2e..434a51e 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/transfer/TransferQueueWorker.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/transfer/TransferQueueWorker.kt
 @@ -1,4 +1,6 @@
@@ -3679,21 +3705,27 @@ index b7c4d2e..8f7583a 100644
 +
  import android.app.Notification
  import android.content.Context
-@@ -48,5 +50,5 @@ class TransferQueueWorker(
+@@ -11,4 +13,5 @@ import androidx.work.WorkerParameters
+ import com.drdisagree.teledrive.R
+ import com.drdisagree.teledrive.core.common.AppNotifications
++import com.drdisagree.teledrive.core.common.NotificationIcons
+ import com.drdisagree.teledrive.core.telegram.TelegramSession
+ import com.drdisagree.teledrive.data.local.dao.TransferDao
+@@ -48,5 +51,5 @@ class TransferQueueWorker(
                      if (settingsRepository.preferences.first().failureNotifications) {
                          appNotifications.notifyFailure(
 -                            title = applicationContext.getString(
 +                            title = applicationContext.appString(
                                  when (transfer.type) {
                                      TransferType.UPLOAD,
-@@ -71,5 +73,5 @@ class TransferQueueWorker(
+@@ -71,5 +74,5 @@ class TransferQueueWorker(
      override suspend fun getForegroundInfo(): ForegroundInfo = foregroundInfo(
          baseNotification()
 -            .setContentTitle(applicationContext.getString(R.string.notification_transfers_active))
 +            .setContentTitle(applicationContext.appString(R.string.notification_transfers_active))
              .setProgress(0, 0, true)
              .build()
-@@ -101,17 +103,17 @@ class TransferQueueWorker(
+@@ -101,17 +104,17 @@ class TransferQueueWorker(
  
          val title = when {
 -            uploading && downloading -> applicationContext.getString(
@@ -3716,18 +3748,21 @@ index b7c4d2e..8f7583a 100644
 +            else -> applicationContext.appString(
                  R.string.notification_downloading_many, position, total
              )
-@@ -119,5 +121,5 @@ class TransferQueueWorker(
+@@ -119,5 +122,5 @@ class TransferQueueWorker(
          val current = running.first().displayName
          val text = if (running.size > 1) {
 -            applicationContext.getString(
 +            applicationContext.appString(
                  R.string.notification_transfer_and_more, current, running.size - 1
              )
-@@ -142,4 +144,6 @@ class TransferQueueWorker(
+@@ -141,5 +144,8 @@ class TransferQueueWorker(
+     private fun baseNotification(): NotificationCompat.Builder =
          NotificationCompat.Builder(applicationContext, AppNotifications.CHANNEL_TRANSFERS)
-             .setSmallIcon(R.drawable.ic_notification)
+-            .setSmallIcon(R.drawable.ic_notification)
++            .setSmallIcon(R.drawable.ic_stat_megh)
 +            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
 +            .setColor(0xFF1293D8.toInt())
++            .setLargeIcon(NotificationIcons.largeIcon(applicationContext))
              .setOngoing(true)
              .setOnlyAlertOnce(true)
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/transfer/WorkMaintenanceScheduler.kt b/android/src/main/java/com/drdisagree/teledrive/core/transfer/WorkMaintenanceScheduler.kt
@@ -9329,6 +9364,50 @@ index 0000000..5ca0b9a
 +            android:pathData="M425,500 V385 L500,462 L575,385 V500"
 +            android:strokeColor="#FFFFFF"
 +            android:strokeWidth="54"
++            android:strokeLineCap="round"
++            android:strokeLineJoin="round"
++            android:fillColor="#00000000" />
++    </group>
++</vector>
+diff --git a/android/src/main/res/drawable/ic_stat_megh.xml b/android/src/main/res/drawable/ic_stat_megh.xml
+new file mode 100644
+index 0000000..0fc3071
+--- /dev/null
++++ b/android/src/main/res/drawable/ic_stat_megh.xml
+@@ -0,0 +1,38 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++  Megh Drive notification small (status-bar) icon: the exact cloud+M mark
++  from GochaoLogo.kt (1000-unit viewBox paths, stroke 44/40), rendered as a
++  single-colour white silhouette on transparent, as Android requires for
++  setSmallIcon. The system tints it for the status bar / lock screen; the
++  builders' setColor gives it the brand blue in the notification shade.
++  Ink box 654x394 scaled to 22dp wide, centred in the 24dp canvas.
++  Destination: td/android/src/main/res/drawable/ic_stat_megh.xml
++  (new name on purpose: the old drawable-*/ic_notification.webp rasters
++  would win resource selection over a same-named vector in drawable/.)
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    android:width="24dp"
++    android:height="24dp"
++    android:viewportWidth="24"
++    android:viewportHeight="24"
++    android:tint="#FFFFFF">
++    <group
++        android:scaleX="0.03364"
++        android:scaleY="0.03364"
++        android:translateX="-4.82"
++        android:translateY="-1.12">
++        <path
++            android:pathData="M425,565 H330 C250,565 195,510 195,445 C195,385 240,345 300,340 C330,265 410,215 500,215 C595,215 670,270 695,345 C760,350 805,400 805,460 C805,520 755,565 685,565 H575"
++            android:strokeColor="#FFFFFF"
++            android:strokeWidth="44"
++            android:strokeLineCap="round"
++            android:fillColor="#00000000" />
++        <path
++            android:pathData="M425,500 V385 L500,462 L575,385 V500"
++            android:strokeColor="#FFFFFF"
++            android:strokeWidth="40"
 +            android:strokeLineCap="round"
 +            android:strokeLineJoin="round"
 +            android:fillColor="#00000000" />
@@ -46376,10 +46455,10 @@ index 1fac333..bccd23e 100644
  
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Tr.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Tr.kt
 new file mode 100644
-index 0000000..37936b3
+index 0000000..89e2f1f
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Tr.kt
-@@ -0,0 +1,3120 @@
+@@ -0,0 +1,3132 @@
 +package com.drdisagree.teledrive.presentation.common
 +
 +import com.drdisagree.teledrive.domain.model.AppLanguage
@@ -46405,6 +46484,12 @@ index 0000000..37936b3
 +
 +private val BANGLA: Map<String, String> = mapOf(
 +        // Discount display (2026-12-18): saved-discount card + Refer lines.
++        // Refer card split (2026-12-18): Packages-design subtitle + bold line.
++        "Enjoy your free Pro days!" to "ফ্রি প্রো দিন উপভোগ করুন!",
++        "One code per account." to "এক অ্যাকাউন্টে একটি কোড।",
++        "Enter it and you get %1\$s days of Pro free." to "এটি দিলে %1\$s দিন প্রো ফ্রি পাবেন।",
++        "Enter it and you get %1\$s extra days of Pro free (added after your free trial), plus %2\$s%% off your next package. You cannot use your own code." to "কোড দিলে আরও %1\$s দিন প্রো ফ্রি পাবেন (ফ্রি ট্রায়ালের পরে যোগ হবে), সঙ্গে পরের প্যাকেজে %2\$s%% ছাড়। নিজের কোড নিজে ব্যবহার করা যাবে না।",
++        "Code applied" to "কোড প্রয়োগ করা হয়েছে",
 +        "%1\$s%% discount — this purchase" to "এই প্যাকেজে %1\$s%% ছাড়",
 +        "%1\$s%% discount — next purchase" to "পরের প্যাকেজে %1\$s%% ছাড়",
 +        "%1\$s%% discount — saved after that" to "তার পরের প্যাকেজের জন্য %1\$s%% ছাড় জমা",
@@ -47953,6 +48038,12 @@ index 0000000..37936b3
 +
 +private val HINDI: Map<String, String> = mapOf(
 +        // Discount display (2026-12-18): saved-discount card + Refer lines.
++        // Refer card split (2026-12-18): Packages-design subtitle + bold line.
++        "Enjoy your free Pro days!" to "मुफ़्त प्रो दिन का मज़ा लें!",
++        "One code per account." to "एक अकाउंट पर एक कोड।",
++        "Enter it and you get %1\$s days of Pro free." to "यह देने पर %1\$s दिन प्रो मुफ़्त मिलेगा।",
++        "Enter it and you get %1\$s extra days of Pro free (added after your free trial), plus %2\$s%% off your next package. You cannot use your own code." to "कोड डालें और %1\$s दिन प्रो फ़्री पाएँ (फ़्री ट्रायल के बाद जुड़ेंगे), साथ में अगले पैकेज पर %2\$s%% छूट। अपना कोड खुद इस्तेमाल नहीं कर सकते।",
++        "Code applied" to "कोड लागू हो गया",
 +        "%1\$s%% discount — this purchase" to "इस पैकेज पर %1\$s%% छूट",
 +        "%1\$s%% discount — next purchase" to "अगले पैकेज पर %1\$s%% छूट",
 +        "%1\$s%% discount — saved after that" to "उसके बाद वाले पैकेज के लिए %1\$s%% छूट जमा",
@@ -60414,10 +60505,10 @@ index 0000000..d73fc79
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt
 new file mode 100644
-index 0000000..45dc7fc
+index 0000000..649b14c
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt
-@@ -0,0 +1,1344 @@
+@@ -0,0 +1,1613 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.core.Animatable
@@ -60434,10 +60525,10 @@ index 0000000..45dc7fc
 +import androidx.compose.foundation.Canvas
 +import androidx.compose.foundation.background
 +import androidx.compose.foundation.border
++import androidx.compose.foundation.drawBehind
 +import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 +import androidx.compose.foundation.layout.Arrangement
 +import androidx.compose.foundation.layout.Box
-+import androidx.compose.foundation.layout.BoxScope
 +import androidx.compose.foundation.layout.BoxWithConstraints
 +import androidx.compose.foundation.layout.Column
 +import androidx.compose.foundation.layout.Row
@@ -60456,6 +60547,7 @@ index 0000000..45dc7fc
 +import androidx.compose.foundation.shape.CircleShape
 +import androidx.compose.foundation.shape.RoundedCornerShape
 +import androidx.compose.material3.CircularProgressIndicator
++import androidx.compose.material3.MaterialTheme
 +import androidx.compose.material3.Icon
 +import androidx.compose.material3.Text
 +import androidx.compose.runtime.Composable
@@ -60470,25 +60562,33 @@ index 0000000..45dc7fc
 +import androidx.compose.ui.Alignment
 +import androidx.compose.ui.Modifier
 +import androidx.compose.ui.draw.clip
-+import androidx.compose.ui.draw.clipToBounds
 +import androidx.compose.ui.draw.drawWithContent
 +import androidx.compose.ui.draw.shadow
 +import androidx.compose.ui.geometry.CornerRadius
 +import androidx.compose.ui.geometry.Offset
 +import androidx.compose.ui.geometry.Rect
-+import androidx.compose.ui.geometry.Size
++import androidx.compose.ui.graphics.BlurEffect
 +import androidx.compose.ui.graphics.Brush
 +import androidx.compose.ui.graphics.Color
 +import androidx.compose.ui.graphics.Path
 +import androidx.compose.ui.graphics.PathEffect
++import androidx.compose.ui.graphics.SolidColor
 +import androidx.compose.ui.graphics.StrokeCap
++import androidx.compose.ui.graphics.StrokeJoin
++import androidx.compose.ui.graphics.TileMode
++import androidx.compose.ui.graphics.TransformOrigin
 +import androidx.compose.ui.graphics.drawscope.Stroke
 +import androidx.compose.ui.graphics.drawscope.clipPath
++import androidx.compose.ui.graphics.drawscope.clipRect
 +import androidx.compose.ui.graphics.drawscope.rotate
++import androidx.compose.ui.graphics.drawscope.withTransform
 +import androidx.compose.ui.graphics.graphicsLayer
 +import androidx.compose.ui.graphics.lerp
 +import androidx.compose.ui.graphics.vector.ImageVector
++import androidx.compose.ui.graphics.vector.addPathNodes
 +import androidx.compose.ui.input.pointer.pointerInput
++import androidx.compose.ui.layout.onGloballyPositioned
++import androidx.compose.ui.layout.positionInRoot
 +import androidx.compose.ui.platform.LocalDensity
 +import androidx.compose.ui.semantics.Role
 +import androidx.compose.ui.text.font.FontFamily
@@ -60503,6 +60603,8 @@ index 0000000..45dc7fc
 +import kotlinx.coroutines.delay
 +import kotlinx.coroutines.launch
 +import kotlin.math.PI
++import kotlin.math.abs
++import kotlin.math.cos
 +import kotlin.math.sin
 +import kotlin.math.sqrt
 +
@@ -60694,7 +60796,9 @@ index 0000000..45dc7fc
 +    val track: Color,
 +    val skeleton: Color,
 +    val pillBg: Color,
-+    val pillFg: Color
++    val pillFg: Color,
++    val skip: Color,
++    val backBorder: Color
 +)
 +
 +@Composable
@@ -60713,7 +60817,9 @@ index 0000000..45dc7fc
 +    track = Color(0xFF24344A),
 +    skeleton = Color(0xFF2A3A52),
 +    pillBg = Color.White,
-+    pillFg = Color(0xFF12141A)
++    pillFg = Color(0xFF12141A),
++    skip = Color(0xFFA7B0C0),
++    backBorder = Color.White.copy(alpha = 0.35f)
 +) else ObColors(
 +    dark = false,
 +    ink = Color(0xFF101318),
@@ -60729,7 +60835,9 @@ index 0000000..45dc7fc
 +    track = Color(0xFFDCE9FF),
 +    skeleton = Color(0xFFD7E3F5),
 +    pillBg = CardDark,
-+    pillFg = Color.White
++    pillFg = Color.White,
++    skip = Color(0xFF3E4C63),
++    backBorder = Color(0xFFA9B4C2)
 +)
 +
 +private data class ObPage(
@@ -60755,10 +60863,22 @@ index 0000000..45dc7fc
 +private val WipeEasing = CubicBezierEasing(0.65f, 0f, 0.2f, 1f)
 +private val EnterEasing = CubicBezierEasing(0.2f, 0.9f, 0.2f, 1f)
 +private val TileEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
++private val LineEasing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
++private val SegEasing = CubicBezierEasing(0.3f, 1f, 0.3f, 1f)
++private val MergeEasing = CubicBezierEasing(0.6f, 0f, 0.3f, 1f)
++/** CSS `ease` (the default timing function). */
++private val EaseCss = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f)
++/** CSS `ease-in-out`. */
++private val EaseInOutCss = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
 +
 +/** Eased 0..1 for the [startMs]..[endMs] slice of a page entrance. */
-+private fun slice(elapsedMs: Float, startMs: Float, endMs: Float): Float =
-+    EnterEasing.transform(((elapsedMs - startMs) / (endMs - startMs)).coerceIn(0f, 1f))
++private fun slice(
++    elapsedMs: Float,
++    startMs: Float,
++    endMs: Float,
++    easing: CubicBezierEasing = EnterEasing
++): Float =
++    easing.transform(((elapsedMs - startMs) / (endMs - startMs)).coerceIn(0f, 1f))
 +
 +/** Looping 0..1 clock for the ambient scene animations. */
 +@Composable
@@ -60776,26 +60896,117 @@ index 0000000..45dc7fc
 +    return if (GMotion.reduced) 0.5f else value
 +}
 +
-+/** CSS floaty: 0 -> -8dp -> 0 over one loop, [phase] shifts the start. */
++/** CSS floaty: 0 -> -8dp -> 0, ease-in-out per half, [phase] shifts the start. */
 +@Composable
 +private fun floatY(durationMs: Int, phase: Float = 0f): Float {
 +    val t = (loopT(durationMs) + phase) % 1f
-+    return if (GMotion.reduced) 0f else (-8f * sin(PI * t)).toFloat()
++    if (GMotion.reduced) return 0f
++    val p = if (t < 0.5f) EaseInOutCss.transform(t * 2f)
++    else 1f - EaseInOutCss.transform((t - 0.5f) * 2f)
++    return -8f * p
 +}
 +
-+/** Piecewise keyframe interpolation over a 0..1 loop, smoothed per segment. */
-+private fun kf(t: Float, vararg points: Pair<Float, Float>): Float {
++/**
++ * Piecewise keyframe interpolation over a 0..1 loop. As in CSS, [easing]
++ * applies between each pair of keyframes, not across the whole loop.
++ */
++private fun kf(
++    t: Float,
++    easing: CubicBezierEasing,
++    vararg points: Pair<Float, Float>
++): Float {
 +    if (t <= points.first().first) return points.first().second
 +    for (i in 1 until points.size) {
 +        val (x1, y1) = points[i]
 +        if (t <= x1) {
 +            val (x0, y0) = points[i - 1]
 +            val f = if (x1 == x0) 1f else (t - x0) / (x1 - x0)
-+            val eased = f * f * (3f - 2f * f)
-+            return y0 + (y1 - y0) * eased
++            return y0 + (y1 - y0) * easing.transform(f)
 +        }
 +    }
 +    return points.last().second
++}
++
++/** CSS linear-gradient at [angleDeg] (0 = to top, clockwise), size-aware. */
++private fun Modifier.cssGradient(
++    angleDeg: Float,
++    vararg stops: Pair<Float, Color>
++): Modifier = drawBehind {
++    val rad = angleDeg * PI.toFloat() / 180f
++    val dir = Offset(sin(rad), -cos(rad))
++    val half = (abs(size.width * dir.x) + abs(size.height * dir.y)) / 2f
++    val center = Offset(size.width / 2f, size.height / 2f)
++    drawRect(
++        Brush.linearGradient(
++            *stops,
++            start = center - dir * half,
++            end = center + dir * half
++        )
++    )
++}
++
++/**
++ * The HTML prototype's exact SVG symbols (24-unit viewBox), drawn locally so
++ * the onboarding matches it stroke for stroke instead of reusing app icons.
++ */
++private object ObIcons {
++    private fun icon(
++        name: String,
++        strokeWidth: Float,
++        vararg paths: String,
++        filled: Boolean = false
++    ): ImageVector =
++        ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
++            paths.forEach { d ->
++                addPath(
++                    pathData = addPathNodes(d),
++                    fill = if (filled) SolidColor(Color.White) else null,
++                    stroke = if (filled) null else SolidColor(Color.Black),
++                    strokeLineWidth = strokeWidth,
++                    strokeLineCap = StrokeCap.Round,
++                    strokeLineJoin = StrokeJoin.Round
++                )
++            }
++        }.build()
++
++    private val photoPaths = arrayOf(
++        "M6 4h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3Z",
++        "M9 8.3a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 1 0 0-3.4Z",
++        "M4 18l5-5 4 4 3-3 4 4"
++    )
++    private val videoPaths = arrayOf(
++        "M6 5h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3Z",
++        "M10 9.5v5l4.5-2.5z"
++    )
++    private val docPaths = arrayOf(
++        "M7 3h7l4 4v14H7z",
++        "M14 3v4h4M10 12h5M10 16h5"
++    )
++
++    // svg.i default stroke 1.8 (mini chips), tile stroke 1.7.
++    val MiniPhoto = icon("obPhoto", 1.8f, *photoPaths)
++    val MiniVideo = icon("obVideo", 1.8f, *videoPaths)
++    val MiniDoc = icon("obDoc", 1.8f, *docPaths)
++    val TilePhoto = icon("obTilePhoto", 1.7f, *photoPaths)
++    val TileVideo = icon("obTileVideo", 1.7f, *videoPaths)
++    val TileDoc = icon("obTileDoc", 1.7f, *docPaths)
++    val Arrow = icon("obArrow", 2.4f, "M5 12h14M13 6l6 6-6 6")
++    val BackChevron = icon("obBack", 2.2f, "M15 5l-7 7 7 7")
++    val Plane = icon(
++        "obPlane", 0f,
++        "M20.7 4.2L3.4 10.9c-.9.4-.9 1.1-.2 1.3l4.4 1.4 1.7 5.2c.2.5.4.7.8.7s.6-.2.9-.5l2.1-2 4.4 3.2c.8.5 1.4.2 1.6-.8l2.9-13.6c.3-1.2-.4-1.7-1.3-1.2zM9 13.4l8.9-5.6c.4-.3.8-.1.5.2l-7.2 6.7-.3 3z",
++        filled = true
++    )
++    val Cloud = icon(
++        "obCloud", 1.5f,
++        "M7 18a4 4 0 0 1-.6-7.9 5.5 5.5 0 0 1 10.7 1A3.5 3.5 0 0 1 16.5 18z"
++    )
++    val ShieldLock = icon(
++        "obShield", 1.5f,
++        "M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z",
++        "M10.5 11h3a1.5 1.5 0 0 1 1.5 1.5v2A1.5 1.5 0 0 1 13.5 16h-3A1.5 1.5 0 0 1 9 14.5v-2A1.5 1.5 0 0 1 10.5 11Z",
++        "M10.5 11V9.5a1.5 1.5 0 0 1 3 0V11"
++    )
 +}
 +
 +private data class PageVisit(val page: Int, val key: Int)
@@ -60813,6 +61024,7 @@ index 0000000..45dc7fc
 +    var current by remember { mutableStateOf(PageVisit(0, 0)) }
 +    var previous by remember { mutableStateOf<PageVisit?>(null) }
 +    var busy by remember { mutableStateOf(false) }
++    var wipeCenter by remember { mutableStateOf<Offset?>(null) }
 +    val wipe = remember { Animatable(1f) }
 +    val page = current.page
 +
@@ -60831,6 +61043,7 @@ index 0000000..45dc7fc
 +            wipe.snapTo(0f)
 +            // Circular wipe out of the primary button, as in the HTML.
 +            wipe.animateTo(1f, tween(1050, easing = WipeEasing))
++            delay(50) // HTML unlocks navigation at 1100 ms
 +            previous = null
 +            busy = false
 +        }
@@ -60840,23 +61053,31 @@ index 0000000..45dc7fc
 +
 +    Box(Modifier.fillMaxSize()) {
 +        previous?.let { visit ->
-+            PageLayer(visit = visit, settled = true, wipe = { 1f }, colors = colors)
++            PageLayer(
++                visit = visit, settled = true, wipe = { 1f },
++                wipeCenter = wipeCenter, colors = colors
++            )
 +        }
-+        PageLayer(visit = current, settled = false, wipe = { wipe.value }, colors = colors)
++        PageLayer(
++            visit = current, settled = false, wipe = { wipe.value },
++            wipeCenter = wipeCenter, colors = colors
++        )
 +
 +        // Fixed chrome over the wiping pages: brand + Skip, segments, buttons.
 +        Column(
 +            Modifier.fillMaxSize()
 +                .windowInsetsPadding(WindowInsets.systemBars)
-+                .padding(horizontal = 28.dp)
 +        ) {
++            // .top: height 64, padding 24 top / 26 sides, centred content.
 +            Row(
-+                Modifier.fillMaxWidth().height(64.dp),
++                Modifier.fillMaxWidth().height(64.dp)
++                    .padding(horizontal = 26.dp)
++                    .padding(top = 24.dp),
 +                verticalAlignment = Alignment.CenterVertically
 +            ) {
 +                Box(
 +                    Modifier.size(28.dp)
-+                        .shadow(6.dp, RoundedCornerShape(10.dp))
++                        .shadow(10.dp, RoundedCornerShape(10.dp))
 +                        .clip(RoundedCornerShape(10.dp))
 +                        .background(colors.logoBox),
 +                    contentAlignment = Alignment.Center
@@ -60868,19 +61089,21 @@ index 0000000..45dc7fc
 +                Spacer(Modifier.weight(1f))
 +                val skipAlpha by animateFloatAsState(
 +                    if (page == ObPages.lastIndex || permissionsStarted) 0f else 1f,
-+                    tween(300), label = "skipAlpha"
++                    tween(300, easing = EaseCss), label = "skipAlpha"
 +                )
-+                GText(
-+                    "Skip", 14.sp, FontWeight.SemiBold, color = colors.muted,
-+                    modifier = Modifier
++                Box(
++                    Modifier.height(44.dp)
 +                        .graphicsLayer { alpha = skipAlpha }
 +                        .clip(RoundedCornerShape(14.dp))
 +                        .gClickable(
 +                            enabled = page < ObPages.lastIndex && !permissionsStarted,
 +                            role = Role.Button
 +                        ) { go(ObPages.lastIndex) }
-+                        .padding(horizontal = 14.dp, vertical = 12.dp)
-+                )
++                        .padding(start = 14.dp, end = 6.dp),
++                    contentAlignment = Alignment.Center
++                ) {
++                    GText("Skip", 14.sp, FontWeight(650), color = colors.skip, maxLines = 1)
++                }
 +            }
 +            Spacer(Modifier.height(12.dp))
 +            // Swipe anywhere on the stage/copy area, like the HTML prototype.
@@ -60899,7 +61122,6 @@ index 0000000..45dc7fc
 +                        )
 +                    }
 +            )
-+            Spacer(Modifier.height(COPY_HEIGHT))
 +            // Segments
 +            Row(
 +                Modifier.width(136.dp).align(Alignment.CenterHorizontally),
@@ -60907,7 +61129,8 @@ index 0000000..45dc7fc
 +            ) {
 +                ObPages.indices.forEach { i ->
 +                    val fill by animateFloatAsState(
-+                        if (i <= page) 1f else 0f, tween(700), label = "segFill"
++                        if (i <= page) 1f else 0f,
++                        tween(700, easing = SegEasing), label = "segFill"
 +                    )
 +                    Box(
 +                        Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(4.dp))
@@ -60915,26 +61138,36 @@ index 0000000..45dc7fc
 +                            .border(1.dp, colors.ink.copy(alpha = 0.06f), RoundedCornerShape(4.dp))
 +                    ) {
 +                        Box(
-+                            Modifier.fillMaxHeight().fillMaxWidth(fill)
++                            Modifier.fillMaxSize()
++                                .graphicsLayer {
++                                    scaleX = fill
++                                    transformOrigin = TransformOrigin(0f, 0.5f)
++                                }
 +                                .background(colors.ink)
 +                        )
 +                    }
 +                }
 +            }
 +            Spacer(Modifier.height(19.dp))
-+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
++            Row(
++                Modifier.fillMaxWidth().padding(horizontal = 28.dp),
++                verticalAlignment = Alignment.CenterVertically
++            ) {
 +                val backWidth by animateDpAsState(
-+                    if (page > 0) 58.dp else 0.dp, tween(500, easing = TileEasing), label = "backW"
++                    if (page > 0) 58.dp else 0.dp, tween(500, easing = SegEasing), label = "backW"
 +                )
 +                val backGap by animateDpAsState(
-+                    if (page > 0) 10.dp else 0.dp, tween(500, easing = TileEasing), label = "backGap"
++                    if (page > 0) 10.dp else 0.dp, tween(500, easing = SegEasing), label = "backGap"
++                )
++                val backAlpha by animateFloatAsState(
++                    if (page > 0) 1f else 0f, tween(500, easing = SegEasing), label = "backA"
 +                )
 +                if (backWidth > 0.dp) {
 +                    Box(
 +                        Modifier.width(backWidth).height(58.dp)
-+                            .graphicsLayer { alpha = (backWidth / 58.dp).coerceIn(0f, 1f) }
++                            .graphicsLayer { alpha = backAlpha }
 +                            .clip(RoundedCornerShape(19.dp))
-+                            .border(1.5.dp, colors.segTrack, RoundedCornerShape(19.dp))
++                            .border(1.5.dp, colors.backBorder, RoundedCornerShape(19.dp))
 +                            .gClickable(
 +                                enabled = page > 0 && !permissionsStarted,
 +                                role = Role.Button
@@ -60942,10 +61175,9 @@ index 0000000..45dc7fc
 +                        contentAlignment = Alignment.Center
 +                    ) {
 +                        Icon(
-+                            GIcons.ChevronRight, contentDescription = "Previous",
++                            ObIcons.BackChevron, contentDescription = "Previous",
 +                            tint = colors.ink,
 +                            modifier = Modifier.size(20.dp)
-+                                .graphicsLayer { rotationZ = 180f }
 +                        )
 +                    }
 +                    Spacer(Modifier.width(backGap))
@@ -60954,7 +61186,11 @@ index 0000000..45dc7fc
 +                    label = if (page == ObPages.lastIndex) "Allow Access" else "Continue",
 +                    working = permissionsStarted,
 +                    colors = colors,
-+                    modifier = Modifier.weight(1f)
++                    modifier = Modifier.weight(1f).onGloballyPositioned { coords ->
++                        wipeCenter = coords.positionInRoot() + Offset(
++                            coords.size.width / 2f, coords.size.height / 2f
++                        )
++                    }
 +                ) {
 +                    if (page < ObPages.lastIndex) go(page + 1) else onAllowAccess()
 +                }
@@ -61002,8 +61238,6 @@ index 0000000..45dc7fc
 +    }
 +}
 +
-+private val COPY_HEIGHT = 172.dp
-+
 +@Composable
 +private fun PrimaryButton(
 +    label: String,
@@ -61012,11 +61246,12 @@ index 0000000..45dc7fc
 +    modifier: Modifier = Modifier,
 +    onClick: () -> Unit
 +) {
-+    val shimmer = loopT(3600)
++    // Shine sweep: 3.6 s ease-in-out, done by 60%, then rests off-button.
++    val shimmer = kf(loopT(3600), EaseInOutCss, 0f to 0f, 0.6f to 1f, 1f to 1f)
 +    Box(
 +        modifier.height(58.dp)
 +            .shadow(
-+                14.dp, RoundedCornerShape(19.dp),
++                18.dp, RoundedCornerShape(19.dp),
 +                ambientColor = colors.btnBg.copy(alpha = 0.45f),
 +                spotColor = colors.btnBg.copy(alpha = 0.45f)
 +            )
@@ -61024,21 +61259,19 @@ index 0000000..45dc7fc
 +            .background(colors.btnBg)
 +            .drawWithContent {
 +                drawContent()
-+                // Slow light sweep across the button, as in the HTML.
-+                val sweepWidth = size.width * 0.55f
-+                val x = -sweepWidth + shimmer * (size.width + sweepWidth)
++                // 100deg band, transparent 35% / rgba(120,150,255,.25) 50% /
++                // transparent 65%, translated -100% -> 100% of the button.
++                val shift = (shimmer * 2f - 1f) * size.width
 +                drawRect(
-+                    brush = Brush.horizontalGradient(
-+                        colors = listOf(
-+                            Color.Transparent,
-+                            Color(0xFF7896FF).copy(alpha = 0.22f),
-+                            Color.Transparent
++                    brush = Brush.linearGradient(
++                        colorStops = arrayOf(
++                            0.35f to Color.Transparent,
++                            0.5f to Color(0xFF7896FF).copy(alpha = 0.25f),
++                            0.65f to Color.Transparent
 +                        ),
-+                        startX = x,
-+                        endX = x + sweepWidth
-+                    ),
-+                    topLeft = Offset(x, 0f),
-+                    size = Size(sweepWidth, size.height)
++                        start = Offset(shift, size.height),
++                        end = Offset(shift + size.width, 0f)
++                    )
 +                )
 +            }
 +            .gClickable(enabled = !working, role = Role.Button, pressedScale = 0.96f, onClick = onClick),
@@ -61052,11 +61285,14 @@ index 0000000..45dc7fc
 +                )
 +                Spacer(Modifier.width(10.dp))
 +            }
-+            GText(label, 16.sp, FontWeight.SemiBold, color = colors.btnFg, maxLines = 1)
++            GText(
++                label, 16.sp, FontWeight(650), color = colors.btnFg,
++                letterSpacing = (-0.16).sp, maxLines = 1
++            )
 +            Spacer(Modifier.width(10.dp))
 +            Icon(
-+                GIcons.Back, contentDescription = null, tint = colors.btnFg,
-+                modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = 180f }
++                ObIcons.Arrow, contentDescription = null, tint = colors.btnFg,
++                modifier = Modifier.size(18.dp)
 +            )
 +        }
 +    }
@@ -61064,7 +61300,13 @@ index 0000000..45dc7fc
 +
 +/** One onboarding page (stage + copy), revealed by the circular wipe. */
 +@Composable
-+private fun PageLayer(visit: PageVisit, settled: Boolean, wipe: () -> Float, colors: ObColors) {
++private fun PageLayer(
++    visit: PageVisit,
++    settled: Boolean,
++    wipe: () -> Float,
++    wipeCenter: Offset?,
++    colors: ObColors
++) {
 +    val data = ObPages[visit.page]
 +    val clock = remember(visit.key, settled) {
 +        Animatable(if (settled || GMotion.reduced) 2200f else 0f)
@@ -61082,47 +61324,60 @@ index 0000000..45dc7fc
 +            if (wipeFraction >= 1f) {
 +                drawContent()
 +            } else {
-+                val radius = wipeFraction * sqrt(size.width * size.width + size.height * size.height)
-+                val path = Path().apply {
-+                    addOval(Rect(Offset(size.width / 2f, size.height * 0.92f), radius))
-+                }
++                // circle(150% at <button centre>): the CSS percentage radius
++                // resolves against sqrt(w^2 + h^2) / sqrt(2).
++                val radius = wipeFraction * 1.5f *
++                    sqrt(size.width * size.width + size.height * size.height) /
++                    sqrt(2f)
++                val center = wipeCenter
++                    ?: Offset(size.width / 2f, size.height * 0.92f)
++                val path = Path().apply { addOval(Rect(center, radius)) }
 +                clipPath(path) { this@drawWithContent.drawContent() }
 +            }
 +        }
 +    ) {
 +        PageBackground(connectPage = visit.page == 3, colors = colors)
-+        Column(
-+            Modifier.fillMaxSize()
-+                .windowInsetsPadding(WindowInsets.systemBars)
-+                .padding(horizontal = 28.dp)
-+        ) {
-+            Spacer(Modifier.height(76.dp))
-+            BoxWithConstraints(
-+                Modifier.weight(1f).fillMaxWidth(),
-+                contentAlignment = Alignment.Center
++        // .sl padding: 76 top, 28 sides, 146 bottom (+ safe areas).
++        BoxWithConstraints(Modifier.fillMaxSize()) {
++            val compact = maxHeight.value <= 700f
++            Column(
++                Modifier.fillMaxSize()
++                    .windowInsetsPadding(WindowInsets.systemBars)
++                    .padding(horizontal = 28.dp)
 +            ) {
-+                val scale = minOf(1f, maxWidth.value / 330f, maxHeight.value / 300f)
-+                    .coerceIn(0.55f, 1f)
-+                val sceneP = slice(elapsed, 300f, 1300f)
-+                Box(
-+                    Modifier.size(320.dp, 290.dp).graphicsLayer {
-+                        val s = scale * (0.88f + 0.12f * sceneP)
-+                        scaleX = s
-+                        scaleY = s
-+                        alpha = sceneP
-+                    }
++                Spacer(Modifier.height(76.dp))
++                BoxWithConstraints(
++                    Modifier.weight(1f).fillMaxWidth(),
++                    contentAlignment = Alignment.Center
 +                ) {
-+                    when (visit.page) {
-+                        0 -> CloudScene(colors)
-+                        1 -> BackupScene(colors)
-+                        2 -> LibraryScene(colors)
-+                        3 -> ConnectScene(colors)
-+                        else -> VaultScene(colors)
++                    val scale = minOf(1f, maxWidth.value / 330f, maxHeight.value / 300f)
++                        .coerceIn(0.55f, 1f)
++                    val sceneP = slice(elapsed, 300f, 1300f)
++                    Box(
++                        Modifier.size(320.dp, 290.dp).graphicsLayer {
++                            val sc = scale * (0.88f + 0.12f * sceneP)
++                            scaleX = sc
++                            scaleY = sc
++                            alpha = sceneP
++                            // si keyframes: blur(6px) -> none.
++                            renderEffect = if (sceneP < 1f) {
++                                val r = (1f - sceneP) * 6.dp.toPx()
++                                BlurEffect(r, r, TileMode.Decal)
++                            } else null
++                        }
++                    ) {
++                        when (visit.page) {
++                            0 -> CloudScene(colors)
++                            1 -> BackupScene(colors)
++                            2 -> LibraryScene(colors)
++                            3 -> ConnectScene(colors)
++                            else -> VaultScene(colors)
++                        }
 +                    }
 +                }
++                CopyBlock(data = data, elapsed = elapsed, compact = compact, colors = colors)
++                Spacer(Modifier.height(146.dp))
 +            }
-+            CopyBlock(data = data, elapsed = elapsed, colors = colors)
-+            Spacer(Modifier.height(109.dp))
 +        }
 +    }
 +}
@@ -61148,97 +61403,164 @@ index 0000000..45dc7fc
 +            )
 +        }
 +        drawRect(Brush.verticalGradient(*stops.toTypedArray()))
-+        // Soft glows: white from the top, a hint of blue at the right.
-+        drawCircle(
-+            brush = Brush.radialGradient(
-+                colors = listOf(
-+                    (if (colors.dark) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.9f)),
-+                    Color.Transparent
-+                ),
-+                center = Offset(size.width / 2f, -size.height * 0.08f),
-+                radius = size.width * 0.95f
-+            ),
-+            radius = size.width * 0.95f,
-+            center = Offset(size.width / 2f, -size.height * 0.08f)
++        // The HTML's three elliptical radial glows, in paint order (last
++        // listed in CSS paints first, so bottom-left goes down first).
++        fun glow(
++            center: Offset,
++            radiusX: Float,
++            radiusY: Float,
++            colorStops: Array<Pair<Float, Color>>
++        ) {
++            withTransform({ scale(1f, radiusY / radiusX, center) }) {
++                drawCircle(
++                    brush = Brush.radialGradient(
++                        colorStops = colorStops,
++                        center = center,
++                        radius = radiusX
++                    ),
++                    radius = radiusX,
++                    center = center
++                )
++            }
++        }
++        val white = if (colors.dark) Color.White.copy(alpha = 0.10f) else Color.White
++        glow(
++            Offset(size.width * 0.04f, size.height * 0.78f),
++            size.width * 0.80f, size.height * 0.40f,
++            arrayOf(
++                0f to white.copy(alpha = white.alpha * 0.45f),
++                0.75f to Color.Transparent
++            )
 +        )
-+        drawCircle(
-+            brush = Brush.radialGradient(
-+                colors = listOf(Accent.copy(alpha = 0.10f), Color.Transparent),
-+                center = Offset(size.width * 0.92f, size.height * 0.34f),
-+                radius = size.width * 0.75f
-+            ),
-+            radius = size.width * 0.75f,
-+            center = Offset(size.width * 0.92f, size.height * 0.34f)
++        glow(
++            Offset(size.width * 0.92f, size.height * 0.34f),
++            size.width * 0.75f, size.height * 0.36f,
++            arrayOf(
++                0f to Color(0xFF78AADC).copy(alpha = 0.12f),
++                0.72f to Color.Transparent
++            )
++        )
++        glow(
++            Offset(size.width / 2f, -size.height * 0.08f),
++            size.width * 0.95f, size.height * 0.40f,
++            arrayOf(
++                0f to white,
++                0.45f to white.copy(alpha = white.alpha * 0.55f),
++                0.75f to Color.Transparent
++            )
 +        )
 +    }
 +}
 +
 +@Composable
-+private fun CopyBlock(data: ObPage, elapsed: Float, colors: ObColors) {
++private fun CopyBlock(data: ObPage, elapsed: Float, compact: Boolean, colors: ObColors) {
 +    val density = LocalDensity.current
-+    val risePx = with(density) { 42.dp.toPx() }
-+    Column(Modifier.fillMaxWidth().height(COPY_HEIGHT).padding(top = 2.dp)) {
-+        Row(verticalAlignment = Alignment.CenterVertically) {
-+            Text(
-+                data.number, fontFamily = FontFamily.Monospace, fontSize = 11.sp,
-+                fontWeight = FontWeight.Bold, letterSpacing = 2.sp, color = colors.eyebrow
-+            )
-+            Spacer(Modifier.width(10.dp))
-+            Box(
-+                Modifier.width(30.dp * slice(elapsed, 400f, 1300f)).height(2.dp)
-+                    .background(Accent)
-+            )
-+            Spacer(Modifier.width(10.dp))
-+            Text(
-+                data.label, fontFamily = FontFamily.Monospace, fontSize = 11.sp,
-+                fontWeight = FontWeight.Bold, letterSpacing = 2.sp, color = colors.eyebrow
-+            )
-+        }
-+        Spacer(Modifier.height(12.dp))
-+        BoxWithConstraints(Modifier.fillMaxWidth()) {
-+            val titleSize = (maxWidth.value / 11.4f).coerceIn(25f, 31f)
++    BoxWithConstraints(Modifier.fillMaxWidth()) {
++        // h1 clamp(27px, 7.6vw, 31px); vw is the full screen width, which
++        // is this 28dp-padded column plus 56dp.
++        val titleSize = if (compact) 26f
++        else ((maxWidth.value + 56f) * 0.076f).coerceIn(27f, 31f)
++        // .cp height: padding 2 top / 20 bottom (10 compact) around
++        // eyebrow, title (min-height 2.28em) and description (min 43).
++        val copyHeight = (2f + 13f + 12f + titleSize * 2.28f + 10f + 43.4f +
++            if (compact) 10f else 20f).dp
++        Column(Modifier.fillMaxWidth().height(copyHeight).padding(top = 2.dp)) {
++            Row(verticalAlignment = Alignment.CenterVertically) {
++                Text(
++                    data.number, fontFamily = FontFamily.Monospace, fontSize = 11.sp,
++                    fontWeight = FontWeight.Bold, letterSpacing = 1.98.sp,
++                    color = colors.eyebrow
++                )
++                Spacer(Modifier.width(10.dp))
++                // Fixed 30dp slot: the line scaleX-grows inside it, so the
++                // label never shifts (a growing width would push it right).
++                Box(Modifier.width(30.dp).height(2.dp)) {
++                    Box(
++                        Modifier.fillMaxSize()
++                            .graphicsLayer {
++                                scaleX = slice(elapsed, 400f, 1300f, LineEasing)
++                                transformOrigin = TransformOrigin(0f, 0.5f)
++                            }
++                            .background(Accent)
++                    )
++                }
++                Spacer(Modifier.width(10.dp))
++                Text(
++                    data.label, fontFamily = FontFamily.Monospace, fontSize = 11.sp,
++                    fontWeight = FontWeight.Bold, letterSpacing = 1.98.sp,
++                    color = colors.eyebrow
++                )
++            }
++            Spacer(Modifier.height(12.dp))
 +            Column {
 +                var charIndex = 0
 +                data.titleLines.forEach { line ->
++                    // .wd padding .06em top / .18em bottom (negative margins
++                    // cancel it in layout) lets descenders show while the
++                    // rising letters stay clipped.
++                    val clipTop = with(density) { (titleSize * 0.06f).dp.toPx() }
++                    val clipBottom = with(density) { (titleSize * 0.18f).dp.toPx() }
 +                    Row(
-+                        Modifier.height((titleSize * 1.18f).dp).clipToBounds(),
++                        Modifier.height((titleSize * 1.14f).dp)
++                            .drawWithContent {
++                                clipRect(
++                                    left = -clipBottom,
++                                    top = -clipTop,
++                                    right = size.width + clipBottom,
++                                    bottom = size.height + clipBottom
++                                ) { this@drawWithContent.drawContent() }
++                            }
++                            // First word's .06em margin + .04em padding.
++                            .padding(start = (titleSize * 0.10f).dp),
 +                        verticalAlignment = Alignment.CenterVertically
 +                    ) {
-+                        line.forEach { ch ->
-+                            val p = slice(
-+                                elapsed,
-+                                360f + charIndex * 26f,
-+                                360f + charIndex * 26f + 850f
-+                            )
-+                            charIndex += 1
-+                            Text(
-+                                text = if (ch == ' ') "\u00A0" else ch.toString(),
-+                                fontSize = titleSize.sp,
-+                                lineHeight = (titleSize * 1.14f).sp,
-+                                fontWeight = FontWeight.ExtraBold,
-+                                letterSpacing = (-0.9).sp,
-+                                color = colors.ink,
-+                                maxLines = 1,
-+                                modifier = Modifier.graphicsLayer {
-+                                    alpha = if (p <= 0f) 0f else 1f
-+                                    translationY = (1f - p) * risePx
-+                                    rotationZ = (1f - p) * 9f
-+                                }
-+                            )
++                        line.split(' ').forEachIndexed { wordIndex, word ->
++                            if (wordIndex > 0) {
++                                // Word gap: .2em of margins/padding, no space
++                                // glyph, and spaces take no stagger slot.
++                                Spacer(Modifier.width((titleSize * 0.20f).dp))
++                            }
++                            word.forEach { ch ->
++                                val p = slice(
++                                    elapsed,
++                                    360f + charIndex * 26f,
++                                    360f + charIndex * 26f + 850f
++                                )
++                                charIndex += 1
++                                Text(
++                                    text = ch.toString(),
++                                    fontFamily = MaterialTheme.typography.bodyLarge.fontFamily,
++                                    fontSize = titleSize.sp,
++                                    lineHeight = (titleSize * 1.14f).sp,
++                                    fontWeight = FontWeight.ExtraBold,
++                                    letterSpacing = (-titleSize * 0.032f).sp,
++                                    color = colors.ink,
++                                    maxLines = 1,
++                                    modifier = Modifier.graphicsLayer {
++                                        translationY = (1f - p) *
++                                            (titleSize * 1.14f * 1.12f).dp.toPx()
++                                        rotationZ = (1f - p) * 9f
++                                    }
++                                )
++                            }
 +                        }
 +                    }
 +                }
 +            }
++            Spacer(Modifier.height(10.dp))
++            val descP = slice(elapsed, 1000f, 1800f, EaseCss)
++            GText(
++                data.description,
++                if (compact) 13.5.sp else 14.sp,
++                color = colors.muted,
++                lineHeight = if (compact) 20.9.sp else 21.7.sp,
++                letterSpacing = (-0.07).sp,
++                modifier = Modifier.width(314.dp).height(43.4.dp).graphicsLayer {
++                    alpha = descP
++                    translationY = (1f - descP) * 14.dp.toPx()
++                }
++            )
 +        }
-+        Spacer(Modifier.height(10.dp))
-+        val descP = slice(elapsed, 1000f, 1800f)
-+        GText(
-+            data.description, 14.sp, color = colors.muted, lineHeight = 21.5.sp,
-+            modifier = Modifier.fillMaxWidth().height(43.dp).graphicsLayer {
-+                alpha = descP
-+                translationY = (1f - descP) * 14.dp.toPx()
-+            }
-+        )
 +    }
 +}
 +
@@ -61256,7 +61578,7 @@ index 0000000..45dc7fc
 +) {
 +    Row(
 +        modifier
-+            .shadow(14.dp, RoundedCornerShape(16.dp), ambientColor = Color(0xFF1E3264).copy(alpha = 0.25f))
++            .shadow(18.dp, RoundedCornerShape(16.dp), ambientColor = Color(0xFF1E3264).copy(alpha = 0.35f))
 +            .clip(RoundedCornerShape(16.dp))
 +            .background(colors.surface.copy(alpha = 0.94f))
 +            .border(1.dp, colors.surfaceBorder, RoundedCornerShape(16.dp))
@@ -61274,23 +61596,30 @@ index 0000000..45dc7fc
 +
 +/** 01 Cloud: logo core in orbiting rings, feature chips, ∞ NO LIMIT. */
 +@Composable
-+private fun BoxScope.CloudScene(colors: ObColors) {
++private fun CloudScene(colors: ObColors) {
 +    val spin = loopT(28000) * 360f
 +    val coreFloat = floatY(4200)
++    // Logo stroke-draw, 3.2 s ease-in-out there and back. The CSS dash
++    // lengths (cloud 1600, M 520) exceed the path lengths (~1425, ~445),
++    // so each part only starts appearing part-way into the sweep.
 +    val drawT = loopT(3200)
-+    val drawP = kf(drawT, 0f to 0f, 0.5f to 1f, 1f to 0f)
-+    val barT = loopT(3200)
-+    val barFrac = 0.38f + 0.44f * sin(PI * barT).toFloat()
++    val drawHalf = if (drawT < 0.5f) EaseInOutCss.transform(drawT * 2f)
++    else 1f - EaseInOutCss.transform((drawT - 0.5f) * 2f)
++    val cloudP = ((1600f * drawHalf - 175f) / 1425f).coerceIn(0f, 1f)
++    val mP = ((520f * drawHalf - 75f) / 445f).coerceIn(0f, 1f)
++    val barFrac = kf(
++        loopT(3200), EaseInOutCss, 0f to 0.38f, 0.5f to 0.82f, 1f to 0.38f
++    )
 +
 +    Canvas(Modifier.fillMaxSize()) {
-+        val center = Offset(160.dp.toPx(), 140.dp.toPx())
++        val center = Offset(160.dp.toPx(), 122.dp.toPx())
 +        drawCircle(
 +            color = Accent.copy(alpha = 0.28f), radius = 109.dp.toPx(),
 +            center = center, style = Stroke(width = 1.dp.toPx())
 +        )
 +        rotate(spin, center) {
 +            drawCircle(
-+                color = Accent.copy(alpha = 0.30f), radius = 136.dp.toPx(),
++                color = Accent.copy(alpha = 0.154f), radius = 136.dp.toPx(),
 +                center = center,
 +                style = Stroke(
 +                    width = 1.dp.toPx(),
@@ -61303,7 +61632,7 @@ index 0000000..45dc7fc
 +    }
 +    Box(
 +        Modifier.align(Alignment.TopStart)
-+            .offset(x = 91.dp, y = (71f + coreFloat).dp)
++            .offset(x = 91.dp, y = (53f + coreFloat).dp)
 +            .size(138.dp)
 +            .shadow(
 +                26.dp, RoundedCornerShape(44.dp),
@@ -61311,36 +61640,31 @@ index 0000000..45dc7fc
 +                spotColor = Color(0xFF1559B8).copy(alpha = 0.55f)
 +            )
 +            .clip(RoundedCornerShape(44.dp))
-+            .background(
-+                Brush.linearGradient(
-+                    *arrayOf(
-+                        0f to Accent, 0.62f to Color(0xFF1559B8), 1f to CardDark
-+                    ),
-+                    start = Offset.Zero, end = Offset(420f, 420f)
-+                )
++            .cssGradient(
++                150f, 0f to Accent, 0.62f to Color(0xFF1559B8), 1f to CardDark
 +            ),
 +        contentAlignment = Alignment.Center
 +    ) {
 +        MeghMark(
 +            width = 96.dp,
-+            cloudProgress = drawP, mProgress = drawP,
++            cloudProgress = cloudP, mProgress = mP,
 +            cloudColor = Color.White, mColor = Color(0xFF7CC4FF)
 +        )
 +    }
 +    MiniChip(
-+        GIcons.Image, "Photos", "Backed up", colors,
-+        Modifier.align(Alignment.TopStart).offset(x = 0.dp, y = (24f + floatY(5000)).dp)
++        ObIcons.MiniPhoto, "Photos", "Backed up", colors,
++        Modifier.align(Alignment.TopStart).offset(x = 10.dp, y = (28f + floatY(5000)).dp)
 +    )
 +    MiniChip(
-+        GIcons.Video, "Videos", "Safe in cloud", colors,
-+        Modifier.align(Alignment.TopEnd).offset(x = 0.dp, y = (62f + floatY(5000, 0.14f)).dp)
++        ObIcons.MiniVideo, "Videos", "Safe in cloud", colors,
++        Modifier.align(Alignment.TopEnd).offset(x = (-10).dp, y = (66f + floatY(5000, 0.14f)).dp)
 +    )
 +    MiniChip(
-+        GIcons.Doc, "Files", "Any size", colors,
-+        Modifier.align(Alignment.BottomStart).offset(x = 8.dp, y = (-40f + floatY(5000, 0.24f)).dp)
++        ObIcons.MiniDoc, "Files", "Any size", colors,
++        Modifier.align(Alignment.BottomStart).offset(x = 18.dp, y = (-44f + floatY(5000, 0.24f)).dp)
 +    )
 +    Row(
-+        Modifier.align(Alignment.BottomEnd).offset(x = (-14).dp, y = (-28).dp)
++        Modifier.align(Alignment.BottomEnd).offset(x = (-14).dp, y = (-32).dp)
 +            .shadow(14.dp, RoundedCornerShape(999.dp))
 +            .clip(RoundedCornerShape(999.dp))
 +            .background(colors.pillBg)
@@ -61348,14 +61672,14 @@ index 0000000..45dc7fc
 +        verticalAlignment = Alignment.CenterVertically
 +    ) {
 +        GText("∞", 16.sp, FontWeight.ExtraBold, color = AccentLight, maxLines = 1)
-+        Spacer(Modifier.width(6.dp))
++        Spacer(Modifier.width(4.dp))
 +        GText(
 +            "NO LIMIT", 12.sp, FontWeight.ExtraBold, color = colors.pillFg,
 +            letterSpacing = 1.2.sp, maxLines = 1
 +        )
 +    }
 +    Box(
-+        Modifier.align(Alignment.BottomCenter).offset(y = (-2).dp)
++        Modifier.align(Alignment.BottomCenter).offset(y = (-6).dp)
 +            .width(220.dp).height(8.dp).clip(RoundedCornerShape(99.dp))
 +            .background(colors.track)
 +    ) {
@@ -61369,15 +61693,16 @@ index 0000000..45dc7fc
 +
 +/** 02 Backup: phone mockup with grid + progress, logo badge, auto-backup tag. */
 +@Composable
-+private fun BoxScope.BackupScene(colors: ObColors) {
++private fun BackupScene(colors: ObColors) {
 +    val phoneFloat = floatY(4500)
-+    val progT = loopT(3000)
-+    val progFrac = 0.72f + 0.20f * sin(PI * progT).toFloat()
++    val progFrac = kf(
++        loopT(3000), EaseInOutCss, 0f to 0.72f, 0.5f to 0.92f, 1f to 0.72f
++    )
 +
 +    Box(
 +        Modifier.align(Alignment.Center).offset(y = phoneFloat.dp)
 +            .size(150.dp, 258.dp)
-+            .shadow(30.dp, RoundedCornerShape(34.dp), ambientColor = Color.Black.copy(alpha = 0.45f))
++            .shadow(34.dp, RoundedCornerShape(34.dp), ambientColor = Color.Black.copy(alpha = 0.45f))
 +            .clip(RoundedCornerShape(34.dp))
 +            .background(CardDark)
 +            .padding(10.dp)
@@ -61399,18 +61724,19 @@ index 0000000..45dc7fc
 +            )
 +            Spacer(Modifier.height(16.dp))
 +            val tiles = listOf(
-+                Brush.linearGradient(listOf(AccentLight, Accent)),
-+                Brush.linearGradient(listOf(CardDark, CardDark)),
-+                Brush.linearGradient(listOf(colors.track, colors.track)),
-+                Brush.linearGradient(listOf(Color(0xFF34363F), CardDark))
++                AccentLight to Accent,
++                CardDark to CardDark,
++                colors.track to colors.track,
++                Color(0xFF34363F) to CardDark
 +            )
 +            tiles.chunked(2).forEachIndexed { rowIndex, rowTiles ->
 +                if (rowIndex > 0) Spacer(Modifier.height(8.dp))
 +                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-+                    rowTiles.forEach { brush ->
++                    rowTiles.forEach { (from, to) ->
 +                        Box(
 +                            Modifier.weight(1f).height(48.dp)
-+                                .clip(RoundedCornerShape(12.dp)).background(brush)
++                                .clip(RoundedCornerShape(12.dp))
++                                .cssGradient(145f, 0f to from, 1f to to)
 +                        )
 +                    }
 +                }
@@ -61440,7 +61766,7 @@ index 0000000..45dc7fc
 +    }
 +    Box(
 +        Modifier.align(Alignment.Center)
-+            .offset(x = 89.dp, y = (-57f + floatY(2600)).dp)
++            .offset(x = 89.dp, y = (-57f + phoneFloat + floatY(2600)).dp)
 +            .size(76.dp)
 +            .shadow(20.dp, CircleShape, ambientColor = Accent.copy(alpha = 0.6f))
 +            .clip(CircleShape)
@@ -61452,8 +61778,8 @@ index 0000000..45dc7fc
 +    }
 +    Column(
 +        Modifier.align(Alignment.BottomStart)
-+            .offset(x = 27.dp, y = (-68f + floatY(3000)).dp)
-+            .shadow(14.dp, RoundedCornerShape(16.dp), ambientColor = Color(0xFF1E3264).copy(alpha = 0.3f))
++            .offset(x = 27.dp, y = (-68f + phoneFloat + floatY(3000)).dp)
++            .shadow(16.dp, RoundedCornerShape(16.dp), ambientColor = Color(0xFF1E3264).copy(alpha = 0.35f))
 +            .clip(RoundedCornerShape(16.dp))
 +            .background(colors.surface)
 +            .padding(horizontal = 12.dp, vertical = 10.dp)
@@ -61461,18 +61787,18 @@ index 0000000..45dc7fc
 +        Row(verticalAlignment = Alignment.CenterVertically) {
 +            Box(Modifier.size(8.dp).clip(CircleShape).background(GreenDot))
 +            Spacer(Modifier.width(6.dp))
-+            GText("Auto backup", 12.sp, FontWeight.Bold, color = colors.ink, maxLines = 1)
++            GText("Auto backup", 12.sp, FontWeight.Bold, color = colors.ink, maxLines = 1, lineHeight = 16.2.sp)
 +        }
 +        GText(
 +            "Photos & videos", 12.sp, FontWeight.Bold, color = colors.ink,
-+            maxLines = 1, modifier = Modifier.padding(start = 14.dp)
++            maxLines = 1, lineHeight = 16.2.sp
 +        )
 +    }
 +}
 +
 +/** 03 Library: nine tiles scatter, then sort into the glass grid, on a loop. */
 +@Composable
-+private fun BoxScope.LibraryScene(colors: ObColors) {
++private fun LibraryScene(colors: ObColors) {
 +    var sorted by remember { mutableStateOf(GMotion.reduced) }
 +    LaunchedEffect(Unit) {
 +        if (GMotion.reduced) return@LaunchedEffect
@@ -61485,7 +61811,13 @@ index 0000000..45dc7fc
 +            sorted = true
 +        }
 +    }
-+    val panelAlpha by animateFloatAsState(if (sorted) 1f else 0f, tween(1000), label = "panelA")
++    val panelAlpha by animateFloatAsState(
++        if (sorted) 1f else 0f, tween(1000, easing = EaseCss), label = "panelA"
++    )
++    val dotsAlpha by animateFloatAsState(
++        if (sorted) 0.55f else 0f,
++        tween(1200, delayMillis = 200, easing = EaseCss), label = "dotsA"
++    )
 +    val panelScale by animateFloatAsState(
 +        if (sorted) 1f else 0.97f, tween(1200, easing = TileEasing), label = "panelS"
 +    )
@@ -61493,16 +61825,14 @@ index 0000000..45dc7fc
 +    Box(
 +        Modifier.offset(x = 6.dp, y = 19.dp).size(308.dp, 252.dp)
 +            .graphicsLayer { alpha = panelAlpha; scaleX = panelScale; scaleY = panelScale }
-+            .shadow(26.dp, RoundedCornerShape(30.dp), ambientColor = Color(0xFF1E3264).copy(alpha = 0.3f))
++            .shadow(30.dp, RoundedCornerShape(30.dp), ambientColor = Color(0xFF1E3264).copy(alpha = 0.3f))
 +            .clip(RoundedCornerShape(30.dp))
-+            .background(
-+                Brush.linearGradient(
-+                    if (colors.dark) {
-+                        listOf(Color.White.copy(alpha = 0.08f), Color.White.copy(alpha = 0.03f))
-+                    } else {
-+                        listOf(Color.White.copy(alpha = 0.78f), Color.White.copy(alpha = 0.38f))
-+                    }
-+                )
++            .cssGradient(
++                160f,
++                0f to if (colors.dark) Color.White.copy(alpha = 0.08f)
++                else Color.White.copy(alpha = 0.78f),
++                1f to if (colors.dark) Color.White.copy(alpha = 0.03f)
++                else Color.White.copy(alpha = 0.38f)
 +            )
 +            .border(
 +                1.dp,
@@ -61510,7 +61840,7 @@ index 0000000..45dc7fc
 +                RoundedCornerShape(30.dp)
 +            )
 +    ) {
-+        Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = 0.55f }) {
++        Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = dotsAlpha }) {
 +            val step = 22.dp.toPx()
 +            var y = step / 2f
 +            while (y < size.height) {
@@ -61529,7 +61859,7 @@ index 0000000..45dc7fc
 +        Triple(-45f, 18f, 7f), Triple(0f, 30f, -5f), Triple(45f, 15f, 8f),
 +        Triple(-35f, 35f, -7f), Triple(24f, 38f, 6f), Triple(40f, 28f, -8f)
 +    )
-+    val icons = listOf(GIcons.Image, GIcons.Video, GIcons.Doc)
++    val icons = listOf(ObIcons.TilePhoto, ObIcons.TileVideo, ObIcons.TileDoc)
 +    val labels = listOf("Photos", "Videos", "Files")
 +    for (k in 0 until 9) {
 +        val row = k / 3
@@ -61548,18 +61878,43 @@ index 0000000..45dc7fc
 +            if (sorted) 1f else 0.94f,
 +            tween(1450, delayMillis = k * 70, easing = TileEasing), label = "tileS$k"
 +        )
-+        val sortedBg = when (row) {
-+            0 -> Color(0xFF3D9BFF)
-+            1 -> Color(0xFF1D1F26)
-+            else -> colors.surface
++        // Unsorted: linear-gradient(160deg, #fff, #F2F6FC). Sorted rows
++        // recolour to 145deg blue / near-black gradients; row 3 stays.
++        val plainFrom = if (colors.dark) colors.surface else Color.White
++        val plainTo = if (colors.dark) colors.surface else Color(0xFFF2F6FC)
++        val sortedFrom = when (row) {
++            0 -> AccentLight
++            1 -> Color(0xFF2C2E36)
++            else -> plainFrom
 +        }
-+        val bg by animateColorAsState(
-+            if (sorted) sortedBg else colors.surface,
-+            tween(900, delayMillis = k * 70), label = "tileBg$k"
++        val sortedTo = when (row) {
++            0 -> Accent
++            1 -> Color(0xFF15161A)
++            else -> plainTo
++        }
++        val bgFrom by animateColorAsState(
++            if (sorted) sortedFrom else plainFrom,
++            tween(900, delayMillis = k * 70, easing = EaseCss), label = "tileBgF$k"
++        )
++        val bgTo by animateColorAsState(
++            if (sorted) sortedTo else plainTo,
++            tween(900, delayMillis = k * 70, easing = EaseCss), label = "tileBgT$k"
++        )
++        val bgAngle by animateFloatAsState(
++            if (sorted && row < 2) 145f else 160f,
++            tween(900, delayMillis = k * 70, easing = EaseCss), label = "tileBgA$k"
 +        )
 +        val fg by animateColorAsState(
 +            if (sorted && row < 2) Color.White else colors.ink,
-+            tween(900, delayMillis = k * 70), label = "tileFg$k"
++            tween(900, delayMillis = k * 70, easing = EaseCss), label = "tileFg$k"
++        )
++        val tileAlpha by animateFloatAsState(
++            if (sorted) 1f else 0.88f,
++            tween(900, delayMillis = k * 70, easing = EaseCss), label = "tileAlpha$k"
++        )
++        val tileShadow by animateDpAsState(
++            if (sorted) 14.dp else 18.dp,
++            tween(1200, delayMillis = k * 70, easing = EaseCss), label = "tileShadow$k"
 +        )
 +        val kind = (k * 2 + row) % 3
 +        Column(
@@ -61568,11 +61923,11 @@ index 0000000..45dc7fc
 +                    rotationZ = rot
 +                    scaleX = tileScale
 +                    scaleY = tileScale
-+                    alpha = if (sorted) 1f else 0.88f
++                    alpha = tileAlpha
 +                }
-+                .shadow(14.dp, RoundedCornerShape(18.dp), ambientColor = Color(0xFF1E3264).copy(alpha = 0.35f))
++                .shadow(tileShadow, RoundedCornerShape(18.dp), ambientColor = Color(0xFF1E3264).copy(alpha = 0.35f))
 +                .clip(RoundedCornerShape(18.dp))
-+                .background(bg)
++                .cssGradient(bgAngle, 0f to bgFrom, 1f to bgTo)
 +                .border(1.dp, colors.ink.copy(alpha = 0.06f), RoundedCornerShape(18.dp)),
 +            horizontalAlignment = Alignment.CenterHorizontally,
 +            verticalArrangement = Arrangement.Center
@@ -61581,7 +61936,7 @@ index 0000000..45dc7fc
 +            Spacer(Modifier.height(4.dp))
 +            GText(
 +                labels[kind].uppercase(), 9.5.sp, FontWeight.Bold,
-+                color = fg.copy(alpha = 0.72f), letterSpacing = 0.8.sp, maxLines = 1
++                color = fg.copy(alpha = 0.72f), letterSpacing = 0.76.sp, maxLines = 1
 +            )
 +        }
 +    }
@@ -61592,27 +61947,36 @@ index 0000000..45dc7fc
 + * inside one circle and become the exact Megh Drive logo, on a loop.
 + */
 +@Composable
-+private fun BoxScope.ConnectScene(colors: ObColors) {
++private fun ConnectScene(colors: ObColors) {
 +    val t = loopT(2800)
-+    val dx = kf(t, 0f to 96f, 0.14f to 96f, 0.40f to 0f, 0.74f to 0f, 0.92f to 96f, 1f to 96f)
-+    val zoom = kf(t, 0f to 1f, 0.46f to 1f, 0.62f to 1.18f, 0.76f to 1.18f, 0.88f to 1f, 1f to 1f)
++    val dx = kf(
++        t, MergeEasing,
++        0f to 96f, 0.14f to 96f, 0.40f to 0f, 0.74f to 0f, 0.92f to 96f, 1f to 96f
++    )
++    val zoom = kf(
++        t, EaseInOutCss,
++        0f to 1f, 0.46f to 1f, 0.62f to 1.18f, 0.76f to 1.18f, 0.88f to 1f, 1f to 1f
++    )
 +    val iconAlpha = kf(
-+        t, 0f to 1f, 0.26f to 1f, 0.36f to 0f, 0.84f to 0f, 0.94f to 1f, 1f to 1f
++        t, EaseInOutCss,
++        0f to 1f, 0.26f to 1f, 0.36f to 0f, 0.84f to 0f, 0.94f to 1f, 1f to 1f
 +    )
 +    val logoAlpha = kf(
-+        t, 0f to 0f, 0.36f to 0f, 0.46f to 1f, 0.74f to 1f, 0.86f to 0f, 1f to 0f
++        t, EaseInOutCss,
++        0f to 0f, 0.36f to 0f, 0.46f to 1f, 0.74f to 1f, 0.86f to 0f, 1f to 0f
 +    )
 +    val logoScale = kf(
-+        t, 0f to 1f, 0.46f to 1f, 0.60f to 1.18f, 0.74f to 1.18f, 0.86f to 1f, 1f to 1f
++        t, EaseInOutCss,
++        0f to 1f, 0.46f to 1f, 0.60f to 1.18f, 0.74f to 1.18f, 0.86f to 1f, 1f to 1f
 +    )
 +    val whiteMix = kf(
-+        t, 0f to 0f, 0.20f to 0f, 0.58f to 1f, 0.76f to 1f, 0.90f to 0f, 1f to 0f
++        t, EaseInOutCss,
++        0f to 0f, 0.20f to 0f, 0.58f to 1f, 0.76f to 1f, 0.90f to 0f, 1f to 0f
 +    )
 +    val rightStart = if (colors.dark) Color.White else CardDark
 +    val leftColor = lerp(TgCircle, Color.White, whiteMix)
 +    val rightColor = lerp(rightStart, Color.White, whiteMix)
-+    val blinkT = loopT(1600)
-+    val blink = 1f - 0.7f * sin(PI * blinkT).toFloat()
++    val blink = kf(loopT(1600), EaseCss, 0f to 1f, 0.5f to 0.3f, 1f to 1f)
 +
 +    Box(
 +        Modifier.offset(y = 45.dp).size(320.dp, 200.dp)
@@ -61623,19 +61987,25 @@ index 0000000..45dc7fc
 +            val radius = 46.dp.toPx()
 +            val left = Offset((160f - dx).dp.toPx(), centerY)
 +            val right = Offset((160f + dx).dp.toPx(), centerY)
-+            // Gooey neck between the circles as they approach.
-+            if (dx < 92f) {
-+                val neckAlpha = ((92f - dx) / 46f).coerceIn(0f, 1f)
-+                val neckHeight = (18f + (92f - dx) / 92f * 62f).dp.toPx()
-+                drawLine(
-+                    brush = Brush.horizontalGradient(
-+                        colors = listOf(leftColor, rightColor),
-+                        startX = left.x, endX = right.x
-+                    ),
-+                    start = left, end = right,
-+                    strokeWidth = neckHeight, cap = StrokeCap.Round,
-+                    alpha = neckAlpha
-+                )
++            // Gooey neck: the HTML blur+contrast filter only bridges the
++            // circles once their edges nearly touch (dx under ~60), then
++            // fills the concave waist with the intersection chord height.
++            if (dx < 60f) {
++                val neckHeightDp = if (dx >= 46f) {
++                    (60f - dx) / 14f * 24f
++                } else {
++                    2f * sqrt(46f * 46f - dx * dx)
++                }
++                if (neckHeightDp > 0f) {
++                    drawLine(
++                        brush = Brush.horizontalGradient(
++                            colors = listOf(leftColor, rightColor),
++                            startX = left.x, endX = right.x
++                        ),
++                        start = left, end = right,
++                        strokeWidth = neckHeightDp.dp.toPx(), cap = StrokeCap.Round
++                    )
++                }
 +            }
 +            drawCircle(leftColor, radius = radius, center = left)
 +            drawCircle(rightColor, radius = radius, center = right)
@@ -61649,14 +62019,14 @@ index 0000000..45dc7fc
 +            }
 +        }
 +        Icon(
-+            GIcons.Telegram, contentDescription = null, tint = Color.White,
++            ObIcons.Plane, contentDescription = null, tint = Color.White,
 +            modifier = Modifier.align(Alignment.Center)
 +                .offset(x = (-dx).dp)
 +                .size(40.dp)
 +                .graphicsLayer { alpha = iconAlpha }
 +        )
 +        Icon(
-+            GIcons.Cloud, contentDescription = null,
++            ObIcons.Cloud, contentDescription = null,
 +            tint = if (colors.dark) colors.ink else Color.White,
 +            modifier = Modifier.align(Alignment.Center)
 +                .offset(x = dx.dp)
@@ -61664,18 +62034,18 @@ index 0000000..45dc7fc
 +                .graphicsLayer { alpha = iconAlpha }
 +        )
 +        Box(
-+            Modifier.align(Alignment.Center).graphicsLayer {
++            Modifier.align(Alignment.Center).offset(y = (-4.8).dp).graphicsLayer {
 +                alpha = logoAlpha
 +                scaleX = logoScale
 +                scaleY = logoScale
 +            }
 +        ) {
-+            MeghMark(width = 64.dp)
++            MeghMark(width = 60.8.dp)
 +        }
 +    }
 +    Row(
 +        Modifier.align(Alignment.BottomCenter).offset(y = (-10).dp)
-+            .shadow(12.dp, RoundedCornerShape(16.dp), ambientColor = Color(0xFF283C6E).copy(alpha = 0.3f))
++            .shadow(14.dp, RoundedCornerShape(16.dp), ambientColor = Color(0xFF283C6E).copy(alpha = 0.3f))
 +            .clip(RoundedCornerShape(16.dp))
 +            .background(colors.surface)
 +            .padding(horizontal = 14.dp, vertical = 9.dp),
@@ -61686,24 +62056,19 @@ index 0000000..45dc7fc
 +                .clip(CircleShape).background(GreenDot)
 +        )
 +        Spacer(Modifier.width(8.dp))
-+        GText("Ready to connect", 12.5.sp, FontWeight.SemiBold, color = colors.ink, maxLines = 1)
++        GText("Ready to connect", 12.5.sp, FontWeight(650), color = colors.ink, maxLines = 1)
 +    }
 +}
 +
 +/** 05 Vault: dark protected card, shield, blurred rows, privacy pill. */
 +@Composable
-+private fun BoxScope.VaultScene(colors: ObColors) {
++private fun VaultScene(colors: ObColors) {
 +    val shieldFloat = floatY(2000)
 +    Box(
 +        Modifier.align(Alignment.Center).size(238.dp, 250.dp)
-+            .shadow(30.dp, RoundedCornerShape(34.dp), ambientColor = Color.Black.copy(alpha = 0.55f))
++            .shadow(34.dp, RoundedCornerShape(34.dp), ambientColor = Color.Black.copy(alpha = 0.55f))
 +            .clip(RoundedCornerShape(34.dp))
-+            .background(
-+                Brush.linearGradient(
-+                    listOf(Color(0xFF22242E), Color(0xFF14151A)),
-+                    start = Offset.Zero, end = Offset(420f, 420f)
-+                )
-+            )
++            .cssGradient(160f, 0f to Color(0xFF22242E), 1f to Color(0xFF14151A))
 +            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(34.dp))
 +            .padding(22.dp)
 +    ) {
@@ -61716,16 +62081,11 @@ index 0000000..45dc7fc
 +                contentAlignment = Alignment.Center
 +            ) {
 +                Icon(
-+                    GIcons.Shield, contentDescription = null,
++                    ObIcons.ShieldLock, contentDescription = null,
 +                    tint = AccentLight, modifier = Modifier.size(42.dp)
 +                )
-+                Icon(
-+                    GIcons.Lock, contentDescription = null,
-+                    tint = AccentLight,
-+                    modifier = Modifier.size(17.dp).offset(y = 3.dp)
-+                )
 +            }
-+            Spacer(Modifier.height(14.dp))
++            Spacer(Modifier.height(24.dp))
 +            repeat(2) { row ->
 +                if (row > 0) Spacer(Modifier.height(10.dp))
 +                Row(
@@ -61751,13 +62111,13 @@ index 0000000..45dc7fc
 +    }
 +    Box(
 +        Modifier.align(Alignment.BottomCenter).offset(y = (-7).dp)
-+            .shadow(14.dp, RoundedCornerShape(999.dp), ambientColor = Color.Black.copy(alpha = 0.4f))
++            .shadow(16.dp, RoundedCornerShape(999.dp), ambientColor = Color.Black.copy(alpha = 0.4f))
 +            .clip(RoundedCornerShape(999.dp))
 +            .background(Color.White)
 +            .padding(horizontal = 15.dp, vertical = 9.dp)
 +    ) {
 +        GText(
-+            "Private & protected", 12.sp, FontWeight.Bold,
++            "Private & protected", 12.sp, FontWeight(750),
 +            color = Color(0xFF12141A), maxLines = 1
 +        )
 +    }
@@ -64141,10 +64501,10 @@ index 0000000..9abb3d0
 +private class TransferFailed(message: String) : Exception(message)
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/ReferralScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/ReferralScreen.kt
 new file mode 100644
-index 0000000..08f9853
+index 0000000..ce36435
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/ReferralScreen.kt
-@@ -0,0 +1,763 @@
+@@ -0,0 +1,797 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import com.drdisagree.teledrive.presentation.common.trf
@@ -64182,6 +64542,7 @@ index 0000000..08f9853
 +import androidx.compose.foundation.text.KeyboardOptions
 +import androidx.compose.foundation.verticalScroll
 +import androidx.compose.material3.CircularProgressIndicator
++import androidx.compose.material3.Icon
 +import androidx.compose.material3.OutlinedTextField
 +import androidx.compose.runtime.Composable
 +import androidx.compose.runtime.LaunchedEffect
@@ -64599,45 +64960,78 @@ index 0000000..08f9853
 +                }
 +            }
 +
-+            // Enter a friend's code — same classy shape as the Packages
-+            // Refer card: gift circle, title + subtitle, divider, then the
-+            // code box and inverse Apply at exactly one shared height.
-+            GCard(Modifier.fillMaxWidth().gEnter(3), padding = PaddingValues(14.dp)) {
-+                Row(verticalAlignment = Alignment.CenterVertically) {
-+                    GIconTile(
-+                        GIcons.Gift, G.Mint, size = 44.dp,
-+                        shape = CircleShape, iconSize = 22.dp
-+                    )
-+                    Spacer(Modifier.width(12.dp))
-+                    Column(Modifier.weight(1f)) {
-+                        GText(tr("Have a friend's code?"), 15.sp, FontWeight.Bold)
-+                        Spacer(Modifier.height(2.dp))
-+                        GText(
-+                    if (status.referralCodeApplied) {
-+                        tr("A friend's code was already applied to this account. Enjoy your free Pro days!")
-+                    } else if (codePct > 0) {
-+                        trf(
-+                            "Enter it and you get %1\$s extra days of Pro free (added after your free trial), plus %2\$s%% off your next package. One code per account — you cannot use your own code.",
-+                            friendDays, codePct
++            // Enter a friend's code — exact same design as the Packages
++            // Refer & Earn card: 18dp padding / 24dp radius card, 52dp gift
++            // circle, 20sp title + 13.5sp subtitle, 16sp bold offer line,
++            // divider, then Enter code + inverse Apply at one shared 56dp
++            // height. Same words as before, split into the Packages card's
++            // subtitle + bold-line slots; no arrow (this card opens nothing).
++            GCard(
++                Modifier.fillMaxWidth().gEnter(3),
++                padding = PaddingValues(horizontal = 18.dp, vertical = 18.dp),
++                shape = RoundedCornerShape(24.dp),
++                background = if (G.isDark) Color(0xFF1E1E24) else Color.White
++            ) {
++                Row(
++                    verticalAlignment = Alignment.CenterVertically,
++                    modifier = Modifier.fillMaxWidth()
++                ) {
++                    Box(
++                        Modifier.size(52.dp)
++                            .clip(CircleShape)
++                            .background(
++                                if (G.isDark) Color.Black else Color(0xFFEEF2F7)
++                            ),
++                        contentAlignment = Alignment.Center
++                    ) {
++                        Icon(
++                            GIcons.Gift, contentDescription = null,
++                            tint = G.cardText, modifier = Modifier.size(24.dp)
 +                        )
-+                    } else {
-+                        trf("Enter it and you get %1\$s days of Pro free. One code per account.", friendDays)
-+                    },
-+                            12.5.sp, color = G.muted
++                    }
++                    Spacer(Modifier.width(14.dp))
++                    Column(Modifier.weight(1f)) {
++                        GText(
++                            tr("Have a friend's code?"),
++                            20.sp, FontWeight.Bold
++                        )
++                        GText(
++                            if (status.referralCodeApplied) {
++                                tr("Enjoy your free Pro days!")
++                            } else {
++                                tr("One code per account.")
++                            },
++                            13.5.sp, color = G.muted
 +                        )
 +                    }
 +                }
-+                Spacer(Modifier.height(12.dp))
++                Spacer(Modifier.height(18.dp))
++                GText(
++                    if (status.referralCodeApplied) {
++                        tr("A friend's code was already applied to this account.")
++                    } else if (codePct > 0) {
++                        trf(
++                            "Enter it and you get %1\$s extra days of Pro free (added after your free trial), plus %2\$s%% off your next package. You cannot use your own code.",
++                            friendDays, codePct
++                        )
++                    } else {
++                        trf("Enter it and you get %1\$s days of Pro free.", friendDays)
++                    },
++                    16.sp, FontWeight.Bold
++                )
++                Spacer(Modifier.height(16.dp))
 +                Box(
 +                    Modifier.fillMaxWidth().height(1.dp)
-+                        .background(G.border.copy(alpha = 0.6f))
++                        .background(G.border)
 +                )
 +                if (!status.referralCodeApplied) {
-+                    Spacer(Modifier.height(12.dp))
++                    Spacer(Modifier.height(16.dp))
++                    // Field and Apply share one required height so they line
++                    // up exactly in light and dark; Apply is the inverse box.
 +                    Row(
 +                        Modifier.requiredHeight(56.dp)
 +                            .bringIntoViewRequester(codeRowRequester),
-+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
++                        horizontalArrangement = Arrangement.spacedBy(12.dp),
 +                        verticalAlignment = Alignment.CenterVertically
 +                    ) {
 +                        OutlinedTextField(
