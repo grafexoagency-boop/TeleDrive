@@ -60505,7 +60505,7 @@ index 0000000..d73fc79
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt
 new file mode 100644
-index 0000000..c436705
+index 0000000..2e5fe35
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt
 @@ -0,0 +1,1614 @@
@@ -60525,7 +60525,7 @@ index 0000000..c436705
 +import androidx.compose.foundation.Canvas
 +import androidx.compose.foundation.background
 +import androidx.compose.foundation.border
-+import androidx.compose.foundation.drawBehind
++import androidx.compose.ui.draw.drawBehind
 +import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 +import androidx.compose.foundation.layout.Arrangement
 +import androidx.compose.foundation.layout.Box
