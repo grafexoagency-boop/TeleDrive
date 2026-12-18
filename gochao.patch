@@ -61694,10 +61694,10 @@ index 0000000..d73fc79
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt
 new file mode 100644
-index 0000000..7cc4a30
+index 0000000..81e9b82
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt
-@@ -0,0 +1,1677 @@
+@@ -0,0 +1,1699 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.core.Animatable
@@ -62245,7 +62245,7 @@ index 0000000..7cc4a30
 +        previous?.let { visit ->
 +            PageLayer(
 +                visit = visit, settled = true, wipe = { 1f },
-+                wipeCenter = wipeCenter, colors = colors
++                wipeCenter = wipeCenter, colors = colors, exiting = true
 +            )
 +        }
 +        PageLayer(
@@ -62495,17 +62495,23 @@ index 0000000..7cc4a30
 +    settled: Boolean,
 +    wipe: () -> Float,
 +    wipeCenter: Offset?,
-+    colors: ObColors
++    colors: ObColors,
++    exiting: Boolean = false
 +) {
 +    val data = ObPages[visit.page]
 +    val clock = remember(visit.key, settled) {
-+        Animatable(if (settled || GMotion.reduced) 2200f else 0f)
++        Animatable(if (settled || GMotion.reduced) 2900f else 0f)
 +    }
 +    LaunchedEffect(visit.key, settled) {
 +        if (!settled && !GMotion.reduced) {
-+            clock.animateTo(2200f, tween(2200, easing = LinearEasing))
++            clock.animateTo(2900f, tween(2900, easing = LinearEasing))
 +        }
 +    }
++    // Previous page copy fades out fast so two pages' text never overlap
++    // during the circular wipe.
++    val copyAlpha by animateFloatAsState(
++        if (exiting) 0f else 1f, tween(250, easing = EaseCss), label = "copyExit"
++    )
 +    val elapsed = clock.value
 +
 +    Box(
@@ -62566,7 +62572,15 @@ index 0000000..7cc4a30
 +                        }
 +                    }
 +                }
-+                CopyBlock(data = data, elapsed = elapsed, compact = compact, colors = colors)
++                Box(Modifier.graphicsLayer { alpha = copyAlpha }) {
++                    // New page kinetic text starts only as the wipe is
++                    // nearly done, so it never garbles over the old copy.
++                    CopyBlock(
++                        data = data,
++                        elapsed = if (settled) elapsed else (elapsed - 650f).coerceAtLeast(0f),
++                        compact = compact, colors = colors
++                    )
++                }
 +                Spacer(Modifier.height(146.dp))
 +            }
 +        }
@@ -62993,12 +63007,15 @@ index 0000000..7cc4a30
 +    var sorted by remember { mutableStateOf(GMotion.reduced) }
 +    LaunchedEffect(Unit) {
 +        if (GMotion.reduced) return@LaunchedEffect
-+        delay(650)
++        // Scatter stays clearly visible on entry before sorting.
++        delay(1100)
 +        sorted = true
 +        while (true) {
 +            delay(4600)
 +            sorted = false
-+            delay(900)
++            // Fast unsort (550ms, no stagger) + hold, so the scatter
++            // state is fully reached and seen every cycle.
++            delay(1500)
 +            sorted = true
 +        }
 +    }
@@ -63064,16 +63081,16 @@ index 0000000..7cc4a30
 +        val gridX = 20f + col * 97f
 +        val gridY = 35f + row * 77f
 +        val (ox, oy, rotation) = offsets[k]
-+        val spec = tween<androidx.compose.ui.unit.Dp>(750, delayMillis = k * 70, easing = TileEasing)
++        val spec = if (sorted) tween<androidx.compose.ui.unit.Dp>(750, delayMillis = k * 70, easing = TileEasing) else tween(550, easing = TileEasing)
 +        val x by animateDpAsState((if (sorted) gridX else gridX + ox).dp, spec, label = "tileX$k")
 +        val y by animateDpAsState((if (sorted) gridY else gridY + oy).dp, spec, label = "tileY$k")
 +        val rot by animateFloatAsState(
 +            if (sorted) 0f else rotation,
-+            tween(750, delayMillis = k * 70, easing = TileEasing), label = "tileR$k"
++            if (sorted) tween(750, delayMillis = k * 70, easing = TileEasing) else tween(550, easing = TileEasing), label = "tileR$k"
 +        )
 +        val tileScale by animateFloatAsState(
 +            if (sorted) 1f else 0.94f,
-+            tween(1450, delayMillis = k * 70, easing = TileEasing), label = "tileS$k"
++            if (sorted) tween(1450, delayMillis = k * 70, easing = TileEasing) else tween(550, easing = TileEasing), label = "tileS$k"
 +        )
 +        // Unsorted: linear-gradient(160deg, #fff, #F2F6FC). Sorted rows
 +        // recolour to 145deg blue / near-black gradients; row 3 stays.
@@ -63202,17 +63219,22 @@ index 0000000..7cc4a30
 +                modifier = Modifier.offset(x = (-2).dp).size(54.dp)
 +            )
 +        }
-+        // Megh Drive badge (front): exact logo on white.
++        // Megh Drive badge (front): exact logo on white. Outer Box is
++        // unclipped so the green check is never cut by the circle clip.
 +        Box(
 +            Modifier.align(Alignment.TopCenter).offset(x = dx.dp, y = 54.dp).size(100.dp)
 +                .graphicsLayer { scaleX = meghScale; scaleY = meghScale }
-+                .shadow(24.dp, CircleShape, ambientColor = Color(0xFF1B2A4A).copy(alpha = 0.35f))
-+                .clip(CircleShape)
-+                .background(if (colors.dark) Color.White else Color.White)
-+                .border(1.dp, Color(0xFF1B2A4A).copy(alpha = 0.08f), CircleShape),
-+            contentAlignment = Alignment.Center
 +        ) {
-+            MeghMark(width = 76.dp)
++            Box(
++                Modifier.fillMaxSize()
++                    .shadow(24.dp, CircleShape, ambientColor = Color(0xFF1B2A4A).copy(alpha = 0.35f))
++                    .clip(CircleShape)
++                    .background(Color.White)
++                    .border(1.dp, Color(0xFF1B2A4A).copy(alpha = 0.08f), CircleShape),
++                contentAlignment = Alignment.Center
++            ) {
++                MeghMark(width = 76.dp)
++            }
 +            if (checkP > 0f) {
 +                Box(
 +                    Modifier.align(Alignment.BottomEnd).offset(x = 2.dp, y = 2.dp).size(30.dp)
