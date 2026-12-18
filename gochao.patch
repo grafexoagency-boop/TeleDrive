@@ -42273,10 +42273,10 @@ index 0000000..ab64963
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLockUi.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLockUi.kt
 new file mode 100644
-index 0000000..ad61b77
+index 0000000..f356394
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLockUi.kt
-@@ -0,0 +1,1350 @@
+@@ -0,0 +1,1359 @@
 +package com.drdisagree.teledrive.presentation.applock
 +
 +import com.drdisagree.teledrive.presentation.common.trf
@@ -43434,12 +43434,21 @@ index 0000000..ad61b77
 +                    Segmented(isPin, onKind)
 +                    Spacer(Modifier.height(18.dp))
 +                }
-+                GSecretInput(
-+                    if (step == SetupStep.ENTER) first else second,
-+                    if (isPin) tr("4–6 digit PIN") else tr("Password (letters + numbers)"),
-+                    isPin = isPin, error = error != null,
-+                    onChange = if (step == SetupStep.ENTER) onFirst else onSecond
-+                )
++                var showSecret by remember(step, kind) { mutableStateOf(false) }
++                Row(
++                    verticalAlignment = Alignment.CenterVertically,
++                    horizontalArrangement = Arrangement.spacedBy(10.dp)
++                ) {
++                    Box(Modifier.weight(1f)) {
++                        GSecretInput(
++                            if (step == SetupStep.ENTER) first else second,
++                            if (isPin) tr("4–6 digit PIN") else tr("Password (letters + numbers)"),
++                            isPin = isPin, error = error != null, reveal = showSecret,
++                            onChange = if (step == SetupStep.ENTER) onFirst else onSecond
++                        )
++                    }
++                    PinEyeToggle(showSecret) { showSecret = !showSecret }
++                }
 +                Box(Modifier.height(36.dp).fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
 +                    if (error != null) GText(error, 13.5.sp, FontWeight.Medium, color = G.Danger)
 +                    else if (step == SetupStep.ENTER) GText(if (isPin) tr("Easy to type, 4 to 6 numbers.") else tr("At least 6 characters with letters and numbers."), 13.sp, color = G.muted)
