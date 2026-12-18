@@ -82476,7 +82476,7 @@ index 3e7f4de..8c41675 100644
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
-index 3b4d0b7..c304149 100644
+index 3b4d0b7..3c87b84 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
 @@ -1,9 +1,68 @@
@@ -84618,12 +84618,11 @@ index 3b4d0b7..c304149 100644
      SettingsGroup {
          add {
              SettingsSwitchRow(
-@@ -1334,16 +1995,13 @@ private fun AdvancedSection(
+@@ -1334,16 +1995,14 @@ private fun AdvancedSection(
      onOpenProxy: () -> Unit
  ) {
      val prefs = state.preferences
-+    val proGate = LocalProGate.current
-     SettingsGroup(stringResource(Res.string.settings_group_network)) {
+-    SettingsGroup(stringResource(Res.string.settings_group_network)) {
 -        add {
 -            SettingsClickRow(
 -                title = stringResource(Res.string.settings_proxy),
@@ -84631,6 +84630,9 @@ index 3b4d0b7..c304149 100644
 -                onClick = onOpenProxy
 -            )
 -        }
++    val proGate = LocalProGate.current
++    Spacer(Modifier.height(14.dp))
++    SettingsGroup {
          add {
              SettingsSwitchRow(
 +                icon = Icons.Filled.Wifi,
@@ -84639,13 +84641,15 @@ index 3b4d0b7..c304149 100644
                  title = stringResource(Res.string.settings_transfers_wi_fi_only),
                  subtitle = stringResource(Res.string.settings_transfers_wi_fi_only_summary),
                  checked = !prefs.allowMeteredTransfers,
-@@ -1353,10 +2011,24 @@ private fun AdvancedSection(
+@@ -1353,10 +2012,25 @@ private fun AdvancedSection(
              )
          }
      }
-+    PlaybackSection(state, viewModel, premium = true)
-     SettingsGroup(stringResource(Res.string.settings_group_transfers)) {
+-    SettingsGroup(stringResource(Res.string.settings_group_transfers)) {
 -        add {
++    PlaybackSection(state, viewModel, premium = true)
++    Spacer(Modifier.height(14.dp))
++    SettingsGroup {
 +        add(visible = proGate.locked(ProFeature.PARALLEL_TRANSFERS)) {
 +            SettingsClickRow(
 +                icon = Icons.Filled.Layers,
@@ -84665,7 +84669,7 @@ index 3b4d0b7..c304149 100644
                  value = prefs.transferConcurrency,
                  range = 1..6,
                  onChange = { value ->
-@@ -1366,7 +2038,10 @@ private fun AdvancedSection(
+@@ -1366,7 +2040,10 @@ private fun AdvancedSection(
          }
          add {
              SettingsSliderRow(
@@ -84676,14 +84680,15 @@ index 3b4d0b7..c304149 100644
                  value = prefs.transferRetryCount,
                  range = 0..10,
                  onChange = { value ->
-@@ -1375,22 +2050,46 @@ private fun AdvancedSection(
+@@ -1375,22 +2052,47 @@ private fun AdvancedSection(
              )
          }
      }
 -    SettingsGroup(stringResource(Res.string.settings_group_debugging)) {
 +    val downloadLocationConfigurable = LocalDownloadLocationConfigurable.current
 +    val downloadFolderPicker = LocalFolderPicker.current
-+    SettingsGroup(stringResource(Res.string.settings_group_files)) {
++    Spacer(Modifier.height(14.dp))
++    SettingsGroup {
 +        add(visible = downloadLocationConfigurable) {
 +            SettingsClickRow(
 +                icon = Icons.Filled.Folder,
@@ -84735,7 +84740,7 @@ index 3b4d0b7..c304149 100644
          }
      }
  }
-@@ -1399,25 +2098,27 @@ private val intervalOptions = listOf(1, 2, 4, 6, 12, 24, 48)
+@@ -1399,25 +2101,27 @@ private val intervalOptions = listOf(1, 2, 4, 6, 12, 24, 48)
  
  @Composable
  private fun intervalLabel(hours: Int): String =
@@ -84767,7 +84772,7 @@ index 3b4d0b7..c304149 100644
  
  /**
   * Labels live in arrays.xml so translations can reword them; a value outside the set shows as a
-@@ -1443,3 +2144,77 @@ private fun ChannelCriteria() {
+@@ -1443,3 +2147,77 @@ private fun ChannelCriteria() {
          color = MaterialTheme.colorScheme.onSurfaceVariant
      )
  }
