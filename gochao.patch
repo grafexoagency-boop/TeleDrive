@@ -61697,7 +61697,7 @@ new file mode 100644
 index 0000000..81e9b82
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt
-@@ -0,0 +1,1699 @@
+@@ -0,0 +1,1691 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.core.Animatable
@@ -63033,7 +63033,6 @@ index 0000000..81e9b82
 +    Box(
 +        Modifier.offset(x = 6.dp, y = 19.dp).size(308.dp, 252.dp)
 +            .graphicsLayer { alpha = panelAlpha; scaleX = panelScale; scaleY = panelScale }
-+            .shadow(30.dp, RoundedCornerShape(30.dp), ambientColor = Color(0xFF1E3264).copy(alpha = 0.3f))
 +            .clip(RoundedCornerShape(30.dp))
 +            .cssGradient(
 +                160f,
@@ -63126,10 +63125,6 @@ index 0000000..81e9b82
 +            if (sorted) 1f else 0.88f,
 +            tween(900, delayMillis = k * 70, easing = EaseCss), label = "tileAlpha$k"
 +        )
-+        val tileShadow by animateDpAsState(
-+            if (sorted) 14.dp else 18.dp,
-+            tween(1200, delayMillis = k * 70, easing = EaseCss), label = "tileShadow$k"
-+        )
 +        val kind = (k * 2 + row) % 3
 +        Column(
 +            Modifier.offset(x = x, y = y).size(86.dp, 66.dp)
@@ -63139,7 +63134,6 @@ index 0000000..81e9b82
 +                    scaleY = tileScale
 +                    alpha = tileAlpha
 +                }
-+                .shadow(tileShadow, RoundedCornerShape(18.dp), ambientColor = Color(0xFF1E3264).copy(alpha = 0.35f))
 +                .clip(RoundedCornerShape(18.dp))
 +                .cssGradient(bgAngle, 0f to bgFrom, 1f to bgTo)
 +                .border(1.dp, Color(0xFF12141A).copy(alpha = 0.06f), RoundedCornerShape(18.dp))
@@ -63209,7 +63203,6 @@ index 0000000..81e9b82
 +        Box(
 +            Modifier.align(Alignment.TopCenter).offset(x = (-dx).dp, y = 54.dp).size(100.dp)
 +                .graphicsLayer { alpha = tgAlpha; scaleX = tgScale; scaleY = tgScale }
-+                .shadow(24.dp, CircleShape, ambientColor = Color(0xFF229ED9).copy(alpha = 0.6f))
 +                .clip(CircleShape)
 +                .cssGradient(145f, 0f to Color(0xFF37B6F2), 1f to Color(0xFF229ED9)),
 +            contentAlignment = Alignment.Center
@@ -63227,7 +63220,6 @@ index 0000000..81e9b82
 +        ) {
 +            Box(
 +                Modifier.fillMaxSize()
-+                    .shadow(24.dp, CircleShape, ambientColor = Color(0xFF1B2A4A).copy(alpha = 0.35f))
 +                    .clip(CircleShape)
 +                    .background(Color.White)
 +                    .border(1.dp, Color(0xFF1B2A4A).copy(alpha = 0.08f), CircleShape),
