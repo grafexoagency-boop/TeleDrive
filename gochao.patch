@@ -61694,10 +61694,10 @@ index 0000000..d73fc79
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt
 new file mode 100644
-index 0000000..b100589
+index 0000000..19c8294
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt
-@@ -0,0 +1,1711 @@
+@@ -0,0 +1,1691 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.core.Animatable
@@ -62213,10 +62213,11 @@ index 0000000..b100589
 +    val colors = obColors()
 +    val scope = rememberCoroutineScope()
 +    var current by remember { mutableStateOf(PageVisit(0, 0)) }
-+    var previous by remember { mutableStateOf<PageVisit?>(null) }
 +    var busy by remember { mutableStateOf(false) }
 +    var wipeCenter by remember { mutableStateOf<Offset?>(null) }
-+    val wipe = remember { Animatable(1f) }
++    // Single-layer fade: only ONE page is ever composed, so two scenes,
++    // headlines or eyebrows can never overlap in any frame.
++    val fade = remember { Animatable(1f) }
 +    val page = current.page
 +
 +    fun go(target: Int) {
@@ -62224,21 +62225,18 @@ index 0000000..b100589
 +        if (next == page || busy || permissionsStarted) return
 +        if (GMotion.reduced) {
 +            current = PageVisit(next, current.key + 1)
-+            previous = null
 +            return
 +        }
 +        busy = true
 +        val from = current
 +        scope.launch {
-+            // Reset before swapping pages: no first frame with both pages full.
-+            wipe.snapTo(0f)
-+            previous = from
++            // Fade the old page fully out, swap while invisible, then
++            // fade the new page in. The button label also swaps at the
++            // invisible moment, so labels never overlap either.
++            fade.animateTo(0f, tween(220, easing = EaseCss))
 +            current = PageVisit(next, from.key + 1)
-+            // Sequential transition: old page fully fades out first, then
-+            // the new page fades/slides in. Never both visible together.
-+            wipe.animateTo(1f, tween(700, easing = WipeEasing))
-+            delay(50) // HTML unlocks navigation at 1100 ms
-+            previous = null
++            delay(30)
++            fade.animateTo(1f, tween(340, easing = EaseCss))
 +            busy = false
 +        }
 +    }
@@ -62248,14 +62246,8 @@ index 0000000..b100589
 +    Box(Modifier.fillMaxSize()) {
 +        // Opaque base so sequential fade never flashes white/blank.
 +        PageBackground(connectPage = false, colors = colors)
-+        previous?.let { visit ->
-+            PageLayer(
-+                visit = visit, settled = true, wipe = { wipe.value },
-+                wipeCenter = wipeCenter, colors = colors, exiting = true
-+            )
-+        }
 +        PageLayer(
-+            visit = current, settled = false, wipe = { wipe.value },
++            visit = current, settled = false, wipe = { fade.value },
 +            wipeCenter = wipeCenter, colors = colors
 +        )
 +
@@ -62525,26 +62517,14 @@ index 0000000..b100589
 +    }
 +    // Previous page copy fades out fast so two pages' text never overlap
 +    // during the circular wipe.
-+    val copyAlpha by animateFloatAsState(
-+        if (exiting) 0f else 1f, tween(250, easing = EaseCss), label = "copyExit"
-+    )
++    val copyAlpha = 1f
 +    val elapsed = clock.value
 +
 +    Box(
 +        Modifier.fillMaxSize().graphicsLayer {
 +            val t = wipe()
-+            // Old page: visible only in first 40%, fully gone after.
-+            // New page: starts only after old is gone (40%), then fades in.
-+            alpha = when {
-+                exiting -> (1f - t / 0.4f).coerceIn(0f, 1f)
-+                settled -> 1f
-+                else -> ((t - 0.4f) / 0.6f).coerceIn(0f, 1f)
-+            }
-+            translationY = when {
-+                exiting -> -t * 18.dp.toPx()
-+                settled -> 0f
-+                else -> (1f - alpha) * 24.dp.toPx()
-+            }
++            alpha = t.coerceIn(0f, 1f)
++            translationY = (1f - alpha) * 18.dp.toPx()
 +        }
 +    ) {
 +        PageBackground(connectPage = visit.page == 3, colors = colors)
