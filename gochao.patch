@@ -40566,7 +40566,7 @@ index 9cd937e..9dff57a 100644
                      )
                  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/TeleDriveApp.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/TeleDriveApp.kt
-index e90ad9e..a357eb1 100644
+index e90ad9e..9ffaffa 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/TeleDriveApp.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/TeleDriveApp.kt
 @@ -1,4 +1,10 @@
@@ -40757,21 +40757,20 @@ index e90ad9e..a357eb1 100644
 +    }
  
      TeleDriveTheme(
-@@ -201,13 +257,50 @@ fun TeleDriveApp(
+@@ -201,13 +257,49 @@ fun TeleDriveApp(
              (LocalLocaleList as ProvidableCompositionLocal<LocaleList>) provides targetLocaleList,
              LocalCompactLayout provides state.compactLayout,
 -            LocalLiquidGlass provides liquidGlass
 +            LocalLiquidGlass provides liquidGlass,
 +            LocalDensity provides scaledDensity
          ) {
-+          // Opening animation on every app open. It is an overlay: on a warm
-+          // reopen the app (and its navigation state) stays composed
-+          // underneath, so the user lands back where they were. On the very
-+          // first play nothing composes underneath, so cold-start loading
-+          // cannot steal frames from the animation. Lock still comes first:
-+          // while locked the splash waits, then plays after unlock.
++          // Opening logo animation on every app open, as an overlay: the
++          // interface composes and loads UNDERNEATH it from the first
++          // frame, so when the logo fades out the interface is already
++          // there — directly, with no loading screen and no glitch/flash
++          // of a half-composed first frame in between. Lock still comes
++          // first: while locked the splash waits, then plays after unlock.
 +          var splashVisible by remember { mutableStateOf(true) }
-+          var firstSplashDone by remember { mutableStateOf(false) }
 +          var seenSplashSignal by remember { mutableStateOf(splashSignal) }
 +          // Synchronous, not LaunchedEffect: an effect runs after the
 +          // first frame, so a warm reopen flashed the app for one frame
@@ -40783,23 +40782,24 @@ index e90ad9e..a357eb1 100644
 +          Box(Modifier.fillMaxSize()) {
              when {
 -                state.loading -> Box(
+-                    Modifier
+-                        .fillMaxSize()
+-                        .background(MaterialTheme.colorScheme.background)
+-                )
 +                // Transparent while loading: the window itself is already
 +                // painted with the saved theme colour, whereas the Compose
 +                // theme here is still the SYSTEM default and could flash
 +                // light on a dark-theme app (or the reverse).
 +                state.loading -> Box(Modifier.fillMaxSize())
-+                state.locked -> LockScreen(onUnlocked = viewModel::unlock)
-+                // First play only: plain splash background underneath so the
-+                // app does not compose (and jank) behind the animation.
-+                splashVisible && !firstSplashDone -> Box(
-                     Modifier
-                         .fillMaxSize()
--                        .background(MaterialTheme.colorScheme.background)
-+                        .background(com.drdisagree.teledrive.presentation.gochao.G.bg)
-                 )
--                state.locked -> LockScreen(onUnlocked = viewModel::unlock)
+                 state.locked -> LockScreen(onUnlocked = viewModel::unlock)
 +                permissionGate == true ->
-+                    GochaoWelcomeGate(firstLaunch = permissionGateFirstLaunch, onFinish = {
++                    GochaoWelcomeGate(
++                        firstLaunch = permissionGateFirstLaunch,
++                        // Composed under the logo animation, but its
++                        // permission dialogs must not pop up over it:
++                        // they start only once the logo has finished.
++                        startPermissions = !splashVisible,
++                        onFinish = {
 +                        permissionGate = false
 +                        appScope.launch {
 +                            settingsRepository.update {
@@ -40809,23 +40809,24 @@ index e90ad9e..a357eb1 100644
 +                                )
 +                            }
 +                        }
-+                    })
++                        }
++                    )
                  else -> MainScaffold(
                      pendingShare = pendingShare,
-@@ -243,4 +336,12 @@ fun TeleDriveApp(
+@@ -243,4 +335,12 @@ fun TeleDriveApp(
                  )
              }
 +            if (splashVisible && !state.loading && !state.locked) {
 +                key(splashSignal) {
 +                    com.drdisagree.teledrive.presentation.gochao.MeghSplash(
-+                        onDone = { splashVisible = false; firstSplashDone = true }
++                        onDone = { splashVisible = false }
 +                    )
 +                }
 +            }
 +          }
          }
      }
-@@ -269,5 +370,6 @@ private fun MainScaffold(
+@@ -269,5 +369,6 @@ private fun MainScaffold(
      }
  
 -    val startDestination: Route = if (onboardingComplete) Route.Home else Route.Onboarding
@@ -40833,7 +40834,7 @@ index e90ad9e..a357eb1 100644
 +    val startDestination: Route = Route.Home
  
      LaunchedEffect(Unit) {
-@@ -281,20 +383,23 @@ private fun MainScaffold(
+@@ -281,20 +382,23 @@ private fun MainScaffold(
      }
  
 -    LaunchedEffect(onboardingComplete) {
@@ -40871,7 +40872,7 @@ index e90ad9e..a357eb1 100644
 +        }
  
          val graphReady = withTimeoutOrNull(NAV_READY_TIMEOUT_MS.milliseconds) {
-@@ -302,14 +407,37 @@ private fun MainScaffold(
+@@ -302,14 +406,37 @@ private fun MainScaffold(
              true
          } == true
 -        if (!graphReady) return@LaunchedEffect
@@ -40913,14 +40914,14 @@ index e90ad9e..a357eb1 100644
 +            NotificationDestinations.REFERRAL -> openFromNotification(Route.Referral)
  
              else -> Unit
-@@ -322,5 +450,5 @@ private fun MainScaffold(
+@@ -322,5 +449,5 @@ private fun MainScaffold(
          modifier = Modifier
              .fillMaxSize()
 -            .background(MaterialTheme.colorScheme.background)
 +            .background(com.drdisagree.teledrive.presentation.gochao.G.bg) // theme bg: no white flash in dark
      ) {
          AnimatedVisibility(
-@@ -364,7 +492,10 @@ private fun MainScaffold(
+@@ -364,7 +491,10 @@ private fun MainScaffold(
                  .fillMaxHeight()
          ) {
 -            val navBackdrop = if (LocalLiquidGlass.current) rememberGlassBackdrop() else null
@@ -40933,13 +40934,13 @@ index e90ad9e..a357eb1 100644
 +                LocalBottomBarHeight provides if (useRail) 0.dp else BottomBarHeight
              ) {
                  AppNavHost(
-@@ -372,4 +503,5 @@ private fun MainScaffold(
+@@ -372,4 +502,5 @@ private fun MainScaffold(
                      startDestination = startDestination,
                      tabSwitch = tabSwitch,
 +                    cloudConnected = onboardingComplete,
                      modifier = Modifier
                          .fillMaxSize()
-@@ -387,6 +519,12 @@ private fun MainScaffold(
+@@ -387,6 +518,12 @@ private fun MainScaffold(
                  )
              }
 +            // Opaque bar behind the phone status bar: scrolled content
@@ -40953,7 +40954,7 @@ index e90ad9e..a357eb1 100644
 -                var navSlots by remember { mutableStateOf(emptyMap<Int, DpRect>()) }
                  val topLevelIndex = TopLevelDestination.entries.indexOfFirst { destination ->
                      currentDestination.belongsTo(destination, useRail)
-@@ -396,21 +534,25 @@ private fun MainScaffold(
+@@ -396,21 +533,25 @@ private fun MainScaffold(
                      if (topLevelIndex >= 0) selectedNavIndex = topLevelIndex
                  }
 +                // Fade only: sliding the bar out on folder entry moved
@@ -40991,7 +40992,7 @@ index e90ad9e..a357eb1 100644
 +                            navigateTopLevel(navController, tabSwitch, selectedNavIndex, TopLevelDestination.entries[index])
                          }
                      )
-@@ -430,5 +572,7 @@ private fun NoticeHost(bottomInset: Dp, modifier: Modifier = Modifier) {
+@@ -430,5 +571,7 @@ private fun NoticeHost(bottomInset: Dp, modifier: Modifier = Modifier) {
      val hostState = remember { SnackbarHostState() }
      CollectSnackbarMessages(notices.messages, hostState)
 -    val inset by animateDpAsState(targetValue = bottomInset, label = "noticeInset")
@@ -41000,7 +41001,7 @@ index e90ad9e..a357eb1 100644
 +    val inset = bottomInset
      SnackbarHost(
          hostState = hostState,
-@@ -439,157 +583,4 @@ private fun NoticeHost(bottomInset: Dp, modifier: Modifier = Modifier) {
+@@ -439,157 +582,4 @@ private fun NoticeHost(bottomInset: Dp, modifier: Modifier = Modifier) {
  }
  
 -/** A single pill slides between items instead of each item drawing its own indicator. */
@@ -41158,7 +41159,7 @@ index e90ad9e..a357eb1 100644
 -
  /** One spec for both directions so the bar leaves exactly the way it arrives. */
  private fun railSizeSpec() = tween<IntSize>(
-@@ -603,10 +594,4 @@ private fun barSlideSpec() = tween<IntOffset>(
+@@ -603,10 +593,4 @@ private fun barSlideSpec() = tween<IntOffset>(
  )
  
 -private val BAR_CORNER = 32.dp
@@ -41169,13 +41170,13 @@ index e90ad9e..a357eb1 100644
 -private val ITEM_PADDING = 12.dp
  
  private fun NavDestination?.belongsTo(destination: TopLevelDestination, rail: Boolean): Boolean {
-@@ -614,5 +599,4 @@ private fun NavDestination?.belongsTo(destination: TopLevelDestination, rail: Bo
+@@ -614,5 +598,4 @@ private fun NavDestination?.belongsTo(destination: TopLevelDestination, rail: Bo
      if (hasRoute(destination.route::class)) return true
      return when (destination) {
 -        TopLevelDestination.GALLERY -> hasRoute(Route.GalleryAlbum::class)
          TopLevelDestination.SETTINGS -> rail && (
                  hasRoute(Route.SettingsSection::class) ||
-@@ -632,6 +616,16 @@ internal fun navigateTopLevel(
+@@ -632,6 +615,16 @@ internal fun navigateTopLevel(
      destination: TopLevelDestination
  ) {
 -    if (!navController.isReadyForNavigation) return
@@ -41193,7 +41194,7 @@ index e90ad9e..a357eb1 100644
 +    }
      while (navController.previousBackStackEntry?.destination?.hasRoute(Route.Home::class) == false) {
          if (!navController.popBackStack()) break
-@@ -647,3 +641,88 @@ private const val BAR_SLIDE_MS = 450
+@@ -647,3 +640,89 @@ private const val BAR_SLIDE_MS = 450
  
  private const val NAV_READY_TIMEOUT_MS = 5_000L
 -private const val NAV_READY_POLL_MS = 50L
@@ -41222,7 +41223,7 @@ index e90ad9e..a357eb1 100644
 + * anything just moves on and is not asked again until the next version.
 + */
 +@Composable
-+private fun GochaoWelcomeGate(firstLaunch: Boolean, onFinish: () -> Unit) {
++private fun GochaoWelcomeGate(firstLaunch: Boolean, startPermissions: Boolean = true, onFinish: () -> Unit) {
 +    val checker = koinInject<com.drdisagree.teledrive.core.permissions.PermissionChecker>()
 +    val requester = com.drdisagree.teledrive.presentation.platform.LocalPermissionRequester.current
 +    val systemScreens = com.drdisagree.teledrive.presentation.platform.LocalSystemScreens.current
@@ -41276,6 +41277,7 @@ index e90ad9e..a357eb1 100644
 +        onFinish = onFinish,
 +        title = if (firstLaunch) tr("Welcome to Megh Drive") else tr("One quick step"),
 +        showOnboarding = firstLaunch,
++        startPermissions = startPermissions,
 +        subtitle = if (firstLaunch) {
 +            tr("Your photos and files, safe in your own Telegram.")
 +        } else {
@@ -44478,7 +44480,7 @@ index 09b45c2..f677aca 100644
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/HiddenVaultScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/HiddenVaultScreen.kt
 new file mode 100644
-index 0000000..9df4b77
+index 0000000..a74fa67
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/HiddenVaultScreen.kt
 @@ -0,0 +1,1783 @@
@@ -44885,7 +44887,7 @@ index 0000000..9df4b77
 +                }
 +            }
 +            status is HiddenVaultRepository.Status.NeedsSetup &&
-+                (status as HiddenVaultRepository.Status.NeedsSetup).cloudVaultExists &&
++                (status as HiddenVaultRepository.Status.NeedsSetup).cloudVaultExists == true &&
 +                recoveryComplete != true -> TrappedOldVaultPane(
 +                onBack = leave,
 +                onRestore = { restoreMode = true },
@@ -56665,10 +56667,10 @@ index 0000000..b87d00a
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoLogo.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoLogo.kt
 new file mode 100644
-index 0000000..8c09901
+index 0000000..eb6a06c
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoLogo.kt
-@@ -0,0 +1,226 @@
+@@ -0,0 +1,236 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import com.drdisagree.teledrive.presentation.common.tr
@@ -56677,6 +56679,8 @@ index 0000000..8c09901
 +import androidx.compose.runtime.withFrameMillis
 +import androidx.compose.foundation.Canvas
 +import androidx.compose.foundation.background
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.interaction.MutableInteractionSource
 +import androidx.compose.foundation.layout.Box
 +import androidx.compose.foundation.layout.Column
 +import androidx.compose.foundation.layout.Spacer
@@ -56859,6 +56863,14 @@ index 0000000..8c09901
 +            .fillMaxSize()
 +            .zIndex(10f)
 +            .background(G.bg.copy(alpha = 1f - exitP))
++            // Swallow touches while the logo plays: the interface is
++            // already composed underneath (so it is simply revealed when
++            // the logo fades — no loading, no glitch), but it must not
++            // receive taps meant for nothing yet.
++            .clickable(
++                interactionSource = remember { MutableInteractionSource() },
++                indication = null
++            ) {}
 +            .semantics { contentDescription = tr("Megh Drive") },
 +        contentAlignment = Alignment.Center
 +    ) {
@@ -60402,17 +60414,17 @@ index 0000000..d73fc79
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt
 new file mode 100644
-index 0000000..fd81420
+index 0000000..45dc7fc
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt
-@@ -0,0 +1,1340 @@
+@@ -0,0 +1,1344 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.core.Animatable
 +import androidx.compose.animation.core.CubicBezierEasing
 +import androidx.compose.animation.core.LinearEasing
 +import androidx.compose.animation.core.RepeatMode
-+import androidx.compose.animation.core.animateColorAsState
++import androidx.compose.animation.animateColorAsState
 +import androidx.compose.animation.core.animateDpAsState
 +import androidx.compose.animation.core.animateFloat
 +import androidx.compose.animation.core.animateFloatAsState
@@ -60425,6 +60437,7 @@ index 0000000..fd81420
 +import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 +import androidx.compose.foundation.layout.Arrangement
 +import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.BoxScope
 +import androidx.compose.foundation.layout.BoxWithConstraints
 +import androidx.compose.foundation.layout.Column
 +import androidx.compose.foundation.layout.Row
@@ -60521,7 +60534,10 @@ index 0000000..fd81420
 +    onFinish: () -> Unit,
 +    title: String = "Welcome to Megh Drive",
 +    subtitle: String = "Your photos and files, safe in your own Telegram.",
-+    showOnboarding: Boolean = true
++    showOnboarding: Boolean = true,
++    // False while the opening logo animation is still playing over this
++    // screen: the update-time permission dialogs wait for it to finish.
++    startPermissions: Boolean = true
 +) {
 +    var index by remember { mutableIntStateOf(0) }
 +    var permissionsStarted by remember { mutableStateOf(false) }
@@ -60551,8 +60567,8 @@ index 0000000..fd81420
 +    }
 +
 +    // Update path only: no onboarding pages, permissions start by themselves.
-+    LaunchedEffect(showOnboarding) {
-+        if (!showOnboarding) {
++    LaunchedEffect(showOnboarding, startPermissions) {
++        if (!showOnboarding && startPermissions) {
 +            delay(450) // brief splash before the first dialog
 +            permissionsStarted = true
 +        }
@@ -61258,7 +61274,7 @@ index 0000000..fd81420
 +
 +/** 01 Cloud: logo core in orbiting rings, feature chips, ∞ NO LIMIT. */
 +@Composable
-+private fun CloudScene(colors: ObColors) {
++private fun BoxScope.CloudScene(colors: ObColors) {
 +    val spin = loopT(28000) * 360f
 +    val coreFloat = floatY(4200)
 +    val drawT = loopT(3200)
@@ -61353,7 +61369,7 @@ index 0000000..fd81420
 +
 +/** 02 Backup: phone mockup with grid + progress, logo badge, auto-backup tag. */
 +@Composable
-+private fun BackupScene(colors: ObColors) {
++private fun BoxScope.BackupScene(colors: ObColors) {
 +    val phoneFloat = floatY(4500)
 +    val progT = loopT(3000)
 +    val progFrac = 0.72f + 0.20f * sin(PI * progT).toFloat()
@@ -61456,7 +61472,7 @@ index 0000000..fd81420
 +
 +/** 03 Library: nine tiles scatter, then sort into the glass grid, on a loop. */
 +@Composable
-+private fun LibraryScene(colors: ObColors) {
++private fun BoxScope.LibraryScene(colors: ObColors) {
 +    var sorted by remember { mutableStateOf(GMotion.reduced) }
 +    LaunchedEffect(Unit) {
 +        if (GMotion.reduced) return@LaunchedEffect
@@ -61576,7 +61592,7 @@ index 0000000..fd81420
 + * inside one circle and become the exact Megh Drive logo, on a loop.
 + */
 +@Composable
-+private fun ConnectScene(colors: ObColors) {
++private fun BoxScope.ConnectScene(colors: ObColors) {
 +    val t = loopT(2800)
 +    val dx = kf(t, 0f to 96f, 0.14f to 96f, 0.40f to 0f, 0.74f to 0f, 0.92f to 96f, 1f to 96f)
 +    val zoom = kf(t, 0f to 1f, 0.46f to 1f, 0.62f to 1.18f, 0.76f to 1.18f, 0.88f to 1f, 1f to 1f)
@@ -61676,7 +61692,7 @@ index 0000000..fd81420
 +
 +/** 05 Vault: dark protected card, shield, blurred rows, privacy pill. */
 +@Composable
-+private fun VaultScene(colors: ObColors) {
++private fun BoxScope.VaultScene(colors: ObColors) {
 +    val shieldFloat = floatY(2000)
 +    Box(
 +        Modifier.align(Alignment.Center).size(238.dp, 250.dp)
@@ -64125,10 +64141,10 @@ index 0000000..9abb3d0
 +private class TransferFailed(message: String) : Exception(message)
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/ReferralScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/ReferralScreen.kt
 new file mode 100644
-index 0000000..3c3cab4
+index 0000000..08f9853
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/ReferralScreen.kt
-@@ -0,0 +1,741 @@
+@@ -0,0 +1,763 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import com.drdisagree.teledrive.presentation.common.trf
@@ -64138,6 +64154,10 @@ index 0000000..3c3cab4
 +import androidx.compose.animation.core.Animatable
 +import androidx.compose.animation.core.tween
 +import androidx.compose.foundation.Canvas
++import androidx.compose.foundation.ExperimentalFoundationApi
++import androidx.compose.foundation.layout.imePadding
++import androidx.compose.foundation.relocation.BringIntoViewRequester
++import androidx.compose.foundation.relocation.bringIntoViewRequester
 +import androidx.compose.foundation.background
 +import androidx.compose.foundation.border
 +import androidx.compose.foundation.layout.Arrangement
@@ -64173,6 +64193,7 @@ index 0000000..3c3cab4
 +import androidx.compose.ui.Alignment
 +import androidx.compose.ui.Modifier
 +import androidx.compose.ui.draw.clip
++import androidx.compose.ui.focus.onFocusChanged
 +import androidx.compose.ui.draw.scale
 +import androidx.compose.ui.geometry.Offset
 +import androidx.compose.ui.graphics.Brush
@@ -64202,6 +64223,7 @@ index 0000000..3c3cab4
 + * (every entry point is hidden too), and the code comes from the local cache
 + * first so it never waits on the network.
 + */
++@OptIn(ExperimentalFoundationApi::class)
 +@Composable
 +fun ReferralScreen(onBack: () -> Unit, onOpenPro: () -> Unit = {}) {
 +    val repository = koinInject<ProRepository>()
@@ -64238,6 +64260,7 @@ index 0000000..3c3cab4
 +    }
 +
 +    val scrollState = rememberScrollState()
++    val codeRowRequester = remember { BringIntoViewRequester() }
 +    if (!status.referralEnabled) {
 +        // Off in the panel (or the panel answer has not arrived yet): say so
 +        // instead of showing a blank page. The background refresh above
@@ -64312,7 +64335,10 @@ index 0000000..3c3cab4
 +
 +    Box(Modifier.fillMaxSize().background(G.bgBrush).statusBarsPadding()) {
 +        Column(
-+            Modifier.fillMaxSize().verticalScroll(scrollState)
++            // imePadding: when the keyboard opens the page viewport
++            // shrinks above it and the column scrolls, instead of the
++            // keyboard covering the Enter code box at the bottom.
++            Modifier.fillMaxSize().imePadding().verticalScroll(scrollState)
 +                .padding(horizontal = 16.dp, vertical = 14.dp),
 +            verticalArrangement = Arrangement.spacedBy(12.dp)
 +        ) {
@@ -64609,7 +64635,8 @@ index 0000000..3c3cab4
 +                if (!status.referralCodeApplied) {
 +                    Spacer(Modifier.height(12.dp))
 +                    Row(
-+                        Modifier.requiredHeight(56.dp),
++                        Modifier.requiredHeight(56.dp)
++                            .bringIntoViewRequester(codeRowRequester),
 +                        horizontalArrangement = Arrangement.spacedBy(8.dp),
 +                        verticalAlignment = Alignment.CenterVertically
 +                    ) {
@@ -64624,6 +64651,17 @@ index 0000000..3c3cab4
 +                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
 +                            shape = RoundedCornerShape(16.dp),
 +                            modifier = Modifier.weight(1f).requiredHeight(56.dp)
++                                .onFocusChanged { focus ->
++                                    if (focus.isFocused) {
++                                        scope.launch {
++                                            // Let the keyboard finish opening,
++                                            // then scroll the whole row
++                                            // (box + Apply) above it.
++                                            delay(350)
++                                            codeRowRequester.bringIntoView()
++                                        }
++                                    }
++                                }
 +                        )
 +                        ReferralActionButton(
 +                            tr("Apply"),
