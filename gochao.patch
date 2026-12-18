@@ -61694,10 +61694,10 @@ index 0000000..d73fc79
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt
 new file mode 100644
-index 0000000..81e9b82
+index 0000000..b100589
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt
-@@ -0,0 +1,1691 @@
+@@ -0,0 +1,1696 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.core.Animatable
@@ -62566,7 +62566,7 @@ index 0000000..81e9b82
 +                        when (visit.page) {
 +                            0 -> CloudScene(colors)
 +                            1 -> BackupScene(colors)
-+                            2 -> LibraryScene(colors)
++                            2 -> LibraryScene(colors, frozen = settled || exiting)
 +                            3 -> ConnectScene(colors)
 +                            else -> VaultScene(colors)
 +                        }
@@ -63003,10 +63003,13 @@ index 0000000..81e9b82
 +
 +/** 03 Library: nine tiles scatter, then sort into the glass grid, on a loop. */
 +@Composable
-+private fun BoxScope.LibraryScene(colors: ObColors) {
-+    var sorted by remember { mutableStateOf(GMotion.reduced) }
++private fun BoxScope.LibraryScene(colors: ObColors, frozen: Boolean = false) {
++    // Frozen while this page is exiting: the previous-page layer remounts
++    // during the wipe, and restarting unsorted made scattered, clipped
++    // tiles flash before the next page arrived. Stay sorted and still.
++    var sorted by remember { mutableStateOf(GMotion.reduced || frozen) }
 +    LaunchedEffect(Unit) {
-+        if (GMotion.reduced) return@LaunchedEffect
++        if (GMotion.reduced || frozen) return@LaunchedEffect
 +        // Scatter stays clearly visible on entry before sorting.
 +        delay(1100)
 +        sorted = true
@@ -63067,10 +63070,12 @@ index 0000000..81e9b82
 +    // Curated small offsets: tiles drift a short way into the grid —
 +    // smooth and professional, never flying across the stage.
 +    // Reference scatter offsets/rotations, hubahu.
++    // Offsets stay inside the 320x290 stage (tile 86x66), so scattered
++    // tiles are never clipped at the right/bottom edge.
 +    val offsets = listOf(
-+        Triple(-38f, -28f, -8f), Triple(26f, -34f, 7f), Triple(42f, -16f, -6f),
-+        Triple(-45f, 18f, 7f), Triple(0f, 30f, -5f), Triple(45f, 15f, 8f),
-+        Triple(-35f, 35f, -7f), Triple(24f, 38f, 6f), Triple(40f, 28f, -8f)
++        Triple(-18f, -24f, -8f), Triple(14f, -30f, 7f), Triple(18f, -14f, -6f),
++        Triple(-18f, 16f, 7f), Triple(0f, 26f, -5f), Triple(18f, 12f, 8f),
++        Triple(-16f, 32f, -7f), Triple(12f, 32f, 6f), Triple(16f, 24f, -8f)
 +    )
 +    val icons = listOf(ObIcons.TilePhoto, ObIcons.TileVideo, ObIcons.TileDoc)
 +    val labels = listOf("Photos", "Videos", "Files")
