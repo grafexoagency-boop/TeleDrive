@@ -606,7 +606,7 @@ index 0000000..7908aab
 +Bangla language, redesigned home header.
 diff --git a/android/src/main/assets/megh-onboarding.html b/android/src/main/assets/megh-onboarding.html
 new file mode 100644
-index 0000000..69284e6
+index 0000000..a1b8649
 --- /dev/null
 +++ b/android/src/main/assets/megh-onboarding.html
 @@ -0,0 +1,351 @@
@@ -625,7 +625,7 @@ index 0000000..69284e6
 +button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 +.phone{--ink:#12141A;--mu:#46536A;--seg:#A9B4C2;--btn:#191A1F;--btnt:#fff;--stk:rgba(46,139,255,.22);position:relative;width:min(390px,100vw);height:min(820px,100dvh);overflow:hidden;border-radius:38px;box-shadow:0 40px 80px rgba(20,30,60,.25),0 0 0 1px rgba(0,0,0,.05);user-select:none;touch-action:pan-y;color:var(--ink);background:var(--app-bg);transition:color .6s}
 +.phone.dk{--ink:#12141A;--mu:#46536A;--seg:#A9B4C2;--btn:#191A1F;--btnt:#fff;--stk:rgba(46,139,255,.22)}
-+.phone{border-radius:0;width:100vw;height:100dvh;box-shadow:none}
++.phone{border-radius:0;width:100vw;height:100vh;height:100dvh;box-shadow:none}
 +.top{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:calc(22px + env(safe-area-inset-top,0px)) 22px 0;height:calc(64px + env(safe-area-inset-top,0px));z-index:6}
 +.brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:15px;letter-spacing:-.01em}
 +.logo{width:26px;height:26px;border-radius:9px;background:var(--btn);color:var(--btnt);display:grid;place-items:center;transition:background .6s,color .6s}
@@ -25775,10 +25775,10 @@ index 0000000..0ab774f
 +}
 diff --git a/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gochao/OnboardingHtml.android.kt b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gochao/OnboardingHtml.android.kt
 new file mode 100644
-index 0000000..6606b46
+index 0000000..6d50092
 --- /dev/null
 +++ b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/gochao/OnboardingHtml.android.kt
-@@ -0,0 +1,97 @@
+@@ -0,0 +1,140 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import android.annotation.SuppressLint
@@ -25787,6 +25787,7 @@ index 0000000..6606b46
 +import android.os.Looper
 +import android.view.View
 +import android.webkit.JavascriptInterface
++import android.webkit.WebResourceError
 +import android.webkit.WebResourceRequest
 +import android.webkit.WebView
 +import android.webkit.WebViewClient
@@ -25818,6 +25819,14 @@ index 0000000..6606b46
 +    val currentOnAllowAccess by rememberUpdatedState(onAllowAccess)
 +    var page by remember { mutableIntStateOf(0) }
 +    var webView by remember { mutableStateOf<WebView?>(null) }
++    // Never a blank screen: if the bundled HTML cannot load for any
++    // reason, the previous native onboarding pages take over.
++    var loadFailed by remember { mutableStateOf(false) }
++
++    if (loadFailed) {
++        fallback()
++        return
++    }
 +
 +    AppBackHandler(enabled = page > 0) {
 +        webView?.evaluateJavascript("go(i-1)", null)
@@ -25838,15 +25847,32 @@ index 0000000..6606b46
 +                settings.domStorageEnabled = false
 +                settings.allowFileAccess = true
 +                settings.allowContentAccess = false
++                settings.useWideViewPort = true
++                settings.loadWithOverviewMode = true
 +                settings.setSupportZoom(false)
 +                settings.builtInZoomControls = false
 +                settings.displayZoomControls = false
-+                // Local asset only: never navigate away from it.
++                // Local asset only: never navigate away from it. The
++                // asset load itself must pass through — blocking every
++                // main-frame request left a blank page on some WebViews.
 +                webViewClient = object : WebViewClient() {
 +                    override fun shouldOverrideUrlLoading(
 +                        view: WebView?,
 +                        request: WebResourceRequest?
-+                    ): Boolean = request?.isForMainFrame == true
++                    ): Boolean {
++                        val url = request?.url?.toString().orEmpty()
++                        val local = url.startsWith("file:///android_asset/") ||
++                            url == "about:blank"
++                        return request?.isForMainFrame == true && !local
++                    }
++
++                    override fun onReceivedError(
++                        view: WebView?,
++                        request: WebResourceRequest?,
++                        error: WebResourceError?
++                    ) {
++                        if (request?.isForMainFrame == true) loadFailed = true
++                    }
 +                }
 +                val main = Handler(Looper.getMainLooper())
 +                addJavascriptInterface(object {
@@ -25860,7 +25886,24 @@ index 0000000..6606b46
 +                        main.post { page = index }
 +                    }
 +                }, "MeghOnboarding")
-+                loadUrl("file:///android_asset/megh-onboarding.html")
++                // Read the asset directly and hand the HTML to the
++                // WebView: a missing/unreadable asset falls back to the
++                // native pages instead of painting a blank screen.
++                val html = runCatching {
++                    context.assets.open("megh-onboarding.html")
++                        .bufferedReader(Charsets.UTF_8).use { it.readText() }
++                }.getOrNull()
++                if (html.isNullOrBlank()) {
++                    loadFailed = true
++                } else {
++                    loadDataWithBaseURL(
++                        "file:///android_asset/",
++                        html,
++                        "text/html",
++                        "utf-8",
++                        null
++                    )
++                }
 +            }
 +        }
 +    )
