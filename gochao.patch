@@ -55083,7 +55083,7 @@ index 0000000..907d85b
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 new file mode 100644
-index 0000000..b87b067
+index 0000000..ce576a2
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDesign.kt
 @@ -0,0 +1,1255 @@
@@ -55479,10 +55479,10 @@ index 0000000..b87b067
 +@Composable
 +fun GOnOpposite(content: @Composable () -> Unit) {
 +    CompositionLocalProvider(
-+        LocalGInCard provides false,
++        LocalGInCard provides true,
 +        LocalGInverse provides false,
-+        LocalGHero provides true,
-+        LocalContentColor provides Color.White,
++        LocalGHero provides false,
++        LocalContentColor provides G.inverseBox,
 +        content = content
 +    )
 +}
@@ -57716,7 +57716,7 @@ index 0000000..5a4bb10
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPlan.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPlan.kt
 new file mode 100644
-index 0000000..2f0393f
+index 0000000..ce9fceb
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPlan.kt
 @@ -0,0 +1,423 @@
@@ -58058,8 +58058,8 @@ index 0000000..2f0393f
 +                // black text in light, black with white text in dark).
 +                GOnOpposite { Row(
 +                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-+                        .background(Color(0xFF111111))
-+                        .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(18.dp))
++                        .background(G.inverseOnBox)
++                        .border(1.dp, G.inverseBox.copy(alpha = 0.18f), RoundedCornerShape(18.dp))
 +                        .let {
 +                            val insetClick = if (!cloudConnected) onClick else onPlanClick
 +                            if (insetClick != null) it.gClickable(
