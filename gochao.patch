@@ -61694,10 +61694,10 @@ index 0000000..d73fc79
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt
 new file mode 100644
-index 0000000..1c85857
+index 0000000..7cc4a30
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt
-@@ -0,0 +1,1600 @@
+@@ -0,0 +1,1677 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.core.Animatable
@@ -63020,16 +63020,19 @@ index 0000000..1c85857
 +            .clip(RoundedCornerShape(30.dp))
 +            .cssGradient(
 +                160f,
-+                0f to if (colors.dark) Color.White.copy(alpha = 0.08f)
-+                else Color.White.copy(alpha = 0.78f),
-+                1f to if (colors.dark) Color.White.copy(alpha = 0.03f)
-+                else Color.White.copy(alpha = 0.38f)
++                0f to Color.White.copy(alpha = 0.78f),
++                1f to Color.White.copy(alpha = 0.38f)
 +            )
-+            .border(
-+                1.dp,
-+                if (colors.dark) Color.White.copy(alpha = 0.15f) else Color.White.copy(alpha = 0.85f),
-+                RoundedCornerShape(30.dp)
-+            )
++            .border(1.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(30.dp))
++            .drawWithContent {
++                drawContent()
++                // Reference inset top highlight: inset 0 1px 0 #fff.
++                drawLine(
++                    Color.White, Offset(30.dp.toPx(), 1.dp.toPx()),
++                    Offset(size.width - 30.dp.toPx(), 1.dp.toPx()),
++                    strokeWidth = 1.dp.toPx(), cap = StrokeCap.Round
++                )
++            }
 +    ) {
 +        Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = dotsAlpha }) {
 +            val step = 22.dp.toPx()
@@ -63074,8 +63077,8 @@ index 0000000..1c85857
 +        )
 +        // Unsorted: linear-gradient(160deg, #fff, #F2F6FC). Sorted rows
 +        // recolour to 145deg blue / near-black gradients; row 3 stays.
-+        val plainFrom = if (colors.dark) colors.surface else Color.White
-+        val plainTo = if (colors.dark) colors.surface else Color(0xFFF2F6FC)
++        val plainFrom = Color.White
++        val plainTo = Color(0xFFF2F6FC)
 +        val sortedFrom = when (row) {
 +            0 -> AccentLight
 +            1 -> Color(0xFF2C2E36)
@@ -63099,7 +63102,7 @@ index 0000000..1c85857
 +            tween(900, delayMillis = k * 70, easing = EaseCss), label = "tileBgA$k"
 +        )
 +        val fg by animateColorAsState(
-+            if (sorted && row < 2) Color.White else colors.ink,
++            if (sorted && row < 2) Color.White else CardDark,
 +            tween(900, delayMillis = k * 70, easing = EaseCss), label = "tileFg$k"
 +        )
 +        val tileAlpha by animateFloatAsState(
@@ -63122,7 +63125,16 @@ index 0000000..1c85857
 +                .shadow(tileShadow, RoundedCornerShape(18.dp), ambientColor = Color(0xFF1E3264).copy(alpha = 0.35f))
 +                .clip(RoundedCornerShape(18.dp))
 +                .cssGradient(bgAngle, 0f to bgFrom, 1f to bgTo)
-+                .border(1.dp, colors.ink.copy(alpha = 0.06f), RoundedCornerShape(18.dp)),
++                .border(1.dp, Color(0xFF12141A).copy(alpha = 0.06f), RoundedCornerShape(18.dp))
++                .drawWithContent {
++                    drawContent()
++                    drawLine(
++                        Color.White.copy(alpha = if (sorted && row < 2) 0.55f else 1f),
++                        Offset(18.dp.toPx(), 1.dp.toPx()),
++                        Offset(size.width - 18.dp.toPx(), 1.dp.toPx()),
++                        strokeWidth = 1.dp.toPx(), cap = StrokeCap.Round
++                    )
++                },
 +            horizontalAlignment = Alignment.CenterHorizontally,
 +            verticalArrangement = Arrangement.Center
 +        ) {
@@ -63240,62 +63252,127 @@ index 0000000..1c85857
 +@Composable
 +private fun BoxScope.VaultScene(colors: ObColors) {
 +    val shieldFloat = floatY(2000)
-+    Box(
-+        Modifier.align(Alignment.Center).size(238.dp, 250.dp)
-+            .shadow(34.dp, RoundedCornerShape(34.dp), ambientColor = Color.Black.copy(alpha = 0.55f))
-+            .clip(RoundedCornerShape(34.dp))
-+            .cssGradient(160f, 0f to Color(0xFF22242E), 1f to Color(0xFF14151A))
-+            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(34.dp))
-+            .padding(22.dp)
-+    ) {
-+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-+            Box(
-+                Modifier.offset(y = shieldFloat.dp).size(82.dp)
-+                    .clip(RoundedCornerShape(28.dp))
-+                    .background(Accent.copy(alpha = 0.14f))
-+                    .border(1.dp, Accent.copy(alpha = 0.45f), RoundedCornerShape(28.dp)),
-+                contentAlignment = Alignment.Center
-+            ) {
-+                Icon(
-+                    ObIcons.ShieldLock, contentDescription = null,
-+                    tint = AccentLight, modifier = Modifier.size(42.dp)
++    val lockIn = remember { Animatable(if (GMotion.reduced) 1f else 0f) }
++    LaunchedEffect(Unit) {
++        if (!GMotion.reduced) lockIn.animateTo(1f, tween(1200, easing = TileEasing))
++    }
++    val glowPulse = kf(loopT(2000), EaseInOutCss, 0f to 0f, 0.5f to 1f, 1f to 0f)
++
++    // Reference geometry in the 320x290 stage: 238x250 card centred,
++    // pill overlapping its bottom edge by 13dp (bottom:-13px).
++    Box(Modifier.align(Alignment.Center).size(238.dp, 263.dp)) {
++        // Soft blue halo behind the shield end of the card.
++        Box(
++            Modifier.align(Alignment.TopCenter).offset(y = 2.dp).size(150.dp)
++                .graphicsLayer {
++                    alpha = 0.35f + 0.35f * glowPulse
++                    val sc = 0.92f + 0.10f * glowPulse
++                    scaleX = sc
++                    scaleY = sc
++                }
++                .clip(CircleShape)
++                .background(
++                    Brush.radialGradient(
++                        listOf(Accent.copy(alpha = 0.28f), Color.Transparent)
++                    )
 +                )
-+            }
-+            Spacer(Modifier.height(24.dp))
-+            repeat(2) { row ->
-+                if (row > 0) Spacer(Modifier.height(10.dp))
-+                Row(
-+                    Modifier.fillMaxWidth().height(38.dp)
-+                        .clip(RoundedCornerShape(13.dp))
-+                        .background(Color.White.copy(alpha = 0.07f))
-+                        .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(13.dp))
-+                        .padding(horizontal = 12.dp),
-+                    verticalAlignment = Alignment.CenterVertically
-+                ) {
-+                    Box(
-+                        Modifier.size(22.dp).clip(RoundedCornerShape(7.dp))
-+                            .background(Color.White.copy(alpha = 0.14f))
++        )
++        Box(
++            Modifier.align(Alignment.TopCenter).size(238.dp, 250.dp)
++                .shadow(34.dp, RoundedCornerShape(34.dp), ambientColor = Color.Black.copy(alpha = 0.55f))
++                .clip(RoundedCornerShape(34.dp))
++                .cssGradient(160f, 0f to Color(0xFF22242E), 1f to Color(0xFF14151A))
++                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(34.dp))
++                .drawWithContent {
++                    drawContent()
++                    // Reference inset top highlight.
++                    drawLine(
++                        Color.White.copy(alpha = 0.14f),
++                        Offset(34.dp.toPx(), 1.dp.toPx()),
++                        Offset(size.width - 34.dp.toPx(), 1.dp.toPx()),
++                        strokeWidth = 1.dp.toPx(), cap = StrokeCap.Round
 +                    )
-+                    Spacer(Modifier.width(10.dp))
++                }
++                .padding(22.dp)
++        ) {
++            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
++                Box(contentAlignment = Alignment.Center) {
 +                    Box(
-+                        Modifier.weight(1f).height(7.dp).clip(RoundedCornerShape(9.dp))
-+                            .background(Color.White.copy(alpha = 0.28f))
++                        Modifier.offset(y = shieldFloat.dp).size(96.dp)
++                            .graphicsLayer {
++                                alpha = 0.25f + 0.45f * glowPulse
++                                val sc = 0.94f + 0.08f * glowPulse
++                                scaleX = sc
++                                scaleY = sc
++                            }
++                            .border(1.dp, Accent.copy(alpha = 0.35f), RoundedCornerShape(34.dp))
 +                    )
++                    Box(
++                        Modifier.offset(y = shieldFloat.dp).size(82.dp)
++                            .shadow(18.dp, RoundedCornerShape(28.dp), ambientColor = Accent.copy(alpha = 0.35f))
++                            .clip(RoundedCornerShape(28.dp))
++                            .background(Accent.copy(alpha = 0.14f))
++                            .border(1.dp, Accent.copy(alpha = 0.45f), RoundedCornerShape(28.dp)),
++                        contentAlignment = Alignment.Center
++                    ) {
++                        Icon(
++                            ObIcons.ShieldLock, contentDescription = null,
++                            tint = AccentLight,
++                            modifier = Modifier.size(42.dp).graphicsLayer {
++                                val sc = 0.6f + 0.4f * lockIn.value
++                                scaleX = sc
++                                scaleY = sc
++                                alpha = lockIn.value.coerceAtLeast(0.18f)
++                            }
++                        )
++                    }
++                }
++                // Shield margin-bottom 14 + first row margin-top 10.
++                Spacer(Modifier.height(24.dp))
++                repeat(2) { row ->
++                    if (row > 0) Spacer(Modifier.height(10.dp))
++                    val rowIn = slice(lockIn.value * 1200f, 250f + row * 180f, 950f + row * 180f)
++                    Row(
++                        Modifier.fillMaxWidth().height(38.dp)
++                            .graphicsLayer {
++                                alpha = rowIn.coerceAtLeast(0.18f)
++                                translationY = (1f - rowIn) * 10.dp.toPx()
++                            }
++                            .clip(RoundedCornerShape(13.dp))
++                            .background(Color.White.copy(alpha = 0.07f))
++                            .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(13.dp))
++                            .padding(horizontal = 12.dp),
++                        verticalAlignment = Alignment.CenterVertically
++                    ) {
++                        Box(
++                            Modifier.size(22.dp).clip(RoundedCornerShape(7.dp))
++                                .background(Color.White.copy(alpha = 0.14f))
++                        )
++                        Spacer(Modifier.width(10.dp))
++                        Box(
++                            Modifier.weight(1f).height(7.dp).clip(RoundedCornerShape(9.dp))
++                                .cssGradient(
++                                    90f,
++                                    0f to Color.White.copy(alpha = 0.34f),
++                                    1f to Color.White.copy(alpha = 0.18f)
++                                )
++                        )
++                    }
 +                }
 +            }
 +        }
-+    }
-+    Box(
-+        Modifier.align(Alignment.BottomCenter).offset(y = (-13).dp)
-+            .shadow(16.dp, RoundedCornerShape(999.dp), ambientColor = Color.Black.copy(alpha = 0.4f))
-+            .clip(RoundedCornerShape(999.dp))
-+            .background(Color.White)
-+            .padding(horizontal = 15.dp, vertical = 9.dp)
-+    ) {
-+        GText(
-+            "Private & protected", 12.sp, FontWeight(750),
-+            color = Color(0xFF12141A), maxLines = 1
-+        )
++        Box(
++            Modifier.align(Alignment.BottomCenter)
++                .shadow(16.dp, RoundedCornerShape(999.dp), ambientColor = Color.Black.copy(alpha = 0.4f))
++                .clip(RoundedCornerShape(999.dp))
++                .background(Color.White)
++                .padding(horizontal = 15.dp, vertical = 9.dp)
++        ) {
++            GText(
++                "Private & protected", 12.sp, FontWeight(750),
++                color = Color(0xFF12141A), maxLines = 1
++            )
++        }
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/MeghPremiumMotion.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/MeghPremiumMotion.kt
