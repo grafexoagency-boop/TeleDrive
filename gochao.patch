@@ -60505,10 +60505,10 @@ index 0000000..d73fc79
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt
 new file mode 100644
-index 0000000..649b14c
+index 0000000..c436705
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt
-@@ -0,0 +1,1613 @@
+@@ -0,0 +1,1614 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import androidx.compose.animation.core.Animatable
@@ -60529,6 +60529,7 @@ index 0000000..649b14c
 +import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 +import androidx.compose.foundation.layout.Arrangement
 +import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.BoxScope
 +import androidx.compose.foundation.layout.BoxWithConstraints
 +import androidx.compose.foundation.layout.Column
 +import androidx.compose.foundation.layout.Row
@@ -61596,7 +61597,7 @@ index 0000000..649b14c
 +
 +/** 01 Cloud: logo core in orbiting rings, feature chips, ∞ NO LIMIT. */
 +@Composable
-+private fun CloudScene(colors: ObColors) {
++private fun BoxScope.CloudScene(colors: ObColors) {
 +    val spin = loopT(28000) * 360f
 +    val coreFloat = floatY(4200)
 +    // Logo stroke-draw, 3.2 s ease-in-out there and back. The CSS dash
@@ -61693,7 +61694,7 @@ index 0000000..649b14c
 +
 +/** 02 Backup: phone mockup with grid + progress, logo badge, auto-backup tag. */
 +@Composable
-+private fun BackupScene(colors: ObColors) {
++private fun BoxScope.BackupScene(colors: ObColors) {
 +    val phoneFloat = floatY(4500)
 +    val progFrac = kf(
 +        loopT(3000), EaseInOutCss, 0f to 0.72f, 0.5f to 0.92f, 1f to 0.72f
@@ -61798,7 +61799,7 @@ index 0000000..649b14c
 +
 +/** 03 Library: nine tiles scatter, then sort into the glass grid, on a loop. */
 +@Composable
-+private fun LibraryScene(colors: ObColors) {
++private fun BoxScope.LibraryScene(colors: ObColors) {
 +    var sorted by remember { mutableStateOf(GMotion.reduced) }
 +    LaunchedEffect(Unit) {
 +        if (GMotion.reduced) return@LaunchedEffect
@@ -61947,7 +61948,7 @@ index 0000000..649b14c
 + * inside one circle and become the exact Megh Drive logo, on a loop.
 + */
 +@Composable
-+private fun ConnectScene(colors: ObColors) {
++private fun BoxScope.ConnectScene(colors: ObColors) {
 +    val t = loopT(2800)
 +    val dx = kf(
 +        t, MergeEasing,
@@ -62062,7 +62063,7 @@ index 0000000..649b14c
 +
 +/** 05 Vault: dark protected card, shield, blurred rows, privacy pill. */
 +@Composable
-+private fun VaultScene(colors: ObColors) {
++private fun BoxScope.VaultScene(colors: ObColors) {
 +    val shieldFloat = floatY(2000)
 +    Box(
 +        Modifier.align(Alignment.Center).size(238.dp, 250.dp)
