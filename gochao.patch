@@ -8184,7 +8184,7 @@ index e8f192d..b8810f6 100644
 +    }
 +}
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt
-index 3d826d3..7316512 100644
+index 3d826d3..4a674f0 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt
 @@ -1,5 +1,14 @@
@@ -8254,7 +8254,7 @@ index 3d826d3..7316512 100644
      val preferredAudioLanguage by viewModel.preferredAudioLanguage.collectAsStateWithLifecycle()
      val preferredSubtitleLanguage by
      viewModel.preferredSubtitleLanguage.collectAsStateWithLifecycle()
-@@ -221,6 +243,17 @@ fun PreviewScreen(
+@@ -221,6 +243,18 @@ fun PreviewScreen(
      var renameTarget by remember { mutableStateOf<DriveFile?>(null) }
      var deleteTarget by remember { mutableStateOf<DriveFile?>(null) }
      var showOverflow by remember { mutableStateOf(false) }
@@ -8269,10 +8269,11 @@ index 3d826d3..7316512 100644
 +    var trashActionBusy by remember { mutableStateOf(false) }
 +    val shareLinks = koinInject<com.drdisagree.teledrive.presentation.pro.ShareLinks>()
 +    val textCopier = com.drdisagree.teledrive.presentation.platform.LocalTextCopier.current
++    val textSharer = com.drdisagree.teledrive.presentation.platform.LocalTextSharer.current
  
      val deleteConsentLauncher = rememberLauncherForActivityResult(
          ActivityResultContracts.StartIntentSenderForResult()
-@@ -258,12 +291,33 @@ fun PreviewScreen(
+@@ -258,12 +292,33 @@ fun PreviewScreen(
          .collectAsStateWithLifecycle(initialValue = pagedFile)
      val currentFile = liveFile ?: pagedFile
  
@@ -8307,7 +8308,7 @@ index 3d826d3..7316512 100644
  
      val view = LocalView.current
      val activity = LocalActivity.current
-@@ -298,6 +352,29 @@ fun PreviewScreen(
+@@ -298,6 +353,29 @@ fun PreviewScreen(
      val backFocus = remember { FocusRequester() }
      val focusManager = LocalFocusManager.current
      val pageScope = rememberCoroutineScope()
@@ -8337,7 +8338,7 @@ index 3d826d3..7316512 100644
      var stageFocused by remember { mutableStateOf(false) }
      var focusTopBarOnShow by remember { mutableStateOf(false) }
      LaunchedEffect(tv) {
-@@ -315,14 +392,38 @@ fun PreviewScreen(
+@@ -315,14 +393,38 @@ fun PreviewScreen(
          contentWindowInsets = WindowInsets(0),
          snackbarHost = { SnackbarHost(snackbarHostState) }
      ) { _ ->
@@ -8378,7 +8379,7 @@ index 3d826d3..7316512 100644
                      .focusRequester(stageFocus)
                      .onFocusChanged { stageFocused = it.isFocused }
                      .onKeyEvent { event ->
-@@ -372,20 +473,69 @@ fun PreviewScreen(
+@@ -372,20 +474,69 @@ fun PreviewScreen(
                      dataSourceFactory = dataSourceFactory,
                      onDownload = { viewModel.download(file) },
                      chromeVisible = chromeVisible,
@@ -8451,7 +8452,7 @@ index 3d826d3..7316512 100644
                  enter = slideInVertically { height -> -height } + fadeIn(),
                  exit = slideOutVertically { height -> -height } + fadeOut(),
                  modifier = Modifier
-@@ -406,13 +556,44 @@ fun PreviewScreen(
+@@ -406,13 +557,44 @@ fun PreviewScreen(
                  ) {
                      TopAppBar(
                          title = {
@@ -8500,7 +8501,7 @@ index 3d826d3..7316512 100644
                              }
                          },
                          navigationIcon = {
-@@ -431,7 +612,7 @@ fun PreviewScreen(
+@@ -431,7 +613,7 @@ fun PreviewScreen(
                          actions = {
                              GlassToolbarItem {
                                  Row(verticalAlignment = Alignment.CenterVertically) {
@@ -8509,7 +8510,7 @@ index 3d826d3..7316512 100644
                                          IconButton(
                                              onClick = {
                                                  onEditNote(
-@@ -446,11 +627,23 @@ fun PreviewScreen(
+@@ -446,11 +628,23 @@ fun PreviewScreen(
                                              )
                                          }
                                      }
@@ -8538,7 +8539,7 @@ index 3d826d3..7316512 100644
                                      }
                                      Box {
                                          IconButton(onClick = { showOverflow = true }) {
-@@ -464,6 +657,43 @@ fun PreviewScreen(
+@@ -464,6 +658,43 @@ fun PreviewScreen(
                                              onDismissRequest = { showOverflow = false }
                                          ) {
                                              FocusRingHost {
@@ -8582,7 +8583,7 @@ index 3d826d3..7316512 100644
                                                  DropdownMenuItem(
                                                      text = {
                                                          Text(
-@@ -585,19 +815,141 @@ fun PreviewScreen(
+@@ -585,19 +816,141 @@ fun PreviewScreen(
                                                          deleteTarget = currentFile
                                                      }
                                                  )
@@ -8647,6 +8648,31 @@ index 3d826d3..7316512 100644
 +                        }
 +                    }
 +                    Spacer(Modifier.weight(1f))
++                    // Copy link and Share both make the Megh link directly:
++                    // cloud files copy inside Telegram, phone-only files
++                    // upload automatically with progress. Never an
++                    // "upload/download first" dead end.
++                    fun makeViewerLink(share: Boolean) {
++                        if (viewerLinkBusy) return
++                        viewerLinkBusy = true
++                        viewerMessage = tr("Creating link…")
++                        val target = currentFile
++                        val previewOnly = viewerDownloadOff
++                        playScope.launch {
++                            when (val r = shareLinks.create(target, previewOnly) { percent ->
++                                viewerMessage = trf("Uploading for link… %1\$s%%", percent)
++                            }) {
++                                is com.drdisagree.teledrive.presentation.pro.ShareLinks.Result.Ok -> {
++                                    textCopier.copy(r.url)
++                                    if (share) textSharer?.shareText(r.url)
++                                    viewerMessage = tr("Link copied")
++                                }
++                                is com.drdisagree.teledrive.presentation.pro.ShareLinks.Result.Error ->
++                                    viewerMessage = r.message
++                            }
++                            viewerLinkBusy = false
++                        }
++                    }
 +                    if (inTrash) {
 +                        // View only: bottom is ONLY the Restore button.
 +                        com.drdisagree.teledrive.presentation.gallery.GPhotoViewerRestorePanel(
@@ -8689,33 +8715,8 @@ index 3d826d3..7316512 100644
 +                                renameTarget = currentFile
 +                            }
 +                        },
-+                        onCopyLink = {
-+                            if (!viewerLinkBusy) {
-+                                viewerLinkBusy = true
-+                                viewerMessage = tr("Creating link…")
-+                                val target = currentFile
-+                                val previewOnly = viewerDownloadOff
-+                                playScope.launch {
-+                                    when (val r = shareLinks.create(target, previewOnly)) {
-+                                        is com.drdisagree.teledrive.presentation.pro.ShareLinks.Result.Ok -> {
-+                                            textCopier.copy(r.url)
-+                                            viewerMessage = trf("Link copied: %1\$s", r.url)
-+                                        }
-+                                        is com.drdisagree.teledrive.presentation.pro.ShareLinks.Result.Error ->
-+                                            viewerMessage = r.message
-+                                    }
-+                                    viewerLinkBusy = false
-+                                }
-+                            }
-+                        },
-+                        onShare = {
-+                            if (currentFile.hasLocalCopy) {
-+                                shareFile(context, currentFile, shareChooserTitle)
-+                            } else {
-+                                viewModel.download(currentFile)
-+                                viewerMessage = tr("Downloading first — tap Share again when it's ready.")
-+                            }
-+                        },
++                        onCopyLink = { makeViewerLink(share = false) },
++                        onShare = { makeViewerLink(share = true) },
 +                        favorite = currentFile.isFavorite,
 +                        onFavorite = {
 +                            viewModel.setFavorite(currentFile, !currentFile.isFavorite)
@@ -8729,7 +8730,7 @@ index 3d826d3..7316512 100644
                      )
                  }
              }
-@@ -629,6 +981,42 @@ fun PreviewScreen(
+@@ -629,6 +982,42 @@ fun PreviewScreen(
              onDismiss = { deleteTarget = null }
          )
      }
@@ -8772,7 +8773,7 @@ index 3d826d3..7316512 100644
      infoTarget?.let { file ->
          FileInfoSheet(file = file, onDismiss = viewModel::dismissInfo)
      }
-@@ -653,9 +1041,18 @@ private fun PreviewPage(
+@@ -653,9 +1042,18 @@ private fun PreviewPage(
      onToggleChrome: () -> Unit,
      onChromeRequested: (Boolean) -> Unit,
      loadLinkMetadata: suspend (String) -> LinkMetadata?,
@@ -8792,7 +8793,7 @@ index 3d826d3..7316512 100644
  ) {
      // One state for the screen's life: re-creating it on save would leave the gesture writing to a
      // state nothing renders.
-@@ -728,6 +1125,7 @@ private fun PreviewPage(
+@@ -728,6 +1126,7 @@ private fun PreviewPage(
          is PreviewContent.Image -> ZoomableImage(
              model = content.model,
              contentDescription = file.name,
@@ -8800,7 +8801,7 @@ index 3d826d3..7316512 100644
              onTap = onToggleChrome
          )
  
-@@ -747,17 +1145,25 @@ private fun PreviewPage(
+@@ -747,17 +1146,25 @@ private fun PreviewPage(
                  onPreferredAudioLanguage = onPreferredAudioLanguage,
                  onPreferredSubtitleLanguage = onPreferredSubtitleLanguage,
                  onControlsVisibilityChanged = onChromeRequested,
@@ -8829,7 +8830,7 @@ index 3d826d3..7316512 100644
                      .then(pinchToScale)
                      .padding(previewContentPadding())
              ) {
-@@ -771,7 +1177,7 @@ private fun PreviewPage(
+@@ -771,7 +1178,7 @@ private fun PreviewPage(
          } else Column(
              modifier = Modifier
                  .fillMaxSize()
@@ -8838,7 +8839,7 @@ index 3d826d3..7316512 100644
                  .then(pinchToScale)
                  .padding(previewContentPadding())
          ) {
-@@ -943,14 +1349,7 @@ private fun ArchiveList(archive: PreviewContent.Archive) {
+@@ -943,14 +1350,7 @@ private fun ArchiveList(archive: PreviewContent.Archive) {
                          expanded + row.node.path
                      }
                  },
@@ -24891,10 +24892,10 @@ index 0000000..0ab774f
 +}
 diff --git a/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.android.kt b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.android.kt
 new file mode 100644
-index 0000000..94f496e
+index 0000000..30133bb
 --- /dev/null
 +++ b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.android.kt
-@@ -0,0 +1,216 @@
+@@ -0,0 +1,263 @@
 +package com.drdisagree.teledrive.presentation.settings
 +
 +import android.annotation.SuppressLint
@@ -24983,6 +24984,14 @@ index 0000000..94f496e
 +                        fun onError() {
 +                            main.post { controller.onError?.invoke() }
 +                        }
++                        @JavascriptInterface
++                        fun onWarmed() {
++                            main.post { controller.onWarmed?.invoke() }
++                        }
++                        @JavascriptInterface
++                        fun onPaused() {
++                            main.post { controller.onPaused?.invoke() }
++                        }
 +                    }, "MeghTutorial")
 +                }
 +                val safeId = videoId.filter { it.isLetterOrDigit() || it == '-' || it == '_' }
@@ -25004,54 +25013,81 @@ index 0000000..94f496e
 +                    <div id="player"></div>
 +                    <script src="https://www.youtube.com/iframe_api"></script>
 +                    <script>
-+                      var player=null, wantPlay=$auto, warmed=false, warmTimer=null;
++                      var player=null, wantPlay=$auto, warmed=false, warming=false;
++                      var everPlayed=false, pollTimer=null, parkTimer=null, hardTimer=null;
 +                      function bridge(name){ try{ if(window.MeghTutorial) MeghTutorial[name](); }catch(e){} }
-+                      function finishWarm(){
-+                        if(warmTimer){ clearTimeout(warmTimer); warmTimer=null; }
-+                        if(!wantPlay && player && !warmed){
-+                          warmed=true;
-+                          try{ player.pauseVideo(); player.seekTo(0,true); player.unMute(); }catch(e){}
-+                        }
++                      function clearWarmTimers(){
++                        if(pollTimer){ clearInterval(pollTimer); pollTimer=null; }
++                        if(parkTimer){ clearTimeout(parkTimer); parkTimer=null; }
++                        if(hardTimer){ clearTimeout(hardTimer); hardTimer=null; }
++                      }
++                      // Phase 2 of warm-up: park paused at the very start and
++                      // give the player a moment to refill its buffer there.
++                      // The old code paused+seeked and stopped, so the tap
++                      // hit an empty buffer and sat ~5 s before playing.
++                      function parkAtStart(){
++                        if(wantPlay || warmed) return;
++                        clearWarmTimers();
++                        try{ player.pauseVideo(); player.seekTo(0,true); }catch(e){}
++                        parkTimer=setTimeout(function(){
++                          parkTimer=null; warming=false; warmed=true;
++                          try{ player.unMute(); }catch(e){}
++                          bridge('onWarmed');
++                        }, 2500);
++                      }
++                      // Phase 1: muted play until real frames + a chunk of
++                      // buffer exist, then park at the start (phase 2).
++                      // One player warms at a time (the list decides), so
++                      // this gets the full bandwidth instead of sharing it
++                      // with four other embeds.
++                      function startWarm(){
++                        if(wantPlay || warmed || warming || !player) return;
++                        warming=true;
++                        try{
++                          player.mute();
++                          if(player.getCurrentTime && player.getCurrentTime()>1) player.seekTo(0,true);
++                          player.playVideo();
++                        }catch(e){}
++                        pollTimer=setInterval(function(){
++                          if(wantPlay || warmed){ clearWarmTimers(); return; }
++                          try{
++                            var frac=player.getVideoLoadedFraction?player.getVideoLoadedFraction():0;
++                            var t=player.getCurrentTime?player.getCurrentTime():0;
++                            if(everPlayed && (frac>=0.08 || t>=5)) parkAtStart();
++                          }catch(e){}
++                        }, 500);
++                        // Slow network: never block the queue forever.
++                        hardTimer=setTimeout(function(){
++                          if(wantPlay || warmed) return;
++                          if(everPlayed) parkAtStart();
++                          else { clearWarmTimers(); warming=false; warmed=true; bridge('onWarmed'); }
++                        }, 12000);
 +                      }
 +                      function onYouTubeIframeAPIReady(){
 +                        player=new YT.Player('player',{
 +                          host:'https://www.youtube-nocookie.com',
 +                          videoId:'$safeId',
-+                          playerVars:{autoplay:$auto,rel:0,playsinline:1,modestbranding:1,controls:1,fs:0,iv_load_policy:3,enablejsapi:1},
++                          playerVars:{autoplay:$auto,rel:0,playsinline:1,modestbranding:1,controls:1,fs:0,iv_load_policy:3,enablejsapi:1,origin:'https://megh-drive.pages.dev'},
 +                          events:{
 +                            onReady:function(e){
-+                              if(wantPlay){ e.target.playVideo(); }
-+                              else {
-+                                // Buffer for real behind the thumbnail:
-+                                // muted play until frames really flow
-+                                // (onStateChange PLAYING), then pause at
-+                                // the start. A fixed timer paused slow
-+                                // networks before anything had buffered,
-+                                // so the tap still hit a black screen.
-+                                try{
-+                                  e.target.mute(); e.target.playVideo();
-+                                  warmTimer=setTimeout(finishWarm,6000);
-+                                }catch(err){}
-+                              }
++                              if(wantPlay){ try{ e.target.unMute(); }catch(err){} e.target.playVideo(); }
++                              else startWarm();
 +                            },
 +                            onStateChange:function(e){
 +                              if(e.data===1){ // PLAYING: first frame is real
-+                                if(wantPlay){ bridge('onPlaying'); }
-+                                else if(!warmed){
-+                                  // Let it buffer a little past the
-+                                  // first frame, then park at the start.
-+                                  if(warmTimer) clearTimeout(warmTimer);
-+                                  warmTimer=setTimeout(finishWarm,1200);
-+                                }
++                                everPlayed=true;
++                                if(wantPlay) bridge('onPlaying');
++                              } else if((e.data===2 || e.data===0) && wantPlay){
++                                bridge('onPaused');
 +                              }
 +                            },
-+                            onError:function(e){ bridge('onError'); }
++                            onError:function(e){ bridge('onError'); bridge('onWarmed'); }
 +                          }
 +                        });
 +                      }
 +                      function meghPlay(){
 +                        wantPlay=1;
-+                        if(warmTimer){ clearTimeout(warmTimer); warmTimer=null; }
++                        clearWarmTimers(); warming=false;
 +                        if(player&&player.playVideo){
 +                          try{ player.unMute(); }catch(e){}
 +                          player.playVideo();
@@ -25061,6 +25097,14 @@ index 0000000..94f496e
 +                        }
 +                      }
 +                      function meghPause(){ wantPlay=0; if(player&&player.pauseVideo){ player.pauseVideo(); } }
++                      function meghWarm(){ startWarm(); }
++                      function meghPark(){
++                        // Another video is playing: stop warming so it
++                        // gets the bandwidth. Resumed by meghWarm later.
++                        if(wantPlay || warmed || !warming) return;
++                        clearWarmTimers(); warming=false;
++                        try{ player.pauseVideo(); }catch(e){}
++                      }
 +                    </script>
 +                    </body></html>
 +                """.trimIndent()
@@ -25068,6 +25112,8 @@ index 0000000..94f496e
 +                if (controller != null) {
 +                    controller.playHandler = { evaluateJavascript("meghPlay()", null) }
 +                    controller.pauseHandler = { evaluateJavascript("meghPause()", null) }
++                    controller.warmHandler = { evaluateJavascript("meghWarm()", null) }
++                    controller.parkHandler = { evaluateJavascript("meghPark()", null) }
 +                }
 +            }
 +        },
@@ -25075,6 +25121,8 @@ index 0000000..94f496e
 +            if (controller != null) {
 +                controller.playHandler = null
 +                controller.pauseHandler = null
++                controller.warmHandler = null
++                controller.parkHandler = null
 +            }
 +            webView.removeJavascriptInterface("MeghTutorial")
 +            webView.stopLoading()
@@ -38922,7 +38970,7 @@ index 0000000..a224149
 +}
 diff --git a/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.desktop.kt b/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.desktop.kt
 new file mode 100644
-index 0000000..d06bd68
+index 0000000..2f1b721
 --- /dev/null
 +++ b/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.desktop.kt
 @@ -0,0 +1,29 @@
@@ -38944,7 +38992,7 @@ index 0000000..d06bd68
 +    autoPlay: Boolean,
 +    controller: TutorialPlayerController?
 +) {
-+    LaunchedEffect(autoPlay) { if (autoPlay) controller?.onPlaying?.invoke() }
++    LaunchedEffect(autoPlay) { controller?.onWarmed?.invoke(); if (autoPlay) controller?.onPlaying?.invoke() }
 +    Box(
 +        modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh),
 +        contentAlignment = Alignment.Center
@@ -43648,7 +43696,7 @@ index 0000000..439b5f7
 +@Composable
 +expect fun SecureWindow()
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/channels/ChannelsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/channels/ChannelsScreen.kt
-index e75c27d..108af2c 100644
+index e75c27d..03e3b0f 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/channels/ChannelsScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/channels/ChannelsScreen.kt
 @@ -1,5 +1,14 @@
@@ -43666,7 +43714,30 @@ index e75c27d..108af2c 100644
  import com.drdisagree.teledrive.presentation.components.glass.GlassDropdownMenu
  import androidx.compose.animation.AnimatedVisibility
  import androidx.compose.animation.animateColorAsState
-@@ -293,14 +302,7 @@ fun ChannelsScreen(
+@@ -128,7 +137,8 @@ fun ChannelsScreen(
+     onBack: () -> Unit,
+     viewModel: ChannelsViewModel = koinViewModel()
+ ) {
+-    val channels by viewModel.channels.collectAsStateWithLifecycle()
++    val channelsOrNull by viewModel.channels.collectAsStateWithLifecycle()
++    val channels = channelsOrNull.orEmpty()
+     val working by viewModel.working.collectAsStateWithLifecycle()
+     val snackbarHostState = remember { SnackbarHostState() }
+ 
+@@ -255,6 +265,12 @@ fun ChannelsScreen(
+             )
+         }
+     ) { padding ->
++        if (channelsOrNull == null) {
++            com.drdisagree.teledrive.presentation.components.skeleton.CardListSkeleton(
++                contentPadding = padding.add(horizontal = 16.dp, top = 8.dp, bottom = 96.dp)
++            )
++            return@GlassScaffold
++        }
+         if (channels.isEmpty()) {
+             EmptyState(
+                 icon = Icons.Filled.CloudQueue,
+@@ -293,14 +309,7 @@ fun ChannelsScreen(
                          actionsFocusable = keyboard.current == index,
                          modifier = Modifier
                              .keyboardCollectionItem(keyboard, index)
@@ -43682,7 +43753,7 @@ index e75c27d..108af2c 100644
                      )
                  }
              }
-@@ -337,7 +339,7 @@ private fun ChannelRow(
+@@ -337,7 +346,7 @@ private fun ChannelRow(
              .fillMaxWidth()
              .clip(MaterialTheme.shapes.extraLarge)
              .background(container)
@@ -43691,7 +43762,7 @@ index e75c27d..108af2c 100644
              .focusable(enabled = channel.isActive)
              .semantics { selected = channel.isActive }
              .padding(horizontal = 16.dp, vertical = 14.dp)
-@@ -384,8 +386,8 @@ private fun ChannelRow(
+@@ -384,8 +393,8 @@ private fun ChannelRow(
                  onClick = { showMenu = true },
                  modifier = Modifier.focusProperties { canFocus = actionsFocusable }
              ) {
@@ -43702,7 +43773,7 @@ index e75c27d..108af2c 100644
                      contentDescription = stringResource(Res.string.channels_drive_actions)
                  )
              }
-@@ -394,7 +396,7 @@ private fun ChannelRow(
+@@ -394,7 +403,7 @@ private fun ChannelRow(
                      DropdownMenuItem(
                          text = { Text(stringResource(Res.string.common_rename)) },
                          leadingIcon = {
@@ -43711,7 +43782,7 @@ index e75c27d..108af2c 100644
                          },
                          onClick = {
                              showMenu = false
-@@ -403,7 +405,7 @@ private fun ChannelRow(
+@@ -403,7 +412,7 @@ private fun ChannelRow(
                      )
                      DropdownMenuItem(
                          text = { Text(stringResource(Res.string.channels_change_picture)) },
@@ -43720,7 +43791,7 @@ index e75c27d..108af2c 100644
                          onClick = {
                              showMenu = false
                              onChangePicture()
-@@ -411,7 +413,7 @@ private fun ChannelRow(
+@@ -411,7 +420,7 @@ private fun ChannelRow(
                      )
                      DropdownMenuItem(
                          text = { Text(stringResource(Res.string.channels_delete_telegram)) },
@@ -43729,7 +43800,7 @@ index e75c27d..108af2c 100644
                          enabled = canDelete,
                          onClick = {
                              showMenu = false
-@@ -429,12 +431,12 @@ private fun channelSubtitle(channel: DriveChannel, encrypted: String?): String =
+@@ -429,12 +438,12 @@ private fun channelSubtitle(channel: DriveChannel, encrypted: String?): String =
      if (encrypted != null) {
          append(encrypted)
      } else {
@@ -43744,7 +43815,7 @@ index e75c27d..108af2c 100644
          }
      }
      val activeFolders = channel.activeBackupFolders.size
-@@ -442,9 +444,9 @@ private fun channelSubtitle(channel: DriveChannel, encrypted: String?): String =
+@@ -442,9 +451,9 @@ private fun channelSubtitle(channel: DriveChannel, encrypted: String?): String =
          append(" · ")
          append(
              if (activeFolders == 1) {
@@ -43756,7 +43827,7 @@ index e75c27d..108af2c 100644
              }
          )
      }
-@@ -480,7 +482,7 @@ private fun DeleteChannelDialog(
+@@ -480,7 +489,7 @@ private fun DeleteChannelDialog(
                          color = MaterialTheme.colorScheme.onSurfaceVariant
                      )
                      Spacer(Modifier.height(16.dp))
@@ -43765,7 +43836,7 @@ index e75c27d..108af2c 100644
                          value = typed,
                          onValueChange = { typed = it },
                          label = {
-@@ -546,7 +548,7 @@ private fun ChannelNameDialog(
+@@ -546,7 +555,7 @@ private fun ChannelNameDialog(
                          color = MaterialTheme.colorScheme.onSurfaceVariant
                      )
                      Spacer(Modifier.height(16.dp))
@@ -43774,6 +43845,22 @@ index e75c27d..108af2c 100644
                          value = label,
                          onValueChange = { label = it },
                          label = { Text(stringResource(Res.string.channels_drive_name)) },
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/channels/ChannelsViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/channels/ChannelsViewModel.kt
+index e9e1833..2c77de6 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/channels/ChannelsViewModel.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/channels/ChannelsViewModel.kt
+@@ -30,8 +30,9 @@ class ChannelsViewModel(
+     private val channelRepository: ChannelRepository
+ ) : ViewModel() {
+ 
+-    val channels: StateFlow<List<DriveChannel>> = channelRepository.observeChannels()
+-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
++    /** Null until the first (local, cached) list arrives: skeleton, not empty. */
++    val channels: StateFlow<List<DriveChannel>?> = channelRepository.observeChannels()
++        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+ 
+     private val _working = MutableStateFlow<UiText?>(null)
+     val working: StateFlow<UiText?> = _working.asStateFlow()
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/channels/DrivePictureDialog.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/channels/DrivePictureDialog.kt
 index 231f859..71352bc 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/channels/DrivePictureDialog.kt
@@ -43803,7 +43890,7 @@ index 231f859..71352bc 100644
                                      stringResource(Res.string.channels_remove_picture),
                                      modifier = Modifier.padding(start = 8.dp)
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt
-index 02e818b..277f6ba 100644
+index 02e818b..6a6b68c 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt
 @@ -1,16 +1,61 @@
@@ -43879,7 +43966,7 @@ index 02e818b..277f6ba 100644
  import androidx.compose.runtime.Composable
  import androidx.compose.runtime.getValue
  import androidx.compose.runtime.mutableStateOf
-@@ -43,18 +91,14 @@ import com.drdisagree.teledrive.presentation.common.isInitialLoad
+@@ -43,19 +91,14 @@ import com.drdisagree.teledrive.presentation.common.isInitialLoad
  import com.drdisagree.teledrive.presentation.components.CollectionShortcuts
  import com.drdisagree.teledrive.presentation.components.ConfirmDialog
  import com.drdisagree.teledrive.presentation.components.EmptyState
@@ -43896,10 +43983,11 @@ index 02e818b..277f6ba 100644
  import com.drdisagree.teledrive.presentation.components.rememberDragSelect
  import com.drdisagree.teledrive.presentation.components.rememberKeyboardCollection
 -import com.drdisagree.teledrive.presentation.components.rememberToolbarLift
- import com.drdisagree.teledrive.presentation.components.skeleton.CollectionSkeleton
+-import com.drdisagree.teledrive.presentation.components.skeleton.CollectionSkeleton
  import com.drdisagree.teledrive.presentation.preview.PreviewSequence
  import com.drdisagree.teledrive.resources.Res
-@@ -80,6 +124,15 @@ fun CollectionScreen(
+ import com.drdisagree.teledrive.resources.collection_empty_title
+@@ -80,6 +123,15 @@ fun CollectionScreen(
      onOpenFolder: (String) -> Unit,
      viewModel: CollectionViewModel = koinViewModel()
  ) {
@@ -43915,7 +44003,7 @@ index 02e818b..277f6ba 100644
      val files = viewModel.files.collectAsLazyPagingItems()
      val folders by viewModel.folders.collectAsStateWithLifecycle()
      val selection by viewModel.selection.collectAsStateWithLifecycle()
-@@ -91,6 +144,30 @@ fun CollectionScreen(
+@@ -91,6 +143,30 @@ fun CollectionScreen(
      val missingCount by viewModel.missingCount.collectAsStateWithLifecycle()
      val offline = viewModel.type == CollectionType.AVAILABLE_OFFLINE
      var confirmTrash by remember { mutableStateOf(false) }
@@ -43946,7 +44034,7 @@ index 02e818b..277f6ba 100644
  
      AppBackHandler(enabled = selectionMode) { viewModel.clearSelection() }
  
-@@ -108,47 +185,66 @@ fun CollectionScreen(
+@@ -108,47 +184,66 @@ fun CollectionScreen(
          )
      }
  
@@ -44042,7 +44130,7 @@ index 02e818b..277f6ba 100644
                              Row(verticalAlignment = Alignment.CenterVertically) {
                                  AnimatedVisibility(
                                      visible = !selectionMode && missingCount > 0,
-@@ -156,8 +252,8 @@ fun CollectionScreen(
+@@ -156,8 +251,8 @@ fun CollectionScreen(
                                      exit = fadeOut() + scaleOut()
                                  ) {
                                      IconButton(onClick = viewModel::downloadMissing) {
@@ -44053,7 +44141,7 @@ index 02e818b..277f6ba 100644
                                              contentDescription = stringResource(
                                                  Res.string.collection_offline_download_missing
                                              )
-@@ -170,12 +266,12 @@ fun CollectionScreen(
+@@ -170,12 +265,12 @@ fun CollectionScreen(
                                              if (allSelected) viewModel.clearSelection() else viewModel.selectAll()
                                          }
                                      ) {
@@ -44069,7 +44157,7 @@ index 02e818b..277f6ba 100644
                                              contentDescription = if (allSelected) {
                                                  stringResource(Res.string.common_deselect_all)
                                              } else {
-@@ -184,8 +280,8 @@ fun CollectionScreen(
+@@ -184,8 +279,8 @@ fun CollectionScreen(
                                          )
                                      }
                                      IconButton(onClick = viewModel::removeFromCollection) {
@@ -44080,7 +44168,7 @@ index 02e818b..277f6ba 100644
                                              contentDescription = stringResource(
                                                  Res.string.collection_remove_from,
                                                  stringResource(viewModel.type.titleRes)
-@@ -193,20 +289,19 @@ fun CollectionScreen(
+@@ -193,32 +288,36 @@ fun CollectionScreen(
                                          )
                                      }
                                      IconButton(onClick = { confirmTrash = true }) {
@@ -44100,12 +44188,21 @@ index 02e818b..277f6ba 100644
          }
      ) { padding ->
 -        if (files.isInitialLoad) {
+-            CollectionSkeleton(
+-                columns = 1,
 +        if (files.isInitialLoad && !everLoaded) {
-             CollectionSkeleton(
-                 columns = 1,
++            // Same 3-per-row cards + category chips as the loaded page.
++            com.drdisagree.teledrive.presentation.components.skeleton.MediaGridSkeleton(
++                showChips = true,
                  contentPadding = PaddingValues(
-@@ -216,9 +311,13 @@ fun CollectionScreen(
-                     bottom = 8.dp + padding.calculateBottomPadding()
+-                    start = 8.dp,
+-                    end = 8.dp,
+-                    top = 8.dp + padding.calculateTopPadding(),
+-                    bottom = 8.dp + padding.calculateBottomPadding()
++                    start = 14.dp,
++                    end = 14.dp,
++                    top = 12.dp + padding.calculateTopPadding(),
++                    bottom = 16.dp + padding.calculateBottomPadding()
                  )
              )
 -            return@GlassScaffold
@@ -44676,10 +44773,10 @@ index 09b45c2..bca7780 100644
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/HiddenVaultScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/HiddenVaultScreen.kt
 new file mode 100644
-index 0000000..fdacfe8
+index 0000000..917ed49
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/HiddenVaultScreen.kt
-@@ -0,0 +1,1462 @@
+@@ -0,0 +1,1689 @@
 +package com.drdisagree.teledrive.presentation.collection
 +
 +import com.drdisagree.teledrive.presentation.common.trf
@@ -44779,6 +44876,19 @@ index 0000000..fdacfe8
 +import com.drdisagree.teledrive.presentation.platform.LocalPlatformScreens
 +import com.drdisagree.teledrive.presentation.platform.PhoneFile
 +import com.drdisagree.teledrive.presentation.platform.LocalTextCopier
++import androidx.compose.foundation.layout.offset
++import androidx.compose.foundation.pager.HorizontalPager
++import androidx.compose.foundation.pager.rememberPagerState
++import androidx.compose.runtime.mutableStateMapOf
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.semantics.Role
++import androidx.compose.ui.window.Dialog
++import androidx.compose.ui.window.DialogProperties
++import coil3.compose.AsyncImage
++import com.drdisagree.teledrive.presentation.gallery.GPhotoViewerTopBar
++import com.drdisagree.teledrive.presentation.gallery.PhoneVideoPlayer
++import com.drdisagree.teledrive.presentation.gallery.ViewerToast
++import java.io.File
 +import kotlinx.coroutines.delay
 +import kotlinx.coroutines.launch
 +import org.koin.compose.koinInject
@@ -45585,9 +45695,12 @@ index 0000000..fdacfe8
 +    var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
 +    var confirmDelete by remember { mutableStateOf(false) }
 +    var showSettings by remember { mutableStateOf(false) }
-+    // Plain temp copy of the entry being viewed (deleted on close).
-+    var viewing by remember { mutableStateOf<PhoneFile?>(null) }
-+    var openingId by remember { mutableStateOf<String?>(null) }
++    // Swipeable Hidden viewer: snapshot of the visible entries (grid
++    // order) plus the tapped one. Plain temp copies live and die inside
++    // the viewer; nothing is decrypted before it opens.
++    var viewing by remember {
++        mutableStateOf<Pair<List<HiddenVaultRepository.Entry>, String>?>(null)
++    }
 +
 +    fun reload() {
 +        scope.launch {
@@ -45618,15 +45731,33 @@ index 0000000..fdacfe8
 +        reload()
 +    }
 +
-+    viewing?.let { pf ->
-+        LocalPlatformScreens.current.PhoneFileViewer(
-+            file = pf,
-+            allowShare = false,
-+            onDismiss = {
-+                viewing = null
-+                // Plain copy must not outlive the viewer.
-+                runCatching {
-+                    java.io.File(pf.path).parentFile?.deleteRecursively()
++    viewing?.let { (viewerEntries, startId) ->
++        HiddenViewer(
++            initialEntries = viewerEntries,
++            startId = startId,
++            onDismiss = { viewing = null },
++            onUnhide = { entry, done ->
++                // Same unhide as the selection bar: phone-origin goes
++                // back to the phone (+ official gallery), cloud-origin
++                // back to Cloud. Failure keeps it hidden safely.
++                scope.launch {
++                    val result = vault.unhide(
++                        listOf(entry),
++                        restorePhone = { e, plain ->
++                            phoneStorage?.restoreToPhone(
++                                plain.absolutePath, e.name,
++                                e.record.mimeType,
++                                e.record.originalPath
++                            )
++                        }
++                    ).firstOrNull()
++                    val ok = result?.ok == true
++                    val text = if (ok) tr("Back where it was.")
++                    else result?.message
++                        ?: tr("Couldn't unhide this file. It stays hidden safely.")
++                    onMessage(text)
++                    if (ok) reload()
++                    done(ok, text)
 +                }
 +            }
 +        )
@@ -45654,12 +45785,12 @@ index 0000000..fdacfe8
 +        ) { tab = VaultTab.entries[it] }
 +        Spacer(Modifier.height(12.dp))
 +        when {
-+            entries == null -> Box(
-+                Modifier.fillMaxWidth().weight(1f),
-+                contentAlignment = Alignment.Center
-+            ) {
-+                CircularProgressIndicator(color = G.TgBlue)
-+            }
++            entries == null ->
++                com.drdisagree.teledrive.presentation.components.skeleton.MediaGridSkeleton(
++                    modifier = Modifier.weight(1f),
++                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
++                    verticalSpacing = 10.dp
++                )
 +            visible.isEmpty() -> Column(
 +                Modifier.fillMaxWidth().padding(24.dp),
 +                horizontalAlignment = Alignment.CenterHorizontally
@@ -45717,27 +45848,11 @@ index 0000000..fdacfe8
 +                            if (selected.isNotEmpty()) {
 +                                selected = if (entry.id in selected) selected - entry.id
 +                                else selected + entry.id
-+                            } else if (openingId == null) {
-+                                // Tap opens photo/video/audio/PDF/document
-+                                // inside the app; long-press selects.
-+                                openingId = entry.id
-+                                localBusy = tr("Opening…")
-+                                scope.launch {
-+                                    val plain = vault.openForPreview(entry)
-+                                    localBusy = null
-+                                    openingId = null
-+                                    if (plain == null) {
-+                                        onMessage(tr("This hidden file couldn't be opened. It stays hidden safely."))
-+                                    } else {
-+                                        viewing = PhoneFile(
-+                                            path = plain.absolutePath,
-+                                            name = entry.name,
-+                                            bytes = plain.length(),
-+                                            modifiedAt = plain.lastModified(),
-+                                            mimeType = ""
-+                                        )
-+                                    }
-+                                }
++                            } else {
++                                // Tap opens the swipeable Hidden viewer at
++                                // this file (same order as the grid);
++                                // long-press selects.
++                                viewing = visible.sortedByDescending { it.createdAt } to entry.id
 +                            }
 +                        },
 +                        onLongClick = {
@@ -45932,6 +46047,215 @@ index 0000000..fdacfe8
 +    }
 +    // keep lock referenced for settings dialog injection symmetry
 +    LaunchedEffect(lock) { }
++}
++
++/**
++ * Opened Hidden file: swipe left/right through the Hidden list (grid
++ * order), Unhide fixed at the bottom. Photo/video render inline;
++ * audio/PDF/documents open in the in-app file viewer from their page
++ * (share/open-in-another-app stay off — a plain temp copy must never
++ * leave the app). Decrypted temps are deleted when the viewer closes,
++ * including when backgrounding relocks the vault and disposes it.
++ * After a successful unhide the viewer moves to the next Hidden file,
++ * or back to the Hidden list when none are left.
++ */
++@Composable
++private fun HiddenViewer(
++    initialEntries: List<HiddenVaultRepository.Entry>,
++    startId: String,
++    onDismiss: () -> Unit,
++    onUnhide: (HiddenVaultRepository.Entry, (Boolean, String) -> Unit) -> Unit
++) {
++    var pages by remember { mutableStateOf(initialEntries) }
++    val pagerState = rememberPagerState(
++        initialPage = initialEntries.indexOfFirst { it.id == startId }.coerceAtLeast(0)
++    ) { pages.size }
++    var busy by remember { mutableStateOf(false) }
++    var message by remember { mutableStateOf<String?>(null) }
++    // Decrypted plain copies by entry id; wiped with the viewer.
++    val plainFiles = remember { mutableStateMapOf<String, File>() }
++    DisposableEffect(Unit) {
++        onDispose {
++            plainFiles.values.forEach { file ->
++                runCatching { file.parentFile?.deleteRecursively() }
++            }
++            plainFiles.clear()
++        }
++    }
++    LaunchedEffect(pages.size) {
++        if (pages.isNotEmpty() && pagerState.currentPage >= pages.size) {
++            pagerState.scrollToPage(pages.lastIndex)
++        }
++    }
++    val current = pages.getOrNull(
++        pagerState.currentPage.coerceAtMost(pages.lastIndex.coerceAtLeast(0))
++    )
++
++    Dialog(
++        onDismissRequest = { if (!busy) onDismiss() },
++        properties = DialogProperties(usePlatformDefaultWidth = false)
++    ) {
++        Column(
++            Modifier.fillMaxSize().background(Color.Black)
++                .safeDrawingPadding()
++                .padding(horizontal = 8.dp, vertical = 12.dp)
++        ) {
++            GPhotoViewerTopBar(
++                title = current?.name ?: "",
++                onBack = { if (!busy) onDismiss() }
++            )
++            Spacer(Modifier.height(12.dp))
++            HorizontalPager(
++                state = pagerState,
++                userScrollEnabled = !busy,
++                modifier = Modifier.fillMaxWidth().weight(1f)
++            ) { page ->
++                val entry = pages.getOrNull(page)
++                if (entry != null) {
++                    HiddenViewerPage(
++                        entry = entry,
++                        active = page == pagerState.currentPage ||
++                            page == pagerState.targetPage,
++                        plainFiles = plainFiles
++                    )
++                }
++            }
++            Spacer(Modifier.height(12.dp))
++            Box(Modifier.fillMaxWidth()) {
++                Column(
++                    Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
++                        .background(Color(0xFF1C1C1E))
++                        .padding(horizontal = 16.dp, vertical = 12.dp)
++                ) {
++                    Box(
++                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
++                            .background(
++                                if (busy) Color.White.copy(alpha = 0.35f) else Color.White
++                            )
++                            .gClickable(role = Role.Button, enabled = !busy && current != null) {
++                                val target = current ?: return@gClickable
++                                busy = true
++                                message = tr("Unhiding…")
++                                onUnhide(target) { ok, text ->
++                                    busy = false
++                                    message = text
++                                    if (ok) {
++                                        plainFiles.remove(target.id)?.let { file ->
++                                            runCatching {
++                                                file.parentFile?.deleteRecursively()
++                                            }
++                                        }
++                                        pages = pages.filterNot { it.id == target.id }
++                                        if (pages.isEmpty()) onDismiss()
++                                    }
++                                }
++                            }
++                            .padding(vertical = 14.dp),
++                        contentAlignment = Alignment.Center
++                    ) {
++                        Row(verticalAlignment = Alignment.CenterVertically) {
++                            if (busy) {
++                                CircularProgressIndicator(
++                                    color = Color.Black.copy(alpha = 0.55f),
++                                    strokeWidth = 2.dp,
++                                    modifier = Modifier.size(18.dp)
++                                )
++                                Spacer(Modifier.size(10.dp))
++                            }
++                            GText(
++                                if (busy) tr("Unhiding…") else tr("Unhide"),
++                                16.sp, FontWeight.Bold,
++                                color = Color.Black.copy(alpha = if (busy) 0.55f else 1f)
++                            )
++                        }
++                    }
++                }
++                ViewerToast(
++                    message,
++                    Modifier.align(Alignment.TopCenter).offset(y = (-54).dp)
++                )
++            }
++        }
++    }
++}
++
++/** One Hidden page: decrypts on becoming current/incoming, then shows it. */
++@Composable
++private fun HiddenViewerPage(
++    entry: HiddenVaultRepository.Entry,
++    active: Boolean,
++    plainFiles: MutableMap<String, File>
++) {
++    val vault = koinInject<HiddenVaultRepository>()
++    var failed by remember(entry.id) { mutableStateOf(false) }
++    var opening by remember(entry.id) { mutableStateOf(false) }
++    val plain = plainFiles[entry.id]
++    LaunchedEffect(entry.id, active) {
++        if (!active || plain != null || opening) return@LaunchedEffect
++        opening = true; failed = false
++        val decrypted = vault.openForPreview(entry)
++        opening = false
++        if (decrypted == null) failed = true else plainFiles[entry.id] = decrypted
++    }
++    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
++        when {
++            failed -> GText(
++                tr("This hidden file couldn't be opened. It stays hidden safely."),
++                14.sp, color = Color.White, align = TextAlign.Center,
++                modifier = Modifier.padding(horizontal = 32.dp)
++            )
++            plain == null -> CircularProgressIndicator(color = G.TgBlue)
++            entry.fileCategory == FileCategory.IMAGE -> AsyncImage(
++                model = plain,
++                contentDescription = entry.name,
++                contentScale = ContentScale.Fit,
++                modifier = Modifier.fillMaxSize()
++            )
++            entry.fileCategory == FileCategory.VIDEO -> if (active) {
++                PhoneVideoPlayer(plain.absolutePath, Modifier.fillMaxSize())
++            } else {
++                GText(entry.name, 14.sp, color = Color.White, maxLines = 1)
++            }
++            else -> {
++                // Audio/PDF/document: page card, tap opens the in-app
++                // viewer (no share, no open-in-another-app).
++                var showFile by remember(entry.id) { mutableStateOf(false) }
++                Column(
++                    horizontalAlignment = Alignment.CenterHorizontally,
++                    modifier = Modifier.padding(horizontal = 32.dp)
++                        .gClickable(role = Role.Button) { showFile = true }
++                        .padding(16.dp)
++                ) {
++                    GIconTile(GIcons.File, G.Violet, size = 64.dp, iconSize = 30.dp)
++                    Spacer(Modifier.height(14.dp))
++                    GText(
++                        entry.name, 15.sp, FontWeight.SemiBold,
++                        color = Color.White, align = TextAlign.Center
++                    )
++                    Spacer(Modifier.height(6.dp))
++                    GText(
++                        Formatters.bytes(entry.sizeBytes),
++                        13.sp, color = Color.White.copy(alpha = 0.7f)
++                    )
++                    Spacer(Modifier.height(14.dp))
++                    GText(tr("Open"), 14.sp, FontWeight.Bold, color = G.TgBlue)
++                }
++                if (showFile) {
++                    LocalPlatformScreens.current.PhoneFileViewer(
++                        file = PhoneFile(
++                            path = plain.absolutePath,
++                            name = entry.name,
++                            bytes = plain.length(),
++                            modifiedAt = plain.lastModified(),
++                            mimeType = entry.record.mimeType
++                        ),
++                        allowShare = false,
++                        onDismiss = { showFile = false }
++                    )
++                }
++            }
++        }
++    }
 +}
 +
 +@Composable
@@ -46263,10 +46587,10 @@ index 1fac333..bccd23e 100644
      private const val MAX_BADGE_COUNT = 99
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Tr.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Tr.kt
 new file mode 100644
-index 0000000..f6487e5
+index 0000000..f9865e6
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Tr.kt
-@@ -0,0 +1,2996 @@
+@@ -0,0 +1,3012 @@
 +package com.drdisagree.teledrive.presentation.common
 +
 +import com.drdisagree.teledrive.domain.model.AppLanguage
@@ -47774,6 +48098,14 @@ index 0000000..f6487e5
 +        "Rotation: locked landscape" to "ঘূর্ণন: আড়াআড়ি আটকানো",
 +        "Rotation: locked portrait" to "ঘূর্ণন: খাড়া আটকানো",
 +        "Sheet %1\$s" to "পাতা %1\$s",
++        // Fix ১ (2026-12-18): share link from viewer, auto-upload.
++        "Link copied" to "লিংক কপি হয়েছে",
++        "Uploading for link… %1\$s%%" to "লিংকের জন্য আপলোড হচ্ছে… %1\$s%%",
++        "This file isn't on this phone or in your cloud anymore, so a link can't be made." to "এই ফাইলটি এখন আর এই ফোনে বা আপনার ক্লাউডে নেই, তাই লিংক তৈরি করা যায়নি।",
++        "Couldn't find this file in your cloud. Check your internet and try again." to "আপনার ক্লাউডে এই ফাইলটি পাওয়া যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।",
++        // Fix ৬ (2026-12-18): Hidden viewer swipe + Unhide.
++        "Back where it was." to "আগের জায়গায় ফিরে গেছে।",
++        "Open" to "খুলুন",
 +)
 +
 +private val HINDI: Map<String, String> = mapOf(
@@ -49262,6 +49594,14 @@ index 0000000..f6487e5
 +        "Rotation: locked landscape" to "घुमाव: आड़ा बंद",
 +        "Rotation: locked portrait" to "घुमाव: खड़ा बंद",
 +        "Sheet %1\$s" to "पन्ना %1\$s",
++        // Fix ১ (2026-12-18): share link from viewer, auto-upload.
++        "Link copied" to "लिंक कॉपी हो गया",
++        "Uploading for link… %1\$s%%" to "लिंक के लिए अपलोड हो रहा है… %1\$s%%",
++        "This file isn't on this phone or in your cloud anymore, so a link can't be made." to "यह फ़ाइल अब इस फ़ोन या आपके क्लाउड में नहीं है, इसलिए लिंक नहीं बन सका।",
++        "Couldn't find this file in your cloud. Check your internet and try again." to "आपके क्लाउड में यह फ़ाइल नहीं मिली। इंटरनेट देखकर फिर कोशिश करें।",
++        // Fix ৬ (2026-12-18): Hidden viewer swipe + Unhide.
++        "Back where it was." to "अपनी जगह पर वापस आ गई।",
++        "Open" to "खोलें",
 +)
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/ActionMenu.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/ActionMenu.kt
 index 7791a40..50e0af8 100644
@@ -50822,6 +51162,348 @@ index e6253b6..7a9a964 100644
 +    private const val DOWNSAMPLE_PER_DENSITY = 2.2f
 +    private const val MAX_DOWNSAMPLE = 6f
  }
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/skeleton/CollectionSkeleton.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/skeleton/CollectionSkeleton.kt
+index 15c6462..49c4cf8 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/skeleton/CollectionSkeleton.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/skeleton/CollectionSkeleton.kt
+@@ -24,7 +24,7 @@ fun CollectionSkeleton(
+     horizontalSpacing: Dp = 0.dp,
+     verticalSpacing: Dp = 0.dp,
+     compactTiles: Boolean = false,
+-    itemCount: Int = SKELETON_ITEMS,
++    itemCount: Int = if (columns == 1) 10 else columns * 6,
+     item: @Composable (Brush) -> Unit = { brush ->
+         if (columns == 1) {
+             ListItemSkeleton(brush)
+@@ -48,5 +48,3 @@ fun CollectionSkeleton(
+         items(itemCount) { item(brush) }
+     }
+ }
+-
+-private const val SKELETON_ITEMS = 7
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/skeleton/GridItemSkeleton.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/skeleton/GridItemSkeleton.kt
+index 9a27820..cb27d08 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/skeleton/GridItemSkeleton.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/skeleton/GridItemSkeleton.kt
+@@ -1,47 +1,19 @@
+ package com.drdisagree.teledrive.presentation.components.skeleton
+ 
+-import androidx.compose.foundation.background
+-import androidx.compose.foundation.layout.Arrangement
+-import androidx.compose.foundation.layout.Column
+-import androidx.compose.foundation.layout.aspectRatio
+-import androidx.compose.foundation.layout.fillMaxWidth
+-import androidx.compose.foundation.layout.height
+-import androidx.compose.foundation.layout.padding
+-import androidx.compose.material3.MaterialTheme
+ import androidx.compose.runtime.Composable
+-import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+-import androidx.compose.ui.draw.clip
+ import androidx.compose.ui.graphics.Brush
+-import androidx.compose.ui.graphics.RectangleShape
+-import androidx.compose.ui.unit.dp
+ 
++/**
++ * Grid placeholder in the exact MeghMediaCard shape (compact = photo/video
++ * card with no name bar; otherwise the music/document name row), so real
++ * cards replace it with no size change.
++ */
+ @Composable
+ fun GridItemSkeleton(
+     brush: Brush,
+     modifier: Modifier = Modifier,
+     compact: Boolean = false
+ ) {
+-    Column(
+-        modifier = modifier
+-            .clip(MaterialTheme.shapes.large)
+-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+-    ) {
+-        SkeletonBlock(
+-            brush = brush,
+-            modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+-            shape = RectangleShape
+-        )
+-        if (!compact) {
+-            Column(
+-                modifier = Modifier
+-                    .padding(horizontal = 10.dp, vertical = 8.dp)
+-                    .height(36.dp),
+-                verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)
+-            ) {
+-                SkeletonBlock(brush, Modifier.fillMaxWidth(0.7f).height(12.dp))
+-                SkeletonBlock(brush, Modifier.fillMaxWidth(0.4f).height(10.dp))
+-            }
+-        }
+-    }
++    MeghMediaCardSkeleton(brush, modifier, withName = !compact)
+ }
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/skeleton/MeghSkeletons.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/skeleton/MeghSkeletons.kt
+new file mode 100644
+index 0000000..7c1009a
+--- /dev/null
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/skeleton/MeghSkeletons.kt
+@@ -0,0 +1,240 @@
++package com.drdisagree.teledrive.presentation.components.skeleton
++
++import androidx.compose.foundation.background
++import androidx.compose.foundation.border
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.PaddingValues
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.Spacer
++import androidx.compose.foundation.layout.aspectRatio
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.lazy.LazyColumn
++import androidx.compose.foundation.lazy.grid.GridCells
++import androidx.compose.foundation.lazy.grid.GridItemSpan
++import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
++import androidx.compose.foundation.shape.CircleShape
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.graphics.Brush
++import androidx.compose.ui.semantics.clearAndSetSemantics
++import androidx.compose.ui.semantics.contentDescription
++import androidx.compose.ui.unit.Dp
++import androidx.compose.ui.unit.dp
++import com.drdisagree.teledrive.presentation.gochao.G
++import com.drdisagree.teledrive.resources.Res
++import com.drdisagree.teledrive.resources.common_loading
++import org.jetbrains.compose.resources.stringResource
++
++/**
++ * Facebook-style shimmer placeholders shaped exactly like the real Megh
++ * Drive cards, so content replaces them with no layout jump. These are
++ * only ever shown while a screen truly has no data yet (cache-first:
++ * cached content renders instantly and never sees a skeleton), and they
++ * carry no artificial delay or minimum display time.
++ */
++
++/** Same geometry as MeghMediaCard: 16dp card, 5dp padding, 1:1 preview. */
++@Composable
++fun MeghMediaCardSkeleton(
++    brush: Brush,
++    modifier: Modifier = Modifier,
++    withName: Boolean = false
++) {
++    val shape = RoundedCornerShape(16.dp)
++    Column(
++        modifier = modifier
++            .clip(shape)
++            .background(G.card)
++            .border(1.dp, G.thinBorder, shape)
++            .padding(5.dp)
++    ) {
++        SkeletonBlock(
++            brush = brush,
++            modifier = Modifier.fillMaxWidth().aspectRatio(1f),
++            shape = RoundedCornerShape(12.dp)
++        )
++        if (withName) {
++            Row(
++                Modifier.fillMaxWidth().height(21.dp)
++                    .padding(horizontal = 3.dp, vertical = 3.dp),
++                verticalAlignment = Alignment.CenterVertically
++            ) {
++                SkeletonBlock(brush, Modifier.fillMaxWidth(0.7f).height(10.dp))
++            }
++        }
++    }
++}
++
++/** Category chips row placeholder (same 30dp height as CategoryChipsRow). */
++@Composable
++fun ChipsRowSkeleton(brush: Brush, modifier: Modifier = Modifier, chips: Int = 5) {
++    Row(
++        modifier.fillMaxWidth(),
++        horizontalArrangement = Arrangement.spacedBy(8.dp)
++    ) {
++        repeat(chips) { index ->
++            SkeletonBlock(
++                brush = brush,
++                modifier = Modifier.weight(if (index == 0) 0.7f else 1f).height(30.dp),
++                shape = RoundedCornerShape(999.dp)
++            )
++        }
++    }
++}
++
++/** Date section header placeholder (Today / Yesterday / date). */
++@Composable
++fun DayHeaderSkeleton(brush: Brush, modifier: Modifier = Modifier) {
++    Box(
++        modifier = modifier.padding(start = 4.dp, top = 12.dp, bottom = 4.dp),
++        contentAlignment = Alignment.CenterStart
++    ) {
++        SkeletonBlock(brush, Modifier.width(76.dp).height(14.dp))
++    }
++}
++
++/**
++ * 3-per-row media grid skeleton with optional chips row and date headers,
++ * matching Gallery / Hidden / Offline / Favorites / Recycle / Phone grids.
++ */
++@Composable
++fun MediaGridSkeleton(
++    contentPadding: PaddingValues,
++    modifier: Modifier = Modifier,
++    columns: Int = 3,
++    showChips: Boolean = false,
++    showDayHeaders: Boolean = true,
++    horizontalSpacing: Dp = 8.dp,
++    verticalSpacing: Dp = 8.dp
++) {
++    val brush = rememberShimmerBrush()
++    val loading = stringResource(Res.string.common_loading)
++    LazyVerticalGrid(
++        columns = GridCells.Fixed(columns),
++        modifier = modifier
++            .fillMaxSize()
++            .clearAndSetSemantics { contentDescription = loading },
++        contentPadding = contentPadding,
++        horizontalArrangement = Arrangement.spacedBy(horizontalSpacing),
++        verticalArrangement = Arrangement.spacedBy(verticalSpacing),
++        userScrollEnabled = false
++    ) {
++        if (showChips) {
++            item(key = "chips", span = { GridItemSpan(maxLineSpan) }) {
++                ChipsRowSkeleton(brush)
++            }
++        }
++        DAY_GROUPS.forEachIndexed { day, count ->
++            if (showDayHeaders) {
++                item(key = "day-$day", span = { GridItemSpan(maxLineSpan) }) {
++                    DayHeaderSkeleton(brush)
++                }
++            }
++            items(count, key = { "card-$day-$it" }) {
++                MeghMediaCardSkeleton(brush)
++            }
++        }
++    }
++}
++
++/** Rounded card row placeholder (Telegram chat rows and similar lists). */
++@Composable
++fun CardRowSkeleton(brush: Brush, modifier: Modifier = Modifier) {
++    val shape = RoundedCornerShape(24.dp)
++    Row(
++        modifier = modifier
++            .fillMaxWidth()
++            .clip(shape)
++            .background(G.card)
++            .border(1.dp, G.thinBorder, shape)
++            .padding(horizontal = 14.dp, vertical = 12.dp),
++        verticalAlignment = Alignment.CenterVertically
++    ) {
++        SkeletonBlock(brush, Modifier.size(52.dp), CircleShape)
++        Spacer(Modifier.width(12.dp))
++        Column(
++            modifier = Modifier.weight(1f).height(40.dp),
++            verticalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterVertically)
++        ) {
++            SkeletonBlock(brush, Modifier.fillMaxWidth(0.55f).height(14.dp))
++            SkeletonBlock(brush, Modifier.fillMaxWidth(0.35f).height(11.dp))
++        }
++    }
++}
++
++/** Card-list skeleton, optionally topped by a search pill + chips row. */
++@Composable
++fun CardListSkeleton(
++    contentPadding: PaddingValues,
++    modifier: Modifier = Modifier,
++    showSearchAndChips: Boolean = false,
++    rows: Int = 8
++) {
++    val brush = rememberShimmerBrush()
++    val loading = stringResource(Res.string.common_loading)
++    LazyColumn(
++        modifier = modifier
++            .fillMaxSize()
++            .clearAndSetSemantics { contentDescription = loading },
++        contentPadding = contentPadding,
++        verticalArrangement = Arrangement.spacedBy(10.dp),
++        userScrollEnabled = false
++    ) {
++        if (showSearchAndChips) {
++            item(key = "search") {
++                SkeletonBlock(
++                    brush = brush,
++                    modifier = Modifier.fillMaxWidth().height(52.dp),
++                    shape = RoundedCornerShape(999.dp)
++                )
++            }
++            item(key = "chips") {
++                ChipsRowSkeleton(brush, chips = 4)
++            }
++            item(key = "gap") { Spacer(Modifier.height(2.dp)) }
++        }
++        items(rows, key = { "row-$it" }) {
++            CardRowSkeleton(brush)
++        }
++    }
++}
++
++/** People face-group skeleton: 104dp circle + count label, 3 per row. */
++@Composable
++fun PeopleGridSkeleton(
++    contentPadding: PaddingValues,
++    modifier: Modifier = Modifier
++) {
++    val brush = rememberShimmerBrush()
++    val loading = stringResource(Res.string.common_loading)
++    LazyVerticalGrid(
++        columns = GridCells.Fixed(3),
++        modifier = modifier
++            .fillMaxSize()
++            .clearAndSetSemantics { contentDescription = loading },
++        contentPadding = contentPadding,
++        horizontalArrangement = Arrangement.spacedBy(12.dp),
++        verticalArrangement = Arrangement.spacedBy(16.dp),
++        userScrollEnabled = false
++    ) {
++        items(12, key = { "person-$it" }) {
++            Column(horizontalAlignment = Alignment.CenterHorizontally) {
++                SkeletonBlock(brush, Modifier.size(104.dp), CircleShape)
++                Spacer(Modifier.height(6.dp))
++                SkeletonBlock(brush, Modifier.width(56.dp).height(12.dp))
++            }
++        }
++    }
++}
++
++private val DAY_GROUPS = listOf(9, 6, 6)
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/skeleton/ShimmerBrush.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/skeleton/ShimmerBrush.kt
+index f441c95..53d28ed 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/skeleton/ShimmerBrush.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/skeleton/ShimmerBrush.kt
+@@ -28,7 +28,13 @@ fun rememberShimmerBrush(): Brush {
+     )
+     val start = -BAND_PX + progress * (SWEEP_DISTANCE_PX + BAND_PX)
+     return Brush.linearGradient(
+-        colors = listOf(base, highlight, base),
++        colorStops = arrayOf(
++            0f to base,
++            0.42f to base,
++            0.5f to highlight,
++            0.58f to base,
++            1f to base
++        ),
+         start = Offset(start, start),
+         end = Offset(start + BAND_PX, start + BAND_PX)
+     )
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/di/SharedUiModule.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/di/SharedUiModule.kt
 index 567bdfb..200d7a5 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/di/SharedUiModule.kt
@@ -50874,10 +51556,10 @@ index 567bdfb..200d7a5 100644
      viewModelOf(::SearchViewModel)
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/duplicates/DuplicatesScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/duplicates/DuplicatesScreen.kt
 new file mode 100644
-index 0000000..4078efb
+index 0000000..de67141
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/duplicates/DuplicatesScreen.kt
-@@ -0,0 +1,560 @@
+@@ -0,0 +1,591 @@
 +package com.drdisagree.teledrive.presentation.duplicates
 +
 +import androidx.compose.foundation.background
@@ -51146,31 +51828,62 @@ index 0000000..4078efb
 +    }
 +}
 +
-+/** Loading placeholders in the card shape, so the screen is never blank. */
++/** Shimmer placeholders in the loaded layout: summary, chips, group cards. */
 +@Composable
 +private fun DuplicatesSkeleton() {
-+    Box(Modifier.fillMaxSize()) {
++    val brush =
++        com.drdisagree.teledrive.presentation.components.skeleton.rememberShimmerBrush()
++    Column(
++        Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
++        verticalArrangement = Arrangement.spacedBy(10.dp)
++    ) {
++        // Summary card (inverse box, same height as SummaryCard).
 +        Column(
-+            Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
-+            verticalArrangement = Arrangement.spacedBy(10.dp)
++            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
++                .background(G.inverseBox)
++                .padding(horizontal = 16.dp, vertical = 14.dp)
 +        ) {
-+            Box(
-+                Modifier.fillMaxWidth().height(88.dp)
-+                    .clip(RoundedCornerShape(24.dp))
-+                    .background(G.inverseBox.copy(alpha = 0.85f))
++            com.drdisagree.teledrive.presentation.components.skeleton.SkeletonBlock(
++                brush, Modifier.fillMaxWidth(0.4f).height(14.dp)
 +            )
-+            repeat(3) {
-+                Box(
-+                    Modifier.fillMaxWidth().height(190.dp)
-+                        .clip(RoundedCornerShape(24.dp))
-+                        .background(G.chip.copy(alpha = 0.55f))
++            Spacer(Modifier.height(6.dp))
++            com.drdisagree.teledrive.presentation.components.skeleton.SkeletonBlock(
++                brush, Modifier.fillMaxWidth(0.55f).height(30.dp)
++            )
++        }
++        com.drdisagree.teledrive.presentation.components.skeleton.ChipsRowSkeleton(brush)
++        repeat(3) {
++            Column(
++                Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
++                    .background(G.card)
++                    .border(1.dp, G.thinBorder, RoundedCornerShape(24.dp))
++                    .padding(14.dp)
++            ) {
++                com.drdisagree.teledrive.presentation.components.skeleton.SkeletonBlock(
++                    brush, Modifier.fillMaxWidth(0.65f).height(15.dp)
 +                )
++                Spacer(Modifier.height(6.dp))
++                com.drdisagree.teledrive.presentation.components.skeleton.SkeletonBlock(
++                    brush, Modifier.fillMaxWidth(0.4f).height(12.dp)
++                )
++                Spacer(Modifier.height(12.dp))
++                repeat(2) {
++                    Row(verticalAlignment = Alignment.CenterVertically) {
++                        com.drdisagree.teledrive.presentation.components.skeleton
++                            .SkeletonBlock(brush, Modifier.size(44.dp), RoundedCornerShape(12.dp))
++                        Spacer(Modifier.size(12.dp))
++                        Column(Modifier.weight(1f)) {
++                            com.drdisagree.teledrive.presentation.components.skeleton
++                                .SkeletonBlock(brush, Modifier.fillMaxWidth(0.7f).height(13.dp))
++                            Spacer(Modifier.height(5.dp))
++                            com.drdisagree.teledrive.presentation.components.skeleton
++                                .SkeletonBlock(brush, Modifier.fillMaxWidth(0.4f).height(11.dp))
++                        }
++                    }
++                    Spacer(Modifier.height(10.dp))
++                }
 +            }
 +        }
-+        CircularProgressIndicator(
-+            color = G.progressColor,
-+            modifier = Modifier.align(Alignment.Center)
-+        )
 +    }
 +}
 +
@@ -52480,10 +53193,10 @@ index 8809874..26549b3 100644
                  overflow = TextOverflow.Ellipsis
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
 new file mode 100644
-index 0000000..ee93399
+index 0000000..53521a2
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
-@@ -0,0 +1,855 @@
+@@ -0,0 +1,844 @@
 +package com.drdisagree.teledrive.presentation.gallery
 +
 +import com.drdisagree.teledrive.presentation.common.trf
@@ -52759,27 +53472,12 @@ index 0000000..ee93399
 +/** Skeleton grid shown immediately while the phone gallery loads. */
 +@Composable
 +private fun PhoneGallerySkeleton() {
-+    Box(Modifier.fillMaxSize()) {
-+        LazyVerticalGrid(
-+            columns = GridCells.Fixed(3),
-+            modifier = Modifier.fillMaxSize(),
-+            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 16.dp),
-+            horizontalArrangement = Arrangement.spacedBy(8.dp),
-+            verticalArrangement = Arrangement.spacedBy(8.dp),
-+            userScrollEnabled = false
-+        ) {
-+            items(18) {
-+                Box(
-+                    Modifier.aspectRatio(1f)
-+                        .background(G.chip.copy(alpha = 0.55f))
-+                )
-+            }
-+        }
-+        CircularProgressIndicator(
-+            color = G.accent,
-+            modifier = Modifier.align(Alignment.Center).size(36.dp)
++    com.drdisagree.teledrive.presentation.components.skeleton.MediaGridSkeleton(
++        contentPadding = PaddingValues(
++            start = 14.dp, end = 14.dp, top = 6.dp,
++            bottom = 16.dp + LocalBottomBarInset.current
 +        )
-+    }
++    )
 +}
 +
 +/** Phone gallery grid: MediaStore files for the chosen filter, newest first. */
@@ -53110,6 +53808,11 @@ index 0000000..ee93399
 +        }
 +    }
 +}
++/** Session cache of face groups: reopening People is instant. */
++private object PeopleCache {
++    val bySource = mutableMapOf<GallerySource, List<List<PeoplePhoto>>>()
++}
++
 +/** People: photos grouped by face. Phone Gallery or Cloud Gallery inside. */
 +@Composable
 +fun PeopleScreen(
@@ -53120,13 +53823,14 @@ index 0000000..ee93399
 +) {
 +    var source by rememberSaveable { mutableStateOf(GallerySource.PHONE) }
 +    val storage = LocalPhoneStorage.current
-+    var groups by remember { mutableStateOf<List<List<PeoplePhoto>>?>(null) }
++    var groups by remember { mutableStateOf(PeopleCache.bySource[source]) }
 +    var openGroup by remember { mutableStateOf<List<PeoplePhoto>?>(null) }
 +    var viewing by remember { mutableStateOf<PhoneFile?>(null) }
 +    val fileRepository = koinInject<FileRepository>()
 +    val thumbnailStore = koinInject<com.drdisagree.teledrive.core.media.ThumbnailStore>()
 +    LaunchedEffect(source, storage) {
-+        groups = null
++        // Cache-first: last scan shows instantly while a fresh one runs.
++        groups = PeopleCache.bySource[source]
 +        openGroup = null
 +        val photos = withContext(Dispatchers.IO) {
 +            if (source == GallerySource.CLOUD) {
@@ -53204,6 +53908,7 @@ index 0000000..ee93399
 +            emptyList()
 +        }
 +        groups = found
++        PeopleCache.bySource[source] = found
 +        // Plain thumbnail copies only stay for photos actually shown in a
 +        // group; the rest are deleted instead of lingering in the cache.
 +        val shown = found.flatten().map { it.scanPath }.toSet()
@@ -53280,13 +53985,10 @@ index 0000000..ee93399
 +                    }
 +                }
 +            }
-+            groups == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-+                    CircularProgressIndicator(color = G.TgBlue)
-+                    Spacer(Modifier.height(14.dp))
-+                    GText(tr("Finding faces in your photos…"), 15.sp, color = G.muted)
-+                }
-+            }
++            groups == null ->
++                com.drdisagree.teledrive.presentation.components.skeleton.PeopleGridSkeleton(
++                    contentPadding = PaddingValues(bottom = 24.dp)
++                )
 +            groups.isNullOrEmpty() -> EmptyPane(
 +                if (source == GallerySource.CLOUD)
 +                    tr("No faces found yet. Cloud photos are scanned from the copies and thumbnails on this phone.")
@@ -53340,7 +54042,7 @@ index 0000000..ee93399
 +
 +private const val PEOPLE_THUMBNAIL_LIMIT = 300
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryScreen.kt
-index 9ab57f5..08e6547 100644
+index 9ab57f5..71e1c94 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryScreen.kt
 @@ -1,5 +1,7 @@
@@ -53485,7 +54187,7 @@ index 9ab57f5..08e6547 100644
                              AnimatedVisibility(
                                  visible = tabsVisible,
                                  enter = expandVertically() + fadeIn(),
-@@ -1010,7 +1011,7 @@ fun GalleryScreen(
+@@ -1010,15 +1011,16 @@ fun GalleryScreen(
                      when {
                          media.isInitialLoad || !state.loaded -> {
                              val list = state.viewMode == ViewMode.LIST
@@ -53494,7 +54196,18 @@ index 9ab57f5..08e6547 100644
                              GallerySkeleton(
                                  columns = state.gridSize,
                                  list = list,
-@@ -1062,7 +1063,7 @@ fun GalleryScreen(
+                                 contentPadding = PaddingValues(
+                                     start = edge,
+                                     end = edge,
+-                                    top = edge + contentTop,
+-                                    bottom = edge + padding.calculateBottomPadding() +
++                                    top = (if (list) 8.dp else 6.dp) + contentTop,
++                                    bottom = (if (list) 8.dp else 16.dp) +
++                                            padding.calculateBottomPadding() +
+                                             LocalBottomBarInset.current
+                                 )
+                             )
+@@ -1062,7 +1064,7 @@ fun GalleryScreen(
                                      when (val item = media[index]) {
                                          is GalleryListItem.DayHeader -> DayHeaderRow(
                                              dayStartMillis = item.dayStartMillis,
@@ -53503,7 +54216,7 @@ index 9ab57f5..08e6547 100644
                                          )
  
                                          is GalleryListItem.Media -> {
-@@ -1083,7 +1084,7 @@ fun GalleryScreen(
+@@ -1083,7 +1085,7 @@ fun GalleryScreen(
                                                  modifier = Modifier
                                                      .then(pointerItem(index))
                                                      .keyboardCollectionItem(listKeyboard, index)
@@ -53512,7 +54225,7 @@ index 9ab57f5..08e6547 100644
                                              )
                                          }
  
-@@ -1124,13 +1125,13 @@ fun GalleryScreen(
+@@ -1124,13 +1126,13 @@ fun GalleryScreen(
                                      .then(if (pointer) locator.modifier else gridDragSelect)
                                      .then(background),
                                  contentPadding = PaddingValues(
@@ -53532,7 +54245,7 @@ index 9ab57f5..08e6547 100644
                              ) {
                                  items(
                                      count = media.itemCount,
-@@ -1146,7 +1147,7 @@ fun GalleryScreen(
+@@ -1146,7 +1148,7 @@ fun GalleryScreen(
                                      when (val item = media[index]) {
                                          is GalleryListItem.DayHeader -> DayHeaderRow(
                                              dayStartMillis = item.dayStartMillis,
@@ -53541,7 +54254,7 @@ index 9ab57f5..08e6547 100644
                                          )
  
                                          is GalleryListItem.Media -> {
-@@ -1155,8 +1156,7 @@ fun GalleryScreen(
+@@ -1155,8 +1157,7 @@ fun GalleryScreen(
                                                  file = file,
                                                  selected = file.id in state.selection,
                                                  checked = file.id in state.selection && ticks,
@@ -53551,7 +54264,7 @@ index 9ab57f5..08e6547 100644
                                                      if (state.selectionMode && !pointer) {
                                                          viewModel.toggleSelection(file.id)
                                                      } else {
-@@ -1167,7 +1167,7 @@ fun GalleryScreen(
+@@ -1167,7 +1168,7 @@ fun GalleryScreen(
                                                  modifier = Modifier
                                                      .then(pointerItem(index))
                                                      .keyboardCollectionItem(gridKeyboard, index)
@@ -53560,6 +54273,64 @@ index 9ab57f5..08e6547 100644
                                              )
                                          }
  
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GallerySkeleton.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GallerySkeleton.kt
+index e2fa287..66c02e0 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GallerySkeleton.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GallerySkeleton.kt
+@@ -1,25 +1,19 @@
+ package com.drdisagree.teledrive.presentation.gallery
+ 
+ import androidx.compose.foundation.layout.Arrangement
+-import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.PaddingValues
+ import androidx.compose.foundation.layout.fillMaxSize
+-import androidx.compose.foundation.layout.height
+-import androidx.compose.foundation.layout.padding
+-import androidx.compose.foundation.layout.width
+ import androidx.compose.foundation.lazy.grid.GridCells
+ import androidx.compose.foundation.lazy.grid.GridItemSpan
+ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+ import androidx.compose.runtime.Composable
+-import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+-import androidx.compose.ui.graphics.Brush
+ import androidx.compose.ui.semantics.clearAndSetSemantics
+ import androidx.compose.ui.semantics.contentDescription
+ import androidx.compose.ui.unit.dp
++import com.drdisagree.teledrive.presentation.components.skeleton.DayHeaderSkeleton
+ import com.drdisagree.teledrive.presentation.components.skeleton.GridItemSkeleton
+ import com.drdisagree.teledrive.presentation.components.skeleton.ListItemSkeleton
+-import com.drdisagree.teledrive.presentation.components.skeleton.SkeletonBlock
+ import com.drdisagree.teledrive.presentation.components.skeleton.rememberShimmerBrush
+ import com.drdisagree.teledrive.resources.Res
+ import com.drdisagree.teledrive.resources.common_loading
+@@ -34,7 +28,7 @@ fun GallerySkeleton(
+ ) {
+     val brush = rememberShimmerBrush()
+     val loading = stringResource(Res.string.common_loading)
+-    val spacing = if (list) 0.dp else 6.dp
++    val spacing = if (list) 0.dp else 8.dp
+     LazyVerticalGrid(
+         columns = GridCells.Fixed(if (list) 1 else columns),
+         modifier = modifier
+@@ -56,16 +50,4 @@ fun GallerySkeleton(
+     }
+ }
+ 
+-@Composable
+-private fun DayHeaderSkeleton(brush: Brush) {
+-    Box(
+-        modifier = Modifier
+-            .padding(start = 4.dp, top = 12.dp, bottom = 4.dp)
+-            .height(20.dp),
+-        contentAlignment = Alignment.CenterStart
+-    ) {
+-        SkeletonBlock(brush, Modifier.width(96.dp).height(14.dp))
+-    }
+-}
+-
+-private val DAY_GROUPS = listOf(5, 2, 4)
++private val DAY_GROUPS = listOf(9, 6, 6)
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryTab.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryTab.kt
 index f657f8f..59cc8d8 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryTab.kt
@@ -53582,7 +54353,7 @@ index f657f8f..59cc8d8 100644
      ALBUMS(Res.string.gallery_tab_albums)
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryViewModel.kt
-index 40427e3..6c96c43 100644
+index 40427e3..d2e9f14 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryViewModel.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryViewModel.kt
 @@ -1,5 +1,9 @@
@@ -53634,6 +54405,15 @@ index 40427e3..6c96c43 100644
              },
              sortField = field,
              sortDirection = dir
+@@ -157,7 +173,7 @@ class GalleryViewModel(
+     private val selectionCapabilities: Flow<Pair<Set<String>, SelectionCapabilities>> = selection
+         .flatMapLatest { ids ->
+             flow {
+-                emit(ids to SelectionCapabilities.of(fileRepository.getFiles(ids.toList())))
++                emit(ids to if (ids.isEmpty()) SelectionCapabilities.of(emptyList()) else SelectionCapabilities.of(fileRepository.getFiles(ids.toList())))
+             }
+         }
+ 
 @@ -426,7 +442,14 @@ class GalleryViewModel(
      }
  
@@ -53715,10 +54495,10 @@ index 0000000..648bc19
 +expect fun PhoneVideoPlayer(path: String, modifier: Modifier = Modifier)
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhotoViewer.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhotoViewer.kt
 new file mode 100644
-index 0000000..3c3c659
+index 0000000..907d85b
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/PhotoViewer.kt
-@@ -0,0 +1,531 @@
+@@ -0,0 +1,577 @@
 +package com.drdisagree.teledrive.presentation.gallery
 +
 +import com.drdisagree.teledrive.presentation.common.trf
@@ -53754,6 +54534,7 @@ index 0000000..3c3c659
 +import androidx.compose.foundation.layout.fillMaxSize
 +import androidx.compose.foundation.layout.fillMaxWidth
 +import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.offset
 +import androidx.compose.foundation.layout.padding
 +import androidx.compose.foundation.layout.size
 +import androidx.compose.foundation.shape.RoundedCornerShape
@@ -53786,11 +54567,13 @@ index 0000000..3c3c659
 +import com.drdisagree.teledrive.presentation.gochao.GText
 +import com.drdisagree.teledrive.presentation.gochao.gClickable
 +import com.drdisagree.teledrive.presentation.platform.LocalTextCopier
++import com.drdisagree.teledrive.presentation.platform.LocalTextSharer
 +import com.drdisagree.teledrive.presentation.platform.effectiveMimeType
 +import com.drdisagree.teledrive.presentation.platform.PhoneFile
 +import com.drdisagree.teledrive.presentation.platform.PhoneStorage
 +import com.drdisagree.teledrive.presentation.pro.ShareLinks
 +import java.io.File
++import kotlinx.coroutines.delay
 +import kotlinx.coroutines.flow.first
 +import kotlinx.coroutines.launch
 +import org.koin.compose.koinInject
@@ -53886,37 +54669,70 @@ index 0000000..3c3c659
 +    onDelete: () -> Unit,
 +    modifier: Modifier = Modifier
 +) {
-+    Column(
-+        modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-+            .background(Color(0xFF1C1C1E)).padding(horizontal = 16.dp, vertical = 8.dp)
-+    ) {
-+        if (showMore) {
-+            // Capped + scrollable: the panel must not grow over the photo
-+            // or push the action row into the bottom bar.
-+            Column(
-+                Modifier.fillMaxWidth().heightIn(max = 240.dp)
-+                    .verticalScroll(rememberScrollState(), overscrollEffect = null)
-+            ) { moreContent() }
-+            Spacer(Modifier.height(12.dp))
-+        }
-+        Row(
-+            horizontalArrangement = Arrangement.SpaceEvenly,
-+            modifier = Modifier.fillMaxWidth()
++    // The message is a floating toast ABOVE the panel, never a row inside
++    // it: as a row it grew the black bar over the video and pushed the
++    // Share/Copy buttons out of place with no way to pull them back.
++    Box(modifier.fillMaxWidth()) {
++        Column(
++            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
++                .background(Color(0xFF1C1C1E)).padding(horizontal = 16.dp, vertical = 8.dp)
 +        ) {
-+            ViewerAction(GIcons.Link, tr("Copy link"), Color.White, onCopyLink, Modifier.weight(1f))
-+            ViewerAction(GIcons.Share, tr("Share"), Color.White, onShare, Modifier.weight(1f))
-+            ViewerAction(
-+                GIcons.Heart, tr("Favorite"),
-+                if (favorite) G.Rose else Color.White, onFavorite,
-+                Modifier.weight(1f)
-+            )
-+            ViewerAction(GIcons.Trash, tr("Delete"), Color.White, onDelete, Modifier.weight(1f))
-+            ViewerAction(GIcons.MoreDots, tr("More"), Color.White, onToggleMore, Modifier.weight(1f))
++            if (showMore) {
++                // Capped + scrollable: the panel must not grow over the photo
++                // or push the action row into the bottom bar.
++                Column(
++                    Modifier.fillMaxWidth().heightIn(max = 240.dp)
++                        .verticalScroll(rememberScrollState(), overscrollEffect = null)
++                ) { moreContent() }
++                Spacer(Modifier.height(12.dp))
++            }
++            Row(
++                horizontalArrangement = Arrangement.SpaceEvenly,
++                modifier = Modifier.fillMaxWidth()
++            ) {
++                ViewerAction(GIcons.Link, tr("Copy link"), Color.White, onCopyLink, Modifier.weight(1f))
++                ViewerAction(GIcons.Share, tr("Share"), Color.White, onShare, Modifier.weight(1f))
++                ViewerAction(
++                    GIcons.Heart, tr("Favorite"),
++                    if (favorite) G.Rose else Color.White, onFavorite,
++                    Modifier.weight(1f)
++                )
++                ViewerAction(GIcons.Trash, tr("Delete"), Color.White, onDelete, Modifier.weight(1f))
++                ViewerAction(GIcons.MoreDots, tr("More"), Color.White, onToggleMore, Modifier.weight(1f))
++            }
 +        }
-+        if (message != null) {
-+            Spacer(Modifier.height(10.dp))
-+            GText(message, 13.sp, FontWeight.Medium, color = Color.White, maxLines = 2)
++        ViewerToast(message, Modifier.align(Alignment.TopCenter).offset(y = (-54).dp))
++    }
++}
++
++/**
++ * Small floating viewer toast: overlays the stage above the bottom panel
++ * (offset, so it takes no layout space and the panel/buttons never move)
++ * and hides itself. Progress updates keep resetting the timer, so an
++ * upload percentage stays visible until the result replaces it.
++ */
++@Composable
++fun ViewerToast(message: String?, modifier: Modifier = Modifier) {
++    var shown by remember { mutableStateOf<String?>(null) }
++    LaunchedEffect(message) {
++        if (message == null) {
++            shown = null
++        } else {
++            shown = message
++            delay(3_500)
++            shown = null
 +        }
++    }
++    val text = shown ?: return
++    Box(
++        modifier.padding(horizontal = 24.dp)
++            .clip(RoundedCornerShape(999.dp))
++            .background(Color(0xE62C2C2E))
++            .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(999.dp))
++            .padding(horizontal = 16.dp, vertical = 9.dp),
++        contentAlignment = Alignment.Center
++    ) {
++        GText(text, 13.sp, FontWeight.Medium, color = Color.White, maxLines = 2)
 +    }
 +}
 +
@@ -53960,26 +54776,25 @@ index 0000000..3c3c659
 +    onRestore: () -> Unit,
 +    modifier: Modifier = Modifier
 +) {
-+    Column(
-+        modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-+            .background(Color(0xFF1C1C1E)).padding(horizontal = 16.dp, vertical = 12.dp)
-+    ) {
-+        Box(
-+            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-+                .background(if (busy) Color.White.copy(alpha = 0.35f) else Color.White)
-+                .gClickable(role = Role.Button, enabled = !busy, onClick = onRestore)
-+                .padding(vertical = 14.dp),
-+            contentAlignment = Alignment.Center
++    Box(modifier.fillMaxWidth()) {
++        Column(
++            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
++                .background(Color(0xFF1C1C1E)).padding(horizontal = 16.dp, vertical = 12.dp)
 +        ) {
-+            GText(
-+                tr("Restore"), 16.sp, FontWeight.Bold,
-+                color = Color.Black.copy(alpha = if (busy) 0.55f else 1f)
-+            )
++            Box(
++                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
++                    .background(if (busy) Color.White.copy(alpha = 0.35f) else Color.White)
++                    .gClickable(role = Role.Button, enabled = !busy, onClick = onRestore)
++                    .padding(vertical = 14.dp),
++                contentAlignment = Alignment.Center
++            ) {
++                GText(
++                    tr("Restore"), 16.sp, FontWeight.Bold,
++                    color = Color.Black.copy(alpha = if (busy) 0.55f else 1f)
++                )
++            }
 +        }
-+        if (message != null) {
-+            Spacer(Modifier.height(10.dp))
-+            GText(message, 13.sp, FontWeight.Medium, color = Color.White, maxLines = 2)
-+        }
++        ViewerToast(message, Modifier.align(Alignment.TopCenter).offset(y = (-54).dp))
 +    }
 +}
 +
@@ -54048,6 +54863,7 @@ index 0000000..3c3c659
 +        koinInject<com.drdisagree.teledrive.presentation.hidden.HiddenVaultRepository>()
 +    val dataStore = koinInject<DataStore<Preferences>>()
 +    val copier = LocalTextCopier.current
++    val sharer = LocalTextSharer.current
 +    val scope = rememberCoroutineScope()
 +
 +    LaunchedEffect(current.path) {
@@ -54068,14 +54884,24 @@ index 0000000..3c3c659
 +        if (next.isEmpty()) onDismiss() else pages = next
 +    }
 +
-+    fun copyLink() {
++    // Phone-only file: upload automatically (with progress) and hand out
++    // the Megh link — no manual backup first, no dead-end toast. The
++    // phone original is only read, so a failure leaves it intact and the
++    // toast shows the reason.
++    fun makeLink(share: Boolean) {
 +        if (linkBusy) return
 +        linkBusy = true; message = tr("Creating link…")
 +        val target = current
 +        scope.launch {
-+            when (val r = shareLinks.createFromLocal(target.path, target.name, target.mimeType, downloadOff)) {
++            when (val r = shareLinks.createFromLocal(
++                target.path, target.name, target.mimeType, downloadOff
++            ) { percent ->
++                message = trf("Uploading for link… %1\$s%%", percent)
++            }) {
 +                is ShareLinks.Result.Ok -> {
-+                    copier.copy(r.url); message = tr("Link copied: ") + r.url
++                    copier.copy(r.url)
++                    if (share) sharer?.shareText(r.url)
++                    message = tr("Link copied")
 +                }
 +                is ShareLinks.Result.Error -> message = r.message
 +            }
@@ -54123,8 +54949,8 @@ index 0000000..3c3c659
 +                }
 +                GViewerMoreRow(tr("Open in another app")) { storage?.open(current) }
 +            },
-+            onCopyLink = { copyLink() },
-+            onShare = { storage?.share(current) },
++            onCopyLink = { makeLink(share = false) },
++            onShare = { makeLink(share = true) },
 +            favorite = favorite,
 +            onFavorite = {
 +                val next = !favorite
@@ -55513,10 +56339,10 @@ index 0000000..b87b067
 +private val LightBgBrush: Brush by lazy { Brush.verticalGradient(smoothBgColors) }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDevices.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDevices.kt
 new file mode 100644
-index 0000000..ab63716
+index 0000000..ca873dd
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoDevices.kt
-@@ -0,0 +1,222 @@
+@@ -0,0 +1,234 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import com.drdisagree.teledrive.presentation.common.trf
@@ -55541,7 +56367,6 @@ index 0000000..ab63716
 +import androidx.compose.foundation.shape.RoundedCornerShape
 +import androidx.compose.foundation.verticalScroll
 +import androidx.compose.material3.AlertDialog
-+import androidx.compose.material3.CircularProgressIndicator
 +import androidx.compose.material3.Text
 +import androidx.compose.material3.TextButton
 +import androidx.compose.runtime.Composable
@@ -55564,11 +56389,16 @@ index 0000000..ab63716
 +import kotlinx.coroutines.launch
 +import org.koin.compose.koinInject
 +
++/** Session cache: reopening Devices shows the list at once. */
++private object DevicesCache {
++    var sessions: List<TelegramSessionInfo>? = null
++}
++
 +@Composable
 +fun DevicesScreen(onBack: () -> Unit) {
 +    val telegram = koinInject<TelegramClient>()
 +    val scope = rememberCoroutineScope()
-+    var sessions by remember { mutableStateOf<List<TelegramSessionInfo>?>(null) }
++    var sessions by remember { mutableStateOf(DevicesCache.sessions) }
 +    var error by remember { mutableStateOf<String?>(null) }
 +    var busy by remember { mutableStateOf(false) }
 +    var confirmOne by remember { mutableStateOf<TelegramSessionInfo?>(null) }
@@ -55577,8 +56407,12 @@ index 0000000..ab63716
 +    fun reload() {
 +        scope.launch {
 +            runCatching { telegram.activeSessions() }
-+                .onSuccess { sessions = it; error = null }
-+                .onFailure { error = tr("Could not load your devices. Check your connection and try again.") }
++                .onSuccess { sessions = it; DevicesCache.sessions = it; error = null }
++                .onFailure {
++                    if (sessions == null) {
++                        error = tr("Could not load your devices. Check your connection and try again.")
++                    }
++                }
 +        }
 +    }
 +    LaunchedEffect(Unit) { reload() }
@@ -55662,10 +56496,14 @@ index 0000000..ab63716
 +            }
 +        }
 +        when {
-+            sessions == null && error == null -> Row(
-+                Modifier.fillMaxWidth().padding(top = 40.dp),
-+                horizontalArrangement = Arrangement.Center
-+            ) { CircularProgressIndicator(color = G.progressColor) }
++            sessions == null && error == null -> {
++                val brush = com.drdisagree.teledrive.presentation.components.skeleton
++                    .rememberShimmerBrush()
++                repeat(3) {
++                    com.drdisagree.teledrive.presentation.components.skeleton
++                        .CardRowSkeleton(brush)
++                }
++            }
 +
 +            error != null -> Column(
 +                Modifier.fillMaxWidth().padding(top = 40.dp),
@@ -57302,10 +58140,10 @@ index 0000000..2f0393f
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPro.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPro.kt
 new file mode 100644
-index 0000000..bd69e41
+index 0000000..51b4524
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPro.kt
-@@ -0,0 +1,473 @@
+@@ -0,0 +1,491 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import com.drdisagree.teledrive.presentation.common.trf
@@ -57326,6 +58164,7 @@ index 0000000..bd69e41
 +import androidx.compose.foundation.layout.fillMaxSize
 +import androidx.compose.foundation.layout.fillMaxWidth
 +import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.heightIn
 +import androidx.compose.foundation.layout.offset
 +import androidx.compose.foundation.layout.padding
 +import androidx.compose.foundation.layout.size
@@ -57395,34 +58234,35 @@ index 0000000..bd69e41
 +}
 +
 +/**
-+ * Plans 3-in-a-row (approved mockup): 1 month / 6 months / 1 year.
-+ * The row is lowered with top padding so the "Most popular" pill on
-+ * the dark+gold 1-year card can never overlap the BDT/USD toggle.
++ * Plans 3-in-a-row (approved gold mockup 2026-12-18): 1 month /
++ * 6 months / 1 year, all three cards exactly the same size. The
++ * 1-year card is gold-tinted (pale gold in light, warm dark gold in
++ * dark) with a thick gold border — never a black card — and the gold
++ * "Most popular" badge sits above it with clear space below the
++ * BDT/USD toggle. Prices stay readable in both modes.
 + */
 +@Composable
 +fun GProPlans(plans: List<GPlan>, selected: String, onPick: (String) -> Unit) {
 +    Row(
-+        Modifier.fillMaxWidth().padding(top = 16.dp)
++        Modifier.fillMaxWidth().padding(top = 20.dp)
 +            .height(IntrinsicSize.Max),
 +        horizontalArrangement = Arrangement.spacedBy(10.dp)
 +    ) {
 +        plans.forEach { p ->
 +            val isSel = p.id == selected
 +            val popular = p.id == "year"
-+            Box(Modifier.weight(1f).fillMaxHeight()) {
++            Box(Modifier.weight(1f).heightIn(min = 148.dp).fillMaxHeight()) {
 +                GCard(
 +                    Modifier.fillMaxSize(),
 +                    padding = PaddingValues(horizontal = 8.dp, vertical = 16.dp),
 +                    shape = RoundedCornerShape(20.dp),
-+                    background = when {
-+                        popular -> androidx.compose.ui.graphics.Color(0xFF111827)
-+                        else -> proPanelColor()
++                    background = if (popular) G.GoldSoft else proPanelColor(),
++                    borderColor = if (popular || isSel) G.GoldStar else G.border,
++                    borderWidth = when {
++                        popular -> 2.5.dp
++                        isSel -> 2.dp
++                        else -> 1.dp
 +                    },
-+                    borderColor = when {
-+                        popular || isSel -> G.GoldStar
-+                        else -> G.border
-+                    },
-+                    borderWidth = if (popular || isSel) 1.5.dp else 1.dp,
 +                    onClick = { onPick(p.id) }
 +                ) {
 +                    Column(
@@ -57431,44 +58271,60 @@ index 0000000..bd69e41
 +                    ) {
 +                        GText(
 +                            p.title, 14.sp, FontWeight.Bold, maxLines = 1,
-+                            color = if (popular) androidx.compose.ui.graphics.Color.White
-+                            else G.cardText,
++                            color = G.cardText,
 +                            align = TextAlign.Center
 +                        )
 +                        Spacer(Modifier.height(10.dp))
 +                        GText(
 +                            p.priceText, 21.sp, FontWeight.ExtraBold, maxLines = 1,
-+                            color = if (popular) G.GoldStar else G.cardText,
++                            // Deep gold on pale gold (light) / bright
++                            // gold on warm dark gold (dark): readable
++                            // in both, matching the approved mockup.
++                            color = if (popular) {
++                                if (G.isDark) {
++                                    androidx.compose.ui.graphics.Color(0xFFFFB03A)
++                                } else {
++                                    androidx.compose.ui.graphics.Color(0xFFC47F02)
++                                }
++                            } else G.cardText,
 +                            align = TextAlign.Center
 +                        )
 +                        Spacer(Modifier.height(8.dp))
 +                        GText(
 +                            p.sub, 11.sp, maxLines = 2,
-+                            color = if (popular) {
-+                                androidx.compose.ui.graphics.Color.White.copy(alpha = 0.75f)
-+                            } else G.cardMuted,
-+                            align = TextAlign.Center
++                            color = G.cardMuted,
++                            align = TextAlign.Center,
++                            // Reserve two lines on every card so the
++                            // save line sits at the same height.
++                            modifier = Modifier.heightIn(min = 30.dp)
 +                        )
 +                        if (p.save > 0) {
 +                            Spacer(Modifier.height(2.dp))
 +                            GText(
 +                                trf("Save %1\$s%%", p.save), 11.sp, FontWeight.SemiBold,
-+                                color = if (popular) {
-+                                    androidx.compose.ui.graphics.Color.White.copy(alpha = 0.75f)
-+                                } else G.cardMuted,
++                                color = G.cardMuted,
 +                                align = TextAlign.Center, maxLines = 1
 +                            )
++                        } else {
++                            // Same space as a save line: equal cards.
++                            Spacer(Modifier.height(17.dp))
 +                        }
 +                    }
 +                }
 +                if (popular) {
-+                    Box(
++                    Row(
 +                        Modifier.align(Alignment.TopCenter)
-+                            .offset(y = (-12).dp)
++                            .offset(y = (-13).dp)
 +                            .clip(CircleShape)
 +                            .background(G.goldGradient)
-+                            .padding(horizontal = 10.dp, vertical = 3.dp)
++                            .padding(horizontal = 10.dp, vertical = 3.dp),
++                        verticalAlignment = Alignment.CenterVertically
 +                    ) {
++                        Icon(
++                            GIcons.Crown, null, tint = G.GoldText,
++                            modifier = Modifier.size(12.dp)
++                        )
++                        Spacer(Modifier.width(4.dp))
 +                        GText(
 +                            tr("Most popular"), 11.sp, FontWeight.Bold,
 +                            color = G.GoldText, maxLines = 1
@@ -57969,10 +58825,10 @@ index 0000000..20e7e5f
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt
 new file mode 100644
-index 0000000..d2c20c2
+index 0000000..f6f0539
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt
-@@ -0,0 +1,854 @@
+@@ -0,0 +1,866 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import com.drdisagree.teledrive.presentation.common.tr
@@ -58690,6 +59546,11 @@ index 0000000..d2c20c2
 +    }
 +}
 +
++/** Session cache: reopening Music shows songs at once. */
++private object MusicCache {
++    var songs: List<com.drdisagree.teledrive.presentation.platform.PhoneFile>? = null
++}
++
 +/**
 + * Music page from the Home Music card: every song on this phone
 + * (same PhoneStorage audio source as Phone files > Audio), in the
@@ -58699,7 +59560,7 @@ index 0000000..d2c20c2
 +fun GMusicPage(onBack: () -> Unit) {
 +    val storage = com.drdisagree.teledrive.presentation.platform.LocalPhoneStorage.current
 +    var songs by androidx.compose.runtime.remember {
-+        androidx.compose.runtime.mutableStateOf<List<com.drdisagree.teledrive.presentation.platform.PhoneFile>?>(null)
++        androidx.compose.runtime.mutableStateOf(MusicCache.songs)
 +    }
 +    var access by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
 +    var reload by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
@@ -58708,12 +59569,18 @@ index 0000000..d2c20c2
 +    }
 +    androidx.compose.runtime.LaunchedEffect(storage, reload) {
 +        access = storage?.hasAccess() == true
-+        songs = if (storage == null || !access) emptyList() else runCatching {
++        val fresh = if (storage == null || !access) emptyList() else runCatching {
 +            storage.files(
 +                com.drdisagree.teledrive.presentation.platform.PhoneCategory.AUDIO,
 +                limit = 5000
 +            ).sortedByDescending { it.modifiedAt }
-+        }.getOrDefault(emptyList())
++        }.getOrNull()
++        if (fresh != null) {
++            songs = fresh
++            MusicCache.songs = fresh
++        } else if (songs == null) {
++            songs = emptyList()
++        }
 +    }
 +    Box(Modifier.fillMaxSize().background(G.bgBrush)) {
 +        Column(
@@ -58732,9 +59599,10 @@ index 0000000..d2c20c2
 +            Spacer(Modifier.height(16.dp))
 +            val list = songs
 +            when {
-+                list == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-+                    androidx.compose.material3.CircularProgressIndicator(color = G.progressColor)
-+                }
++                list == null ->
++                    com.drdisagree.teledrive.presentation.components.skeleton.MediaGridSkeleton(
++                        contentPadding = PaddingValues(bottom = 24.dp)
++                    )
 +                storage != null && !access -> GCard(Modifier.fillMaxWidth()) {
 +                    GText(tr("Allow file access to see your songs"), 15.sp, FontWeight.SemiBold)
 +                    Spacer(Modifier.height(12.dp))
@@ -59115,10 +59983,10 @@ index 0000000..bb4e78f
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoShare.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoShare.kt
 new file mode 100644
-index 0000000..11aa66e
+index 0000000..93927a2
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoShare.kt
-@@ -0,0 +1,274 @@
+@@ -0,0 +1,280 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import com.drdisagree.teledrive.presentation.common.trf
@@ -59175,6 +60043,7 @@ index 0000000..11aa66e
 +    val scope = rememberCoroutineScope()
 +    val links by shareLinks.links.collectAsState(initial = emptyMap())
 +    var busy by remember(file.id) { mutableStateOf(false) }
++    var uploadPercent by remember(file.id) { mutableStateOf<Int?>(null) }
 +    var error by remember(file.id) { mutableStateOf<String?>(null) }
 +    var copied by remember(file.id) { mutableStateOf(false) }
 +    var previewOnly by remember(file.id) { mutableStateOf(false) }
@@ -59189,14 +60058,17 @@ index 0000000..11aa66e
 +        blockReason = shareLinks.blockReason(file),
 +        locked = proGate.locked(ProFeature.SHARE_LINKS),
 +        busy = busy,
++        busyLabel = uploadPercent?.let { trf("Uploading for link… %1\$s%%", it) },
 +        error = error,
 +        copied = copied,
 +        modifier = modifier,
 +        onCreate = {
 +            proGate.guard(ProFeature.SHARE_LINKS) {
-+                busy = true; error = null
++                busy = true; error = null; uploadPercent = null
 +                scope.launch {
-+                    when (val r = shareLinks.create(file, previewOnly)) {
++                    // Phone-only files upload automatically here; cloud
++                    // files copy inside Telegram. No manual backup step.
++                    when (val r = shareLinks.create(file, previewOnly) { uploadPercent = it }) {
 +                        is ShareLinks.Result.Ok -> {
 +                            copier.copy(r.url); copied = true
 +                            recordNotif(settings, "share_" + file.id + "_" + System.currentTimeMillis(),
@@ -59205,7 +60077,7 @@ index 0000000..11aa66e
 +                        }
 +                        is ShareLinks.Result.Error -> error = r.message
 +                    }
-+                    busy = false
++                    busy = false; uploadPercent = null
 +                }
 +            }
 +        },
@@ -59279,6 +60151,7 @@ index 0000000..11aa66e
 +    blockReason: String?,
 +    locked: Boolean,
 +    busy: Boolean,
++    busyLabel: String? = null,
 +    error: String?,
 +    copied: Boolean,
 +    modifier: Modifier = Modifier,
@@ -59346,7 +60219,7 @@ index 0000000..11aa66e
 +                    androidx.compose.material3.Switch(checked = previewOnly, onCheckedChange = onPreviewOnlyChange)
 +                }
 +                Spacer(Modifier.height(12.dp))
-+                SmallButton(tr("Create share link"), GIcons.Upload, G.TgBlue, filled = true, enabled = !busy, busy = busy, modifier = Modifier.fillMaxWidth(), onClick = onCreate)
++                SmallButton(tr("Create share link"), GIcons.Upload, G.TgBlue, filled = true, enabled = !busy, busy = busy, busyLabel = busyLabel, modifier = Modifier.fillMaxWidth(), onClick = onCreate)
 +                Spacer(Modifier.height(10.dp))
 +                Note(tr("The link is copied for you. Files open in Telegram."), G.muted)
 +            }
@@ -59373,6 +60246,7 @@ index 0000000..11aa66e
 +    enabled: Boolean,
 +    modifier: Modifier = Modifier,
 +    busy: Boolean = false,
++    busyLabel: String? = null,
 +    onClick: () -> Unit
 +) {
 +    val shape = RoundedCornerShape(12.dp)
@@ -59389,7 +60263,7 @@ index 0000000..11aa66e
 +            if (busy) CircularProgressIndicator(Modifier.size(16.dp), color = fg, strokeWidth = 2.dp)
 +            else Icon(icon, null, tint = fg, modifier = Modifier.size(16.dp))
 +            Spacer(Modifier.width(8.dp))
-+            GText(if (busy) tr("Creating link…") else text, 14.sp, FontWeight.SemiBold, color = fg, maxLines = 1)
++            GText(if (busy) busyLabel ?: tr("Creating link…") else text, 14.sp, FontWeight.SemiBold, color = fg, maxLines = 1)
 +        }
 +    }
 +}
@@ -60658,10 +61532,10 @@ index 0000000..ee2cb6a
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/MeghTutorialHelpScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/MeghTutorialHelpScreens.kt
 new file mode 100644
-index 0000000..ef494d4
+index 0000000..6034889
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/MeghTutorialHelpScreens.kt
-@@ -0,0 +1,914 @@
+@@ -0,0 +1,976 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import com.drdisagree.teledrive.presentation.common.trf
@@ -60706,6 +61580,7 @@ index 0000000..ef494d4
 +import androidx.compose.runtime.getValue
 +import androidx.compose.runtime.mutableStateOf
 +import androidx.compose.runtime.remember
++import androidx.compose.runtime.rememberUpdatedState
 +import androidx.compose.runtime.setValue
 +import androidx.compose.ui.Alignment
 +import androidx.compose.ui.Modifier
@@ -60748,21 +61623,47 @@ index 0000000..ef494d4
 +        Triple("hi", "हिन्दी", status.tutorialLangHi)
 +    ).filter { it.third }
 +    var lang by remember { mutableStateOf("en") }
-+    LaunchedEffect(langTabs) {
-+        if (langTabs.none { it.first == lang }) lang = langTabs.firstOrNull()?.first ?: "en"
++    var userPickedLang by remember { mutableStateOf(false) }
++    LaunchedEffect(langTabs, items) {
++        if (langTabs.none { it.first == lang }) {
++            lang = langTabs.firstOrNull()?.first ?: "en"
++        } else if (!userPickedLang && items.none { it.lang == lang }) {
++            // Videos exist, just not in the default language: open on a
++            // language that has videos instead of "Coming soon".
++            langTabs.firstOrNull { tab -> items.any { it.lang == tab.first } }
++                ?.let { lang = it.first }
++        }
 +    }
 +    val shown = items.filter { it.lang == lang }
 +    val listState = rememberLazyListState()
-+    // Warm the visible cards plus the next ones, wherever the user has
-+    // scrolled to — not only the first three. A card far down the list
-+    // used to start cold on tap and sit black while it loaded.
 +    val firstVisible by remember {
 +        derivedStateOf { listState.layoutInfo.visibleItemsInfo.firstOrNull()?.index ?: 0 }
 +    }
 +    var fullScreen by remember { mutableStateOf<TutorialItem?>(null) }
-+    // Preload the first videos immediately (no settle delay): each
-+    // player buffers muted behind its thumbnail, so one tap plays
-+    // at once instead of loading then.
++    // Warm ONE video at a time, in list order from the first visible
++    // card, up to three ahead. Build 240 warmed up to five embeds at
++    // once; they split the bandwidth and CPU, so even the first video
++    // was still buffering ~5 s after the tap. Sequential warming gives
++    // the video the user is about to tap the full pipe first.
++    var warmIndex by remember { mutableStateOf(0) }
++    var playingId by remember { mutableStateOf<String?>(null) }
++    LaunchedEffect(lang) {
++        warmIndex = 0
++        playingId = null
++        listState.scrollToItem(0)
++    }
++    LaunchedEffect(firstVisible) {
++        if (warmIndex < firstVisible) warmIndex = firstVisible
++    }
++    // Safety: a warm-up that never reports (dead network, desktop)
++    // must not block the queue forever.
++    LaunchedEffect(warmIndex, lang, shown.size, playingId) {
++        val idx = warmIndex
++        if (playingId == null && idx < shown.size && idx <= firstVisible + 2) {
++            delay(16_000)
++            if (warmIndex == idx) warmIndex = idx + 1
++        }
++    }
 +
 +    Column(
 +        Modifier.fillMaxSize()
@@ -60792,7 +61693,7 @@ index 0000000..ef494d4
 +                Box(
 +                    Modifier.weight(1f).height(44.dp).clip(CircleShape)
 +                        .background(if (on) G.inverseBox else Color.Transparent)
-+                        .gClickable(role = Role.Button) { lang = code },
++                        .gClickable(role = Role.Button) { userPickedLang = true; lang = code },
 +                    contentAlignment = Alignment.Center
 +                ) {
 +                    GText(
@@ -60804,7 +61705,9 @@ index 0000000..ef494d4
 +        }
 +        Spacer(Modifier.height(12.dp))
 +        if (shown.isEmpty()) {
-+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
++            // Only when there are truly no videos for this language
++            // (and the panel keeps tutorials on) — never below a list.
++            if (status.tutorialEnabled) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
 +                Column(horizontalAlignment = Alignment.CenterHorizontally) {
 +                    GIconTile(GIcons.Video, G.Rose, size = 64.dp, shape = RoundedCornerShape(20.dp), iconSize = 30.dp)
 +                    Spacer(Modifier.height(12.dp))
@@ -60822,7 +61725,13 @@ index 0000000..ef494d4
 +                itemsIndexed(shown, key = { _, t -> t.id }) { index, item ->
 +                    TutorialVideoCard(
 +                        item = item,
-+                        preload = index in (firstVisible - 1)..(firstVisible + 3),
++                        preload = index == warmIndex && index <= firstVisible + 2,
++                        suspendWarm = playingId != null && playingId != item.id,
++                        onWarmed = { if (warmIndex == index) warmIndex = index + 1 },
++                        onPlayingChange = { active ->
++                            playingId = if (active) item.id
++                            else if (playingId == item.id) null else playingId
++                        },
 +                        onFullScreen = { fullScreen = item }
 +                    )
 +                }
@@ -60849,7 +61758,14 @@ index 0000000..ef494d4
 +}
 +
 +@Composable
-+private fun TutorialVideoCard(item: TutorialItem, preload: Boolean, onFullScreen: () -> Unit) {
++private fun TutorialVideoCard(
++    item: TutorialItem,
++    preload: Boolean,
++    suspendWarm: Boolean,
++    onWarmed: () -> Unit,
++    onPlayingChange: (Boolean) -> Unit,
++    onFullScreen: () -> Unit
++) {
 +    val videoId = remember(item.url) { youtubeVideoId(item.url) }
 +    val controller = remember(item.id) { TutorialPlayerController() }
 +    var playing by remember(item.id) { mutableStateOf(false) }
@@ -60863,12 +61779,30 @@ index 0000000..ef494d4
 +    // window must not tear it down and lose the buffer.
 +    var warmed by remember(item.id) { mutableStateOf(false) }
 +    LaunchedEffect(preload) { if (preload) warmed = true }
++    // Latest values for the player callbacks: capturing `playing`
++    // directly froze it at false, so errors never showed the retry.
++    val playingNow by rememberUpdatedState(playing)
++    val onWarmedNow by rememberUpdatedState(onWarmed)
++    val onPlayingChangeNow by rememberUpdatedState(onPlayingChange)
 +    DisposableEffect(controller) {
 +        controller.onPlaying = { firstFrame = true; loadFailed = false }
-+        controller.onError = { if (playing) loadFailed = true }
++        controller.onError = { if (playingNow) loadFailed = true }
++        controller.onWarmed = { onWarmedNow() }
++        controller.onPaused = { onPlayingChangeNow(false) }
 +        onDispose {
 +            controller.onPlaying = null
 +            controller.onError = null
++            controller.onWarmed = null
++            controller.onPaused = null
++            if (playingNow) onPlayingChangeNow(false)
++        }
++    }
++    // While another video plays, park this warm-up so the playing
++    // video gets all the bandwidth; resume when it is free again.
++    LaunchedEffect(suspendWarm, warmed, playing, preload) {
++        if (warmed && !playing) {
++            if (suspendWarm) controller.park()
++            else if (preload) controller.warm()
 +        }
 +    }
 +    LaunchedEffect(playing, retryTick) {
@@ -60941,6 +61875,7 @@ index 0000000..ef494d4
 +                                    retryTick++
 +                                }
 +                                playing = true
++                                onPlayingChange(true)
 +                            }
 +                        },
 +                    contentAlignment = Alignment.Center
@@ -60994,6 +61929,7 @@ index 0000000..ef494d4
 +                        .clip(CircleShape).background(Color.Black.copy(alpha = 0.65f))
 +                        .gClickable(role = Role.Button) {
 +                            controller.pause()
++                            onPlayingChange(false)
 +                            onFullScreen()
 +                        },
 +                    contentAlignment = Alignment.Center
@@ -65432,7 +66368,7 @@ index 0000000..1894ff4
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
-index ab17ce8..d3e5c13 100644
+index ab17ce8..3ca3c19 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
 @@ -1,12 +1,71 @@
@@ -65608,7 +66544,7 @@ index ab17ce8..d3e5c13 100644
      DisposableEffect(lifecycleOwner) {
          val observer = LifecycleEventObserver { _, event ->
              if (event == Lifecycle.Event.ON_RESUME) viewModel.refreshPermissions()
-@@ -244,62 +367,9 @@ fun HomeScreen(
+@@ -244,90 +367,72 @@ fun HomeScreen(
      )
      CollectSnackbarMessages(viewModel.messages, snackbarHostState)
  
@@ -65672,7 +66608,9 @@ index ab17ce8..d3e5c13 100644
      ) { padding ->
          if (state.loading) {
              HomeSkeleton(
-@@ -308,26 +378,62 @@ fun HomeScreen(
+-                sections = sections,
+-                showBackupCard = capabilities.supportsAutoBackup,
++                showHidden = sections.showHidden,
                  contentPadding = padding.add(
                      horizontal = 16.dp,
                      top = 8.dp,
@@ -65738,7 +66676,7 @@ index ab17ce8..d3e5c13 100644
                              PermissionWarningCard(
                                  missing = state.missingPermissions,
                                  onGrant = {
-@@ -339,32 +445,113 @@ fun HomeScreen(
+@@ -339,32 +444,113 @@ fun HomeScreen(
                          }
                      }
                  }
@@ -65867,7 +66805,7 @@ index ab17ce8..d3e5c13 100644
                              SectionHeader(stringResource(Res.string.home_section_favorites))
                              Spacer(Modifier.height(8.dp))
                              Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-@@ -373,14 +560,13 @@ fun HomeScreen(
+@@ -373,14 +559,13 @@ fun HomeScreen(
                                          modifier = Modifier
                                              .fillMaxWidth()
                                              .clip(MaterialTheme.shapes.medium)
@@ -65886,7 +66824,7 @@ index ab17ce8..d3e5c13 100644
                                          )
                                          Spacer(Modifier.width(12.dp))
                                          Text(
-@@ -395,93 +581,37 @@ fun HomeScreen(
+@@ -395,93 +580,37 @@ fun HomeScreen(
                          }
                      }
                  }
@@ -66003,7 +66941,7 @@ index ab17ce8..d3e5c13 100644
              }
              VerticalScrollbar(homeListState, PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding()))
          }
-@@ -490,59 +620,53 @@ fun HomeScreen(
+@@ -490,59 +619,53 @@ fun HomeScreen(
  
  @Composable
  private fun CollectionLinks(
@@ -66104,7 +67042,7 @@ index ab17ce8..d3e5c13 100644
      }
  }
  
-@@ -556,9 +680,8 @@ private fun PendingSyncCard(pending: PendingSync, onSyncNow: () -> Unit) {
+@@ -556,9 +679,8 @@ private fun PendingSyncCard(pending: PendingSync, onSyncNow: () -> Unit) {
                      .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                  verticalAlignment = Alignment.CenterVertically
              ) {
@@ -66116,7 +67054,7 @@ index ab17ce8..d3e5c13 100644
                      tint = MaterialTheme.colorScheme.primary
                  )
                  Spacer(Modifier.width(16.dp))
-@@ -599,7 +722,7 @@ private fun CollectionRow(
+@@ -599,7 +721,7 @@ private fun CollectionRow(
      Row(
          modifier = Modifier
              .fillMaxWidth()
@@ -66125,7 +67063,7 @@ index ab17ce8..d3e5c13 100644
              .padding(horizontal = 16.dp, vertical = 12.dp),
          verticalAlignment = Alignment.CenterVertically
      ) {
-@@ -630,7 +753,6 @@ private fun SectionHeader(title: String) {
+@@ -630,7 +752,6 @@ private fun SectionHeader(title: String) {
      )
  }
  
@@ -66133,7 +67071,7 @@ index ab17ce8..d3e5c13 100644
  @Composable
  private fun BackupCard(
      state: HomeUiState,
-@@ -642,212 +764,102 @@ private fun BackupCard(
+@@ -642,212 +763,102 @@ private fun BackupCard(
      onResume: (String) -> Unit,
      onCancel: (String) -> Unit
  ) {
@@ -66440,7 +67378,7 @@ index ab17ce8..d3e5c13 100644
      }
  }
  
-@@ -922,7 +934,7 @@ private fun StorageCard(
+@@ -922,7 +933,7 @@ private fun StorageCard(
              Column(
                  modifier = Modifier
                      .fillMaxWidth()
@@ -66449,7 +67387,7 @@ index ab17ce8..d3e5c13 100644
                      .semantics(mergeDescendants = true) {}
                      .padding(horizontal = 20.dp, vertical = 12.dp)
              ) {
-@@ -1002,7 +1014,7 @@ private fun StorageLegend(
+@@ -1002,7 +1013,7 @@ private fun StorageLegend(
              Row(
                  modifier = Modifier
                      .fillMaxWidth()
@@ -66459,17 +67397,283 @@ index ab17ce8..d3e5c13 100644
                      .padding(horizontal = 20.dp, vertical = LEGEND_ROW_GAP),
                  verticalAlignment = Alignment.CenterVertically
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeSkeleton.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeSkeleton.kt
-index 6d647b3..c736fa7 100644
+index 6d647b3..8e51af6 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeSkeleton.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeSkeleton.kt
-@@ -40,7 +40,6 @@ fun HomeSkeleton(
+@@ -1,6 +1,7 @@
+ package com.drdisagree.teledrive.presentation.home
+ 
+ import androidx.compose.foundation.background
++import androidx.compose.foundation.border
+ import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.PaddingValues
+@@ -13,7 +14,8 @@ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.layout.width
+ import androidx.compose.foundation.lazy.LazyColumn
+-import androidx.compose.material3.MaterialTheme
++import androidx.compose.foundation.shape.CircleShape
++import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.runtime.Composable
+ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+@@ -22,30 +24,28 @@ import androidx.compose.ui.graphics.Brush
+ import androidx.compose.ui.semantics.clearAndSetSemantics
+ import androidx.compose.ui.semantics.contentDescription
+ import androidx.compose.ui.unit.dp
+-import com.drdisagree.teledrive.presentation.collection.CollectionType
+ import com.drdisagree.teledrive.presentation.components.skeleton.SkeletonBlock
+ import com.drdisagree.teledrive.presentation.components.skeleton.rememberShimmerBrush
++import com.drdisagree.teledrive.presentation.gochao.G
+ import com.drdisagree.teledrive.resources.Res
+ import com.drdisagree.teledrive.resources.common_loading
+ import org.jetbrains.compose.resources.stringResource
+ 
++/**
++ * Home placeholder in the exact current Home layout and sizes: header,
++ * search pill, Cloud | Phone storage cards, Upload | Backup | Scan |
++ * Transfers, Favorites / Recycle Bin card, Music | Share it and
++ * Hidden | Offline category cards. Shown only until the first local
++ * (cached) Home state arrives; never delays opening.
++ */
+ @Composable
+ fun HomeSkeleton(
+-    sections: HomeSections,
+-    showBackupCard: Boolean,
++    showHidden: Boolean,
+     contentPadding: PaddingValues,
+     modifier: Modifier = Modifier
+ ) {
+     val brush = rememberShimmerBrush()
      val loading = stringResource(Res.string.common_loading)
-     val linkCount = CollectionType.entries.count { collection ->
-         when (collection) {
+-    val linkCount = CollectionType.entries.count { collection ->
+-        when (collection) {
 -            CollectionType.ARCHIVED -> sections.showArchived
-             CollectionType.HIDDEN -> sections.showHidden
-             else -> true
+-            CollectionType.HIDDEN -> sections.showHidden
+-            else -> true
+-        }
+-    } + EXTRA_LINKS
+-
+     LazyColumn(
+         modifier = modifier
+             .fillMaxSize()
+@@ -54,88 +54,166 @@ fun HomeSkeleton(
+         verticalArrangement = Arrangement.spacedBy(16.dp),
+         userScrollEnabled = false
+     ) {
+-        if (showBackupCard) {
+-            item {
++        item(key = "g-header") {
++            Row(
++                Modifier.fillMaxWidth().padding(top = 6.dp),
++                verticalAlignment = Alignment.CenterVertically
++            ) {
++                SkeletonBlock(brush, Modifier.size(50.dp), CircleShape)
++                Spacer(Modifier.width(12.dp))
+                 SkeletonBlock(
+-                    brush = brush,
+-                    modifier = Modifier.fillMaxWidth().height(BACKUP_CARD_HEIGHT),
+-                    shape = MaterialTheme.shapes.extraLarge
++                    brush,
++                    Modifier.width(150.dp).height(22.dp),
++                    RoundedCornerShape(8.dp)
+                 )
++                Spacer(Modifier.weight(1f))
++                SkeletonBlock(brush, Modifier.size(40.dp), CircleShape)
++            }
++        }
++        item(key = "search") {
++            SkeletonBlock(
++                brush = brush,
++                modifier = Modifier.fillMaxWidth().height(48.dp),
++                shape = RoundedCornerShape(999.dp)
++            )
++        }
++        item(key = "hero") {
++            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
++                StorageCardSkeleton(brush, Modifier.weight(1f))
++                StorageCardSkeleton(brush, Modifier.weight(1f))
+             }
          }
+-        if (sections.showRecent) {
+-            item {
+-                Column {
+-                    SectionHeaderSkeleton(brush)
+-                    Spacer(Modifier.height(8.dp))
+-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+-                        repeat(RECENT_TILES) { RecentTileSkeleton(brush) }
++        item(key = "quick") {
++            Row(
++                Modifier.fillMaxWidth(),
++                horizontalArrangement = Arrangement.spacedBy(8.dp)
++            ) {
++                repeat(4) {
++                    Column(
++                        Modifier.weight(1f),
++                        horizontalAlignment = Alignment.CenterHorizontally
++                    ) {
++                        SkeletonBlock(
++                            brush,
++                            Modifier.size(50.dp),
++                            RoundedCornerShape(16.dp)
++                        )
++                        Spacer(Modifier.height(6.dp))
++                        SkeletonBlock(brush, Modifier.width(44.dp).height(12.dp))
+                     }
+                 }
+             }
+         }
+-        item {
+-            Column {
+-                SectionHeaderSkeleton(brush)
+-                Spacer(Modifier.height(8.dp))
+-                SkeletonBlock(
+-                    brush = brush,
+-                    modifier = Modifier.fillMaxWidth().height(STORAGE_CARD_HEIGHT),
+-                    shape = MaterialTheme.shapes.large
+-                )
++        item(key = "shortcuts") {
++            CardSkeleton(brush) {
++                ShortcutRowSkeleton(brush)
++                Spacer(Modifier.height(1.dp))
++                ShortcutRowSkeleton(brush)
+             }
+         }
+-        item {
+-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+-                repeat(linkCount) { CollectionRowSkeleton(brush) }
++        item(key = "collections") {
++            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
++                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
++                    CategoryCardSkeleton(brush, Modifier.weight(1f))
++                    CategoryCardSkeleton(brush, Modifier.weight(1f))
++                }
++                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
++                    if (showHidden) CategoryCardSkeleton(brush, Modifier.weight(1f))
++                    CategoryCardSkeleton(brush, Modifier.weight(1f))
++                    if (!showHidden) Spacer(Modifier.weight(1f))
++                }
+             }
+         }
+     }
+ }
+ 
+ @Composable
+-private fun SectionHeaderSkeleton(brush: Brush) {
+-    SkeletonBlock(brush, Modifier.width(96.dp).height(18.dp))
++private fun CardSkeleton(
++    brush: Brush,
++    modifier: Modifier = Modifier,
++    content: @Composable () -> Unit
++) {
++    val shape = RoundedCornerShape(24.dp)
++    Column(
++        modifier
++            .fillMaxWidth()
++            .clip(shape)
++            .background(G.card)
++            .border(1.dp, G.border, shape)
++            .padding(vertical = 4.dp)
++    ) { content() }
+ }
+ 
++/** Cloud / Phone mini storage card: inverse box, same 202dp+ height. */
+ @Composable
+-private fun RecentTileSkeleton(brush: Brush) {
++private fun StorageCardSkeleton(brush: Brush, modifier: Modifier = Modifier) {
++    val shape = RoundedCornerShape(24.dp)
+     Column(
+-        modifier = Modifier
+-            .width(112.dp)
+-            .clip(MaterialTheme.shapes.large)
+-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+-            .padding(6.dp)
++        modifier
++            .height(210.dp)
++            .clip(shape)
++            .background(G.inverseBox)
++            .border(1.dp, G.thinBorder, shape)
++            .padding(horizontal = 12.dp, vertical = 14.dp)
+     ) {
+-        SkeletonBlock(brush, Modifier.size(100.dp), MaterialTheme.shapes.medium)
++        Row(verticalAlignment = Alignment.CenterVertically) {
++            SkeletonBlock(brush, Modifier.size(38.dp), RoundedCornerShape(13.dp))
++            Spacer(Modifier.weight(1f))
++            SkeletonBlock(
++                brush,
++                Modifier.width(52.dp).height(22.dp),
++                RoundedCornerShape(999.dp)
++            )
++        }
++        Spacer(Modifier.height(18.dp))
++        SkeletonBlock(brush, Modifier.fillMaxWidth(0.75f).height(11.dp))
++        Spacer(Modifier.height(7.dp))
++        SkeletonBlock(brush, Modifier.fillMaxWidth(0.9f).height(20.dp))
+         Spacer(Modifier.height(6.dp))
+-        SkeletonBlock(brush, Modifier.fillMaxWidth(0.8f).height(12.dp))
++        SkeletonBlock(brush, Modifier.fillMaxWidth(0.6f).height(13.dp))
++        Spacer(Modifier.weight(1f))
++        SkeletonBlock(
++            brush,
++            Modifier.fillMaxWidth().height(26.dp),
++            RoundedCornerShape(999.dp)
++        )
+     }
+ }
+ 
+ @Composable
+-private fun CollectionRowSkeleton(brush: Brush) {
++private fun ShortcutRowSkeleton(brush: Brush) {
+     Row(
+-        modifier = Modifier
+-            .fillMaxWidth()
+-            .clip(MaterialTheme.shapes.medium)
+-            .background(MaterialTheme.colorScheme.surfaceContainer)
+-            .padding(horizontal = 16.dp, vertical = 12.dp),
++        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+         verticalAlignment = Alignment.CenterVertically
+     ) {
+-        SkeletonBlock(brush, Modifier.size(24.dp), MaterialTheme.shapes.small)
+-        Spacer(Modifier.width(16.dp))
++        SkeletonBlock(brush, Modifier.size(42.dp), RoundedCornerShape(14.dp))
++        Spacer(Modifier.width(14.dp))
+         Column(
+-            modifier = Modifier.height(40.dp),
++            Modifier.weight(1f).height(38.dp),
+             verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)
+         ) {
+-            SkeletonBlock(brush, Modifier.fillMaxWidth(0.5f).height(14.dp))
+-            SkeletonBlock(brush, Modifier.fillMaxWidth(0.7f).height(10.dp))
++            SkeletonBlock(brush, Modifier.fillMaxWidth(0.45f).height(14.dp))
++            SkeletonBlock(brush, Modifier.fillMaxWidth(0.7f).height(11.dp))
+         }
+     }
+ }
+ 
+-private const val EXTRA_LINKS = 2
+-private const val RECENT_TILES = 4
+-private val BACKUP_CARD_HEIGHT = 152.dp
+-private val STORAGE_CARD_HEIGHT = 200.dp
++/** Music / Share it / Hidden / Offline category card (GCategoryGrid). */
++@Composable
++private fun CategoryCardSkeleton(brush: Brush, modifier: Modifier = Modifier) {
++    val shape = RoundedCornerShape(20.dp)
++    Column(
++        modifier
++            .clip(shape)
++            .background(G.card)
++            .border(1.dp, G.border, shape)
++            .padding(15.dp)
++    ) {
++        SkeletonBlock(brush, Modifier.size(42.dp), RoundedCornerShape(13.dp))
++        Spacer(Modifier.height(11.dp))
++        SkeletonBlock(brush, Modifier.fillMaxWidth(0.7f).height(15.dp))
++        Spacer(Modifier.height(2.dp))
++        SkeletonBlock(brush, Modifier.fillMaxWidth(0.9f).height(12.dp))
++        Spacer(Modifier.height(3.dp))
++    }
++}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeViewModel.kt
 index 9584472..6b3e624 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeViewModel.kt
@@ -69204,10 +70408,10 @@ index 0000000..e1ff786
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneScreens.kt
 new file mode 100644
-index 0000000..001bb61
+index 0000000..6ed802d
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneScreens.kt
-@@ -0,0 +1,1063 @@
+@@ -0,0 +1,1087 @@
 +package com.drdisagree.teledrive.presentation.phone
 +
 +import com.drdisagree.teledrive.presentation.common.trf
@@ -69416,9 +70620,17 @@ index 0000000..001bb61
 +
 +private class PhoneState {
 +    var access by mutableStateOf(false)
-+    var summary by mutableStateOf<PhoneSummary?>(null)
-+    var loading by mutableStateOf(true)
++    // Cache-first: the last summary renders instantly on reopen while a
++    // fresh one loads behind it (skeleton only on the very first load).
++    var summary by mutableStateOf<PhoneSummary?>(PhoneSummaryCache.summary)
++    var loading by mutableStateOf(PhoneSummaryCache.summary == null)
 +    var version by mutableIntStateOf(0)
++}
++
++/** Session cache of the phone summary and category file lists. */
++private object PhoneSummaryCache {
++    var summary: PhoneSummary? = null
++    val categoryFiles = mutableMapOf<String, List<PhoneFile>>()
 +}
 +
 +/** Loads the phone summary and re-checks access every time the app comes back to the front. */
@@ -69442,6 +70654,7 @@ index 0000000..001bb61
 +        state.access = storage.hasAccess()
 +        state.loading = state.summary == null
 +        state.summary = runCatching { storage.summary() }.getOrNull() ?: state.summary
++        PhoneSummaryCache.summary = state.summary
 +        state.loading = false
 +    }
 +    return state
@@ -69648,13 +70861,22 @@ index 0000000..001bb61
 +fun PhoneCategoryScreen(category: String, onBack: () -> Unit) {
 +    val storage = LocalPhoneStorage.current
 +    val type = PhoneCategory.entries.firstOrNull { it.name == category }
-+    var files by remember { mutableStateOf<List<PhoneFile>?>(null) }
++    var files by remember(category) {
++        mutableStateOf(PhoneSummaryCache.categoryFiles[category])
++    }
 +    var viewing by remember { mutableStateOf<PhoneFile?>(null) }
 +    var viewingDoc by remember { mutableStateOf<PhoneFile?>(null) }
 +    LaunchedEffect(storage, category) {
-+        files = if (storage == null || !storage.hasAccess()) emptyList() else runCatching {
++        val fresh = if (storage == null || !storage.hasAccess()) emptyList()
++        else runCatching {
 +            if (type == null) storage.largest(60) else storage.files(type)
-+        }.getOrDefault(emptyList())
++        }.getOrNull()
++        if (fresh != null) {
++            files = fresh
++            PhoneSummaryCache.categoryFiles[category] = fresh
++        } else if (files == null) {
++            files = emptyList()
++        }
 +    }
 +    Scaffold(
 +        containerColor = MaterialTheme.colorScheme.background,
@@ -69682,9 +70904,15 @@ index 0000000..001bb61
 +                storage = storage,
 +                modifier = Modifier.padding(padding)
 +            )
-+            list == null -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-+                CircularProgressIndicator(color = G.progressColor)
-+            }
++            list == null ->
++                com.drdisagree.teledrive.presentation.components.skeleton.MediaGridSkeleton(
++                    contentPadding = PaddingValues(
++                        start = 14.dp,
++                        end = 14.dp,
++                        top = padding.calculateTopPadding() + 4.dp,
++                        bottom = 24.dp + padding.calculateBottomPadding()
++                    )
++                )
 +            list.isEmpty() -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
 +                Text(
 +                    stringResource(Res.string.gphone_empty),
@@ -74244,10 +75472,10 @@ index 0000000..2f8a7c1
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ShareLinks.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ShareLinks.kt
 new file mode 100644
-index 0000000..a9da466
+index 0000000..10df6dd
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ShareLinks.kt
-@@ -0,0 +1,349 @@
+@@ -0,0 +1,454 @@
 +package com.drdisagree.teledrive.presentation.pro
 +
 +import com.drdisagree.teledrive.presentation.common.tr
@@ -74268,7 +75496,6 @@ index 0000000..a9da466
 +import kotlinx.coroutines.sync.Mutex
 +import kotlinx.coroutines.sync.withLock
 +import kotlinx.coroutines.withContext
-+import kotlinx.coroutines.flow.last
 +import com.drdisagree.teledrive.core.telegram.TelegramUploadEvent
 +import kotlinx.serialization.Serializable
 +import kotlinx.serialization.json.Json
@@ -74313,19 +75540,38 @@ index 0000000..a9da466
 +        data class Error(val message: String) : Result
 +    }
 +
-+    /** Why a file can't be shared, or null if it can. */
++    /**
++     * Why a file can't be shared, or null if it can. A missing remote
++     * copy is NOT a block: cloud rows can carry chatId/messageId with a
++     * null or stale remoteFileId (it changes between sessions), and a
++     * phone-only file is uploaded automatically by [create] — the old
++     * "upload first" dead end told Cloud Gallery users to upload files
++     * that were already in their cloud.
++     */
 +    fun blockReason(file: DriveFile): String? = when {
 +        file.isHidden -> tr("Hidden files can't be shared. Unhide it first if you really want to share.")
-+        file.remoteFileId == null || !file.hasRemoteCopy -> tr("Upload this file to your cloud first.")
 +        file.isEncrypted -> tr("Encrypted files can't be shared by link — only you can open them.")
 +        file.sizeBytes > SINGLE_MESSAGE_LIMIT -> tr("Files over 2 GB are stored in parts and can't be shared by one link yet.")
 +        else -> null
 +    }
 +
-+    suspend fun create(file: DriveFile, previewOnly: Boolean = false): Result =
-+        mutex.withLock { createLocked(file, previewOnly) }
++    /**
++     * Creates (or reuses) the share link. Cloud files are copied inside
++     * Telegram (no re-upload); a phone-only file is uploaded straight to
++     * the share channel, reporting [onProgress] percent, and its original
++     * is never touched. Failures return the reason.
++     */
++    suspend fun create(
++        file: DriveFile,
++        previewOnly: Boolean = false,
++        onProgress: ((Int) -> Unit)? = null
++    ): Result = mutex.withLock { createLocked(file, previewOnly, onProgress) }
 +
-+    private suspend fun createLocked(file: DriveFile, previewOnly: Boolean): Result {
++    private suspend fun createLocked(
++        file: DriveFile,
++        previewOnly: Boolean,
++        onProgress: ((Int) -> Unit)?
++    ): Result {
 +        blockReason(file)?.let { return Result.Error(it) }
 +        links.first()[file.id]?.let { existing ->
 +            if (existing.previewOnly == previewOnly) {
@@ -74341,14 +75587,10 @@ index 0000000..a9da466
 +            val chatKey = if (previewOnly) SHARE_CHAT_PROTECTED else SHARE_CHAT
 +            val chatId = telegramClient.ensurePublicShareChat(prefs[chatKey], previewOnly)
 +            if (prefs[chatKey] != chatId) dataStore.edit { it[chatKey] = chatId }
-+            val copy = telegramClient.copyDocument(
-+                chatId = chatId,
-+                remoteFileId = file.remoteFileId
-+                    ?: return Result.Error(tr("Upload this file to your cloud first.")),
-+                fileName = file.name,
-+                mimeType = file.mimeType,
-+                caption = file.name + tr("\nShared with Megh Drive")
-+            )
++            val copy = publicCopy(chatId, file, onProgress)
++                ?: return Result.Error(
++                    tr("This file isn't on this phone or in your cloud anymore, so a link can't be made.")
++                )
 +            // If saving the link fails, delete the public copy just made:
 +            // an unsaved copy is a live link nobody can revoke.
 +            val url = try {
@@ -74373,11 +75615,104 @@ index 0000000..a9da466
 +        }
 +    }
 +
-+    /** Upload a phone file straight to the share channel and return its public link. */
-+    suspend fun createFromLocal(path: String, name: String, mimeType: String, previewOnly: Boolean = false): Result =
-+        mutex.withLock { createFromLocalLocked(path, name, mimeType, previewOnly) }
++    /**
++     * The public copy of [file] in the share channel, or null when the
++     * file exists neither in the cloud nor on this phone. Cloud first:
++     * copy inside Telegram, refreshing a null/stale remoteFileId from the
++     * stored chat/message (remote ids change between sessions — that, not
++     * a missing upload, is what blocked Cloud Gallery shares). Only when
++     * there is no usable cloud copy is the phone file uploaded, with
++     * progress; the original is read, never moved or deleted.
++     */
++    private suspend fun publicCopy(
++        shareChatId: Long,
++        file: DriveFile,
++        onProgress: ((Int) -> Unit)?
++    ): com.drdisagree.teledrive.core.telegram.RemoteDocument? {
++        val caption = file.name + tr("\nShared with Megh Drive")
++        if (file.hasRemoteCopy) {
++            var remoteFileId = file.remoteFileId
++                ?: runCatching {
++                    telegramClient.getDocument(file.chatId!!, file.messageId!!)?.remoteFileId
++                }.getOrNull()
++            var failure: TelegramException? = null
++            while (remoteFileId != null) {
++                try {
++                    return telegramClient.copyDocument(
++                        shareChatId, remoteFileId, file.name, file.mimeType, caption
++                    )
++                } catch (e: CancellationException) {
++                    throw e
++                } catch (e: TelegramException) {
++                    failure = e
++                    // Stale remote id: refresh once from the cloud message
++                    // and retry; a different id is the only useful retry.
++                    val fresh = runCatching {
++                        telegramClient.getDocument(file.chatId!!, file.messageId!!)?.remoteFileId
++                    }.getOrNull()
++                    remoteFileId = fresh?.takeIf { it != remoteFileId }
++                }
++            }
++            if (file.localPath == null) {
++                // Cloud-only and the copy failed: surface the real reason
++                // instead of pretending the file was never uploaded.
++                failure?.let { throw it }
++                throw TelegramException(
++                    404,
++                    tr("Couldn't find this file in your cloud. Check your internet and try again.")
++                )
++            }
++            // Cloud copy unusable but the phone original is here: upload
++            // that, so sharing still works in one tap.
++        }
++        val localPath = file.localPath?.takeIf { java.io.File(it).isFile } ?: return null
++        return uploadToShareChat(shareChatId, localPath, file.name, file.mimeType, onProgress)
++    }
 +
-+    private suspend fun createFromLocalLocked(path: String, name: String, mimeType: String, previewOnly: Boolean): Result {
++    /** Uploads [path] to the share channel, reporting percent; original untouched. */
++    private suspend fun uploadToShareChat(
++        shareChatId: Long,
++        path: String,
++        name: String,
++        mimeType: String,
++        onProgress: ((Int) -> Unit)?
++    ): com.drdisagree.teledrive.core.telegram.RemoteDocument {
++        var completed: com.drdisagree.teledrive.core.telegram.RemoteDocument? = null
++        telegramClient.uploadDocument(
++            shareChatId, path, name, mimeType, name + tr("\nShared with Megh Drive")
++        ).collect { event ->
++            when (event) {
++                is TelegramUploadEvent.Progress -> if (event.totalBytes > 0) {
++                    onProgress?.invoke(
++                        (event.transferredBytes * 100 / event.totalBytes)
++                            .toInt().coerceIn(0, 100)
++                    )
++                }
++                is TelegramUploadEvent.Completed -> completed = event.document
++                is TelegramUploadEvent.Started -> onProgress?.invoke(0)
++            }
++        }
++        return completed ?: throw TelegramException(
++            0, tr("Upload didn't finish. Try again.")
++        )
++    }
++
++    /** Upload a phone file straight to the share channel and return its public link. */
++    suspend fun createFromLocal(
++        path: String,
++        name: String,
++        mimeType: String,
++        previewOnly: Boolean = false,
++        onProgress: ((Int) -> Unit)? = null
++    ): Result = mutex.withLock { createFromLocalLocked(path, name, mimeType, previewOnly, onProgress) }
++
++    private suspend fun createFromLocalLocked(
++        path: String,
++        name: String,
++        mimeType: String,
++        previewOnly: Boolean,
++        onProgress: ((Int) -> Unit)?
++    ): Result {
 +        val key = "local:" + path
 +        links.first()[key]?.let { existing ->
 +            if (existing.previewOnly == previewOnly) {
@@ -74391,9 +75726,7 @@ index 0000000..a9da466
 +            val chatKey = if (previewOnly) SHARE_CHAT_PROTECTED else SHARE_CHAT
 +            val chatId = telegramClient.ensurePublicShareChat(prefs[chatKey], previewOnly)
 +            if (prefs[chatKey] != chatId) dataStore.edit { it[chatKey] = chatId }
-+            val done = telegramClient.uploadDocument(chatId, path, name, mimeType, name + tr("\nShared with Megh Drive")).last()
-+            val doc = (done as? TelegramUploadEvent.Completed)?.document
-+                ?: return Result.Error(tr("Upload didn't finish. Try again."))
++            val doc = uploadToShareChat(chatId, path, name, mimeType, onProgress)
 +            val url = try {
 +                val link = telegramClient.publicMessageLink(chatId, doc.messageId)
 +                val (megh, code) = brandedUrl(link, name, mimeType, 0L, previewOnly)
@@ -80206,10 +81539,10 @@ index 322276a..b36edc0 100644
  }
  
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-index 3e7f4de..2fd52a5 100644
+index 3e7f4de..8c41675 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-@@ -1,169 +1,843 @@
+@@ -1,169 +1,831 @@
  package com.drdisagree.teledrive.presentation.settings
  
 +import com.drdisagree.teledrive.presentation.common.trf
@@ -80292,8 +81625,6 @@ index 3e7f4de..2fd52a5 100644
 +import androidx.compose.ui.graphics.Color
 +import androidx.compose.ui.graphics.vector.ImageVector
  import androidx.compose.ui.semantics.Role
-+import androidx.compose.ui.semantics.heading
-+import androidx.compose.ui.semantics.semantics
 +import androidx.compose.ui.text.font.FontWeight
 +import androidx.compose.ui.text.style.TextOverflow
  import androidx.compose.ui.unit.dp
@@ -80339,12 +81670,6 @@ index 3e7f4de..2fd52a5 100644
 +import com.drdisagree.teledrive.resources.gset_duplicates
 +import com.drdisagree.teledrive.resources.gset_folders_count
 +import com.drdisagree.teledrive.resources.gset_grp_backup
-+import com.drdisagree.teledrive.resources.gset_grp_help
-+import com.drdisagree.teledrive.resources.gset_grp_look
-+import com.drdisagree.teledrive.resources.gset_grp_other
-+import com.drdisagree.teledrive.resources.gset_grp_security
-+import com.drdisagree.teledrive.resources.gset_grp_storage
-+import com.drdisagree.teledrive.resources.gset_grp_sub
 +import com.drdisagree.teledrive.resources.gset_help_contact
 +import com.drdisagree.teledrive.resources.gset_logout
 +import com.drdisagree.teledrive.resources.gset_music
@@ -80491,7 +81816,7 @@ index 3e7f4de..2fd52a5 100644
 +            val scope = androidx.compose.runtime.rememberCoroutineScope()
 +            var tutorialOpen by remember { mutableStateOf(false) }
 +            var helpOpen by remember { mutableStateOf(false) }
-+            Group(tr("Website")) {
++            Group {
 +                LinkItem(
 +                    Icons.Filled.Language, G.Mint, tr("Visit our website"),
 +                    subtitle = if (proStatus.websiteUrl.endsWith("buy.html"))
@@ -80568,7 +81893,7 @@ index 3e7f4de..2fd52a5 100644
 +                    )
 +                }
 +            }
-+            Group(tr("Library")) {
++            Group {
 +                if (capabilities.supportsAppLock) {
 +                    LinkItem(
 +                        Icons.Filled.Lock, G.Violet, tr("Security"),
@@ -80589,7 +81914,7 @@ index 3e7f4de..2fd52a5 100644
 +            // স্টোরেজ
 +            // No Storage cleanup option: junk cleaning is automatic for
 +            // everyone (see SpaceCleanupScheduler.startAutoJunkCleanup).
-+            Group(stringResource(Res.string.gset_grp_storage)) {
++            Group {
 +                run {
 +                    LinkItem(
 +                        Icons.Filled.ContentCopy, G.Violet, stringResource(Res.string.gset_duplicates),
@@ -80612,7 +81937,7 @@ index 3e7f4de..2fd52a5 100644
 +            // ব্যাকআপ: one single Backup option here; auto backup, folders,
 +            // schedule and rules all live inside the Backup page.
 +            if (capabilities.supportsAutoBackup) {
-+                Group(stringResource(Res.string.gset_grp_backup)) {
++                Group {
 +                    LinkItem(
 +                        Icons.Filled.Autorenew, G.Mint, stringResource(Res.string.gset_grp_backup),
 +                        subtitle = tr("Auto backup, folders and schedule — all in one place"),
@@ -80624,7 +81949,7 @@ index 3e7f4de..2fd52a5 100644
 +            }
 +
 +            // Look & language: always here, even before Telegram login.
-+            Group(tr("Look & language")) {
++            Group {
 +                LinkItem(
 +                    Icons.Filled.Palette, G.TgBlue, stringResource(Res.string.gset_theme),
 +                    subtitle = tr("Light and dark"),
@@ -80640,7 +81965,7 @@ index 3e7f4de..2fd52a5 100644
 +            }
 +
 +            // অন্যান্য: keeps every older detail page reachable
-+            Group(stringResource(Res.string.gset_grp_other)) {
++            Group {
 +                LinkItem(
 +                    SettingsSectionType.ADVANCED.icon, G.muted, stringResource(SettingsSectionType.ADVANCED.titleRes),
 +                        subtitle = tr("Extra options for power users"),
@@ -80683,7 +82008,7 @@ index 3e7f4de..2fd52a5 100644
 -            VerticalScrollbar(scrollState, PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding()))
 +
 +            run {
-+                Spacer(Modifier.height(20.dp))
++                Spacer(Modifier.height(14.dp))
 +                Row(
 +                    modifier = Modifier
 +                        .fillMaxWidth()
@@ -80814,7 +82139,7 @@ index 3e7f4de..2fd52a5 100644
 +                fontWeight = FontWeight.SemiBold,
 +                maxLines = 1,
 +                overflow = TextOverflow.Ellipsis
-             )
++            )
 +            Row(verticalAlignment = Alignment.CenterVertically) {
 +                Box(
 +                    Modifier
@@ -80836,10 +82161,7 @@ index 3e7f4de..2fd52a5 100644
 +        if (badge != null) {
 +            Spacer(Modifier.width(8.dp))
 +            badge()
-         }
--        Spacer(Modifier.width(16.dp))
--        Column(modifier = Modifier.weight(1f)) {
--            Text(stringResource(section.titleRes), style = MaterialTheme.typography.bodyLarge)
++        }
 +    }
 +}
 +
@@ -80852,18 +82174,14 @@ index 3e7f4de..2fd52a5 100644
 +    }
 +}
 +
++/**
++ * One More-page card. No section heading above it (WEBSITE / LIBRARY /
++ * STORAGE / BACKUP / LOOK & LANGUAGE / ADVANCED were removed on the
++ * owner's ask) — just neat, even spacing between the cards.
++ */
 +@Composable
-+private fun Group(title: String, content: @Composable () -> Unit) {
-+    Spacer(Modifier.height(18.dp))
-+    Text(
-+        title.uppercase(),
-+        style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.6.sp),
-+        fontWeight = FontWeight.Bold,
-+        color = G.muted,
-+        modifier = Modifier
-+            .padding(start = 6.dp, bottom = 8.dp)
-+            .semantics { heading() }
-+    )
++private fun Group(content: @Composable () -> Unit) {
++    Spacer(Modifier.height(14.dp))
 +    Column(
 +        modifier = Modifier
 +            .meghRise(2)
@@ -80920,17 +82238,14 @@ index 3e7f4de..2fd52a5 100644
 +        IconTile(icon, tint)
 +        Spacer(Modifier.width(14.dp))
 +        Column(Modifier.weight(1f)) {
-             Text(
--                text = stringResource(section.subtitleRes),
--                style = MaterialTheme.typography.bodySmall,
--                color = MaterialTheme.colorScheme.onSurfaceVariant
++            Text(
 +                title,
 +                style = MaterialTheme.typography.bodyLarge,
 +                fontWeight = FontWeight.SemiBold,
 +                color = MaterialTheme.colorScheme.onSurface,
 +                maxLines = 1,
 +                overflow = TextOverflow.Ellipsis
-+            )
+             )
 +            if (subtitle != null) {
 +                Text(
 +                    subtitle,
@@ -80940,13 +82255,19 @@ index 3e7f4de..2fd52a5 100644
 +                    overflow = TextOverflow.Ellipsis
 +                )
 +            }
-+        }
+         }
+-        Spacer(Modifier.width(16.dp))
+-        Column(modifier = Modifier.weight(1f)) {
+-            Text(stringResource(section.titleRes), style = MaterialTheme.typography.bodyLarge)
 +        if (pro) {
 +            ProBadge()
 +            Spacer(Modifier.width(6.dp))
 +        }
 +        if (value != null) {
-+            Text(
+             Text(
+-                text = stringResource(section.subtitleRes),
+-                style = MaterialTheme.typography.bodySmall,
+-                color = MaterialTheme.colorScheme.onSurfaceVariant
 +                value,
 +                style = MaterialTheme.typography.bodyMedium,
 +                color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -83525,7 +84846,7 @@ index 3b4d0b7..c304149 100644
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsViewModel.kt
-index 7891800..88bebf1 100644
+index 7891800..bb20df8 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsViewModel.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsViewModel.kt
 @@ -1,5 +1,9 @@
@@ -83557,6 +84878,16 @@ index 7891800..88bebf1 100644
  ) : ViewModel() {
  
      private val user = MutableStateFlow<TelegramUser?>(null)
+@@ -113,8 +120,8 @@ class SettingsViewModel(
+     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
+ 
+     init {
++        viewModelScope.launch { cacheRepository.refreshStats() }
+         viewModelScope.launch {
+-            cacheRepository.refreshStats()
+             when (val result = telegramAuthRepository.getCurrentUser()) {
+                 is AppResult.Success -> user.value = result.value
+                 is AppResult.Failure -> Unit
 @@ -139,13 +146,35 @@ class SettingsViewModel(
              if (current.updateCheckEnabled != previous.updateCheckEnabled) {
                  maintenanceScheduler.scheduleUpdateCheck(current.updateCheckEnabled)
@@ -83966,10 +85297,10 @@ index 709774d..3e21d57 100644
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.kt
 new file mode 100644
-index 0000000..a129bc7
+index 0000000..4c8d92c
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.kt
-@@ -0,0 +1,54 @@
+@@ -0,0 +1,73 @@
 +package com.drdisagree.teledrive.presentation.settings
 +
 +import androidx.compose.runtime.Composable
@@ -83979,6 +85310,8 @@ index 0000000..a129bc7
 +class TutorialPlayerController {
 +    internal var playHandler: (() -> Unit)? = null
 +    internal var pauseHandler: (() -> Unit)? = null
++    internal var warmHandler: (() -> Unit)? = null
++    internal var parkHandler: (() -> Unit)? = null
 +
 +    /**
 +     * Set by the card: called on the main thread when the video really
@@ -83990,8 +85323,25 @@ index 0000000..a129bc7
 +    /** Set by the card: called when the player reports an error. */
 +    var onError: (() -> Unit)? = null
 +
++    /**
++     * Set by the card: called when muted warm-up buffering is done (or
++     * gave up), so the list can warm the next video. Warming one video
++     * at a time keeps the first tap fast instead of five players
++     * fighting for the same bandwidth.
++     */
++    var onWarmed: (() -> Unit)? = null
++
++    /** Set by the card: user paused (or the video ended) after playing. */
++    var onPaused: (() -> Unit)? = null
++
 +    fun play() = playHandler?.invoke()
 +    fun pause() = pauseHandler?.invoke()
++
++    /** Resume muted warm-up buffering (after it was parked). */
++    fun warm() = warmHandler?.invoke()
++
++    /** Park warm-up buffering to free bandwidth for a playing video. */
++    fun park() = parkHandler?.invoke()
 +}
 +
 +/**
@@ -84506,10 +85856,10 @@ index 0000000..05b0a5d
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/telegramgroups/TelegramGroupsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/telegramgroups/TelegramGroupsScreen.kt
 new file mode 100644
-index 0000000..32b2e89
+index 0000000..bd1e909
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/telegramgroups/TelegramGroupsScreen.kt
-@@ -0,0 +1,909 @@
+@@ -0,0 +1,945 @@
 +package com.drdisagree.teledrive.presentation.telegramgroups
 +
 +import com.drdisagree.teledrive.presentation.common.trf
@@ -84638,6 +85988,16 @@ index 0000000..32b2e89
 +    }
 +}
 +
++/** Session cache: reopening Telegram Groups shows the list at once. */
++private object TelegramChatsCache {
++    var chats: List<TelegramChatSummary>? = null
++}
++
++/** Session cache of chat media pages, per chat + filter. */
++private object ChatMediaCache {
++    val pages = mutableMapOf<String, Pair<List<ChatMediaItem>, Long>>()
++}
++
 +/**
 + * Telegram Groups: the user's own Telegram groups, channels and people,
 + * each opening as a folder of its photos/videos/music/documents, with
@@ -84652,22 +86012,30 @@ index 0000000..32b2e89
 +    val queue = koinInject<TelegramBackupQueue>()
 +    val queueItems by queue.items.collectAsStateWithLifecycle()
 +
-+    var chats by remember { mutableStateOf<List<TelegramChatSummary>?>(null) }
++    var chats by remember { mutableStateOf(TelegramChatsCache.chats) }
 +    var error by remember { mutableStateOf<String?>(null) }
 +    var reloadTick by remember { mutableStateOf(0) }
 +    var openChat by remember { mutableStateOf<TelegramChatSummary?>(null) }
 +    var showQueue by remember { mutableStateOf(false) }
 +
 +    LaunchedEffect(reloadTick) {
-+        chats = null
++        // Cache-first: the last chat list stays on screen while it
++        // refreshes; the skeleton only shows on the very first load.
 +        error = null
 +        runCatching {
 +            val storageChatId = settings.preferences.first().storageChatId
 +            client.listTelegramChats(
 +                excludeChatIds = setOfNotNull(storageChatId)
 +            )
-+        }.onSuccess { chats = it }
-+            .onFailure { error = it.message ?: tr("Could not load your Telegram chats.") }
++        }.onSuccess {
++            chats = it
++            TelegramChatsCache.chats = it
++        }
++            .onFailure {
++                if (chats == null) {
++                    error = it.message ?: tr("Could not load your Telegram chats.")
++                }
++            }
 +    }
 +
 +    val activeQueue = queueItems.count {
@@ -84744,13 +86112,13 @@ index 0000000..32b2e89
 +                Spacer(Modifier.height(16.dp))
 +                GButton(tr("Try again"), onClick = { reloadTick++ })
 +            }
-+            chats == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-+                    CircularProgressIndicator(color = G.TgBlue)
-+                    Spacer(Modifier.height(14.dp))
-+                    GText(tr("Loading your Telegram chats…"), 15.sp, color = G.muted)
-+                }
-+            }
++            chats == null ->
++                com.drdisagree.teledrive.presentation.components.skeleton.CardListSkeleton(
++                    showSearchAndChips = true,
++                    contentPadding = PaddingValues(
++                        start = 20.dp, end = 20.dp, top = 2.dp, bottom = 24.dp
++                    )
++                )
 +            else -> ChatList(chats!!, client) { openChat = it }
 +        }
 +    }
@@ -84912,7 +86280,9 @@ index 0000000..32b2e89
 +    onBackup: (List<ChatMediaItem>) -> Unit
 +) {
 +    var filter by remember(chat.chatId) { mutableStateOf(MediaFilter.ALL) }
-+    var items by remember(chat.chatId) { mutableStateOf<List<ChatMediaItem>?>(null) }
++    var items by remember(chat.chatId) {
++        mutableStateOf(ChatMediaCache.pages["${chat.chatId}:${MediaFilter.ALL.name}"]?.first)
++    }
 +    var nextFrom by remember(chat.chatId) { mutableStateOf(0L) }
 +    var loadingMore by remember(chat.chatId) { mutableStateOf(false) }
 +    var error by remember(chat.chatId) { mutableStateOf<String?>(null) }
@@ -84955,15 +86325,25 @@ index 0000000..32b2e89
 +    }
 +
 +    LaunchedEffect(chat.chatId, filter, reloadTick) {
-+        items = null
++        // Cache-first: a visited chat/filter shows its media instantly
++        // while fresh media loads; skeleton only with nothing cached.
++        val cached = ChatMediaCache.pages["${chat.chatId}:${filter.name}"]
++        items = cached?.first
++        nextFrom = cached?.second ?: 0L
 +        error = null
 +        selected.clear()
 +        runCatching { client.fetchChatMedia(chat.chatId, filter.kind, 0L, 60) }
 +            .onSuccess { page ->
 +                items = page.items
 +                nextFrom = page.nextFromMessageId
++                ChatMediaCache.pages["${chat.chatId}:${filter.name}"] =
++                    page.items to page.nextFromMessageId
 +            }
-+            .onFailure { error = it.message ?: tr("Could not load media from this chat.") }
++            .onFailure {
++                if (items == null) {
++                    error = it.message ?: tr("Could not load media from this chat.")
++                }
++            }
 +    }
 +
 +    fun loadMore() {
@@ -84975,6 +86355,8 @@ index 0000000..32b2e89
 +                    val merged = (items.orEmpty() + page.items).distinctBy { it.messageId }
 +                    items = merged
 +                    nextFrom = page.nextFromMessageId
++                    ChatMediaCache.pages["${chat.chatId}:${filter.name}"] =
++                        merged to page.nextFromMessageId
 +                }
 +                .onFailure { notice = it.message ?: tr("Could not load more.") }
 +            loadingMore = false
@@ -85059,9 +86441,13 @@ index 0000000..32b2e89
 +                Spacer(Modifier.height(16.dp))
 +                GButton(tr("Try again"), onClick = { reloadTick++ })
 +            }
-+            list == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-+                CircularProgressIndicator(color = G.TgBlue)
-+            }
++            list == null ->
++                com.drdisagree.teledrive.presentation.components.skeleton.MediaGridSkeleton(
++                    modifier = Modifier.weight(1f),
++                    contentPadding = PaddingValues(
++                        start = 14.dp, end = 14.dp, top = 2.dp, bottom = 16.dp
++                    )
++                )
 +            list.isEmpty() -> Box(
 +                Modifier.fillMaxSize().padding(32.dp),
 +                contentAlignment = Alignment.Center
@@ -85784,7 +87170,7 @@ index 68466db..52c30a3 100644
          contentAlignment = Alignment.Center
      ) {
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/transfers/TransfersScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/transfers/TransfersScreen.kt
-index 20fd790..ba44fd2 100644
+index 20fd790..89b3d99 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/transfers/TransfersScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/transfers/TransfersScreen.kt
 @@ -1,6 +1,15 @@
@@ -85869,7 +87255,20 @@ index 20fd790..ba44fd2 100644
                              IconButton(onClick = { showMenu = true }) {
                                  Icon(
                                      Icons.Filled.MoreVert,
-@@ -276,6 +275,9 @@ fun TransfersScreen(
+@@ -226,6 +225,12 @@ fun TransfersScreen(
+     ) { padding ->
+         val isEmpty = state.active.isEmpty() && state.paused.isEmpty() &&
+                 state.failed.isEmpty() && state.completed.isEmpty()
++        if (isEmpty && state.loading) {
++            com.drdisagree.teledrive.presentation.components.skeleton.CardListSkeleton(
++                contentPadding = padding.add(horizontal = 16.dp, top = 16.dp, bottom = 16.dp)
++            )
++            return@GlassScaffold
++        }
+         if (isEmpty && !state.loading) {
+             EmptyState(
+                 icon = Icons.Outlined.SwapVert,
+@@ -276,6 +281,9 @@ fun TransfersScreen(
                  contentPadding = padding.add(horizontal = 16.dp, top = 16.dp, bottom = 16.dp),
                  verticalArrangement = Arrangement.spacedBy(10.dp)
              ) {
@@ -85879,7 +87278,7 @@ index 20fd790..ba44fd2 100644
                  section("active", activeTitle, state.active, state.activeTotal) { transfer ->
                      TransferRow(
                          transfer = transfer,
-@@ -327,13 +329,23 @@ private fun LazyListScope.section(
+@@ -327,13 +335,23 @@ private fun LazyListScope.section(
  ) {
      if (transfers.isEmpty()) return
      item(key = "header-$sectionKey") {
@@ -85909,7 +87308,7 @@ index 20fd790..ba44fd2 100644
      }
      items(transfers, key = { "$sectionKey-${it.id}" }) { transfer ->
          content(transfer)
-@@ -385,6 +397,116 @@ private fun transferRate(transfer: TransferTask): String {
+@@ -385,6 +403,116 @@ private fun transferRate(transfer: TransferTask): String {
      return "$speed · $eta"
  }
  
@@ -86026,7 +87425,7 @@ index 20fd790..ba44fd2 100644
  @Composable
  private fun TransferRow(
      transfer: TransferTask,
-@@ -397,99 +519,138 @@ private fun TransferRow(
+@@ -397,99 +525,138 @@ private fun TransferRow(
  ) {
      val interactionSource = remember { MutableInteractionSource() }
      val actions = Modifier.focusProperties { canFocus = actionsFocusable }
@@ -86236,7 +87635,7 @@ index 20fd790..ba44fd2 100644
              }
          }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/trash/TrashScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/trash/TrashScreen.kt
-index 7722880..6f9973f 100644
+index 7722880..c427986 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/trash/TrashScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/trash/TrashScreen.kt
 @@ -1,9 +1,23 @@
@@ -86282,15 +87681,7 @@ index 7722880..6f9973f 100644
  import androidx.compose.material.icons.filled.Close
  import androidx.compose.material.icons.filled.DeleteForever
  import androidx.compose.material.icons.filled.Deselect
-@@ -29,6 +47,7 @@ import androidx.compose.material.icons.filled.SelectAll
- import androidx.compose.material.icons.outlined.Delete
- import androidx.compose.material3.ExperimentalMaterial3Api
- import androidx.compose.material3.Icon
-+import androidx.compose.material3.CircularProgressIndicator
- import androidx.compose.material3.IconButton
- import androidx.compose.material3.MaterialTheme
- import androidx.compose.material3.SnackbarHost
-@@ -52,8 +71,14 @@ import androidx.compose.ui.semantics.semantics
+@@ -52,8 +70,14 @@ import androidx.compose.ui.semantics.semantics
  import androidx.compose.ui.text.style.TextOverflow
  import androidx.compose.ui.unit.dp
  import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -86305,7 +87696,7 @@ index 7722880..6f9973f 100644
  import com.drdisagree.teledrive.presentation.common.CollectSnackbarMessages
  import com.drdisagree.teledrive.presentation.common.Formatters
  import com.drdisagree.teledrive.presentation.common.add
-@@ -73,6 +98,7 @@ import com.drdisagree.teledrive.presentation.components.liftedTopAppBarColors
+@@ -73,6 +97,7 @@ import com.drdisagree.teledrive.presentation.components.liftedTopAppBarColors
  import com.drdisagree.teledrive.presentation.components.rememberDragSelect
  import com.drdisagree.teledrive.presentation.components.rememberKeyboardCollection
  import com.drdisagree.teledrive.presentation.components.rememberToolbarLift
@@ -86313,7 +87704,7 @@ index 7722880..6f9973f 100644
  import com.drdisagree.teledrive.resources.Res
  import com.drdisagree.teledrive.resources.common_back
  import com.drdisagree.teledrive.resources.common_clear_selection
-@@ -102,11 +128,31 @@ import org.koin.compose.viewmodel.koinViewModel
+@@ -102,11 +127,31 @@ import org.koin.compose.viewmodel.koinViewModel
  @Composable
  fun TrashScreen(
      onBack: () -> Unit,
@@ -86345,7 +87736,7 @@ index 7722880..6f9973f 100644
      var confirmDeleteSelected by remember { mutableStateOf(false) }
  
      CollectSnackbarMessages(viewModel.messages, snackbarHostState)
-@@ -117,12 +163,12 @@ fun TrashScreen(
+@@ -117,12 +162,12 @@ fun TrashScreen(
  
      AppBackHandler(enabled = state.selectionMode) { viewModel.clearSelection() }
  
@@ -86360,7 +87751,7 @@ index 7722880..6f9973f 100644
          onStart = viewModel::startRangeSelection,
          onRange = { range ->
              viewModel.extendRangeSelection(
-@@ -133,7 +179,7 @@ fun TrashScreen(
+@@ -133,7 +178,7 @@ fun TrashScreen(
          },
          onEnd = viewModel::endRangeSelection
      )
@@ -86369,43 +87760,25 @@ index 7722880..6f9973f 100644
      val selectableIdAt: (Int) -> String? = { index ->
          state.rows.getOrNull(index)?.takeIf { it.selectable }?.item?.id
      }
-@@ -253,6 +299,35 @@ fun TrashScreen(
+@@ -253,6 +298,17 @@ fun TrashScreen(
              }
          }
      ) { padding ->
-+        if (state.loading) {
-+            // Recovery loading: skeleton cards + spinner, never a blank page
-+            // while the trash list is still being read.
-+            Box(Modifier.fillMaxSize().padding(padding)) {
-+                LazyVerticalGrid(
-+                    columns = GridCells.Fixed(3),
-+                    modifier = Modifier.fillMaxSize(),
-+                    contentPadding = PaddingValues(
-+                        start = 14.dp, end = 14.dp, top = 12.dp, bottom = 16.dp
-+                    ),
-+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-+                    verticalArrangement = Arrangement.spacedBy(10.dp),
-+                    userScrollEnabled = false
-+                ) {
-+                    items(12) {
-+                        Box(
-+                            Modifier.aspectRatio(0.82f)
-+                                .clip(MaterialTheme.shapes.large)
-+                                .background(G.chip.copy(alpha = 0.55f))
-+                        )
-+                    }
-+                }
-+                CircularProgressIndicator(
-+                    color = G.progressColor,
-+                    modifier = Modifier.align(Alignment.Center)
-+                )
-+            }
++        if (state.loading && state.items.isEmpty()) {
++            // Shimmer cards in the loaded layout (chips + 3-per-row grid),
++            // never a blank page or a spinner while the list is read.
++            com.drdisagree.teledrive.presentation.components.skeleton.MediaGridSkeleton(
++                showChips = true,
++                horizontalSpacing = 10.dp,
++                verticalSpacing = 10.dp,
++                contentPadding = padding.add(horizontal = 14.dp, top = 12.dp, bottom = 16.dp)
++            )
 +            return@GlassScaffold
 +        }
          if (state.items.isEmpty() && !state.loading) {
              EmptyState(
                  icon = Icons.Outlined.Delete,
-@@ -267,33 +342,43 @@ fun TrashScreen(
+@@ -267,33 +323,43 @@ fun TrashScreen(
              return@GlassScaffold
          }
          Box {
@@ -86457,7 +87830,7 @@ index 7722880..6f9973f 100644
                              .semantics {
                                  if (selected) this.selected = true
                                  if (row.expandable) {
-@@ -310,12 +395,27 @@ fun TrashScreen(
+@@ -310,12 +376,27 @@ fun TrashScreen(
                                      }
                                  }
                              }
@@ -86485,7 +87858,7 @@ index 7722880..6f9973f 100644
                                          row.expandable -> viewModel.toggleExpanded(item.id)
                                      }
                                  },
-@@ -328,57 +428,104 @@ fun TrashScreen(
+@@ -328,57 +409,104 @@ fun TrashScreen(
                                      if (row.selectable) viewModel.toggleSelection(item.id)
                                  }
                              )
