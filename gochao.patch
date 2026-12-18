@@ -41939,7 +41939,7 @@ index e90ad9e..0227a82 100644
      while (navController.previousBackStackEntry?.destination?.hasRoute(Route.Home::class) == false) {
          if (!navController.popBackStack()) break
      }
-@@ -646,4 +640,99 @@ internal fun navigateTopLevel(
+@@ -646,4 +640,89 @@ internal fun navigateTopLevel(
  private const val BAR_SLIDE_MS = 450
  
  private const val NAV_READY_TIMEOUT_MS = 5_000L
@@ -42016,16 +42016,6 @@ index e90ad9e..0227a82 100644
 +                ) to { done -> systemScreens.openBatteryOptimization(); done() }
 +            )
 +        }
-+    }
-+    // First launch opens with the premium onboarding pages; Skip, Get
-+    // Started and Connect Telegram all continue into this same existing
-+    // permission flow. After an update the intro never reappears.
-+    var introDone by rememberSaveable { mutableStateOf(!firstLaunch) }
-+    if (!introDone) {
-+        com.drdisagree.teledrive.presentation.gochao.GOnboardingIntro(
-+            onFinish = { introDone = true }
-+        )
-+        return
 +    }
 +    com.drdisagree.teledrive.presentation.gochao.GWelcomeAuto(
 +        steps = actions.map { it.first },
@@ -58221,426 +58211,6 @@ index 0000000..1de69d4
 +            }
 +        }
 +}
-diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoOnboarding.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoOnboarding.kt
-new file mode 100644
-index 0000000..0a4efa2
---- /dev/null
-+++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoOnboarding.kt
-@@ -0,0 +1,414 @@
-+package com.drdisagree.teledrive.presentation.gochao
-+
-+import androidx.compose.animation.core.RepeatMode
-+import androidx.compose.animation.core.animateDpAsState
-+import androidx.compose.animation.core.animateFloat
-+import androidx.compose.animation.core.infiniteRepeatable
-+import androidx.compose.animation.core.rememberInfiniteTransition
-+import androidx.compose.animation.core.tween
-+import androidx.compose.foundation.background
-+import androidx.compose.foundation.border
-+import androidx.compose.foundation.layout.Arrangement
-+import androidx.compose.foundation.layout.Box
-+import androidx.compose.foundation.layout.BoxWithConstraints
-+import androidx.compose.foundation.layout.Column
-+import androidx.compose.foundation.layout.Row
-+import androidx.compose.foundation.layout.Spacer
-+import androidx.compose.foundation.layout.WindowInsets
-+import androidx.compose.foundation.layout.fillMaxSize
-+import androidx.compose.foundation.layout.fillMaxWidth
-+import androidx.compose.foundation.layout.height
-+import androidx.compose.foundation.layout.navigationBars
-+import androidx.compose.foundation.layout.offset
-+import androidx.compose.foundation.layout.padding
-+import androidx.compose.foundation.layout.size
-+import androidx.compose.foundation.layout.statusBars
-+import androidx.compose.foundation.layout.width
-+import androidx.compose.foundation.layout.widthIn
-+import androidx.compose.foundation.layout.windowInsetsPadding
-+import androidx.compose.foundation.pager.HorizontalPager
-+import androidx.compose.foundation.pager.rememberPagerState
-+import androidx.compose.foundation.shape.CircleShape
-+import androidx.compose.foundation.shape.RoundedCornerShape
-+import androidx.compose.material3.Icon
-+import androidx.compose.runtime.Composable
-+import androidx.compose.runtime.getValue
-+import androidx.compose.runtime.rememberCoroutineScope
-+import androidx.compose.ui.Alignment
-+import androidx.compose.ui.Modifier
-+import androidx.compose.ui.draw.clip
-+import androidx.compose.ui.draw.shadow
-+import androidx.compose.ui.graphics.Color
-+import androidx.compose.ui.graphics.graphicsLayer
-+import androidx.compose.ui.graphics.vector.ImageVector
-+import androidx.compose.ui.semantics.Role
-+import androidx.compose.ui.semantics.contentDescription
-+import androidx.compose.ui.semantics.semantics
-+import androidx.compose.ui.text.font.FontWeight
-+import androidx.compose.ui.text.style.TextAlign
-+import androidx.compose.ui.unit.dp
-+import androidx.compose.ui.unit.sp
-+import com.drdisagree.teledrive.presentation.common.AppBackHandler
-+import java.util.Locale
-+import kotlin.math.absoluteValue
-+import kotlinx.coroutines.launch
-+
-+/**
-+ * Premium first-launch onboarding (2026-12-18 brief): five calm, minimal
-+ * pages on the unchanged Megh Drive background/palette/logo — cloud with no
-+ * limit, memory backup, organised files, private vault, then the Telegram
-+ * connect call to action. Original layout and motion; nothing is copied from
-+ * any other app.
-+ *
-+ * This is presentation only. Skip, Get Started and Connect Telegram all hand
-+ * over to the existing first-launch flow ([onFinish]: upfront permissions,
-+ * then Home, where Telegram is connected from the Cloud tab). No fake auth
-+ * and no other functionality is introduced or changed here.
-+ */
-+
-+/** One onboarding page; every string exists in English, Bangla and Hindi. */
-+private data class GOnboardPage(
-+    val icon: ImageVector,
-+    val satellite: ImageVector,
-+    val eyebrow: Triple<String, String, String>,
-+    val headline: Triple<String, String, String>,
-+    val description: Triple<String, String, String>
-+)
-+
-+/** Picks en/bn/hi by the app locale; falls back to English. */
-+private fun Triple<String, String, String>.local(): String =
-+    when (Locale.getDefault().language) {
-+        "bn" -> second
-+        "hi" -> third
-+        else -> first
-+    }
-+
-+private val onboardPages = listOf(
-+    GOnboardPage(
-+        icon = GIcons.Cloud,
-+        satellite = GIcons.Check,
-+        eyebrow = Triple("Cloud", "ক্লাউড", "क्लाउड"),
-+        headline = Triple(
-+            "Your cloud, with no limit",
-+            "আপনার ক্লাউড, সীমা ছাড়াই",
-+            "आपका क्लाउड, बिना किसी सीमा के"
-+        ),
-+        description = Triple(
-+            "Photos, videos and files live in your own Telegram — no storage limit, no extra cost.",
-+            "ছবি, ভিডিও আর ফাইল থাকবে আপনার নিজের টেলিগ্রামে — স্টোরেজের সীমা নেই, বাড়তি খরচও নেই।",
-+            "फ़ोटो, वीडियो और फ़ाइलें आपके अपने टेलीग्राम में रहती हैं — स्टोरेज की कोई सीमा नहीं, कोई अतिरिक्त खर्च नहीं।"
-+        )
-+    ),
-+    GOnboardPage(
-+        icon = GIcons.Image,
-+        satellite = GIcons.Sync,
-+        eyebrow = Triple("Backup", "ব্যাকআপ", "बैकअप"),
-+        headline = Triple(
-+            "Every memory, backed up",
-+            "প্রতিটি স্মৃতি, নিরাপদে ব্যাকআপ",
-+            "हर याद, सुरक्षित बैकअप"
-+        ),
-+        description = Triple(
-+            "Turn on auto backup and your camera photos and videos save themselves — even if the phone is lost.",
-+            "অটো ব্যাকআপ চালু করলেই ক্যামেরার ছবি-ভিডিও নিজে নিজে সেভ হবে — ফোন হারালেও স্মৃতি থাকবে।",
-+            "ऑटो बैकअप चालू करते ही कैमरे की फ़ोटो और वीडियो अपने आप सेव होंगी — फ़ोन खो जाए तो भी यादें रहेंगी।"
-+        )
-+    ),
-+    GOnboardPage(
-+        icon = GIcons.Folder,
-+        satellite = GIcons.Grid,
-+        eyebrow = Triple("Organised", "সাজানো", "व्यवस्थित"),
-+        headline = Triple(
-+            "Everything in its place",
-+            "সবকিছু নিজের জায়গায়",
-+            "हर चीज़ अपनी जगह पर"
-+        ),
-+        description = Triple(
-+            "Photos, videos, music and documents sort themselves into clean folders you can find in seconds.",
-+            "ছবি, ভিডিও, গান আর ডকুমেন্ট নিজে নিজে সাজানো ফোল্ডারে থাকবে — সেকেন্ডেই খুঁজে পাবেন।",
-+            "फ़ोटो, वीडियो, संगीत और दस्तावेज़ अपने आप साफ़ फ़ोल्डरों में सज जाते हैं — सेकंडों में मिल जाएँगे।"
-+        )
-+    ),
-+    GOnboardPage(
-+        icon = GIcons.Lock,
-+        satellite = GIcons.Shield,
-+        eyebrow = Triple("Private vault", "গোপন ভল্ট", "निजी वॉल्ट"),
-+        headline = Triple(
-+            "Private, only for you",
-+            "গোপন, শুধু আপনার জন্য",
-+            "निजी, सिर्फ़ आपके लिए"
-+        ),
-+        description = Triple(
-+            "Hide personal files in an encrypted vault with your own PIN. Nobody else can open them.",
-+            "ব্যক্তিগত ফাইল নিজের পিন দিয়ে এনক্রিপ্ট করা ভল্টে লুকিয়ে রাখুন। অন্য কেউ খুলতে পারবে না।",
-+            "निजी फ़ाइलों को अपने पिन वाले एन्क्रिप्टेड वॉल्ट में छिपाएँ। कोई और उन्हें नहीं खोल सकता।"
-+        )
-+    ),
-+    GOnboardPage(
-+        icon = GIcons.Telegram,
-+        satellite = GIcons.Zap,
-+        eyebrow = Triple("Telegram", "টেলিগ্রাম", "टेलीग्राम"),
-+        headline = Triple(
-+            "Connect Telegram to begin",
-+            "শুরু করতে টেলিগ্রাম কানেক্ট করুন",
-+            "शुरू करने के लिए टेलीग्राम कनेक्ट करें"
-+        ),
-+        description = Triple(
-+            "Sign in with your own Telegram account. Your files stay yours — Megh Drive never holds them.",
-+            "নিজের টেলিগ্রাম অ্যাকাউন্ট দিয়ে সাইন ইন করুন। ফাইল আপনারই থাকবে — মেঘ ড্রাইভ কখনো ধরে রাখে না।",
-+            "अपने टेलीग्राम अकाउंट से साइन इन करें। फ़ाइलें आपकी ही रहती हैं — मेघ ड्राइव उन्हें कभी अपने पास नहीं रखता।"
-+        )
-+    )
-+)
-+
-+private val skipLabel = Triple("Skip", "এড়িয়ে যান", "छोड़ें")
-+private val nextLabel = Triple("Next", "পরবর্তী", "आगे")
-+private val connectLabel = Triple(
-+    "Connect Telegram", "টেলিগ্রাম কানেক্ট করুন", "टेलीग्राम कनेक्ट करें"
-+)
-+private val getStartedLabel = Triple("Get Started", "শুরু করুন", "शुरू करें")
-+
-+@Composable
-+fun GOnboardingIntro(onFinish: () -> Unit) {
-+    val pagerState = rememberPagerState(pageCount = { onboardPages.size })
-+    val scope = rememberCoroutineScope()
-+    val page = pagerState.currentPage
-+    val last = page == onboardPages.lastIndex
-+
-+    // Back walks the pages first; on the first page the system decides.
-+    AppBackHandler(enabled = page > 0) {
-+        scope.launch {
-+            pagerState.animateScrollToPage(
-+                page - 1,
-+                animationSpec = tween(420, easing = GMotion.Easing)
-+            )
-+        }
-+    }
-+
-+    Box(
-+        Modifier.fillMaxSize().background(G.bg)
-+            .windowInsetsPadding(WindowInsets.statusBars)
-+            .windowInsetsPadding(WindowInsets.navigationBars),
-+        contentAlignment = Alignment.TopCenter
-+    ) {
-+        Column(
-+            Modifier.fillMaxSize().widthIn(max = 520.dp)
-+                .padding(horizontal = 28.dp),
-+            horizontalAlignment = Alignment.CenterHorizontally
-+        ) {
-+            Spacer(Modifier.height(14.dp))
-+            // Brand row: the existing logo and name, untouched; Skip opposite.
-+            Row(
-+                Modifier.fillMaxWidth().height(44.dp),
-+                verticalAlignment = Alignment.CenterVertically
-+            ) {
-+                Box(
-+                    Modifier.size(38.dp).clip(RoundedCornerShape(12.dp))
-+                        .background(Color.White)
-+                        .border(1.dp, G.border, RoundedCornerShape(12.dp)),
-+                    contentAlignment = Alignment.Center
-+                ) {
-+                    MeghMark(width = 27.dp)
-+                }
-+                Spacer(Modifier.width(10.dp))
-+                GText("Megh Drive", 16.sp, FontWeight.ExtraBold, maxLines = 1)
-+                Spacer(Modifier.weight(1f))
-+                if (!last) {
-+                    GText(
-+                        skipLabel.local(), 14.sp, FontWeight.SemiBold, color = G.muted,
-+                        modifier = Modifier.clip(RoundedCornerShape(10.dp))
-+                            .gClickable(role = Role.Button, onClick = onFinish)
-+                            .padding(horizontal = 12.dp, vertical = 10.dp)
-+                    )
-+                }
-+            }
-+
-+            HorizontalPager(
-+                state = pagerState,
-+                modifier = Modifier.weight(1f).fillMaxWidth(),
-+                beyondViewportPageCount = 1
-+            ) { index ->
-+                val offset = pagerState.getOffsetDistanceInPages(index)
-+                OnboardPageContent(
-+                    page = onboardPages[index],
-+                    offsetFraction = offset,
-+                    modifier = Modifier.fillMaxSize()
-+                )
-+            }
-+
-+            // Pagination: one calm pill that stretches on the current page.
-+            Row(
-+                horizontalArrangement = Arrangement.spacedBy(7.dp),
-+                verticalAlignment = Alignment.CenterVertically,
-+                modifier = Modifier.semantics {
-+                    contentDescription = "${page + 1} / ${onboardPages.size}"
-+                }
-+            ) {
-+                onboardPages.forEachIndexed { i, _ ->
-+                    val width by animateDpAsState(
-+                        targetValue = if (i == page) 26.dp else 8.dp,
-+                        animationSpec = tween(320, easing = GMotion.Easing),
-+                        label = "onboardDot"
-+                    )
-+                    Box(
-+                        Modifier.size(width, 8.dp).clip(CircleShape)
-+                            .background(if (i == page) G.TgBlue else G.border)
-+                    )
-+                }
-+            }
-+            Spacer(Modifier.height(22.dp))
-+
-+            GButton(
-+                text = if (last) connectLabel.local() else nextLabel.local(),
-+                onClick = {
-+                    if (last) onFinish() else scope.launch {
-+                        pagerState.animateScrollToPage(
-+                            page + 1,
-+                            animationSpec = tween(460, easing = GMotion.Easing)
-+                        )
-+                    }
-+                }
-+            )
-+            Spacer(Modifier.height(6.dp))
-+            // Get Started stays available on the last page for anyone who
-+            // wants to look around before connecting Telegram.
-+            Box(Modifier.height(44.dp), contentAlignment = Alignment.Center) {
-+                if (last) {
-+                    GText(
-+                        getStartedLabel.local(), 15.sp, FontWeight.SemiBold, color = G.muted,
-+                        modifier = Modifier.clip(RoundedCornerShape(10.dp))
-+                            .gClickable(role = Role.Button, onClick = onFinish)
-+                            .padding(horizontal = 16.dp, vertical = 10.dp)
-+                    )
-+                }
-+            }
-+            Spacer(Modifier.height(18.dp))
-+        }
-+    }
-+}
-+
-+@Composable
-+private fun OnboardPageContent(
-+    page: GOnboardPage,
-+    offsetFraction: Float,
-+    modifier: Modifier = Modifier
-+) {
-+    val distance = offsetFraction.absoluteValue.coerceIn(0f, 1f)
-+    // Gentle parallax: the visual drifts a little slower than the page,
-+    // the words fade and settle. Subtle, never bouncy.
-+    val visualShift = offsetFraction * 26f
-+    val textShift = offsetFraction * 14f
-+
-+    // Slow breathing float on the satellite badge only.
-+    val floatY = if (GMotion.reduced) 0f else {
-+        val transition = rememberInfiniteTransition(label = "onboardFloat")
-+        val value by transition.animateFloat(
-+            initialValue = -3f,
-+            targetValue = 3f,
-+            animationSpec = infiniteRepeatable(
-+                animation = tween(2800, easing = GMotion.Easing),
-+                repeatMode = RepeatMode.Reverse
-+            ),
-+            label = "onboardFloatY"
-+        )
-+        value
-+    }
-+
-+    BoxWithConstraints(modifier) {
-+        val compact = maxHeight < 560.dp
-+        val visual = minOf(maxWidth * 0.64f, if (compact) 196.dp else 248.dp)
-+        Column(
-+            Modifier.fillMaxSize().padding(horizontal = 4.dp),
-+            horizontalAlignment = Alignment.CenterHorizontally,
-+            verticalArrangement = Arrangement.Center
-+        ) {
-+            Box(
-+                Modifier.size(visual)
-+                    .graphicsLayer {
-+                        translationX = visualShift
-+                        alpha = 1f - distance * 0.35f
-+                        val scale = 1f - distance * 0.05f
-+                        scaleX = scale
-+                        scaleY = scale
-+                    },
-+                contentAlignment = Alignment.Center
-+            ) {
-+                // Quiet concentric rings on the existing palette.
-+                Box(
-+                    Modifier.fillMaxSize().clip(CircleShape)
-+                        .border(1.dp, G.border, CircleShape)
-+                )
-+                Box(
-+                    Modifier.fillMaxSize(0.78f).clip(CircleShape)
-+                        .background(G.card)
-+                        .border(1.dp, G.border, CircleShape)
-+                )
-+                // Centre tile follows the app icon rule: inverse box,
-+                // inverse icon; the folder stays blue.
-+                val tile = visual * 0.34f
-+                Box(
-+                    Modifier.size(tile)
-+                        .shadow(14.dp, RoundedCornerShape(tile * 0.32f),
-+                            ambientColor = Color(0x1A141E3C), spotColor = Color(0x1A141E3C))
-+                        .clip(RoundedCornerShape(tile * 0.32f))
-+                        .background(G.inverseBox),
-+                    contentAlignment = Alignment.Center
-+                ) {
-+                    Icon(
-+                        page.icon,
-+                        contentDescription = null,
-+                        tint = if (page.icon == GIcons.Folder) G.FolderBlue else G.inverseOnBox,
-+                        modifier = Modifier.size(tile * 0.48f)
-+                    )
-+                }
-+                // One small satellite badge, softly floating.
-+                Box(
-+                    Modifier.align(Alignment.TopEnd)
-+                        .offset(x = (-visual * 0.06f), y = visual * 0.10f + floatY.dp)
-+                        .size(44.dp)
-+                        .shadow(8.dp, CircleShape,
-+                            ambientColor = Color(0x14141E3C), spotColor = Color(0x14141E3C))
-+                        .clip(CircleShape)
-+                        .background(G.card)
-+                        .border(1.dp, G.border, CircleShape),
-+                    contentAlignment = Alignment.Center
-+                ) {
-+                    Icon(
-+                        page.satellite,
-+                        contentDescription = null,
-+                        tint = G.TgBlue,
-+                        modifier = Modifier.size(20.dp)
-+                    )
-+                }
-+            }
-+
-+            Spacer(Modifier.height(if (compact) 26.dp else 38.dp))
-+            Column(
-+                Modifier.graphicsLayer {
-+                    translationX = textShift
-+                    alpha = 1f - distance * 0.6f
-+                },
-+                horizontalAlignment = Alignment.CenterHorizontally
-+            ) {
-+                GText(
-+                    page.eyebrow.local().uppercase(), 11.sp, FontWeight.Bold,
-+                    color = G.TgBlue, align = TextAlign.Center, maxLines = 1,
-+                    letterSpacing = 2.2.sp, lineHeight = 14.sp
-+                )
-+                Spacer(Modifier.height(12.dp))
-+                GText(
-+                    page.headline.local(), if (compact) 26.sp else 30.sp,
-+                    FontWeight.ExtraBold, align = TextAlign.Center,
-+                    lineHeight = if (compact) 32.sp else 37.sp,
-+                    modifier = Modifier.widthIn(max = 380.dp)
-+                )
-+                Spacer(Modifier.height(12.dp))
-+                GText(
-+                    page.description.local(), 15.sp, color = G.muted,
-+                    align = TextAlign.Center, lineHeight = 22.sp,
-+                    modifier = Modifier.widthIn(max = 340.dp)
-+                )
-+            }
-+        }
-+    }
-+}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPay.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPay.kt
 new file mode 100644
 index 0000000..5a4bb10
@@ -61912,10 +61482,10 @@ index 0000000..d73fc79
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt
 new file mode 100644
-index 0000000..341215d
+index 0000000..4282704
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt
-@@ -0,0 +1,972 @@
+@@ -0,0 +1,656 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import com.drdisagree.teledrive.presentation.common.trf
@@ -61926,8 +61496,8 @@ index 0000000..341215d
 +import androidx.compose.animation.core.tween
 +import androidx.compose.animation.fadeIn
 +import androidx.compose.animation.fadeOut
-+import androidx.compose.animation.slideInVertically
-+import androidx.compose.animation.slideOutVertically
++import androidx.compose.animation.slideInHorizontally
++import androidx.compose.animation.slideOutHorizontally
 +import androidx.compose.animation.togetherWith
 +import androidx.compose.foundation.Canvas
 +import androidx.compose.foundation.background
@@ -61965,12 +61535,10 @@ index 0000000..341215d
 +import androidx.compose.ui.Modifier
 +import androidx.compose.ui.draw.alpha
 +import androidx.compose.ui.draw.clip
++import androidx.compose.ui.draw.scale
 +import androidx.compose.ui.geometry.Offset
 +import androidx.compose.ui.geometry.Size
 +import androidx.compose.ui.graphics.Brush
-+import androidx.compose.ui.graphics.PathEffect
-+import androidx.compose.ui.graphics.drawscope.rotate
-+import androidx.compose.ui.graphics.graphicsLayer
 +import androidx.compose.ui.graphics.Color
 +import androidx.compose.ui.graphics.StrokeCap
 +import androidx.compose.ui.graphics.drawscope.Stroke
@@ -62009,12 +61577,6 @@ index 0000000..341215d
 + * light background/font, then one permission page whose Allow button runs
 + * the Android permission dialogs in sequence. Later permission passes keep
 + * the short automatic flow. Shown once (see TeleDriveApp gate).
-+ *
-+ * Design: an editorial, formal composition of Megh Drive's own — eyebrow
-+ * label and headline first, then an arch-geometry illustration with
-+ * staggered entrances and slow orbital / parallax drift, over hairline
-+ * progress segments and a rectangular action bar. The background gradient
-+ * and colour palette are the app's existing ones, unchanged.
 + */
 +@Composable
 +fun GWelcomeAuto(
@@ -62102,11 +61664,10 @@ index 0000000..341215d
 +        return
 +    }
 +
-+    // Animation clock for the page illustrations. It never resets: each
-+    // page remembers the clock value it entered at, so the outgoing page
-+    // keeps its own entrance progress while the next page rises in.
++    // Animation clock for the page illustrations (loops per page).
 +    var clock by remember { mutableFloatStateOf(0f) }
-+    LaunchedEffect(Unit) {
++    LaunchedEffect(page) {
++        clock = 0f
 +        while (true) {
 +            delay(50)
 +            clock += 0.05f
@@ -62127,19 +61688,12 @@ index 0000000..341215d
 +        tr("Files stay in your own Telegram account — never on our servers. Only you hold the keys."),
 +        tr("To show and organise your photos, videos and files, Megh Drive needs access to your storage. You can change this anytime in Settings.")
 +    )
-+    val eyebrows = listOf(
-+        tr("Cloud storage"),
-+        tr("Organised"),
-+        tr("Backup"),
-+        tr("Private and secure"),
-+        tr("Your permission")
-+    )
 +
 +    var dragTotal by remember { mutableFloatStateOf(0f) }
 +    Column(
 +        Modifier.fillMaxSize().background(ObBg)
 +            .windowInsetsPadding(WindowInsets.statusBars)
-+            .padding(horizontal = 24.dp)
++            .padding(horizontal = 22.dp)
 +            .pointerInput(page, running) {
 +                if (running) return@pointerInput
 +                detectHorizontalDragGestures(
@@ -62152,161 +61706,110 @@ index 0000000..341215d
 +                )
 +            }
 +    ) {
-+        Spacer(Modifier.height(16.dp))
++        Spacer(Modifier.height(14.dp))
 +        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
 +            MeghMark(width = 24.dp)
-+            Spacer(Modifier.width(9.dp))
++            Spacer(Modifier.width(8.dp))
 +            GText(tr("Megh Drive"), 15.sp, FontWeight.Bold, color = ObInk)
 +            Spacer(Modifier.weight(1f))
 +            if (!running) {
 +                GText(
 +                    if (page < 4) tr("Skip") else tr("Not now"), 13.sp,
 +                    FontWeight.SemiBold, color = ObMuted,
-+                    modifier = Modifier.clip(RoundedCornerShape(8.dp))
++                    modifier = Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.65f))
 +                        .gClickable(role = Role.Button) {
 +                            if (page < 4) page = 4 else finish()
 +                        }
-+                        .padding(horizontal = 10.dp, vertical = 8.dp)
++                        .padding(horizontal = 14.dp, vertical = 7.dp)
 +                )
 +            }
 +        }
-+        Spacer(Modifier.height(12.dp))
-+        Box(Modifier.fillMaxWidth().height(1.dp).background(ObInk.copy(alpha = 0.14f)))
 +
 +        AnimatedContent(
 +            targetState = page,
 +            transitionSpec = {
-+                val forward = targetState >= initialState
-+                (slideInVertically(tween(430)) { if (forward) it / 6 else -it / 6 } +
-+                    fadeIn(tween(430))) togetherWith
-+                    (slideOutVertically(tween(430)) { if (forward) -it / 9 else it / 9 } +
-+                        fadeOut(tween(300)))
++                (slideInHorizontally(tween(380)) { it / 3 } + fadeIn(tween(380))) togetherWith
++                    (slideOutHorizontally(tween(380)) { -it / 3 } + fadeOut(tween(300)))
 +            },
 +            label = "onboardingPage",
 +            modifier = Modifier.weight(1f)
 +        ) { current ->
-+            val startClock = remember(current) { clock }
-+            val local = (clock - startClock).coerceAtLeast(0f)
-+            Column(Modifier.fillMaxSize().padding(top = 22.dp)) {
-+                Row(
-+                    Modifier.fillMaxWidth().rise(enter(local, 0.02f), 10f),
-+                    verticalAlignment = Alignment.CenterVertically
-+                ) {
-+                    Box(Modifier.size(6.dp).background(ObInk))
-+                    Spacer(Modifier.width(9.dp))
-+                    GText(
-+                        eyebrows[current].uppercase(), 11.sp, FontWeight.Bold,
-+                        color = ObMuted, letterSpacing = 2.sp, maxLines = 1
-+                    )
-+                    Spacer(Modifier.weight(1f))
-+                    if (current < 4) {
-+                        GText(
-+                            "0${current + 1} / 04", 11.sp, FontWeight.SemiBold,
-+                            color = ObMuted, letterSpacing = 1.5.sp
-+                        )
-+                    }
-+                }
-+                Spacer(Modifier.height(14.dp))
-+                GText(
-+                    if (running) tr("Almost there.") else titles[current],
-+                    30.sp, FontWeight.ExtraBold, color = ObInk, lineHeight = 35.sp,
-+                    modifier = Modifier.rise(enter(local, 0.10f), 16f)
-+                )
-+                Spacer(Modifier.height(10.dp))
-+                GText(
-+                    if (running) tr("Allow each step, then come back — Megh Drive continues by itself.")
-+                    else subtitles[current],
-+                    14.sp, color = ObMuted, lineHeight = 20.sp,
-+                    modifier = Modifier.fillMaxWidth(0.94f).rise(enter(local, 0.18f), 14f)
-+                )
++            Column(Modifier.fillMaxSize()) {
 +                Box(
 +                    Modifier.fillMaxWidth().weight(1f),
 +                    contentAlignment = Alignment.Center
 +                ) {
 +                    when {
 +                        running -> PermissionRunning(steps, index)
-+                        current == 0 -> PageCloudOrbit(local)
-+                        current == 1 -> PageMasonry(local)
-+                        current == 2 -> PageStaircase(local)
-+                        current == 3 -> PageVault(local)
-+                        else -> PagePermissionCard(local)
++                        current == 0 -> PageBackup(clock)
++                        current == 1 -> PageSearch(clock)
++                        current == 2 -> PageSync(clock)
++                        current == 3 -> PagePrivate(clock)
++                        else -> PagePermission(clock)
 +                    }
 +                }
++                GText(
++                    if (running) tr("Almost there.") else titles[current],
++                    31.sp, FontWeight.ExtraBold, color = ObInk, lineHeight = 36.sp
++                )
++                Spacer(Modifier.height(10.dp))
++                GText(
++                    if (running) tr("Allow each step, then come back — Megh Drive continues by itself.")
++                    else subtitles[current],
++                    14.sp, color = ObMuted, lineHeight = 20.sp
++                )
++                Spacer(Modifier.height(26.dp))
 +            }
 +        }
 +
-+        // Formal footer: hairline progress segments over a rectangular
-+        // action bar (no dots, no round floating button).
-+        if (page < 4 && !running) {
-+            Row(
-+                Modifier.fillMaxWidth(),
-+                horizontalArrangement = Arrangement.spacedBy(6.dp)
-+            ) {
-+                repeat(4) { i ->
-+                    Box(
-+                        Modifier.weight(1f).height(3.dp).clip(RoundedCornerShape(2.dp))
-+                            .background(if (i <= page) ObInk else Color.White.copy(alpha = 0.45f))
-+                    )
-+                }
-+            }
-+        } else {
-+            Box(Modifier.fillMaxWidth().height(3.dp))
-+        }
-+        Spacer(Modifier.height(16.dp))
 +        Row(
-+            Modifier.fillMaxWidth().padding(bottom = 28.dp),
++            Modifier.fillMaxWidth().padding(bottom = 30.dp),
 +            verticalAlignment = Alignment.CenterVertically
 +        ) {
-+            when {
-+                page < 4 && !running -> {
-+                    GText(
-+                        "0${page + 1} — 04", 12.sp, FontWeight.SemiBold,
-+                        color = ObInk, letterSpacing = 1.5.sp
-+                    )
-+                    Spacer(Modifier.weight(1f))
-+                    Box(
-+                        Modifier.width(172.dp).height(56.dp)
-+                            .clip(RoundedCornerShape(16.dp)).background(ObInk)
-+                            .gClickable(role = Role.Button) { page += 1 },
-+                        contentAlignment = Alignment.Center
-+                    ) {
-+                        Row(verticalAlignment = Alignment.CenterVertically) {
-+                            GText(tr("Next"), 15.sp, FontWeight.Bold, color = Color.White)
-+                            Spacer(Modifier.width(10.dp))
-+                            Icon(
-+                                GIcons.ChevronRight, null, tint = Color.White,
-+                                modifier = Modifier.size(19.dp)
-+                            )
++            if (page < 4 && !running) {
++                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
++                    repeat(4) { i ->
++                        Box(
++                            Modifier.size(if (i == page) 20.dp else 7.dp, 7.dp)
++                                .clip(CircleShape)
++                                .background(if (i == page) ObInk else Color(0xFFB9C2CD))
++                        )
++                    }
++                }
++                Spacer(Modifier.weight(1f))
++                Box(
++                    Modifier.size(58.dp).clip(CircleShape).background(ObInk)
++                        .gClickable(role = Role.Button) { page += 1 },
++                    contentAlignment = Alignment.Center
++                ) {
++                    Icon(GIcons.ChevronRight, tr("Next"), tint = Color.White, modifier = Modifier.size(26.dp))
++                }
++            } else if (!running) {
++                Box(
++                    Modifier.fillMaxWidth().height(58.dp).clip(CircleShape).background(ObInk)
++                        .gClickable(role = Role.Button) {
++                            if (steps.isEmpty()) finish() else running = true
++                        },
++                    contentAlignment = Alignment.Center
++                ) {
++                    Row(verticalAlignment = Alignment.CenterVertically) {
++                        GText(tr("Allow access"), 16.sp, FontWeight.Bold, color = Color.White)
++                        Spacer(Modifier.width(12.dp))
++                        Box(
++                            Modifier.size(34.dp).clip(CircleShape).background(Color.White),
++                            contentAlignment = Alignment.Center
++                        ) {
++                            Icon(GIcons.ChevronRight, null, tint = ObInk, modifier = Modifier.size(20.dp))
 +                        }
 +                    }
 +                }
-+                !running -> {
-+                    Box(
-+                        Modifier.fillMaxWidth().height(58.dp)
-+                            .clip(RoundedCornerShape(16.dp)).background(ObInk)
-+                            .gClickable(role = Role.Button) {
-+                                if (steps.isEmpty()) finish() else running = true
-+                            },
-+                        contentAlignment = Alignment.Center
-+                    ) {
-+                        Row(verticalAlignment = Alignment.CenterVertically) {
-+                            Icon(
-+                                GIcons.Lock, null, tint = Color.White,
-+                                modifier = Modifier.size(18.dp)
-+                            )
-+                            Spacer(Modifier.width(10.dp))
-+                            GText(tr("Allow access"), 16.sp, FontWeight.Bold, color = Color.White)
-+                        }
-+                    }
-+                }
-+                else -> {
-+                    GText(
-+                        tr("Continue without these"), 13.sp, color = ObMuted,
-+                        modifier = Modifier.clip(RoundedCornerShape(8.dp))
-+                            .gClickable(role = Role.Button, onClick = ::finish)
-+                            .padding(horizontal = 12.dp, vertical = 8.dp)
-+                    )
-+                }
++            } else {
++                GText(
++                    tr("Continue without these"), 13.sp, color = ObMuted,
++                    modifier = Modifier.clip(RoundedCornerShape(8.dp))
++                        .gClickable(role = Role.Button, onClick = ::finish)
++                        .padding(horizontal = 12.dp, vertical = 8.dp)
++                )
 +            }
 +        }
 +    }
@@ -62315,18 +61818,11 @@ index 0000000..341215d
 +@Composable
 +private fun PermissionRunning(steps: List<GWelcomeStep>, index: Int) {
 +    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-+        Box(contentAlignment = Alignment.Center) {
-+            Box(
-+                Modifier.size(118.dp, 142.dp).offset(x = 10.dp, y = 10.dp)
-+                    .clip(ArchShape).border(1.dp, ObInk.copy(alpha = 0.22f), ArchShape)
-+            )
-+            Box(
-+                Modifier.size(118.dp, 142.dp).clip(ArchShape).background(ObCard)
-+                    .border(1.dp, ObBorder, ArchShape),
-+                contentAlignment = Alignment.Center
-+            ) { MeghMark(width = 60.dp) }
-+        }
-+        Spacer(Modifier.height(24.dp))
++        Box(
++            Modifier.size(96.dp).clip(CircleShape).background(Color.White),
++            contentAlignment = Alignment.Center
++        ) { MeghMark(width = 62.dp) }
++        Spacer(Modifier.height(22.dp))
 +        CircularProgressIndicator(color = ObBlue, strokeWidth = 3.dp, modifier = Modifier.size(28.dp))
 +        Spacer(Modifier.height(16.dp))
 +        if (index < steps.size) {
@@ -62338,321 +61834,14 @@ index 0000000..341215d
 +    }
 +}
 +
-+// ---- shared motion helpers (lightweight: plain maths on the 50 ms clock) ----
-+
-+/** Arch geometry used across the new onboarding: tall rounded crown,
-+ *  near-square base — deliberately unlike a plain rounded rectangle. */
-+private val ArchShape = RoundedCornerShape(
-+    topStart = 92.dp, topEnd = 92.dp, bottomEnd = 18.dp, bottomStart = 18.dp
-+)
-+
 +private fun frac(clock: Float, cycle: Float): Float = (clock % cycle) / cycle
 +
-+/** Smoothstep entrance progress for an element that starts at [delay]. */
-+private fun enter(clock: Float, delay: Float, duration: Float = 0.55f): Float {
-+    val t = ((clock - delay) / duration).coerceIn(0f, 1f)
-+    return t * t * (3f - 2f * t)
-+}
-+
-+/** Fade + rise used for the staggered entrances. */
-+private fun Modifier.rise(progress: Float, distance: Float = 18f): Modifier =
-+    this.alpha(progress).offset(y = ((1f - progress) * distance).dp)
-+
-+private fun bob(clock: Float, speed: Float, phase: Float, amplitude: Float): Float =
-+    kotlin.math.sin(clock * speed + phase) * amplitude
-+
 +@Composable
-+private fun FloatTile(
-+    icon: ImageVector,
-+    clock: Float,
-+    delay: Float,
-+    bobPhase: Float,
-+    modifier: Modifier = Modifier,
-+    size: androidx.compose.ui.unit.Dp = 62.dp
-+) {
-+    Box(
-+        modifier
-+            .offset(y = bob(clock, 1.35f, bobPhase, 5f).dp)
-+            .rise(enter(clock, delay), 22f)
-+            .size(size)
-+            .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomEnd = 20.dp, bottomStart = 6.dp))
-+            .background(ObCard)
-+            .border(
-+                1.dp, ObBorder,
-+                RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomEnd = 20.dp, bottomStart = 6.dp)
-+            ),
-+        contentAlignment = Alignment.Center
-+    ) { Icon(icon, null, tint = ObBlue, modifier = Modifier.size(27.dp)) }
-+}
-+
-+/**
-+ * Page 1 — cloud storage / no limit / Telegram connect.
-+ * An arch portal holding the mark and the Telegram connect medallion,
-+ * ringed by two tilted orbital ellipses with travelling points; photo,
-+ * video and document tiles drift in a diagonal column at different
-+ * depths (parallax), and an ink "No limit" plaque anchors the base.
-+ */
-+@Composable
-+private fun PageCloudOrbit(clock: Float) {
-+    Box(Modifier.fillMaxWidth().height(328.dp)) {
-+        Canvas(Modifier.fillMaxSize()) {
-+            val centre = Offset(size.width * 0.66f, size.height * 0.46f)
-+            val dash = PathEffect.dashPathEffect(floatArrayOf(5f, 9f))
-+            // Hairline leaders from the drifting tiles to the portal.
-+            listOf(0.16f, 0.46f, 0.76f).forEach { fy ->
-+                drawLine(
-+                    ObInk.copy(alpha = 0.16f),
-+                    Offset(size.width * 0.20f, size.height * fy),
-+                    Offset(centre.x - size.width * 0.20f, centre.y),
-+                    strokeWidth = 1.6f, pathEffect = dash
-+                )
-+            }
-+            // Two tilted orbital rings around the portal.
-+            rotate(-18f, centre) {
-+                drawOval(
-+                    ObInk.copy(alpha = 0.28f),
-+                    topLeft = Offset(centre.x - size.width * 0.40f, centre.y - size.height * 0.30f),
-+                    size = Size(size.width * 0.80f, size.height * 0.60f),
-+                    style = Stroke(width = 1.8f)
-+                )
-+                drawOval(
-+                    ObBlue.copy(alpha = 0.35f),
-+                    topLeft = Offset(centre.x - size.width * 0.47f, centre.y - size.height * 0.37f),
-+                    size = Size(size.width * 0.94f, size.height * 0.74f),
-+                    style = Stroke(width = 1.4f, pathEffect = dash)
-+                )
-+            }
-+            // Points travelling the outer orbit (parametric ellipse,
-+            // rotated to match the ring).
-+            val tilt = Math.toRadians(-18.0)
-+            listOf(0.0, 2.1, 4.2).forEachIndexed { i, seed ->
-+                val a = clock * 0.55 + seed
-+                val ex = kotlin.math.cos(a) * size.width * 0.47f
-+                val ey = kotlin.math.sin(a) * size.height * 0.37f
-+                val px = centre.x + (ex * kotlin.math.cos(tilt) - ey * kotlin.math.sin(tilt)).toFloat()
-+                val py = centre.y + (ex * kotlin.math.sin(tilt) + ey * kotlin.math.cos(tilt)).toFloat()
-+                drawCircle(
-+                    if (i == 1) ObGreen else ObBlue,
-+                    radius = if (i == 0) 7f else 5f,
-+                    center = Offset(px, py)
-+                )
-+            }
-+        }
-+        // Arch portal, offset right of centre.
-+        val portalIn = enter(clock, 0.22f)
-+        Box(
-+            Modifier.align(Alignment.CenterEnd).offset(x = (-16).dp, y = (-8).dp)
-+                .graphicsLayer {
-+                    alpha = portalIn
-+                    scaleX = 0.96f + 0.04f * portalIn
-+                    scaleY = 0.96f + 0.04f * portalIn
-+                    translationY = (1f - portalIn) * 26f
-+                }
-+                .size(186.dp, 252.dp).clip(ArchShape).background(ObCard)
-+                .border(1.dp, ObBorder, ArchShape),
-+            contentAlignment = Alignment.Center
-+        ) {
-+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-+                MeghMark(width = 76.dp)
-+                Spacer(Modifier.height(20.dp))
-+                Box(Modifier.width(34.dp).height(1.dp).background(ObBorder))
-+                Spacer(Modifier.height(18.dp))
-+                Box(
-+                    Modifier.size(46.dp).clip(CircleShape).background(ObBlue),
-+                    contentAlignment = Alignment.Center
-+                ) {
-+                    Icon(
-+                        GIcons.Telegram, null, tint = Color.White,
-+                        modifier = Modifier.size(23.dp).offset(x = (-1).dp)
-+                    )
-+                }
-+                Spacer(Modifier.height(10.dp))
-+                GText(tr("Telegram"), 14.sp, FontWeight.Bold, color = ObInk, maxLines = 1)
-+                GText(
-+                    tr("Connect Telegram"), 11.sp, color = ObMuted, maxLines = 1,
-+                    modifier = Modifier.padding(horizontal = 12.dp)
-+                )
-+            }
-+        }
-+        // Diagonal drifting tiles (photo / video / document).
-+        FloatTile(GIcons.Image, clock, 0.34f, 0f,
-+            Modifier.align(Alignment.TopStart).offset(x = 4.dp, y = 14.dp))
-+        FloatTile(GIcons.Video, clock, 0.46f, 2.1f,
-+            Modifier.align(Alignment.TopStart).offset(x = 46.dp, y = 112.dp))
-+        FloatTile(GIcons.Doc, clock, 0.58f, 4.2f,
-+            Modifier.align(Alignment.TopStart).offset(x = 8.dp, y = 210.dp))
-+        // Ink plaque anchoring the composition.
-+        Column(
-+            Modifier.align(Alignment.BottomStart).offset(x = 2.dp, y = (-2).dp)
-+                .rise(enter(clock, 0.72f), 18f)
-+                .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 16.dp, bottomEnd = 16.dp, bottomStart = 16.dp))
-+                .background(ObInk)
-+                .padding(horizontal = 16.dp, vertical = 11.dp)
-+        ) {
-+            GText(tr("No limit"), 16.sp, FontWeight.Bold, color = Color.White, maxLines = 1)
-+            GText(
-+                tr("Cloud storage"), 11.sp, color = Color.White.copy(alpha = 0.72f),
-+                maxLines = 1
-+            )
-+        }
-+    }
-+}
-+
-+/**
-+ * Page 2 — everything organised. A staggered masonry of four unequal
-+ * category slabs around a central search medallion with a slowly
-+ * sweeping ring; the two columns drift in opposite phase.
-+ */
-+@Composable
-+private fun PageMasonry(clock: Float) {
-+    Box(Modifier.fillMaxWidth().height(328.dp)) {
-+        MasonrySlab(
-+            GIcons.Image, tr("Photos"), clock, 0.16f, 0f,
-+            Modifier.align(Alignment.TopStart).offset(x = 2.dp, y = 2.dp), 148.dp
-+        )
-+        MasonrySlab(
-+            GIcons.Video, tr("Videos"), clock, 0.28f, 3.1f,
-+            Modifier.align(Alignment.TopEnd).offset(x = (-2).dp, y = 44.dp), 116.dp
-+        )
-+        MasonrySlab(
-+            GIcons.Doc, tr("Docs"), clock, 0.40f, 3.1f,
-+            Modifier.align(Alignment.BottomStart).offset(x = 2.dp, y = (-44).dp), 116.dp
-+        )
-+        MasonrySlab(
-+            GIcons.Folder, tr("Folders"), clock, 0.52f, 0f,
-+            Modifier.align(Alignment.BottomEnd).offset(x = (-2).dp, y = (-2).dp), 148.dp
-+        )
-+        // Central search medallion with sweeping ring.
-+        val medallionIn = enter(clock, 0.62f)
-+        Box(
-+            Modifier.align(Alignment.Center)
-+                .graphicsLayer {
-+                    alpha = medallionIn
-+                    scaleX = 0.8f + 0.2f * medallionIn
-+                    scaleY = 0.8f + 0.2f * medallionIn
-+                }
-+                .size(84.dp),
-+            contentAlignment = Alignment.Center
-+        ) {
-+            Canvas(Modifier.fillMaxSize()) {
-+                drawArc(
-+                    color = ObBlue, startAngle = (clock * 70f) % 360f,
-+                    sweepAngle = 110f, useCenter = false,
-+                    topLeft = Offset(2f, 2f),
-+                    size = Size(size.width - 4f, size.height - 4f),
-+                    style = Stroke(width = 3.5f, cap = StrokeCap.Round)
-+                )
-+            }
-+            Box(
-+                Modifier.size(62.dp).clip(CircleShape).background(ObInk),
-+                contentAlignment = Alignment.Center
-+            ) {
-+                Icon(GIcons.Search, null, tint = Color.White, modifier = Modifier.size(26.dp))
-+            }
-+        }
-+    }
-+}
-+
-+@Composable
-+private fun MasonrySlab(
-+    icon: ImageVector,
-+    label: String,
-+    clock: Float,
-+    delay: Float,
-+    bobPhase: Float,
-+    modifier: Modifier,
-+    height: androidx.compose.ui.unit.Dp
-+) {
-+    val shape = RoundedCornerShape(
-+        topStart = 22.dp, topEnd = 22.dp, bottomEnd = 22.dp, bottomStart = 6.dp
-+    )
-+    Column(
-+        modifier
-+            .offset(y = bob(clock, 1.1f, bobPhase, 4f).dp)
-+            .rise(enter(clock, delay), 26f)
-+            .size(140.dp, height).clip(shape).background(ObCard)
-+            .border(1.dp, ObBorder, shape)
-+            .padding(16.dp),
-+        verticalArrangement = Arrangement.SpaceBetween
-+    ) {
-+        Box(
-+            Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(ObChip),
-+            contentAlignment = Alignment.Center
-+        ) { Icon(icon, null, tint = ObBlue, modifier = Modifier.size(21.dp)) }
-+        GText(label, 15.sp, FontWeight.Bold, color = ObInk, maxLines = 1)
-+    }
-+}
-+
-+/**
-+ * Page 3 — photo/video backup. Three media cards climb a dotted arc
-+ * in steps toward the cloud mark; a status caption with a hairline
-+ * progress rule sits top-left, checks land one by one.
-+ */
-+@Composable
-+private fun PageStaircase(clock: Float) {
-+    val phase = frac(clock, 4.2f)
++private fun PageBackup(clock: Float) {
++    val phase = frac(clock, 4.2f) // 0..1 loop
 +    val done = (phase * 3.4f).toInt().coerceIn(0, 3)
-+    Box(Modifier.fillMaxWidth().height(328.dp)) {
-+        Canvas(Modifier.fillMaxSize()) {
-+            val dash = PathEffect.dashPathEffect(floatArrayOf(4f, 9f))
-+            val start = Offset(size.width * 0.16f, size.height * 0.88f)
-+            val control = Offset(size.width * 0.42f, size.height * 0.30f)
-+            val end = Offset(size.width * 0.82f, size.height * 0.20f)
-+            // Dotted climb, sampled from the quadratic curve.
-+            var prev = start
-+            for (i in 1..28) {
-+                val t = i / 28f
-+                val p = Offset(
-+                    (1 - t) * (1 - t) * start.x + 2 * (1 - t) * t * control.x + t * t * end.x,
-+                    (1 - t) * (1 - t) * start.y + 2 * (1 - t) * t * control.y + t * t * end.y
-+                )
-+                drawLine(ObInk.copy(alpha = 0.30f), prev, p, strokeWidth = 2f, pathEffect = dash)
-+                prev = p
-+            }
-+            // A point of light travelling the climb with the backup.
-+            val t = phase.coerceAtMost(0.97f)
-+            drawCircle(
-+                ObBlue, radius = 8f,
-+                center = Offset(
-+                    (1 - t) * (1 - t) * start.x + 2 * (1 - t) * t * control.x + t * t * end.x,
-+                    (1 - t) * (1 - t) * start.y + 2 * (1 - t) * t * control.y + t * t * end.y
-+                )
-+            )
-+        }
-+        // Status caption with hairline progress.
-+        Column(
-+            Modifier.align(Alignment.TopStart).offset(x = 2.dp, y = 6.dp)
-+                .rise(enter(clock, 0.14f), 14f)
-+        ) {
-+            GText(
-+                if (done >= 3) tr("Backed up to Telegram") else tr("Backing up to Telegram"),
-+                14.sp, FontWeight.Bold, color = ObInk, maxLines = 1
-+            )
-+            Spacer(Modifier.height(9.dp))
-+            Box(
-+                Modifier.width(148.dp).height(3.dp).clip(RoundedCornerShape(2.dp))
-+                    .background(ObInk.copy(alpha = 0.14f))
-+            ) {
-+                Box(
-+                    Modifier.fillMaxWidth(phase.coerceAtMost(1f)).height(3.dp)
-+                        .clip(RoundedCornerShape(2.dp)).background(ObInk)
-+                )
-+            }
-+            Spacer(Modifier.height(7.dp))
-+            GText("$done/3", 11.sp, FontWeight.SemiBold, color = ObMuted)
-+        }
-+        // Cloud mark waiting at the top of the climb.
-+        val cloudIn = enter(clock, 0.30f)
-+        Box(
-+            Modifier.align(Alignment.TopEnd).offset(x = (-6).dp, y = 2.dp)
-+                .graphicsLayer {
-+                    alpha = cloudIn
-+                    scaleX = 0.9f + 0.1f * cloudIn
-+                    scaleY = 0.9f + 0.1f * cloudIn
-+                }
-+                .size(92.dp),
-+            contentAlignment = Alignment.Center
-+        ) {
++    Column(horizontalAlignment = Alignment.CenterHorizontally) {
++        Box(Modifier.size(150.dp), contentAlignment = Alignment.Center) {
 +            Canvas(Modifier.fillMaxSize()) {
 +                drawCircle(Color.White.copy(alpha = 0.55f), radius = size.minDimension / 2f)
 +                drawArc(
@@ -62661,229 +61850,294 @@ index 0000000..341215d
 +                    useCenter = false,
 +                    topLeft = Offset(3f, 3f),
 +                    size = Size(size.width - 6f, size.height - 6f),
-+                    style = Stroke(width = 4f, cap = StrokeCap.Round)
++                    style = Stroke(width = 5f, cap = StrokeCap.Round)
 +                )
 +            }
-+            MeghMark(width = 46.dp)
++            MeghMark(width = 64.dp)
 +        }
-+        // The three climbing steps: photo, video, document.
-+        StepCard(GIcons.Image, "Trip.jpg", tr("2.4 MB"), clock, 0.24f, 0f, done > 0,
-+            Modifier.align(Alignment.BottomStart).offset(x = 0.dp, y = (-4).dp))
-+        StepCard(GIcons.Video, "Clip.mp4", tr("48 MB"), clock, 0.38f, 2.0f, done > 1,
-+            Modifier.align(Alignment.BottomStart).offset(x = 88.dp, y = (-92).dp))
-+        StepCard(GIcons.Doc, "Notes.pdf", tr("310 KB"), clock, 0.52f, 4.0f, done > 2,
-+            Modifier.align(Alignment.BottomStart).offset(x = 176.dp, y = (-180).dp))
++        Spacer(Modifier.height(22.dp))
++        Column(
++            Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(ObCard)
++                .border(1.dp, ObBorder, RoundedCornerShape(22.dp))
++                .padding(horizontal = 16.dp, vertical = 13.dp)
++        ) {
++            Row(Modifier.fillMaxWidth()) {
++                GText(
++                    if (done >= 3) tr("Backed up to Telegram") else tr("Backing up to Telegram"),
++                    13.sp, FontWeight.Bold, color = ObInk, modifier = Modifier.weight(1f)
++                )
++                GText("$done/3", 12.sp, color = ObMuted)
++            }
++            Spacer(Modifier.height(8.dp))
++            BackupRow(GIcons.Image, "Trip.jpg", tr("2.4 MB"), 0, phase)
++            BackupRow(GIcons.Doc, "Notes.pdf", tr("310 KB"), 1, phase)
++            BackupRow(GIcons.Video, "Clip.mp4", tr("48 MB"), 2, phase)
++        }
 +    }
 +}
 +
 +@Composable
-+private fun StepCard(
-+    icon: ImageVector,
-+    name: String,
-+    sizeLabel: String,
-+    clock: Float,
-+    delay: Float,
-+    bobPhase: Float,
-+    isDone: Boolean,
-+    modifier: Modifier
-+) {
-+    val shape = RoundedCornerShape(
-+        topStart = 18.dp, topEnd = 18.dp, bottomEnd = 18.dp, bottomStart = 6.dp
-+    )
-+    Box(modifier) {
++private fun BackupRow(icon: ImageVector, name: String, size: String, slot: Int, phase: Float) {
++    val local = ((phase * 3.4f) - slot).coerceIn(0f, 1f)
++    val isDone = local >= 1f
++    Row(
++        Modifier.fillMaxWidth().padding(vertical = 5.dp),
++        verticalAlignment = Alignment.CenterVertically
++    ) {
++        Box(
++            Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(ObChip),
++            contentAlignment = Alignment.Center
++        ) { Icon(icon, null, tint = ObBlue, modifier = Modifier.size(18.dp)) }
++        Spacer(Modifier.width(10.dp))
++        Column(Modifier.weight(1f)) {
++            GText(name, 13.sp, FontWeight.SemiBold, color = ObInk, maxLines = 1)
++            GText(size, 11.sp, color = ObMuted, maxLines = 1)
++            if (!isDone && local > 0f) {
++                Spacer(Modifier.height(4.dp))
++                Box(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(ObChip)) {
++                    Box(
++                        Modifier.fillMaxWidth(local).height(3.dp)
++                            .clip(CircleShape).background(ObInk)
++                    )
++                }
++            }
++        }
++        when {
++            isDone -> Box(
++                Modifier.size(22.dp).clip(CircleShape).background(ObGreen),
++                contentAlignment = Alignment.Center
++            ) { Icon(GIcons.Check, null, tint = Color.White, modifier = Modifier.size(13.dp)) }
++            local > 0f -> GText("${(local * 100).toInt()}%", 12.sp, color = ObMuted)
++            else -> GText(tr("Waiting"), 12.sp, color = ObMuted)
++        }
++    }
++}
++
++@Composable
++private fun PageSearch(clock: Float) {
++    val phase = frac(clock, 4.6f)
++    val word = "holiday"
++    val typed = (phase * 14f).toInt().coerceIn(0, word.length)
++    val showResults = phase > 0.42f
++    val photosChip = phase in 0.62f..0.8f
++    Column {
 +        Row(
-+            Modifier
-+                .offset(y = bob(clock, 1.25f, bobPhase, 3.5f).dp)
-+                .rise(enter(clock, delay), 24f)
-+                .size(122.dp, 64.dp).clip(shape).background(ObCard)
-+                .border(1.dp, ObBorder, shape)
-+                .padding(horizontal = 12.dp),
++            Modifier.fillMaxWidth().height(50.dp).clip(CircleShape).background(ObCard)
++                .border(1.dp, ObBorder, CircleShape)
++                .padding(horizontal = 16.dp),
 +            verticalAlignment = Alignment.CenterVertically
 +        ) {
-+            Box(
-+                Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(ObChip),
-+                contentAlignment = Alignment.Center
-+            ) { Icon(icon, null, tint = ObBlue, modifier = Modifier.size(18.dp)) }
-+            Spacer(Modifier.width(9.dp))
-+            Column {
-+                GText(name, 12.sp, FontWeight.SemiBold, color = ObInk, maxLines = 1)
-+                GText(sizeLabel, 10.sp, color = ObMuted, maxLines = 1)
++            Icon(GIcons.Search, null, tint = ObMuted, modifier = Modifier.size(19.dp))
++            Spacer(Modifier.width(10.dp))
++            GText(
++                if (typed == 0) tr("Search everything") else word.take(typed),
++                15.sp, color = if (typed == 0) ObMuted else ObInk
++            )
++            if ((clock * 2).toInt() % 2 == 0) {
++                Box(Modifier.width(2.dp).height(18.dp).background(ObInk))
 +            }
 +        }
-+        if (isDone) {
-+            Box(
-+                Modifier.align(Alignment.TopEnd).offset(x = 7.dp, y = (-7).dp)
-+                    .size(22.dp).clip(CircleShape).background(ObGreen),
-+                contentAlignment = Alignment.Center
-+            ) { Icon(GIcons.Check, null, tint = Color.White, modifier = Modifier.size(12.dp)) }
++        Spacer(Modifier.height(12.dp))
++        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
++            listOf("All", "Photos", tr("Docs"), "Videos").forEach { label ->
++                val active = if (photosChip) label == "Photos" else label == "All"
++                Box(
++                    Modifier.clip(CircleShape)
++                        .background(if (active && showResults) ObInk else ObChip)
++                        .padding(horizontal = 14.dp, vertical = 7.dp)
++                ) {
++                    GText(
++                        tr(label), 13.sp, FontWeight.SemiBold,
++                        color = if (active && showResults) Color.White else ObMuted
++                    )
++                }
++            }
++        }
++        Spacer(Modifier.height(14.dp))
++        Column(
++            Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(ObCard)
++                .border(1.dp, ObBorder, RoundedCornerShape(22.dp))
++                .padding(horizontal = 16.dp, vertical = 10.dp)
++        ) {
++            if (!showResults) {
++                repeat(4) {
++                    Row(
++                        Modifier.fillMaxWidth().padding(vertical = 9.dp),
++                        verticalAlignment = Alignment.CenterVertically
++                    ) {
++                        Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(ObChip))
++                        Spacer(Modifier.width(12.dp))
++                        Column {
++                            Box(Modifier.width(130.dp).height(10.dp).clip(CircleShape).background(ObChip))
++                            Spacer(Modifier.height(6.dp))
++                            Box(Modifier.width(84.dp).height(8.dp).clip(CircleShape).background(ObChip))
++                        }
++                    }
++                }
++            } else {
++                SearchRow(GIcons.Folder, Color(0xFFF5A623), "Holiday 2024", tr("Folder · 128 items"), photosChip)
++                SearchRow(GIcons.Image, ObBlue, "holiday_beach.jpg", tr("Photo · 3.1 MB"), false)
++                SearchRow(GIcons.Doc, Color(0xFF7C5CFC), "holiday_tickets.pdf", tr("PDF · 420 KB"), photosChip)
++                SearchRow(GIcons.Video, ObInk, "Holiday reel.mp4", tr("Video · 64 MB"), photosChip)
++                GText(
++                    if (photosChip) tr("1 photo matches \"holiday\"") else tr("4 results · 0.03 s"),
++                    11.sp, color = ObMuted, modifier = Modifier.padding(top = 6.dp, bottom = 4.dp)
++                )
++            }
 +        }
 +    }
 +}
 +
-+/**
-+ * Page 4 — private and secure. Layered, gently counter-rotating
-+ * frames around the shield, over a formal numbered ledger of the
-+ * four assurances separated by hairlines.
-+ */
 +@Composable
-+private fun PageVault(clock: Float) {
-+    val phase = frac(clock, 4f)
-+    Column(
-+        Modifier.fillMaxWidth().height(328.dp),
-+        horizontalAlignment = Alignment.CenterHorizontally
++private fun SearchRow(icon: ImageVector, tint: Color, name: String, sub: String, dim: Boolean) {
++    Row(
++        Modifier.fillMaxWidth().padding(vertical = 7.dp).alpha(if (dim) 0.32f else 1f),
++        verticalAlignment = Alignment.CenterVertically
 +    ) {
-+        val shieldIn = enter(clock, 0.16f)
 +        Box(
-+            Modifier.size(138.dp)
-+                .graphicsLayer {
-+                    alpha = shieldIn
-+                    scaleX = 0.92f + 0.08f * shieldIn
-+                    scaleY = 0.92f + 0.08f * shieldIn
-+                },
++            Modifier.size(38.dp).clip(RoundedCornerShape(11.dp)).background(ObChip),
 +            contentAlignment = Alignment.Center
-+        ) {
-+            Box(
-+                Modifier.size(118.dp)
-+                    .graphicsLayer { rotationZ = 7f + bob(clock, 0.9f, 0f, 2.2f) }
-+                    .clip(RoundedCornerShape(30.dp))
-+                    .border(1.dp, ObInk.copy(alpha = 0.30f), RoundedCornerShape(30.dp))
-+            )
-+            Box(
-+                Modifier.size(118.dp)
-+                    .graphicsLayer { rotationZ = -6f + bob(clock, 0.9f, 3.1f, 2.2f) }
-+                    .clip(RoundedCornerShape(30.dp))
-+                    .border(1.dp, ObBlue.copy(alpha = 0.40f), RoundedCornerShape(30.dp))
-+            )
-+            Box(
-+                Modifier.size(104.dp).clip(RoundedCornerShape(28.dp)).background(ObCard)
-+                    .border(1.dp, ObBorder, RoundedCornerShape(28.dp)),
-+                contentAlignment = Alignment.Center
-+            ) {
-+                Icon(GIcons.Shield, null, tint = ObInk, modifier = Modifier.size(52.dp))
-+            }
-+            if (phase > 0.30f) {
-+                Box(
-+                    Modifier.align(Alignment.BottomEnd).offset(x = (-6).dp, y = (-6).dp)
-+                        .size(30.dp).clip(CircleShape).background(ObGreen)
-+                        .border(2.dp, Color.White, CircleShape),
-+                    contentAlignment = Alignment.Center
-+                ) { Icon(GIcons.Check, null, tint = Color.White, modifier = Modifier.size(16.dp)) }
++        ) { Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp)) }
++        Spacer(Modifier.width(12.dp))
++        Column {
++            GText(name, 14.sp, FontWeight.SemiBold, color = ObInk, maxLines = 1)
++            GText(sub, 11.sp, color = ObMuted, maxLines = 1)
++        }
++    }
++}
++
++@Composable
++private fun PageSync(clock: Float) {
++    val phase = frac(clock, 3.6f)
++    Box(Modifier.fillMaxWidth().height(320.dp), contentAlignment = Alignment.Center) {
++        Canvas(Modifier.fillMaxSize()) {
++            val cx = size.width / 2f
++            val cy = size.height / 2f
++            val dx = size.width * 0.31f
++            val dy = size.height * 0.34f
++            listOf(-1f to -1f, 1f to -1f, -1f to 1f, 1f to 1f).forEach { (sx, sy) ->
++                drawLine(
++                    Color(0xFF9AA6B4), Offset(cx, cy),
++                    Offset(cx + sx * dx, cy + sy * dy), strokeWidth = 2.5f
++                )
 +            }
 +        }
-+        Spacer(Modifier.height(20.dp))
-+        val assurances = listOf(
++        Box(
++            Modifier.size(92.dp).clip(CircleShape).background(Color.White)
++                .border(1.dp, ObBorder, CircleShape),
++            contentAlignment = Alignment.Center
++        ) { MeghMark(width = 54.dp) }
++        SyncNode(GIcons.Phone, tr("Phone"), phase, 0, Modifier.align(Alignment.TopStart).offset(x = 18.dp, y = 6.dp))
++        SyncNode(GIcons.Image, tr("Gallery"), phase, 1, Modifier.align(Alignment.TopEnd).offset(x = (-18).dp, y = 6.dp))
++        SyncNode(GIcons.Folder, tr("Files"), phase, 2, Modifier.align(Alignment.BottomStart).offset(x = 18.dp, y = (-6).dp))
++        SyncNode(GIcons.Star, tr("Starred"), phase, 3, Modifier.align(Alignment.BottomEnd).offset(x = (-18).dp, y = (-6).dp))
++    }
++}
++
++@Composable
++private fun SyncNode(icon: ImageVector, label: String, phase: Float, slot: Int, modifier: Modifier) {
++    val popped = phase > 0.14f + slot * 0.16f
++    Box(modifier) {
++        Column(
++            Modifier.width(92.dp).clip(RoundedCornerShape(20.dp)).background(ObCard)
++                .border(1.dp, ObBorder, RoundedCornerShape(20.dp))
++                .padding(vertical = 14.dp),
++            horizontalAlignment = Alignment.CenterHorizontally
++        ) {
++            Icon(icon, null, tint = ObBlue, modifier = Modifier.size(28.dp))
++            Spacer(Modifier.height(6.dp))
++            GText(label, 12.sp, FontWeight.SemiBold, color = ObInk)
++        }
++        if (popped) {
++            Box(
++                Modifier.align(Alignment.TopEnd).offset(x = 7.dp, y = (-7).dp)
++                    .size(24.dp).clip(CircleShape).background(ObInk)
++                    .scale(1f),
++                contentAlignment = Alignment.Center
++            ) {
++                Icon(GIcons.Star, null, tint = Color(0xFFFFC531), modifier = Modifier.size(13.dp))
++            }
++        }
++    }
++}
++
++@Composable
++private fun PagePrivate(clock: Float) {
++    val phase = frac(clock, 4f)
++    val shieldIn = (phase / 0.3f).coerceIn(0f, 1f)
++    Column(horizontalAlignment = Alignment.CenterHorizontally) {
++        Box(
++            Modifier.size(128.dp).scale(0.7f + 0.3f * shieldIn).alpha(shieldIn),
++            contentAlignment = Alignment.Center
++        ) {
++            Icon(GIcons.Shield, null, tint = ObInk, modifier = Modifier.size(118.dp))
++            if (phase > 0.32f) {
++                Icon(
++                    GIcons.Check, null, tint = Color.White,
++                    modifier = Modifier.size(44.dp).offset(y = (-4).dp)
++                )
++            }
++        }
++        Spacer(Modifier.height(24.dp))
++        val pills = listOf(
 +            tr("No limit storage, files of any size"),
 +            tr("Lives in your own Telegram"),
 +            tr("Sign in with Telegram, no new password"),
 +            tr("Never stored on our servers")
 +        )
-+        Column(Modifier.fillMaxWidth()) {
-+            assurances.forEachIndexed { i, text ->
-+                Row(
-+                    Modifier.fillMaxWidth()
-+                        .rise(enter(clock, 0.34f + i * 0.13f), 14f)
-+                        .padding(vertical = 9.dp),
-+                    verticalAlignment = Alignment.CenterVertically
-+                ) {
-+                    GText(
-+                        "0${i + 1}", 11.sp, FontWeight.Bold, color = ObMuted,
-+                        letterSpacing = 1.sp
-+                    )
-+                    Spacer(Modifier.width(14.dp))
-+                    GText(
-+                        text, 13.sp, FontWeight.SemiBold, color = ObInk,
-+                        maxLines = 1, modifier = Modifier.weight(1f)
-+                    )
-+                    Icon(
-+                        GIcons.Check, null, tint = ObGreen,
-+                        modifier = Modifier.size(16.dp)
-+                    )
-+                }
-+                if (i < assurances.lastIndex) {
-+                    Box(
-+                        Modifier.fillMaxWidth().height(1.dp)
-+                            .background(ObInk.copy(alpha = 0.12f))
-+                    )
-+                }
++        pills.forEachIndexed { i, text ->
++            val shown = phase > 0.38f + i * 0.13f
++            Row(
++                Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.8f))
++                    .border(1.dp, ObBorder, CircleShape)
++                    .alpha(if (shown) 1f else 0f)
++                    .offset(y = if (shown) 0.dp else 10.dp)
++                    .padding(horizontal = 14.dp, vertical = 8.dp),
++                verticalAlignment = Alignment.CenterVertically
++            ) {
++                Box(
++                    Modifier.size(19.dp).clip(CircleShape).background(ObGreen),
++                    contentAlignment = Alignment.Center
++                ) { Icon(GIcons.Check, null, tint = Color.White, modifier = Modifier.size(11.dp)) }
++                Spacer(Modifier.width(8.dp))
++                GText(text, 13.sp, FontWeight.SemiBold, color = ObInk, maxLines = 1)
 +            }
++            Spacer(Modifier.height(9.dp))
 +        }
 +    }
 +}
 +
-+/**
-+ * Page 5 — permission. A formal arch "key card" with an offset echo
-+ * frame, lock medallion and a checked ledger of what will be shown;
-+ * photo and video tiles drift at its shoulders.
-+ */
 +@Composable
-+private fun PagePermissionCard(clock: Float) {
-+    Box(Modifier.fillMaxWidth().height(328.dp), contentAlignment = Alignment.Center) {
-+        FloatTile(GIcons.Image, clock, 0.40f, 1.2f,
-+            Modifier.align(Alignment.CenterStart).offset(x = 0.dp, y = (-64).dp), 54.dp)
-+        FloatTile(GIcons.Video, clock, 0.52f, 3.6f,
-+            Modifier.align(Alignment.CenterEnd).offset(x = 0.dp, y = 58.dp), 54.dp)
-+        val cardIn = enter(clock, 0.18f)
-+        Box(
-+            Modifier.offset(y = bob(clock, 1.15f, 0f, 3.5f).dp)
-+                .graphicsLayer {
-+                    alpha = cardIn
-+                    scaleX = 0.96f + 0.04f * cardIn
-+                    scaleY = 0.96f + 0.04f * cardIn
-+                    translationY = (1f - cardIn) * 24f
-+                },
-+            contentAlignment = Alignment.Center
-+        ) {
++private fun PagePermission(clock: Float) {
++    val bob = kotlin.math.sin(clock * 2.2f) * 5f
++    Box(Modifier.fillMaxWidth().height(300.dp), contentAlignment = Alignment.Center) {
++        Box(Modifier.offset(y = bob.dp)) {
++            // Folder: back tab + front body, gold like the reference.
 +            Box(
-+                Modifier.size(216.dp, 276.dp).offset(x = 13.dp, y = 13.dp)
-+                    .clip(ArchShape).border(1.dp, ObInk.copy(alpha = 0.24f), ArchShape)
++                Modifier.width(220.dp).height(150.dp)
++                    .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 34.dp, bottomEnd = 22.dp, bottomStart = 22.dp))
++                    .background(Color(0xFFF2A81D))
 +            )
-+            Column(
-+                Modifier.size(216.dp, 276.dp).clip(ArchShape).background(ObCard)
-+                    .border(1.dp, ObBorder, ArchShape)
-+                    .padding(horizontal = 22.dp, vertical = 24.dp),
-+                horizontalAlignment = Alignment.CenterHorizontally
++            Box(
++                Modifier.width(220.dp).height(128.dp).offset(y = 26.dp)
++                    .clip(RoundedCornerShape(22.dp))
++                    .background(
++                        Brush.verticalGradient(listOf(Color(0xFFFFC531), Color(0xFFF5A623)))
++                    )
++                    .padding(start = 18.dp, bottom = 16.dp),
++                contentAlignment = Alignment.BottomStart
 +            ) {
-+                Box(
-+                    Modifier.size(56.dp).clip(CircleShape).background(ObInk),
-+                    contentAlignment = Alignment.Center
-+                ) {
-+                    Icon(GIcons.Lock, null, tint = Color.White, modifier = Modifier.size(24.dp))
++                Column {
++                    GText(tr("Your files"), 15.sp, FontWeight.Bold, color = Color(0xFF5C3A00))
++                    GText(tr("Photos · Videos · Docs"), 11.sp, color = Color(0xFF7A4E00))
 +                }
-+                Spacer(Modifier.height(14.dp))
-+                GText(tr("Your files"), 17.sp, FontWeight.Bold, color = ObInk, maxLines = 1)
-+                Spacer(Modifier.height(3.dp))
-+                GText(
-+                    tr("Photos · Videos · Docs"), 11.sp, color = ObMuted, maxLines = 1
-+                )
-+                Spacer(Modifier.height(16.dp))
-+                Box(Modifier.fillMaxWidth().height(1.dp).background(ObBorder))
-+                val rows = listOf(
-+                    GIcons.Image to tr("Photos"),
-+                    GIcons.Video to tr("Videos"),
-+                    GIcons.Doc to tr("Docs")
-+                )
-+                rows.forEachIndexed { i, (icon, label) ->
-+                    Row(
-+                        Modifier.fillMaxWidth()
-+                            .rise(enter(clock, 0.42f + i * 0.13f), 12f)
-+                            .padding(vertical = 9.dp),
-+                        verticalAlignment = Alignment.CenterVertically
-+                    ) {
-+                        Icon(icon, null, tint = ObBlue, modifier = Modifier.size(19.dp))
-+                        Spacer(Modifier.width(11.dp))
-+                        GText(
-+                            label, 13.sp, FontWeight.SemiBold, color = ObInk,
-+                            maxLines = 1, modifier = Modifier.weight(1f)
-+                        )
-+                        Icon(
-+                            GIcons.Check, null, tint = ObGreen,
-+                            modifier = Modifier.size(15.dp)
-+                        )
-+                    }
-+                    if (i < rows.lastIndex) {
-+                        Box(Modifier.fillMaxWidth().height(1.dp).background(ObBorder))
-+                    }
-+                }
++            }
++            Box(
++                Modifier.align(Alignment.TopEnd).offset(x = 14.dp, y = (-14).dp)
++                    .size(46.dp).clip(CircleShape).background(ObInk),
++                contentAlignment = Alignment.Center
++            ) {
++                Icon(GIcons.Lock, null, tint = Color.White, modifier = Modifier.size(21.dp))
 +            }
 +        }
 +    }
