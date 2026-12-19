@@ -20090,7 +20090,7 @@ index 42cffac..3a68a4b 100644
 +    MONO
  }
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/UserPreferences.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/UserPreferences.kt
-index 51f65c1..87fdfe2 100644
+index 51f65c1..4c307ce 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/UserPreferences.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/UserPreferences.kt
 @@ -4,2 +4,14 @@ data class UserPreferences(
@@ -20099,7 +20099,7 @@ index 51f65c1..87fdfe2 100644
 +    val welcomePermissionsSeen: Boolean = false,
 +    /** App version that last ran the upfront missing-permissions pass; re-asked once per version after an update, never repeatedly. */
 +    val permissionsAskedVersion: String = "",
-+    /** Pro screen currency: false = ৳ BDT (default), true = $ USD via Binance Pay. */
++    /** Pro screen currency: false = ৳ BDT (default), true = $ USD. */
 +    val payCurrencyUsd: Boolean = false,
 +    /** True once the user picked a currency themselves; before that the country decides. */
 +    val payCurrencySet: Boolean = false,
@@ -20794,10 +20794,10 @@ index a64f7bb..2bf157f 100644
  }
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/security/recovery/Recovery.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/security/recovery/Recovery.kt
 new file mode 100644
-index 0000000..ccb3476
+index 0000000..b256b16
 --- /dev/null
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/security/recovery/Recovery.kt
-@@ -0,0 +1,523 @@
+@@ -0,0 +1,538 @@
 +package com.drdisagree.teledrive.core.security.recovery
 +
 +/**
@@ -20828,7 +20828,13 @@ index 0000000..ccb3476
 +
 +class RecoveryUnavailableException(message: String) : Exception(message)
 +
-+class RecoveryVerificationException(message: String) : Exception(message)
++class RecoveryVerificationException(
++    message: String,
++    /** Worker error code (e.g. "invalid_state", "locked"), when known.
++     *  Lets callers drop a dead saved session instead of reusing it
++     *  forever; never shown to the user. */
++    val serverCode: String? = null,
++) : Exception(message)
 +
 +// ---------------------------------------------------------------------------
 +// Backend contract (to be implemented by the live service later)
@@ -20903,6 +20909,10 @@ index 0000000..ccb3476
 + */
 +sealed interface RecoveryPreflight {
 +    data object Ready : RecoveryPreflight
++    /** Server says recovery is already set up for this account: setup
++     *  must not run again (a second Authenticator secret would replace
++     *  the working one in the user's app and break recovery). */
++    data class AlreadyComplete(val status: RecoverySetupStatus) : RecoveryPreflight
 +    data object Checking : RecoveryPreflight
 +    data class OldVault(val fileCount: Int) : RecoveryPreflight
 +    data class Locked(val message: String) : RecoveryPreflight
@@ -20980,6 +20990,11 @@ index 0000000..ccb3476
 +    ): RecoveryRequest
 +
 +    suspend fun recoveryStatus(requestId: String): RecoveryRequest
++
++    /** A verified recovery still in its 24-hour wait on this phone, so
++     *  reopening Forgot PIN resumes the wait instead of starting over
++     *  (a fresh start would only hit the one-pending rule). */
++    suspend fun pendingRecoveryRequest(): RecoveryRequest? = null
 +
 +    /** The real owner can cancel during the wait; stops it immediately. */
 +    suspend fun cancelRecovery(requestId: String)
@@ -23908,32 +23923,40 @@ index 0000000..0ab774f
 +}
 diff --git a/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.android.kt b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.android.kt
 new file mode 100644
-index 0000000..e7eaf90
+index 0000000..8cbf371
 --- /dev/null
 +++ b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.android.kt
-@@ -0,0 +1,290 @@
+@@ -0,0 +1,644 @@
 +package com.drdisagree.teledrive.presentation.settings
 +
 +import android.annotation.SuppressLint
 +import android.app.Activity
++import android.content.Context
 +import android.content.ContextWrapper
 +import android.content.pm.ActivityInfo
 +import android.graphics.Color as AndroidColor
-+import android.view.View
-+import android.webkit.WebChromeClient
-+import android.webkit.WebSettings
-+import android.webkit.WebView
-+import android.webkit.WebResourceRequest
-+import android.webkit.WebViewClient
-+import android.webkit.JavascriptInterface
 +import android.os.Handler
 +import android.os.Looper
++import android.view.Gravity
++import android.view.View
++import android.view.ViewGroup
++import android.webkit.JavascriptInterface
++import android.webkit.WebChromeClient
++import android.webkit.WebResourceRequest
++import android.webkit.WebSettings
++import android.webkit.WebView
++import android.webkit.WebViewClient
++import android.widget.FrameLayout
 +import androidx.compose.runtime.Composable
 +import androidx.compose.runtime.DisposableEffect
++import androidx.compose.runtime.LaunchedEffect
 +import androidx.compose.runtime.remember
 +import androidx.compose.ui.Modifier
 +import androidx.compose.ui.platform.LocalContext
 +import androidx.compose.ui.viewinterop.AndroidView
++import coil3.SingletonImageLoader
++import coil3.request.ImageRequest
++import java.lang.ref.WeakReference
 +
 +/**
 + * In-app tutorial player: ONLY the video fills the box — never the full
@@ -23941,7 +23964,6 @@ index 0000000..e7eaf90
 + * (preload behind the thumbnail) so the first tap plays instantly through
 + * [controller]: no second play button, no black loading screen.
 + */
-+@SuppressLint("SetJavaScriptEnabled")
 +@Composable
 +actual fun TutorialPlayer(
 +    videoId: String,
@@ -23949,10 +23971,41 @@ index 0000000..e7eaf90
 +    autoPlay: Boolean,
 +    controller: TutorialPlayerController?
 +) {
++    // The player may be a warmed one from the app-open pool (adopted
++    // here, returned to the pool on release) or a fresh one; either
++    // way the card sees the same WebView behaviour as before.
++    val holder = remember { arrayOfNulls<TutorialPoolEntry>(1) }
 +    AndroidView(
 +        modifier = modifier,
 +        factory = { context ->
-+            WebView(context).apply {
++            TutorialPlayerPool.obtain(context, videoId, autoPlay, controller)
++                .also { holder[0] = it }
++                .webView
++        },
++        onRelease = {
++            holder[0]?.let { TutorialPlayerPool.release(it, controller) }
++            holder[0] = null
++        }
++    )
++}
++
++/**
++ * Builds one tutorial WebView for [entry]. With [warmGate] false the
++ * player loads but does not start muted warm-up until the pool queue
++ * (or a card) calls meghWarm(), so app-open preload warms strictly
++ * one video at a time instead of several embeds splitting bandwidth.
++ * Card-created players pass warmGate true and warm on ready, as
++ * before. The JS bridge always delegates to the entry's CURRENT
++ * controller, because a pooled player outlives any one card.
++ */
++@SuppressLint("SetJavaScriptEnabled")
++private fun createTutorialWebView(
++    context: Context,
++    entry: TutorialPoolEntry,
++    autoPlay: Boolean,
++    warmGate: Boolean
++): WebView {
++    return WebView(context).apply {
 +                setBackgroundColor(AndroidColor.BLACK)
 +                isVerticalScrollBarEnabled = false
 +                isHorizontalScrollBarEnabled = false
@@ -23986,32 +24039,42 @@ index 0000000..e7eaf90
 +                        return !allowed
 +                    }
 +                }
-+                // First-frame / error signals back to Compose: the
-+                // thumbnail stays on top until the video truly plays,
-+                // so the user never stares at a black box.
-+                if (controller != null) {
-+                    val main = Handler(Looper.getMainLooper())
-+                    addJavascriptInterface(object {
-+                        @JavascriptInterface
-+                        fun onPlaying() {
-+                            main.post { controller.onPlaying?.invoke() }
-+                        }
-+                        @JavascriptInterface
-+                        fun onError() {
-+                            main.post { controller.onError?.invoke() }
-+                        }
-+                        @JavascriptInterface
-+                        fun onWarmed() {
-+                            main.post { controller.onWarmed?.invoke() }
-+                        }
-+                        @JavascriptInterface
-+                        fun onPaused() {
-+                            main.post { controller.onPaused?.invoke() }
-+                        }
-+                    }, "MeghTutorial")
-+                }
-+                val safeId = videoId.filter { it.isLetterOrDigit() || it == '-' || it == '_' }
++                // First-frame / error / warm signals back to Compose
++                // and the pool: the thumbnail stays on top until the
++                // video truly plays, so the user never stares at a
++                // black box, and the warm queue knows when to move on.
++                // Always installed (a pooled player starts with no
++                // card controller) and delegates to the entry.
++                val main = Handler(Looper.getMainLooper())
++                addJavascriptInterface(object {
++                    @JavascriptInterface
++                    fun onPlaying() {
++                        main.post { TutorialPlayerPool.onPlaying(entry) }
++                    }
++                    @JavascriptInterface
++                    fun onError() {
++                        main.post { entry.controller?.onError?.invoke() }
++                    }
++                    @JavascriptInterface
++                    fun onWarmed() {
++                        main.post { TutorialPlayerPool.onWarmed(entry) }
++                    }
++                    @JavascriptInterface
++                    fun onPaused() {
++                        main.post { entry.controller?.onPaused?.invoke() }
++                    }
++                    @JavascriptInterface
++                    fun onReady() {
++                        main.post { TutorialPlayerPool.onPageReady(entry) }
++                    }
++                    @JavascriptInterface
++                    fun onNeedsWarm() {
++                        main.post { TutorialPlayerPool.onNeedsWarm(entry) }
++                    }
++                }, "MeghTutorial")
++                val safeId = entry.videoId.filter { it.isLetterOrDigit() || it == '-' || it == '_' }
 +                val auto = if (autoPlay) 1 else 0
++                val gate = if (warmGate) 1 else 0
 +                val html = """
 +                    <!doctype html><html><head>
 +                    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
@@ -24029,7 +24092,7 @@ index 0000000..e7eaf90
 +                    <div id="player"></div>
 +                    <script src="https://www.youtube.com/iframe_api"></script>
 +                    <script>
-+                      var player=null, wantPlay=$auto, warmed=false, warming=false;
++                      var player=null, wantPlay=$auto, warmed=false, warming=false, warmGate=$gate;
 +                      var everPlayed=false, pollTimer=null, parkTimer=null, hardTimer=null, playTimer=null;
 +                      function bridge(name){ try{ if(window.MeghTutorial) MeghTutorial[name](); }catch(e){} }
 +                      function clearWarmTimers(){
@@ -24088,8 +24151,9 @@ index 0000000..e7eaf90
 +                          playerVars:{autoplay:$auto,rel:0,playsinline:1,modestbranding:1,controls:1,fs:0,iv_load_policy:3,enablejsapi:1,origin:'https://megh-drive.pages.dev'},
 +                          events:{
 +                            onReady:function(e){
++                              bridge('onReady');
 +                              if(wantPlay){ try{ e.target.unMute(); }catch(err){} e.target.playVideo(); }
-+                              else startWarm();
++                              else if(warmGate) startWarm();
 +                            },
 +                            onStateChange:function(e){
 +                              if(e.data===1){ // PLAYING: first frame is real
@@ -24140,39 +24204,344 @@ index 0000000..e7eaf90
 +                        if(playTimer){ clearInterval(playTimer); playTimer=null; }
 +                        if(player&&player.pauseVideo){ player.pauseVideo(); }
 +                      }
-+                      function meghWarm(){ startWarm(); }
++                      function meghWarm(){
++                        warmGate=1;
++                        // Already warmed at app open: report at once so
++                        // the card list queue moves to the next video
++                        // instead of stalling on its safety timeout.
++                        if(warmed && !wantPlay){ bridge('onWarmed'); return; }
++                        startWarm();
++                      }
 +                      function meghPark(){
 +                        // Another video is playing: stop warming so it
 +                        // gets the bandwidth. Resumed by meghWarm later.
++                        warmGate=0;
 +                        if(wantPlay || warmed || !warming) return;
 +                        clearWarmTimers(); warming=false;
 +                        try{ player.pauseVideo(); }catch(e){}
++                      }
++                      // Card gone, player returns to the pool: pause at
++                      // the start for the next open. Already parked at
++                      // the start (warmed, never played) keeps its
++                      // buffer untouched; a played video clears warmed
++                      // and asks the pool to re-warm it in background.
++                      function meghResetForReuse(){
++                        var t=0;
++                        try{ t=player&&player.getCurrentTime?player.getCurrentTime():0; }catch(e){}
++                        if(!wantPlay && t<1){
++                          try{ if(player) player.pauseVideo(); }catch(e){}
++                          return;
++                        }
++                        wantPlay=0; clearWarmTimers(); warming=false; warmed=false;
++                        if(playTimer){ clearInterval(playTimer); playTimer=null; }
++                        try{ player.pauseVideo(); player.seekTo(0,true); player.mute(); }catch(e){}
++                        bridge('onNeedsWarm');
 +                      }
 +                    </script>
 +                    </body></html>
 +                """.trimIndent()
 +                loadDataWithBaseURL("https://megh-drive.pages.dev/", html, "text/html", "utf-8", null)
-+                if (controller != null) {
-+                    controller.playHandler = { evaluateJavascript("meghPlay()", null) }
-+                    controller.pauseHandler = { evaluateJavascript("meghPause()", null) }
-+                    controller.warmHandler = { evaluateJavascript("meghWarm()", null) }
-+                    controller.parkHandler = { evaluateJavascript("meghPark()", null) }
++            }
++    }
++}
++
++/**
++ * One pooled tutorial player. [pooled] false means a one-off player
++ * (its video is already pooled and in use, e.g. full-screen over its
++ * own card) that release destroys, exactly like the old behaviour.
++ * All pool access is on the main thread (Compose factory/release,
++ * the preload effect, and JS bridge posts).
++ */
++private class TutorialPoolEntry(
++    val videoId: String,
++    val activity: Activity?,
++    val pooled: Boolean
++) {
++    lateinit var webView: WebView
++    var controller: TutorialPlayerController? = null
++    var inUse = false
++    var warmed = false
++    var pageReady = false
++    var wantAutoPlay = false
++    var lastUsedAt = System.currentTimeMillis()
++}
++
++/**
++ * App-open tutorial preload pool. Warmed players park hidden
++ * (INVISIBLE, 320x180dp so the player buffers a small
++ * rendition) in the activity window, staying attached so buffering
++ * is not throttled the way a detached WebView would be. A tutorial
++ * card adopts its video's parked player and returns it on release,
++ * so the first tap plays from an existing buffer. At most
++ * [MAX_POOLED] players are kept; the least recently used idle one
++ * is destroyed to make room. Warming is strictly one at a time.
++ */
++private object TutorialPlayerPool {
++    private const val MAX_POOLED = 4
++    private const val WARM_TIMEOUT_MS = 12_000L
++
++    private val entries = LinkedHashMap<String, TutorialPoolEntry>()
++    private val warmQueue = mutableListOf<String>()
++    private var warmingId: String? = null
++    private var poolActivity: WeakReference<Activity>? = null
++    private val main = Handler(Looper.getMainLooper())
++    private var warmTimeout: Runnable? = null
++
++    /** Queue [videoIds] for sequential warm-up; safe to call again. */
++    fun preload(activity: Activity, videoIds: List<String>) {
++        if (activity.isFinishing || activity.isDestroyed) return
++        poolActivity = WeakReference(activity)
++        videoIds.forEach { enqueueWarm(it) }
++        processWarmQueue()
++    }
++
++    fun obtain(
++        context: Context,
++        videoId: String,
++        autoPlay: Boolean,
++        controller: TutorialPlayerController?
++    ): TutorialPoolEntry {
++        val activity = context.findActivity()
++        val existing = entries[videoId]
++        if (existing != null && activity != null && existing.activity === activity &&
++            !existing.inUse && !activity.isFinishing && !activity.isDestroyed
++        ) {
++            // Adopt the parked, warmed player into the card.
++            existing.inUse = true
++            existing.controller = controller
++            existing.lastUsedAt = System.currentTimeMillis()
++            (existing.webView.parent as? ViewGroup)?.removeView(existing.webView)
++            existing.webView.alpha = 1f
++            existing.webView.visibility = View.VISIBLE
++            existing.webView.isClickable = true
++            existing.webView.isFocusable = true
++            existing.webView.importantForAccessibility =
++                View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
++            bindController(existing, controller)
++            if (autoPlay) {
++                // The pooled page was created with autoplay off.
++                if (existing.pageReady) {
++                    existing.webView.evaluateJavascript("meghPlay()", null)
++                } else {
++                    existing.wantAutoPlay = true
 +                }
 +            }
-+        },
-+        onRelease = { webView ->
-+            if (controller != null) {
-+                controller.playHandler = null
-+                controller.pauseHandler = null
-+                controller.warmHandler = null
-+                controller.parkHandler = null
-+            }
-+            webView.removeJavascriptInterface("MeghTutorial")
-+            webView.stopLoading()
-+            webView.loadUrl("about:blank")
-+            webView.destroy()
++            return existing
 +        }
-+    )
++        if (existing != null && (activity == null || existing.activity !== activity)) {
++            destroyEntry(existing)
++        }
++        // Fresh player. Pool it when a slot is free (or an idle one
++        // can be evicted) and this video is not already pooled in
++        // use; otherwise it is a one-off destroyed on release.
++        val canPool = activity != null && entries[videoId] == null &&
++            (entries.size < MAX_POOLED || evictLru())
++        val entry = TutorialPoolEntry(videoId, activity, pooled = canPool)
++        entry.inUse = true
++        entry.controller = controller
++        entry.webView = createTutorialWebView(
++            context, entry, autoPlay = autoPlay, warmGate = true
++        )
++        if (canPool) entries[videoId] = entry
++        bindController(entry, controller)
++        return entry
++    }
++
++    fun release(entry: TutorialPoolEntry, controller: TutorialPlayerController?) {
++        if (entry.controller === controller) {
++            controller?.playHandler = null
++            controller?.pauseHandler = null
++            controller?.warmHandler = null
++            controller?.parkHandler = null
++            entry.controller = null
++        }
++        entry.inUse = false
++        entry.wantAutoPlay = false
++        entry.lastUsedAt = System.currentTimeMillis()
++        val activity = entry.activity
++        if (!entry.pooled || entries[entry.videoId] !== entry || activity == null ||
++            activity.isFinishing || activity.isDestroyed
++        ) {
++            destroyEntry(entry)
++            return
++        }
++        // Park hidden, paused at the start, ready for the next open.
++        // JS reports onNeedsWarm only if it cleared the buffer.
++        entry.webView.evaluateJavascript("meghResetForReuse()", null)
++        park(entry)
++    }
++
++    // ---- JS bridge callbacks (main thread) ----
++
++    fun onPlaying(entry: TutorialPoolEntry) {
++        entry.controller?.onPlaying?.invoke()
++        if (warmingId == entry.videoId) onWarmFinished(entry.videoId)
++    }
++
++    fun onWarmed(entry: TutorialPoolEntry) {
++        entry.warmed = true
++        entry.controller?.onWarmed?.invoke()
++        if (warmingId == entry.videoId) onWarmFinished(entry.videoId)
++    }
++
++    fun onNeedsWarm(entry: TutorialPoolEntry) {
++        entry.warmed = false
++        if (!entry.inUse && entries[entry.videoId] === entry) {
++            enqueueWarm(entry.videoId)
++            processWarmQueue()
++        }
++    }
++
++    fun onPageReady(entry: TutorialPoolEntry) {
++        entry.pageReady = true
++        if (entry.wantAutoPlay) {
++            entry.wantAutoPlay = false
++            entry.webView.evaluateJavascript("meghPlay()", null)
++        }
++    }
++
++    // ---- Sequential warm queue ----
++
++    private fun enqueueWarm(videoId: String) {
++        if (videoId !in warmQueue && warmingId != videoId) warmQueue.add(videoId)
++    }
++
++    private fun processWarmQueue() {
++        if (warmingId != null) return
++        val activity = poolActivity?.get() ?: return
++        if (activity.isFinishing || activity.isDestroyed) {
++            warmQueue.clear()
++            return
++        }
++        while (warmQueue.isNotEmpty()) {
++            if (warmingId != null) return
++            val id = warmQueue.removeAt(0)
++            var entry = entries[id]
++            if (entry != null && entry.activity !== activity) {
++                destroyEntry(entry)
++                entry = null
++            }
++            if (entry == null) {
++                // Created only when its turn comes, so WebView init
++                // cost and page loads are spread out, not stacked
++                // on the logo animation.
++                if (entries.size >= MAX_POOLED && !evictLru()) continue
++                entry = TutorialPoolEntry(id, activity, pooled = true)
++                entry.webView = createTutorialWebView(
++                    activity, entry, autoPlay = false, warmGate = false
++                )
++                entries[id] = entry
++                park(entry)
++            }
++            // In use: its card governs warming. Warmed: done.
++            if (entry.warmed || entry.inUse) continue
++            warmingId = id
++            entry.webView.evaluateJavascript("meghWarm()", null)
++            val timeout = Runnable { onWarmFinished(id) }
++            warmTimeout = timeout
++            main.postDelayed(timeout, WARM_TIMEOUT_MS)
++            return
++        }
++    }
++
++    private fun onWarmFinished(videoId: String) {
++        if (warmingId != videoId) return
++        warmingId = null
++        warmTimeout?.let { main.removeCallbacks(it) }
++        warmTimeout = null
++        processWarmQueue()
++    }
++
++    // ---- Parking / eviction / teardown ----
++
++    private fun park(entry: TutorialPoolEntry) {
++        val activity = entry.activity ?: return
++        val decor = activity.window?.decorView as? ViewGroup ?: return
++        (entry.webView.parent as? ViewGroup)?.removeView(entry.webView)
++        val density = entry.webView.resources.displayMetrics.density
++        // INVISIBLE (not just alpha 0) so the parked player can
++        // never swallow touches meant for the app underneath; it
++        // stays attached to the window so buffering continues.
++        entry.webView.alpha = 0f
++        entry.webView.visibility = View.INVISIBLE
++        entry.webView.isClickable = false
++        entry.webView.isFocusable = false
++        entry.webView.importantForAccessibility =
++            View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
++        decor.addView(
++            entry.webView,
++            FrameLayout.LayoutParams(
++                (320 * density).toInt(),
++                (180 * density).toInt(),
++                Gravity.TOP or Gravity.START
++            )
++        )
++    }
++
++    private fun evictLru(): Boolean {
++        val victim = entries.values
++            .filter { !it.inUse && it.videoId != warmingId }
++            .minByOrNull { it.lastUsedAt } ?: return false
++        destroyEntry(victim)
++        return true
++    }
++
++    private fun destroyEntry(entry: TutorialPoolEntry) {
++        if (entries[entry.videoId] === entry) entries.remove(entry.videoId)
++        warmQueue.remove(entry.videoId)
++        if (warmingId == entry.videoId) onWarmFinished(entry.videoId)
++        val webView = entry.webView
++        (webView.parent as? ViewGroup)?.removeView(webView)
++        webView.removeJavascriptInterface("MeghTutorial")
++        webView.stopLoading()
++        webView.loadUrl("about:blank")
++        webView.destroy()
++    }
++
++    private fun bindController(
++        entry: TutorialPoolEntry,
++        controller: TutorialPlayerController?
++    ) {
++        if (controller == null) return
++        val webView = entry.webView
++        controller.playHandler = { webView.evaluateJavascript("meghPlay()", null) }
++        controller.pauseHandler = { webView.evaluateJavascript("meghPause()", null) }
++        controller.warmHandler = { webView.evaluateJavascript("meghWarm()", null) }
++        controller.parkHandler = { webView.evaluateJavascript("meghPark()", null) }
++    }
++}
++
++private fun Context.findActivity(): Activity? {
++    var ctx: Context? = this
++    while (ctx != null) {
++        if (ctx is Activity) return ctx
++        ctx = (ctx as? ContextWrapper)?.baseContext
++    }
++    return null
++}
++
++@Composable
++actual fun TutorialPreloader(videoIds: List<String>, thumbnailUrls: List<String>) {
++    val context = LocalContext.current
++    // Thumbnails into the same Coil cache the cards read, so the
++    // tutorial page opens with pictures already there. Disk cache is
++    // keyed by URL, so this also survives process death.
++    LaunchedEffect(thumbnailUrls) {
++        if (thumbnailUrls.isEmpty()) return@LaunchedEffect
++        val loader = SingletonImageLoader.get(context)
++        thumbnailUrls.forEach { url ->
++            loader.enqueue(ImageRequest.Builder(context).data(url).build())
++        }
++    }
++    LaunchedEffect(videoIds) {
++        if (videoIds.isEmpty()) return@LaunchedEffect
++        val activity = context.findActivity() ?: return@LaunchedEffect
++        // Let the logo animation get going first: creating the first
++        // WebView is the expensive part and must not jank its opening.
++        // Warming then runs one video at a time under/behind the app.
++        kotlinx.coroutines.delay(500L)
++        TutorialPlayerPool.preload(activity, videoIds)
++    }
 +}
 +
 +@Composable
@@ -34982,10 +35351,10 @@ HcmV?d00001
 
 diff --git a/ui/src/commonMain/composeResources/values-bn/strings.xml b/ui/src/commonMain/composeResources/values-bn/strings.xml
 new file mode 100644
-index 0000000..c740b39
+index 0000000..c1d754b
 --- /dev/null
 +++ b/ui/src/commonMain/composeResources/values-bn/strings.xml
-@@ -0,0 +1,1246 @@
+@@ -0,0 +1,1243 @@
 +<resources>
 +    <string name="nav_files">ফাইল</string>
 +    <string name="nav_gallery">গ্যালারি</string>
@@ -35175,8 +35544,6 @@ index 0000000..c740b39
 +    <string name="pro_feat_accounts">প্রিমিয়াম রং ও অ্যাপ আইকন</string>
 +    <string name="pay_step_send">১. টাকা পাঠান</string>
 +    <string name="pay_step_details">২. পেমেন্টের তথ্য দিন</string>
-+    <string name="pay_bkash">বিকাশ</string>
-+    <string name="pay_nagad">নগদ</string>
 +    <string name="pay_number">%1$s নম্বর (সেন্ড মানি)</string>
 +    <string name="pay_amount">টাকার পরিমাণ \u00b7 %1$s</string>
 +    <string name="pay_copy">কপি</string>
@@ -35368,7 +35735,6 @@ index 0000000..c740b39
 +    <string name="gpro_save">%1$d%% সাশ্রয়</string>
 +    <string name="gpro_month_sub">মাসে মাসে</string>
 +    <string name="gpro_per_month">মাসে ৳%1$s</string>
-+    <string name="gpro_pay_note">বিকাশ / নগদ · অটো কাটা হবে না</string>
 +    <string name="onboarding_files_live_own_private">আপনার ফাইল থাকবে আপনার নিজের গোপন টেলিগ্রাম চ্যানেলে। আপনার অ্যাকাউন্ট, আপনার স্টোরেজ।</string>
 +    <string name="onboarding_opening">খোলা হচ্ছে</string>
 +    <string name="onboarding_api_access">এপিআই অ্যাক্সেস</string>
@@ -36234,10 +36600,10 @@ index 0000000..c740b39
 +</resources>
 diff --git a/ui/src/commonMain/composeResources/values-hi/strings.xml b/ui/src/commonMain/composeResources/values-hi/strings.xml
 new file mode 100644
-index 0000000..25a1d17
+index 0000000..f27ef6f
 --- /dev/null
 +++ b/ui/src/commonMain/composeResources/values-hi/strings.xml
-@@ -0,0 +1,1246 @@
+@@ -0,0 +1,1243 @@
 +<?xml version="1.0" encoding="utf-8"?>
 +<resources>
 +    <string name="app_name">मेघ ड्राइव</string>
@@ -37388,8 +37754,6 @@ index 0000000..25a1d17
 +    <string name="pro_feat_accounts">प्रीमियम रंग और ऐप आइकन</string>
 +    <string name="pay_step_send">1. पैसे भेजें</string>
 +    <string name="pay_step_details">2. भुगतान का विवरण दें</string>
-+    <string name="pay_bkash">बिकाश</string>
-+    <string name="pay_nagad">नगद</string>
 +    <string name="pay_number">%1$s नंबर (पैसे भेजें)</string>
 +    <string name="pay_amount">राशि \u00b7 %1$s</string>
 +    <string name="pay_sender">आपका भेजने वाला नंबर (01XXXXXXXXX)</string>
@@ -37443,7 +37807,6 @@ index 0000000..25a1d17
 +    <string name="gpro_save">%1$d%% बचाएँ</string>
 +    <string name="gpro_month_sub">महीने-दर-महीने</string>
 +    <string name="gpro_per_month">৳%1$s / महीना</string>
-+    <string name="gpro_pay_note">बिकाश / नगद · अपने-आप पैसे नहीं कटेंगे</string>
 +    <string-array name="launcher_icon_labels">
 +        <item>क्लासिक</item>
 +        <item>रोशनी</item>
@@ -37485,7 +37848,7 @@ index 0000000..25a1d17
 +    </string-array>
 +</resources>
 diff --git a/ui/src/commonMain/composeResources/values/strings.xml b/ui/src/commonMain/composeResources/values/strings.xml
-index 69f9ac5..65dc2a6 100644
+index 69f9ac5..6ce7e43 100644
 --- a/ui/src/commonMain/composeResources/values/strings.xml
 +++ b/ui/src/commonMain/composeResources/values/strings.xml
 @@ -2,3 +2,3 @@
@@ -37615,7 +37978,7 @@ index 69f9ac5..65dc2a6 100644
 +        <item>বাংলা</item>
 +        <item>हिन्दी</item>
      </string-array>
-@@ -1075,2 +1075,248 @@
+@@ -1075,2 +1075,245 @@
      </string-array>
 +    <string name="language_bangla">বাংলা</string>
 +    <string name="language_hindi">हिन्दी</string>
@@ -37650,8 +38013,6 @@ index 69f9ac5..65dc2a6 100644
 +    <string name="pro_feat_accounts">Premium colors and app icons</string>
 +    <string name="pay_step_send">1. Send money</string>
 +    <string name="pay_step_details">2. Enter payment details</string>
-+    <string name="pay_bkash">bKash</string>
-+    <string name="pay_nagad">Nagad</string>
 +    <string name="pay_number">%1$s number (Send Money)</string>
 +    <string name="pay_amount">Amount \u00b7 %1$s</string>
 +    <string name="pay_copy">Copy</string>
@@ -37858,7 +38219,6 @@ index 69f9ac5..65dc2a6 100644
 +    <string name="gpro_save">Save %1$d%%</string>
 +    <string name="gpro_month_sub">Month to month</string>
 +    <string name="gpro_per_month">৳%1$s / month</string>
-+    <string name="gpro_pay_note">bKash / Nagad · no automatic charges</string>
 +    <string name="language_subtitle">Choose the app language</string>
 +    <string name="referral_sub_ready">Reward ready — claim %1$d days of Pro</string>
 +    <string name="referral_sub_joined">%1$d friends joined with your code</string>
@@ -37947,10 +38307,10 @@ index 0000000..a224149
 +}
 diff --git a/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.desktop.kt b/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.desktop.kt
 new file mode 100644
-index 0000000..2f1b721
+index 0000000..f663483
 --- /dev/null
 +++ b/ui/src/desktopMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.desktop.kt
-@@ -0,0 +1,29 @@
+@@ -0,0 +1,34 @@
 +package com.drdisagree.teledrive.presentation.settings
 +
 +import androidx.compose.foundation.background
@@ -37980,6 +38340,11 @@ index 0000000..2f1b721
 +
 +@Composable
 +actual fun rememberTutorialOrientation(): (Boolean) -> Unit = {}
++
++/** Desktop has no in-app player, so there is nothing to preload. */
++@Composable
++actual fun TutorialPreloader(videoIds: List<String>, thumbnailUrls: List<String>) {
++}
 diff --git a/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/RenderGochaoScreens.kt b/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/RenderGochaoScreens.kt
 new file mode 100644
 index 0000000..1e9eade
@@ -39754,7 +40119,7 @@ index 9cd937e..9dff57a 100644
 +                        gochaoMaxConcurrency = 0
                      )
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/TeleDriveApp.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/TeleDriveApp.kt
-index e90ad9e..9ffaffa 100644
+index e90ad9e..e75f630 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/TeleDriveApp.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/TeleDriveApp.kt
 @@ -2,2 +2,8 @@ package com.drdisagree.teledrive.presentation
@@ -39980,8 +40345,15 @@ index e90ad9e..9ffaffa 100644
 +                        }
 +                    )
                  else -> MainScaffold(
-@@ -244,2 +336,10 @@ fun TeleDriveApp(
+@@ -244,2 +336,17 @@ fun TeleDriveApp(
              }
++            // Tutorial preload under the logo animation: warms the
++            // first tutorial videos + thumbnails in the background
++            // so the tutorial page plays on first tap. No UI, and
++            // nothing preloads while locked or panel-switched off.
++            if (!state.loading && !state.locked) {
++                com.drdisagree.teledrive.presentation.gochao.TutorialPreloadHost()
++            }
 +            if (splashVisible && !state.loading && !state.locked) {
 +                key(splashSignal) {
 +                    com.drdisagree.teledrive.presentation.gochao.MeghSplash(
@@ -39991,13 +40363,13 @@ index e90ad9e..9ffaffa 100644
 +            }
 +          }
          }
-@@ -270,3 +370,4 @@ private fun MainScaffold(
+@@ -270,3 +377,4 @@ private fun MainScaffold(
  
 -    val startDestination: Route = if (onboardingComplete) Route.Home else Route.Onboarding
 +    // Megh Drive opens straight to the phone's files; Telegram is connected from the Cloud tab.
 +    val startDestination: Route = Route.Home
  
-@@ -282,18 +383,21 @@ private fun MainScaffold(
+@@ -282,18 +390,21 @@ private fun MainScaffold(
  
 -    LaunchedEffect(onboardingComplete) {
 -        if (onboardingComplete) return@LaunchedEffect
@@ -40033,7 +40405,7 @@ index e90ad9e..9ffaffa 100644
 +            return@LaunchedEffect
 +        }
  
-@@ -303,8 +407,29 @@ private fun MainScaffold(
+@@ -303,8 +414,29 @@ private fun MainScaffold(
          } == true
 -        if (!graphReady) return@LaunchedEffect
 +        if (!graphReady) {
@@ -40067,17 +40439,17 @@ index e90ad9e..9ffaffa 100644
 +            NotificationDestinations.FILES -> openFromNotification(Route.Files())
 +            NotificationDestinations.NOTE -> openFromNotification(
                  Route.NoteEditor(sharedText = pendingShare.text.value)
-@@ -313,2 +438,4 @@ private fun MainScaffold(
+@@ -313,2 +445,4 @@ private fun MainScaffold(
              NotificationDestinations.UPDATE -> onUpdateRequested()
 +            NotificationDestinations.PRO -> openFromNotification(Route.Pro)
 +            NotificationDestinations.REFERRAL -> openFromNotification(Route.Referral)
  
-@@ -323,3 +450,3 @@ private fun MainScaffold(
+@@ -323,3 +457,3 @@ private fun MainScaffold(
              .fillMaxSize()
 -            .background(MaterialTheme.colorScheme.background)
 +            .background(com.drdisagree.teledrive.presentation.gochao.G.bg) // theme bg: no white flash in dark
      ) {
-@@ -365,5 +492,8 @@ private fun MainScaffold(
+@@ -365,5 +499,8 @@ private fun MainScaffold(
          ) {
 -            val navBackdrop = if (LocalLiquidGlass.current) rememberGlassBackdrop() else null
 +            val navBackdrop: GlassBackdrop? = null // liquid glass removed
@@ -40088,11 +40460,11 @@ index e90ad9e..9ffaffa 100644
 +                // Files + button rests at a different height in each.
 +                LocalBottomBarHeight provides if (useRail) 0.dp else BottomBarHeight
              ) {
-@@ -373,2 +503,3 @@ private fun MainScaffold(
+@@ -373,2 +510,3 @@ private fun MainScaffold(
                      tabSwitch = tabSwitch,
 +                    cloudConnected = onboardingComplete,
                      modifier = Modifier
-@@ -388,4 +519,10 @@ private fun MainScaffold(
+@@ -388,4 +526,10 @@ private fun MainScaffold(
              }
 +            // Opaque bar behind the phone status bar: scrolled content
 +            // passes under this clean strip, never behind the Wi-Fi/battery icons.
@@ -40104,7 +40476,7 @@ index e90ad9e..9ffaffa 100644
              if (!useRail) {
 -                var navSlots by remember { mutableStateOf(emptyMap<Int, DpRect>()) }
                  val topLevelIndex = TopLevelDestination.entries.indexOfFirst { destination ->
-@@ -397,19 +534,23 @@ private fun MainScaffold(
+@@ -397,19 +541,23 @@ private fun MainScaffold(
                  }
 +                // Fade only: sliding the bar out on folder entry moved
 +                // everything near the Files + button and read as a jump.
@@ -40140,14 +40512,14 @@ index e90ad9e..9ffaffa 100644
 +                        onSelect = { index ->
 +                            navigateTopLevel(navController, tabSwitch, selectedNavIndex, TopLevelDestination.entries[index])
                          }
-@@ -431,3 +572,5 @@ private fun NoticeHost(bottomInset: Dp, modifier: Modifier = Modifier) {
+@@ -431,3 +579,5 @@ private fun NoticeHost(bottomInset: Dp, modifier: Modifier = Modifier) {
      CollectSnackbarMessages(notices.messages, hostState)
 -    val inset by animateDpAsState(targetValue = bottomInset, label = "noticeInset")
 +    // Snap, never animate: an animated inset slides notices (and reads
 +    // as shake) when entering/leaving a top-level tab.
 +    val inset = bottomInset
      SnackbarHost(
-@@ -440,155 +583,2 @@ private fun NoticeHost(bottomInset: Dp, modifier: Modifier = Modifier) {
+@@ -440,155 +590,2 @@ private fun NoticeHost(bottomInset: Dp, modifier: Modifier = Modifier) {
  
 -/** A single pill slides between items instead of each item drawing its own indicator. */
 -@Composable
@@ -40303,7 +40675,7 @@ index e90ad9e..9ffaffa 100644
 -}
 -
  /** One spec for both directions so the bar leaves exactly the way it arrives. */
-@@ -604,8 +594,2 @@ private fun barSlideSpec() = tween<IntOffset>(
+@@ -604,8 +601,2 @@ private fun barSlideSpec() = tween<IntOffset>(
  
 -private val BAR_CORNER = 32.dp
 -private val BAR_MARGIN = 12.dp
@@ -40312,11 +40684,11 @@ index e90ad9e..9ffaffa 100644
 -private val BAR_PADDING = (BAR_HEIGHT - PILL_HEIGHT) / 2
 -private val ITEM_PADDING = 12.dp
  
-@@ -615,3 +599,2 @@ private fun NavDestination?.belongsTo(destination: TopLevelDestination, rail: Bo
+@@ -615,3 +606,2 @@ private fun NavDestination?.belongsTo(destination: TopLevelDestination, rail: Bo
      return when (destination) {
 -        TopLevelDestination.GALLERY -> hasRoute(Route.GalleryAlbum::class)
          TopLevelDestination.SETTINGS -> rail && (
-@@ -633,4 +616,14 @@ internal fun navigateTopLevel(
+@@ -633,4 +623,14 @@ internal fun navigateTopLevel(
  ) {
 -    if (!navController.isReadyForNavigation) return
      tabSwitch.begin(from, destination.ordinal)
@@ -40332,7 +40704,7 @@ index e90ad9e..9ffaffa 100644
 +        return
 +    }
      while (navController.previousBackStackEntry?.destination?.hasRoute(Route.Home::class) == false) {
-@@ -648,2 +641,88 @@ private const val BAR_SLIDE_MS = 450
+@@ -648,2 +648,88 @@ private const val BAR_SLIDE_MS = 450
  private const val NAV_READY_TIMEOUT_MS = 5_000L
 -private const val NAV_READY_POLL_MS = 50L
 +private const val NAV_READY_POLL_MS = 150L
@@ -56270,10 +56642,10 @@ index 0000000..5a4bb10
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPlan.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPlan.kt
 new file mode 100644
-index 0000000..a606994
+index 0000000..450a588
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPlan.kt
-@@ -0,0 +1,439 @@
+@@ -0,0 +1,458 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import com.drdisagree.teledrive.presentation.common.trf
@@ -56405,11 +56777,11 @@ index 0000000..a606994
 +    get() = freeForever || hasPaidPlan || planExpired || inTrial || referralActive
 +
 +/**
-+ * "My plan": lifetime free, paid plan (start, expiry, days left, progress, method), trial, or expired.
++ * "My plan": lifetime free, paid plan (start, expiry, days left, progress), trial, or expired.
 + * [onRenew] is ignored for lifetime-free users: they never see any buy option.
 + */
 +@Composable
-+fun GMyPlanCard(status: ProStatus, method: String? = null, onRenew: (() -> Unit)? = null, modifier: Modifier = Modifier) {
++fun GMyPlanCard(status: ProStatus, onRenew: (() -> Unit)? = null, modifier: Modifier = Modifier) {
 +    val now = gNowTicking()
 +    GCard(modifier.fillMaxWidth()) {
 +        Row(verticalAlignment = Alignment.CenterVertically) {
@@ -56436,7 +56808,6 @@ index 0000000..a606994
 +                Spacer(Modifier.height(8.dp))
 +                status.startedAt?.let { InfoLine(tr("Started"), gDateTime(it)) }
 +                InfoLine(tr("Expires"), exp?.let(::gDateTime) ?: tr("Never"))
-+                if (!method.isNullOrBlank()) InfoLine(tr("Paid with"), tr(method.replaceFirstChar { it.uppercase() }))
 +                if (exp != null) {
 +                    val left = gDaysLeft(exp, now)
 +                    val soon = left <= 3
@@ -56681,6 +57052,26 @@ index 0000000..a606994
 +                                }
 +                                PlanTimeLine(tr("Ends"), gDateTime(until))
 +                            }
++                            status.referralActive -> {
++                                val until = status.referralUntil ?: now
++                                Row(verticalAlignment = Alignment.CenterVertically) {
++                                    GText(tr("Referral Pro"), 16.sp, FontWeight.ExtraBold, maxLines = 1)
++                                    Spacer(Modifier.width(8.dp))
++                                    DaysLeftChip(gDaysLeft(until, now))
++                                }
++                                PlanTimeLine(tr("Ends"), gDateTime(until))
++                            }
++                            status.checking && !status.planExpired -> {
++                                // Signed in, server has not answered yet
++                                // and no cached plan to show: neutral,
++                                // never a false Free / Try Pro prompt.
++                                GText(tr("Checking your plan…"), 16.sp, FontWeight.ExtraBold)
++                                Spacer(Modifier.height(2.dp))
++                                GText(
++                                    tr("One moment — checking with the server."),
++                                    13.sp, color = G.muted, lineHeight = 18.sp
++                                )
++                            }
 +                            !status.planExpired -> {
 +                                GText(tr("Try Pro free"), 16.sp, FontWeight.ExtraBold)
 +                                Spacer(Modifier.height(2.dp))
@@ -56715,7 +57106,7 @@ index 0000000..a606994
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPro.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPro.kt
 new file mode 100644
-index 0000000..2ff3379
+index 0000000..aa7666c
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoPro.kt
 @@ -0,0 +1,598 @@
@@ -57051,7 +57442,7 @@ index 0000000..2ff3379
 +
 +fun usdText(v: Double): String = if (v == v.toLong().toDouble()) v.toLong().toString() else v.toString()
 +
-+/** Plan list in USD (Binance Pay), from panel usdMonth/usdHalf/usdYear. */
++/** Plan list in USD, from panel usdMonth/usdHalf/usdYear. */
 +fun gPlansUsd(prices: Map<String, Double>, discountPct: Int = 0): List<GPlan> {
 +    val month = prices["month"]
 +    return listOf("month", "half", "year").mapNotNull { id ->
@@ -61250,10 +61641,10 @@ index 0000000..9f4830b
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/MeghTutorialHelpScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/MeghTutorialHelpScreens.kt
 new file mode 100644
-index 0000000..83cb99f
+index 0000000..44d21ef
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/MeghTutorialHelpScreens.kt
-@@ -0,0 +1,984 @@
+@@ -0,0 +1,1051 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import com.drdisagree.teledrive.presentation.common.trf
@@ -61320,6 +61711,7 @@ index 0000000..83cb99f
 +import com.drdisagree.teledrive.presentation.pro.TutorialItem
 +import com.drdisagree.teledrive.presentation.settings.TutorialPlayer
 +import com.drdisagree.teledrive.presentation.settings.TutorialPlayerController
++import com.drdisagree.teledrive.presentation.settings.TutorialPreloader
 +import com.drdisagree.teledrive.presentation.settings.rememberTutorialOrientation
 +import com.drdisagree.teledrive.presentation.settings.youtubeVideoId
 +import kotlinx.coroutines.delay
@@ -61467,6 +61859,72 @@ index 0000000..83cb99f
 +    fullScreen?.let { item ->
 +        TutorialFullScreen(item) { fullScreen = null }
 +    }
++}
++
++/**
++ * App-open preload, called once from the root under the logo
++ * animation: warms the first tutorial video of each language tab
++ * (English first, round-robin, at most three) plus every thumbnail,
++ * so opening Tutorial videos and tapping play starts at once
++ * instead of spinning. Panel tutorial switch off = nothing
++ * preloads. The cached panel list arrives during the splash, so
++ * warming starts then; a fresher list afterwards just queues any
++ * new first videos behind it. Everything else (the rest of the
++ * list, tab switches) keeps the tutorial page's own warm queue.
++ */
++@Composable
++fun TutorialPreloadHost() {
++    val repository = koinInject<ProRepository>()
++    val status by repository.status.collectAsStateWithLifecycle()
++    if (!status.tutorialEnabled) return
++    val items = remember(
++        status.tutorials,
++        status.tutorialBnUrl,
++        status.tutorialEnUrl,
++        status.tutorialBnThumb,
++        status.tutorialEnThumb
++    ) { tutorialItems(status) }
++    val videoIds = remember(
++        items,
++        status.tutorialLangEn,
++        status.tutorialLangBn,
++        status.tutorialLangHi
++    ) {
++        val langs = listOf(
++            "en" to status.tutorialLangEn,
++            "bn" to status.tutorialLangBn,
++            "hi" to status.tutorialLangHi
++        ).filter { it.second }.map { it.first }
++        val byLang = langs.associateWith { lang ->
++            items.filter { it.lang == lang }.mapNotNull { youtubeVideoId(it.url) }
++        }
++        val out = mutableListOf<String>()
++        for (round in 0 until 24) {
++            if (out.size >= 3) break
++            var any = false
++            for (lang in langs) {
++                val id = byLang[lang]?.getOrNull(round) ?: continue
++                any = true
++                if (id !in out && out.size < 3) out += id
++            }
++            if (!any) break
++        }
++        out
++    }
++    val thumbnailUrls = remember(items) {
++        items.take(12).mapNotNull { item ->
++            when {
++                item.thumb.startsWith("https://") -> item.thumb
++                // Base64 panel thumbnails need no download; the card
++                // decodes them off the main thread as before.
++                item.thumb.isNotBlank() -> null
++                else -> youtubeVideoId(item.url)?.let {
++                    "https://i.ytimg.com/vi/$it/maxresdefault.jpg"
++                }
++            }
++        }.distinct()
++    }
++    TutorialPreloader(videoIds = videoIds, thumbnailUrls = thumbnailUrls)
 +}
 +
 +/** Panel list first; legacy bn/en fields as fallback for old panels. */
@@ -64008,10 +64466,10 @@ index 0000000..ce36435
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/hidden/HiddenVaultRepository.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/hidden/HiddenVaultRepository.kt
 new file mode 100644
-index 0000000..0252747
+index 0000000..2d8d058
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/hidden/HiddenVaultRepository.kt
-@@ -0,0 +1,1997 @@
+@@ -0,0 +1,2024 @@
 +package com.drdisagree.teledrive.presentation.hidden
 +
 +import com.drdisagree.teledrive.presentation.common.trf
@@ -64242,7 +64700,9 @@ index 0000000..0252747
 +                val exists = scan.docs.any { it.kind == DocKind.KEY }
 +                // A truncated scan that found no key proves nothing:
 +                // keep the last known answer instead of inventing false.
-+                if (exists || !scan.truncated) setCloudVaultKnown(userId, exists)
++                if (exists || (!scan.truncated && !scan.incomplete)) {
++                    setCloudVaultKnown(userId, exists)
++                }
 +                if (exists) restoreVaultInfoFromHeader(userId, scan)
 +            }
 +        }
@@ -64303,8 +64763,16 @@ index 0000000..0252747
 +        // never recorded it stays null = unknown, and the screen shows
 +        // a checking state instead of Create PIN until the background
 +        // scan in refreshCloudVault() answers.
-+        val cloudKnown = prefs[cloudVaultKey(userId)]
-+            ?: cachedCloudVault?.takeIf { cachedCloudVaultUserId == userId }
++        // A stored public key only exists after setup / restore /
++        // header restore, so it proves a cloud vault even when the
++        // persisted flag is a stale false from before creation
++        // (that stale false showed Create PIN after logout/login).
++        val cloudKnown = if (hasPublic) {
++            true
++        } else {
++            prefs[cloudVaultKey(userId)]
++                ?: cachedCloudVault?.takeIf { cachedCloudVaultUserId == userId }
++        }
 +        return Status.NeedsSetup(userId, cloudKnown)
 +            .also { cachedStatus = it }
 +    }
@@ -64329,7 +64797,7 @@ index 0000000..0252747
 +            tr("Hidden files are already set up on this phone.")
 +        }
 +        val scan = scanVaultDocs()
-+        check(!scan.truncated) {
++        check(!scan.truncated && !scan.incomplete) {
 +            tr("Couldn't check your Telegram storage completely. Nothing was created. Try again on a better connection.")
 +        }
 +        if (scan.docs.any { it.kind == DocKind.KEY }) {
@@ -64358,7 +64826,7 @@ index 0000000..0252747
 +            check(pending.pin.length == 6) { tr("Hidden PIN must be 6 digits") }
 +            if (!pending.replaceExistingKeyDocs) {
 +                val scan = scanVaultDocs()
-+                check(!scan.truncated) {
++                check(!scan.truncated && !scan.incomplete) {
 +                    tr("Couldn't check your Telegram storage completely. Nothing was created.")
 +                }
 +                if (scan.docs.any { it.kind == DocKind.KEY }) {
@@ -64377,6 +64845,10 @@ index 0000000..0252747
 +            }
 +            storeLocalKey(userId, pending.payload, pending.pin)
 +            gochaoLock.setHiddenPin(userId, pending.pin)
++            // Record existence now: the flag was false from the
++            // recovery preflight, and leaving it false showed
++            // Create PIN to this same user after logout/login.
++            setCloudVaultKnown(userId, true)
 +            clearPendingRecoveryPayload(userId)
 +            startSession(userId, pending.payload)
 +            Unit
@@ -64401,7 +64873,7 @@ index 0000000..0252747
 +            tr("Unlock Hidden files first, then finish recovery setup.")
 +        }
 +        val scan = scanVaultDocs()
-+        check(!scan.truncated) {
++        check(!scan.truncated && !scan.incomplete) {
 +            tr("Couldn't check your Telegram storage completely. Try again on a better connection.")
 +        }
 +        // Even a pending payload must not escrow over an existing cloud
@@ -64466,7 +64938,7 @@ index 0000000..0252747
 +                tr("Couldn't check your Telegram storage completely. Try again on a better connection.")
 +            )
 +        }
-+        if (scan.truncated) {
++        if (scan.truncated || scan.incomplete) {
 +            return RecoveryPreflight.Failed(
 +                tr("Couldn't check your Telegram storage completely. Try again on a better connection.")
 +            )
@@ -64505,7 +64977,7 @@ index 0000000..0252747
 +                tr("Hidden files are open on this phone. Lock them first.")
 +            }
 +            val scan = scanVaultDocs()
-+            check(!scan.truncated) {
++            check(!scan.truncated && !scan.incomplete) {
 +                tr("Couldn't check your Telegram storage completely. Nothing was deleted. Try again on a better connection.")
 +            }
 +            val ordered = scan.docs.sortedBy { if (it.kind == DocKind.KEY) 1 else 0 }
@@ -64566,6 +65038,7 @@ index 0000000..0252747
 +                }
 +                storeLocalKey(userId, payload, pin)
 +                gochaoLock.setHiddenPin(userId, pin)
++                setCloudVaultKnown(userId, true)
 +                clearPendingRecoveryPayload(userId)
 +                startSession(userId, payload)
 +                Unit
@@ -64580,7 +65053,7 @@ index 0000000..0252747
 +            val scan = scanVaultDocs()
 +            val keyDocs = scan.docs.filter { it.kind == DocKind.KEY }
 +            check(keyDocs.isNotEmpty()) {
-+                if (scan.truncated) {
++                if (scan.truncated || scan.incomplete) {
 +                    tr("Couldn't check your Telegram storage completely. Try again.")
 +                } else {
 +                    tr("No Hidden vault was found for this Telegram account.")
@@ -64612,6 +65085,7 @@ index 0000000..0252747
 +            )
 +            storeLocalKey(userId, key, pin)
 +            gochaoLock.setHiddenPin(userId, pin)
++            setCloudVaultKnown(userId, true)
 +            startSession(userId, key)
 +            Unit
 +        }
@@ -64833,7 +65307,7 @@ index 0000000..0252747
 +        val entryDocIds = docs.filterIsInstance<HiddenVaultDoc.EntryDoc>()
 +            .groupBy { it.record.id }
 +            .mapValues { (_, group) -> group.minOf { it.docMessageId } }
-+        return LoadResult(merge, entryDocIds, scan.truncated)
++        return LoadResult(merge, entryDocIds, scan.truncated || scan.incomplete)
 +    }
 +
 +    private fun decodeDoc(kind: DocKind, docMessageId: Long, plain: ByteArray): HiddenVaultDoc? =
@@ -65731,7 +66205,14 @@ index 0000000..0252747
 +
 +    private class FoundDoc(val kind: DocKind, val remote: RemoteDocument, val bytes: ByteArray? = null)
 +
-+    private class ScanResult(val docs: List<FoundDoc>, val truncated: Boolean)
++    private class ScanResult(
++        val docs: List<FoundDoc>,
++        val truncated: Boolean,
++        /** A small vault document could not be downloaded/classified,
++         *  so "no KEY document" is unproven - never record vault=false
++         *  or create a second vault on an incomplete scan. */
++        val incomplete: Boolean = false,
++    )
 +
 +    private fun envelope(kind: DocKind, body: ByteArray): ByteArray =
 +        MAGIC + byteArrayOf(kind.typeByte) + body
@@ -65801,10 +66282,14 @@ index 0000000..0252747
 +                }.map { it.await() }
 +            }
 +        }
++        var incomplete = false
 +        for ((doc, bytes) in downloaded) {
 +            if (bytes == null) {
 +                // Unreadable small vault document: surface as ENTRY so the
-+                // loader fails hard instead of assuming it away (B2/M8).
++                // loader fails hard instead of assuming it away (B2/M8),
++                // and mark the scan incomplete - this doc could be the
++                // KEY document, so vault existence is unknown, not false.
++                incomplete = true
 +                found += FoundDoc(DocKind.ENTRY, doc)
 +                continue
 +            }
@@ -65813,7 +66298,7 @@ index 0000000..0252747
 +            // Small ciphertext (StreamCrypto magic) classifies as
 +            // CIPHERTEXT and is simply not an index document.
 +        }
-+        return ScanResult(found, truncated)
++        return ScanResult(found, truncated, incomplete)
 +    }
 +
 +    private fun docCacheDir(): File =
@@ -71943,10 +72428,10 @@ index 82712f4..6d1999a 100644
      val textScale: StateFlow<Float> = settingsRepository.preferences
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProBackend.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProBackend.kt
 new file mode 100644
-index 0000000..90a0c1f
+index 0000000..3378745
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProBackend.kt
-@@ -0,0 +1,1308 @@
+@@ -0,0 +1,1419 @@
 +package com.drdisagree.teledrive.presentation.pro
 +
 +import androidx.datastore.core.DataStore
@@ -72908,7 +73393,7 @@ index 0000000..90a0c1f
 +    /**
 +     * Uploads one copy of an audio/PDF/generic file's bytes to the
 +     * gochao-push Worker's KV store and returns its direct fileUrl, or
-+     * null when unavailable (no Firebase, over 20 MiB, network, Worker
++     * null when unavailable (no Firebase, over 200 MiB, network, Worker
 +     * storage not configured). Telegram's public embed has no file URL
 +     * for these types, so without this the share page cannot play a
 +     * song, show a PDF or offer a download. The Worker requires the
@@ -72924,56 +73409,167 @@ index 0000000..90a0c1f
 +        if (!BrandConfig.hasFirebase) return null
 +        val file = java.io.File(path)
 +        val length = file.length()
-+        if (!file.isFile || length <= 0 || length > SHARE_FILE_MAX_BYTES) return null
++        // Worker caps: single POST <=20 MiB (SHARE_FILE_MAX_BYTES, a KV
++        // value caps at 25 MiB); bigger files go chunked (8 MiB parts)
++        // up to 200 MiB. ShareLinks.DIRECT_FILE_LIMIT mirrors 200 MiB.
++        val totalMax = 200L * 1024 * 1024
++        if (!file.isFile || length <= 0 || length > totalMax) return null
 +        return try {
 +            val auth = token()
 +            withContext(Dispatchers.IO) {
-+                val connection = URL(SHARE_FILE_ENDPOINT).openConnection() as HttpURLConnection
-+                try {
-+                    connection.requestMethod = "POST"
-+                    connection.connectTimeout = TIMEOUT_MS
-+                    connection.readTimeout = 120_000
-+                    connection.doOutput = true
-+                    connection.setFixedLengthStreamingMode(length)
-+                    connection.setRequestProperty("Authorization", "Bearer $auth")
-+                    connection.setRequestProperty(
-+                        "Content-Type",
-+                        mimeType.takeIf { it.contains('/') } ?: "application/octet-stream"
-+                    )
-+                    connection.setRequestProperty(
-+                        "X-File-Name", URLEncoder.encode(name.take(300), "UTF-8")
-+                    )
-+                    file.inputStream().use { input ->
-+                        connection.outputStream.use { output ->
-+                            val buffer = ByteArray(64 * 1024)
-+                            var sent = 0L
-+                            while (true) {
-+                                val read = input.read(buffer)
-+                                if (read < 0) break
-+                                output.write(buffer, 0, read)
-+                                sent += read
-+                                onProgress?.invoke(
-+                                    (sent * 100 / length).toInt().coerceIn(0, 100)
-+                                )
-+                            }
-+                        }
-+                    }
-+                    val codeHttp = connection.responseCode
-+                    val stream = if (codeHttp in 200..299) connection.inputStream
-+                        else connection.errorStream
-+                    val text = stream?.bufferedReader()?.use { it.readText() } ?: ""
-+                    if (codeHttp !in 200..299) return@withContext null
-+                    val url = (json.parseToJsonElement(text) as? JsonObject)
-+                        ?.pick("fileUrl")
-+                    url?.takeIf { it.startsWith("$SHARE_FILE_ENDPOINT/") }
-+                } finally {
-+                    connection.disconnect()
++                if (length <= SHARE_FILE_MAX_BYTES) {
++                    uploadShareFileSingle(file, length, name, mimeType, auth, onProgress)
++                } else {
++                    uploadShareFileChunked(file, length, name, mimeType, auth, onProgress)
 +                }
 +            }
 +        } catch (e: CancellationException) {
 +            throw e
 +        } catch (e: Exception) {
 +            null
++        }
++    }
++
++    private fun uploadShareFileSingle(
++        file: java.io.File, length: Long, name: String, mimeType: String,
++        auth: String, onProgress: ((Int) -> Unit)?
++    ): String? {
++        val connection = URL(SHARE_FILE_ENDPOINT).openConnection() as HttpURLConnection
++        try {
++            connection.requestMethod = "POST"
++            connection.connectTimeout = TIMEOUT_MS
++            connection.readTimeout = 120_000
++            connection.doOutput = true
++            connection.setFixedLengthStreamingMode(length)
++            connection.setRequestProperty("Authorization", "Bearer $auth")
++            connection.setRequestProperty(
++                "Content-Type",
++                mimeType.takeIf { it.contains('/') } ?: "application/octet-stream"
++            )
++            connection.setRequestProperty(
++                "X-File-Name", URLEncoder.encode(name.take(300), "UTF-8")
++            )
++            file.inputStream().use { input ->
++                connection.outputStream.use { output ->
++                    val buffer = ByteArray(64 * 1024)
++                    var sent = 0L
++                    while (true) {
++                        val read = input.read(buffer)
++                        if (read < 0) break
++                        output.write(buffer, 0, read)
++                        sent += read
++                        onProgress?.invoke(
++                            (sent * 100 / length).toInt().coerceIn(0, 100)
++                        )
++                    }
++                }
++            }
++            val codeHttp = connection.responseCode
++            val stream = if (codeHttp in 200..299) connection.inputStream
++                else connection.errorStream
++            val text = stream?.bufferedReader()?.use { it.readText() } ?: ""
++            if (codeHttp !in 200..299) return null
++            val url = (json.parseToJsonElement(text) as? JsonObject)?.pick("fileUrl")
++            return url?.takeIf { it.startsWith("$SHARE_FILE_ENDPOINT/") }
++        } finally {
++            connection.disconnect()
++        }
++    }
++
++    /** One small request to the share-file Worker; returns (HTTP code, body). */
++    private fun shareHttp(
++        method: String, url: String, auth: String,
++        body: ByteArray?, contentType: String?
++    ): Pair<Int, String> {
++        val connection = URL(url).openConnection() as HttpURLConnection
++        try {
++            connection.requestMethod = method
++            connection.connectTimeout = TIMEOUT_MS
++            connection.readTimeout = 120_000
++            connection.setRequestProperty("Authorization", "Bearer $auth")
++            if (contentType != null) connection.setRequestProperty("Content-Type", contentType)
++            if (body != null) {
++                connection.doOutput = true
++                connection.setFixedLengthStreamingMode(body.size)
++                connection.outputStream.use { it.write(body) }
++            }
++            val codeHttp = connection.responseCode
++            val stream = if (codeHttp in 200..299) connection.inputStream
++                else connection.errorStream
++            val text = stream?.bufferedReader()?.use { it.readText() } ?: ""
++            return codeHttp to text
++        } finally {
++            connection.disconnect()
++        }
++    }
++
++    /**
++     * Chunked upload for >20 MiB audio/PDF/app/ZIP shares: init ->
++     * PUT each 8 MiB chunk (one retry per chunk) -> complete. Any
++     * failure deletes the partial copy, so no half file stays live.
++     */
++    private fun uploadShareFileChunked(
++        file: java.io.File, length: Long, name: String, mimeType: String,
++        auth: String, onProgress: ((Int) -> Unit)?
++    ): String? {
++        val initBody = buildJsonObject {
++            put("name", name.take(300))
++            put("mime", mimeType.takeIf { it.contains('/') } ?: "application/octet-stream")
++            put("size", length)
++        }.toString().toByteArray(Charsets.UTF_8)
++        val (initCode, initText) = shareHttp(
++            "POST", "$SHARE_FILE_ENDPOINT/init", auth, initBody, "application/json"
++        )
++        if (initCode !in 200..299) return null
++        val init = json.parseToJsonElement(initText) as? JsonObject ?: return null
++        val key = init.pick("key")?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{16,64}")) }
++            ?: return null
++        val fileUrl = init.pick("fileUrl")
++            ?.takeIf { it == "$SHARE_FILE_ENDPOINT/$key" } ?: return null
++        val chunkSize = 8 * 1024 * 1024
++        var success = false
++        try {
++            file.inputStream().use { input ->
++                var sent = 0L
++                var index = 0
++                while (sent < length) {
++                    val want = minOf(chunkSize.toLong(), length - sent).toInt()
++                    val chunk = ByteArray(want)
++                    var filled = 0
++                    while (filled < want) {
++                        val read = input.read(chunk, filled, want - filled)
++                        if (read < 0) return null
++                        filled += read
++                    }
++                    var ok = false
++                    repeat(2) {
++                        if (!ok) {
++                            val (code, _) = shareHttp(
++                                "PUT", "$SHARE_FILE_ENDPOINT/$key/chunk/$index",
++                                auth, chunk, "application/octet-stream"
++                            )
++                            ok = code in 200..299
++                        }
++                    }
++                    if (!ok) return null
++                    sent += want
++                    index++
++                    onProgress?.invoke((sent * 100 / length).toInt().coerceIn(0, 100))
++                }
++            }
++            val (doneCode, doneText) = shareHttp(
++                "POST", "$SHARE_FILE_ENDPOINT/$key/complete", auth, ByteArray(0),
++                "application/json"
++            )
++            if (doneCode !in 200..299) return null
++            val done = json.parseToJsonElement(doneText) as? JsonObject ?: return null
++            val url = done.pick("fileUrl")?.takeIf { it == fileUrl } ?: return null
++            success = true
++            return url
++        } finally {
++            if (!success) {
++                runCatching { shareHttp("DELETE", fileUrl, auth, null, null) }
++            }
 +        }
 +    }
 +
@@ -73304,10 +73900,10 @@ index 0000000..ba0ebfc
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProRepository.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProRepository.kt
 new file mode 100644
-index 0000000..2c0315c
+index 0000000..7fd8d3d
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProRepository.kt
-@@ -0,0 +1,1164 @@
+@@ -0,0 +1,1195 @@
 +package com.drdisagree.teledrive.presentation.pro
 +
 +import com.drdisagree.teledrive.presentation.common.tr
@@ -73415,6 +74011,15 @@ index 0000000..2c0315c
 +     * the server answer that clears this flag.
 +     */
 +    val checking: Boolean = true,
++    /**
++     * True once a Telegram account is signed in (or its cached snapshot
++     * was restored), even while [checking] still waits for the server.
++     * Lets the More card show the cached Pro/trial state — or a neutral
++     * checking state when there is no cached plan — instantly, instead
++     * of looking subscription-off until the server answers. A guest
++     * (signedIn=false, checking=true) still shows no plan inset.
++     */
++    val signedIn: Boolean = false,
 +    val subscriptionOn: Boolean = false,
 +    val trialUntil: Long? = null,
 +    val trialStartedAt: Long? = null,
@@ -73654,7 +74259,7 @@ index 0000000..2c0315c
 +            trialUntil = null, trialStartedAt = null, freeForever = false,
 +            referralCount = 0, referralClaimedCycles = 0,
 +            referralUntil = null, referralCodeApplied = false,
-+            discountQueue = emptyList(), checking = true
++            discountQueue = emptyList(), checking = true, signedIn = false
 +        )
 +        runCatching {
 +            dataStore.edit {
@@ -73691,6 +74296,7 @@ index 0000000..2c0315c
 +                    lastExpiresAt = saved[CACHED_LAST_EXPIRES]?.takeIf { it > 0 },
 +                    known = true,
 +                    checking = saved[CACHED_ACCOUNT] == null,
++                    signedIn = saved[CACHED_ACCOUNT] != null || _status.value.signedIn,
 +                    subscriptionOn = saved[CACHED_SUB_ON] ?: false,
 +                    trialUntil = saved[CACHED_TRIAL_UNTIL]?.takeIf { it > 0 },
 +                    freeForever = saved[CACHED_FREE_FOREVER] ?: false,
@@ -73757,6 +74363,19 @@ index 0000000..2c0315c
 +                    is TelegramAuthState.RegistrationRequired,
 +                    is TelegramAuthState.LoggingOut,
 +                    is TelegramAuthState.Closed -> clearAccountCache()
++                    is TelegramAuthState.Ready -> {
++                        // Login just finished (or a signed-in start with
++                        // no cached snapshot): mark signed-in now so the
++                        // More card shows the cached/neutral plan state
++                        // at once, and start the server check right away
++                        // instead of waiting for the next navigation
++                        // throttle, foreground, or 5-minute poll — that
++                        // wait was the card popping in long after login.
++                        if (!_status.value.signedIn) {
++                            _status.value = _status.value.copy(signedIn = true)
++                        }
++                        if (_status.value.checking) refreshAsync(force = true)
++                    }
 +                    else -> Unit
 +                }
 +            }
@@ -73837,7 +74456,7 @@ index 0000000..2c0315c
 +                }
 +                runCatching { com.drdisagree.teledrive.presentation.gochao.GochaoPushBridge.onAccount?.invoke(null, false) }
 +                // Before sign-in only the owner's switches matter.
-+                publish(_status.value.copy(known = true, checking = true).withConfig(config, firstSeen = null))
++                publish(_status.value.copy(known = true, checking = true, signedIn = false).withConfig(config, firstSeen = null))
 +                return@withLock false
 +            }
 +            val cachedAccount = runCatching { dataStore.data.first()[CACHED_ACCOUNT] }.getOrNull()
@@ -73885,6 +74504,7 @@ index 0000000..2c0315c
 +                    lastExpiresAt = subscription?.expiresAt,
 +                    known = true,
 +                    checking = false,
++                    signedIn = true,
 +                    freeForever = freeForever,
 +                    dismissedNotice = _status.value.dismissedNotice,
 +                    referralCount = referral?.count ?: _status.value.referralCount,
@@ -73922,13 +74542,20 @@ index 0000000..2c0315c
 +        val trialStart = firstSeen?.let { listOfNotNull(it, config.subscriptionStartedAt).maxOrNull() }
 +        val trialUntil = if (config.subscriptionEnabled && config.trialDays > 0 && trialStart != null) {
 +            trialStart + config.trialDays * DAY_MS
++        } else if (firstSeen == null) {
++            // Config-only update (signed out / not connected yet): keep
++            // the cached trial instead of wiping it from memory and
++            // disk on publish. A real sign-out or account switch has
++            // already nulled it in clearAccountCache, so nothing stale
++            // can reappear for a guest or the next account.
++            this.trialUntil
 +        } else {
 +            null
 +        }
 +        return copy(
 +            subscriptionOn = config.subscriptionEnabled,
 +            trialUntil = trialUntil,
-+            trialStartedAt = if (trialUntil != null) trialStart else null,
++            trialStartedAt = if (trialUntil != null) trialStart ?: this.trialStartedAt else null,
 +            proFeatures = config.proFeatures,
 +            freeMaxFileMb = config.freeMaxFileMb,
 +            freeTrashDays = config.freeTrashDays,
@@ -74474,10 +75101,10 @@ index 0000000..2c0315c
 +val LocalProGate = staticCompositionLocalOf { ProGate(ProStatus(), openPro = {}) }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProScreen.kt
 new file mode 100644
-index 0000000..c8d6347
+index 0000000..f9c79cc
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProScreen.kt
-@@ -0,0 +1,913 @@
+@@ -0,0 +1,911 @@
 +package com.drdisagree.teledrive.presentation.pro
 +
 +import com.drdisagree.teledrive.presentation.common.trf
@@ -74524,7 +75151,6 @@ index 0000000..c8d6347
 +import com.drdisagree.teledrive.presentation.gochao.GPaySuccess
 +import com.drdisagree.teledrive.presentation.gochao.gEnter
 +import androidx.compose.foundation.BorderStroke
-+import com.drdisagree.teledrive.resources.gpro_pay_note
 +import com.drdisagree.teledrive.resources.gpro_per_month
 +import com.drdisagree.teledrive.resources.gpro_month_sub
 +import com.drdisagree.teledrive.resources.gpro_save
@@ -74746,7 +75372,6 @@ index 0000000..c8d6347
 +            if (!paying && success == null && !proStatus.checking && proStatus.hasPlanInfo) {
 +                GMyPlanCard(
 +                    status = proStatus,
-+                    method = state.payments.firstOrNull { it.status == "approved" }?.method,
 +                    onRenew = null
 +                )
 +            }
@@ -75753,7 +76378,7 @@ index 0000000..2f8a7c1
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ShareLinks.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ShareLinks.kt
 new file mode 100644
-index 0000000..bb5263a
+index 0000000..8d7bb55
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ShareLinks.kt
 @@ -0,0 +1,599 @@
@@ -75843,11 +76468,11 @@ index 0000000..bb5263a
 +        file.isEncrypted -> tr("Encrypted files can't be shared by link — only you can open them.")
 +        file.sizeBytes > SINGLE_MESSAGE_LIMIT -> tr("Files over 2 GB are stored in parts and can't be shared by one link yet.")
 +        // Audio/PDF/generic files stream from an uploaded byte copy
-+        // capped at 20 MB; a bigger one would hand out a link whose
++        // capped at 200 MB; a bigger one would hand out a link whose
 +        // preview and download are dead, so say so instead.
 +        needsDirectFile(file.name, file.mimeType) &&
 +            file.sizeBytes > DIRECT_FILE_LIMIT ->
-+            tr("Songs, PDFs and other files over 20 MB can't be shared by link yet. Photos and videos of any size can.")
++            tr("Songs, PDFs and other files over 200 MB can't be shared by link yet. Photos and videos of any size can.")
 +        else -> null
 +    }
 +
@@ -76071,7 +76696,7 @@ index 0000000..bb5263a
 +        if (needsDirectFile(name, mimeType) &&
 +            java.io.File(path).length() > DIRECT_FILE_LIMIT) {
 +            return Result.Error(
-+                tr("Songs, PDFs and other files over 20 MB can't be shared by link yet. Photos and videos of any size can.")
++                tr("Songs, PDFs and other files over 200 MB can't be shared by link yet. Photos and videos of any size can.")
 +            )
 +        }
 +        links.first()[key]?.let { existing ->
@@ -76353,7 +76978,7 @@ index 0000000..bb5263a
 +        // Byte-copy cap for audio/PDF/generic shares (Worker enforces
 +        // the same limit); bigger files get a clear message instead
 +        // of a link that cannot play or download.
-+        const val DIRECT_FILE_LIMIT = 20L * 1024 * 1024
++        const val DIRECT_FILE_LIMIT = 200L * 1024 * 1024
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/proxy/ProxyScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/proxy/ProxyScreen.kt
@@ -76589,10 +77214,10 @@ index c003c46..1736ad3 100644
          return
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/HttpRecoveryBackend.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/HttpRecoveryBackend.kt
 new file mode 100644
-index 0000000..476690c
+index 0000000..5bf57a3
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/HttpRecoveryBackend.kt
-@@ -0,0 +1,1294 @@
+@@ -0,0 +1,1448 @@
 +package com.drdisagree.teledrive.presentation.security
 +
 +import com.drdisagree.teledrive.presentation.common.tr
@@ -76705,6 +77330,14 @@ index 0000000..476690c
 +     *  from this at once, then refreshes in the background. */
 +    @Volatile var cachedSetupStatus: RecoverySetupStatus? = null
 +        private set
++    @Volatile private var cachedSetupUserId: Long? = null
++    @Volatile private var cachedSetupAtMs: Long = 0L
++
++    private fun cacheSetupStatus(userId: Long, status: RecoverySetupStatus) {
++        cachedSetupStatus = status
++        cachedSetupUserId = userId
++        cachedSetupAtMs = System.currentTimeMillis()
++    }
 +
 +    @Volatile
 +    private var botDeepLink: String? = null
@@ -76732,6 +77365,10 @@ index 0000000..476690c
 +
 +    private data class ChallengeSession(
 +        val challengeId: String,
++        /** Telegram account this challenge was started for. A session
++         *  saved under another account (logout/login switch) must never
++         *  be reused: its codes go to the other account / nowhere. */
++        val telegramId: Long? = null,
 +        val statusToken: String,
 +        val secret: String,
 +        val email: String?,
@@ -76784,6 +77421,8 @@ index 0000000..476690c
 +        val secret = prefs[stringPreferencesKey("rec_${k}_secret")] ?: return null
 +        return ChallengeSession(
 +            challengeId = id,
++            telegramId = prefs[stringPreferencesKey("rec_${k}_tg_id")]
++                ?.toLongOrNull(),
 +            statusToken = token,
 +            secret = secret,
 +            email = prefs[stringPreferencesKey("rec_${k}_email")],
@@ -76797,11 +77436,19 @@ index 0000000..476690c
 +    private suspend fun saveChallenge(purpose: RecoveryPurpose, s: ChallengeSession?) {
 +        val k = challengeKeys(purpose)
 +        dataStore.edit { prefs ->
-+            val keys = listOf("id", "token", "secret", "email", "device", "tg_at", "email_ok")
++            val keys = listOf(
++                "id", "token", "secret", "email", "device", "tg_at", "email_ok", "tg_id"
++            )
 +            if (s == null) {
 +                keys.forEach { prefs.remove(stringPreferencesKey("rec_${k}_$it")) }
 +            } else {
 +                prefs[stringPreferencesKey("rec_${k}_id")] = s.challengeId
++                if (s.telegramId != null) {
++                    prefs[stringPreferencesKey("rec_${k}_tg_id")] =
++                        s.telegramId.toString()
++                } else {
++                    prefs.remove(stringPreferencesKey("rec_${k}_tg_id"))
++                }
 +                prefs[stringPreferencesKey("rec_${k}_token")] = s.statusToken
 +                prefs[stringPreferencesKey("rec_${k}_secret")] = s.secret
 +                prefs[stringPreferencesKey("rec_${k}_tg_at")] = s.telegramSentAt.toString()
@@ -76896,6 +77543,14 @@ index 0000000..476690c
 +                tr("Something went wrong. Please try again.")
 +            }
 +        )
++    }.let { e ->
++        // Keep the worker code for session handling (dead-session
++        // cleanup); the user only ever sees the message above.
++        if (e is RecoveryVerificationException && e.serverCode == null) {
++            RecoveryVerificationException(e.message ?: "", error)
++        } else {
++            e
++        }
 +    }
 +
 +    private suspend fun request(
@@ -76992,18 +77647,32 @@ index 0000000..476690c
 +    suspend fun persistedSetupStatus(userIdHint: Long? = null): RecoverySetupStatus? {
 +        val userId = userIdHint
 +            ?: runCatching { telegramClient.getCurrentUser().id }.getOrNull()
-+            ?: return cachedSetupStatus
++            ?: return cachedSetupStatus?.takeIf { cachedSetupUserId != null }
 +        val prefs = dataStore.data.first()
-+        val complete = prefs[statusCompleteKey(userId)] ?: return cachedSetupStatus
++        val complete = prefs[statusCompleteKey(userId)]
++            ?: return cachedSetupStatus?.takeIf { cachedSetupUserId == userId }
 +        return RecoverySetupStatus(
 +            complete = complete == "1",
 +            maskedGmail = prefs[statusMaskedKey(userId)]
-+        ).also { cachedSetupStatus = it }
++        ).also { cacheSetupStatus(userId, it) }
 +    }
 +
 +    override suspend fun setupStatus(): RecoverySetupStatus {
++        // Unknown (Telegram user not loaded yet, right after relogin)
++        // is NOT "not set up": inventing false here sent already-set-up
++        // users back into setup, which then failed already_enrolled.
++        // Callers runCatching this and keep their last known state.
 +        val userId = runCatching { telegramClient.getCurrentUser().id }.getOrNull()
-+            ?: return RecoverySetupStatus(complete = false, maskedGmail = null)
++            ?: throw RecoveryVerificationException(
++                tr("Connect Telegram first, then use recovery setup.")
++            )
++        // Home + Hidden + Security each ask on open; without a short
++        // cache that alone burned the worker's per-account rate limit
++        // and the status flipped to "not set up" for an hour.
++        cachedSetupStatus?.takeIf {
++            cachedSetupUserId == userId &&
++                System.currentTimeMillis() - cachedSetupAtMs < STATUS_CACHE_MS
++        }?.let { return it }
 +        // Seed the in-memory cache from disk before the network call,
 +        // so any screen opening meanwhile shows the last known state.
 +        persistedSetupStatus(userId)
@@ -77025,12 +77694,15 @@ index 0000000..476690c
 +                }
 +            }
 +            RecoverySetupStatus(complete = enrolled, maskedGmail = masked)
-+                .also { cachedSetupStatus = it }
++                .also { cacheSetupStatus(userId, it) }
 +        } catch (e: Exception) {
-+            // Fail closed offline: only a previously confirmed complete
-+            // status is shown; never invent one.
-+            RecoverySetupStatus(complete = cachedComplete, maskedGmail = cachedMasked)
-+                .also { cachedSetupStatus = it }
++            // Transient failure (offline / rate limited) proves
++            // nothing. A previously confirmed complete stays complete;
++            // with nothing confirmed, stay unknown (throw) instead of
++            // inventing "not set up" and re-running setup.
++            if (!cachedComplete) throw e
++            RecoverySetupStatus(complete = true, maskedGmail = cachedMasked)
++                .also { cacheSetupStatus(userId, it) }
 +        }
 +    }
 +
@@ -77039,6 +77711,17 @@ index 0000000..476690c
 +    override suspend fun sendGmailCode(gmail: String?, purpose: RecoveryPurpose) {
 +        when (purpose) {
 +            RecoveryPurpose.SETUP -> {
++                // Already set up on the server: never start a second
++                // enrollment. It would send codes, hand out a NEW
++                // Authenticator secret (replacing the working one in
++                // the user's app) and only fail at the last step.
++                if (runCatching { setupStatus().complete }.getOrDefault(false)) {
++                    saveEnroll(null)
++                    throw RecoveryVerificationException(
++                        tr("Recovery is already set up for this Telegram account."),
++                        "already_enrolled",
++                    )
++                }
 +                val email = gmail?.trim()?.lowercase()
 +                    ?: throw RecoveryVerificationException(tr("Enter your Gmail address."))
 +                val existing = loadEnroll()
@@ -77068,28 +77751,53 @@ index 0000000..476690c
 +                linkVerified.remove(purpose)
 +            }
 +            RecoveryPurpose.FORGOT_PASSWORD, RecoveryPurpose.DECRYPT_OLD_FILES -> {
-+                val existing = loadChallenge(purpose)
++                // Recovery must already be set up for THIS account.
++                // Starting anyway only creates a decoy challenge on
++                // the server: "Code sent" shows, nothing is sent, and
++                // every code then fails. Say so plainly instead.
++                val status = runCatching { setupStatus() }.getOrNull()
++                if (status != null && !status.complete) {
++                    throw RecoveryVerificationException(
++                        tr("Recovery is not set up for this Telegram account yet. Set it up first in More → Security."),
++                        "not_enrolled",
++                    )
++                }
++                val existing = liveChallenge(purpose)
 +                if (existing != null) {
-+                    post("/v1/recovery/resend", buildJsonObject {
-+                        put("challengeId", existing.challengeId)
-+                        put("statusToken", existing.statusToken)
-+                        put("channel", "email")
-+                    })
-+                    return
++                    try {
++                        post("/v1/recovery/resend", buildJsonObject {
++                            put("challengeId", existing.challengeId)
++                            put("statusToken", existing.statusToken)
++                            put("channel", "email")
++                        })
++                        return
++                    } catch (e: RecoveryVerificationException) {
++                        if (!e.isDeadSession()) throw e
++                        // Locked / superseded / cancelled / released:
++                        // resending on it can never send a code again.
++                        // Drop it and start one fresh challenge below
++                        // instead of trapping every later tap on it.
++                        saveChallenge(purpose, null)
++                    }
 +                }
 +                startChallenge(purpose, email = null)
 +            }
 +            RecoveryPurpose.CHANGE_GMAIL -> {
 +                val email = gmail?.trim()?.lowercase()
 +                    ?: throw RecoveryVerificationException(tr("Enter the new Gmail address."))
-+                val existing = loadChallenge(purpose)
++                val existing = liveChallenge(purpose)
 +                if (existing != null && existing.email == email) {
-+                    post("/v1/recovery/resend", buildJsonObject {
-+                        put("challengeId", existing.challengeId)
-+                        put("statusToken", existing.statusToken)
-+                        put("channel", "email")
-+                    })
-+                    return
++                    try {
++                        post("/v1/recovery/resend", buildJsonObject {
++                            put("challengeId", existing.challengeId)
++                            put("statusToken", existing.statusToken)
++                            put("channel", "email")
++                        })
++                        return
++                    } catch (e: RecoveryVerificationException) {
++                        if (!e.isDeadSession()) throw e
++                        saveChallenge(purpose, null)
++                    }
 +                }
 +                startChallenge(purpose, email = email)
 +            }
@@ -77110,6 +77818,7 @@ index 0000000..476690c
 +                    put("localProofRequired", required != null)
 +                })
 +                ChallengeSession(
++                    telegramId = userId,
 +                    challengeId = obj.str("challengeId") ?: throw mapError(null, 0),
 +                    statusToken = obj.str("statusToken") ?: throw mapError(null, 0),
 +                    secret = secret,
@@ -77132,6 +77841,7 @@ index 0000000..476690c
 +                    }
 +                })
 +                ChallengeSession(
++                    telegramId = userId,
 +                    challengeId = obj.str("challengeId") ?: throw mapError(null, 0),
 +                    statusToken = obj.str("statusToken") ?: throw mapError(null, 0),
 +                    secret = secret,
@@ -77143,6 +77853,30 @@ index 0000000..476690c
 +        }
 +        saveChallenge(purpose, session)
 +        linkVerified.remove(purpose)
++    }
++
++    /** Saved challenge only if it belongs to the signed-in account. */
++    private suspend fun liveChallenge(purpose: RecoveryPurpose): ChallengeSession? {
++        val session = loadChallenge(purpose) ?: return null
++        val userId = runCatching { telegramClient.getCurrentUser().id }.getOrNull()
++        if (session.telegramId != null && userId != null &&
++            session.telegramId != userId
++        ) {
++            saveChallenge(purpose, null)
++            return null
++        }
++        return session
++    }
++
++    private fun RecoveryVerificationException.isDeadSession(): Boolean =
++        serverCode in setOf("invalid_state", "not_found", "expired", "locked")
++
++    override suspend fun pendingRecoveryRequest(): RecoveryRequest? {
++        val session = liveChallenge(RecoveryPurpose.FORGOT_PASSWORD)
++            ?: return null
++        return runCatching {
++            challengeStatus(RecoveryPurpose.FORGOT_PASSWORD, session.challengeId)
++        }.getOrNull()
 +    }
 +
 +    private suspend fun requiredLocalProof(userId: Long): String? = when {
@@ -77191,8 +77925,13 @@ index 0000000..476690c
 +                    put("emailSessionSecret", session.secret)
 +                })
 +            }
++            // Change-Gmail uses the challenge link endpoint. Forgot /
++            // decrypt cannot complete a Firebase email link in-app
++            // (sign-in needs the exact address; the app only knows the
++            // masked one), so do not mail a link that cannot finish:
++            // the OTP resend above is the working path there.
 +            RecoveryPurpose.CHANGE_GMAIL -> {
-+                val session = loadChallenge(purpose)
++                val session = liveChallenge(purpose)
 +                    ?: throw RecoveryVerificationException(tr("Send the Gmail code first."))
 +                post("/v1/recovery/request-email-link", buildJsonObject {
 +                    put("challengeId", session.challengeId)
@@ -77201,7 +77940,7 @@ index 0000000..476690c
 +                })
 +            }
 +            else -> throw RecoveryVerificationException(
-+                tr("Use the Gmail code for this step. The verification link works during recovery setup.")
++                tr("Use the Gmail code for this step. Tap Send Gmail code again if it did not arrive.")
 +            )
 +        }
 +    }
@@ -77222,10 +77961,18 @@ index 0000000..476690c
 +                    put("nonce", nonce)
 +                })
 +            }
-+            RecoveryPurpose.CHANGE_GMAIL -> {
-+                val session = loadChallenge(purpose) ?: return false
++            else -> {
++                val session = liveChallenge(purpose) ?: return false
 +                if (session.challengeId != sessionId) return false
-+                Triple(session.email ?: return false, "/v1/recovery/verify-email-link",
++                // Forgot/decrypt: the app only knows the masked Gmail,
++                // so the link proof needs the stored address. The
++                // worker checks the Firebase token against the account
++                // email itself; the address sent here is only for the
++                // Firebase sign-in call, so use the session email when
++                // known (change-Gmail) and otherwise fail closed to
++                // the OTP path rather than guessing an address.
++                val email = session.email ?: return false
++                Triple(email, "/v1/recovery/verify-email-link",
 +                    buildJsonObject {
 +                        put("challengeId", session.challengeId)
 +                        put("statusToken", session.statusToken)
@@ -77233,7 +77980,6 @@ index 0000000..476690c
 +                        put("nonce", nonce)
 +                    })
 +            }
-+            else -> return false
 +        }
 +        // Complete Firebase email-link sign-in in this session, then prove
 +        // the resulting ID token to the Worker. The anonymous refresh
@@ -77341,8 +78087,13 @@ index 0000000..476690c
 +        })
 +    }
 +
-+    override suspend fun preflightRecoverySetup(): RecoveryPreflight =
-+        when (val r = hiddenVault.recoveryPreflight()) {
++    override suspend fun preflightRecoverySetup(): RecoveryPreflight {
++        // One setup only: if the server already has it, setup must
++        // not run again (see AlreadyComplete).
++        runCatching { setupStatus() }.getOrNull()
++            ?.takeIf { it.complete }
++            ?.let { return RecoveryPreflight.AlreadyComplete(it) }
++        return when (val r = hiddenVault.recoveryPreflight()) {
 +            is HiddenVaultRepository.RecoveryPreflight.Ready ->
 +                RecoveryPreflight.Ready
 +            is HiddenVaultRepository.RecoveryPreflight.OldVault ->
@@ -77352,6 +78103,7 @@ index 0000000..476690c
 +            is HiddenVaultRepository.RecoveryPreflight.Failed ->
 +                RecoveryPreflight.Failed(r.message)
 +        }
++    }
 +
 +    override suspend fun resetOldHiddenVault() {
 +        hiddenVault.resetOldVault().getOrElse {
@@ -77381,13 +78133,31 @@ index 0000000..476690c
 +            encryptContentKey = contentKey,
 +            aadId = userId.toString(),
 +        )
-+        val obj = post("/v1/enroll/complete", buildJsonObject {
++        val obj = try {
++            post("/v1/enroll/complete", buildJsonObject {
 +            put("enrollmentId", session.enrollmentId)
 +            put("expectedTelegramId", userId.toString())
 +            put("serverKeyId", RecoveryServerPin.KEY_ID)
 +            put("escrowBlob", blobs.escrowBlob)
 +            put("wrappedKeysBlob", blobs.wrappedKeysBlob)
-+        })
++            })
++        } catch (e: RecoveryVerificationException) {
++            if (e.serverCode != "already_enrolled") throw e
++            // Setup already exists on the server (this run was a
++            // repeat): heal local state to Ready instead of leaving
++            // the user in a setup loop that can never finish. The
++            // existing escrow/Authenticator secret stay untouched.
++            saveEnroll(null)
++            totpCache = null
++            val masked = runCatching { setupStatus().maskedGmail }
++                .getOrNull() ?: MaskedGmail.mask(session.email)
++            dataStore.edit { prefs ->
++                prefs[statusCompleteKey(userId)] = "1"
++                prefs[statusMaskedKey(userId)] = masked
++            }
++            return RecoverySetupStatus(complete = true, maskedGmail = masked)
++                .also { cacheSetupStatus(userId, it) }
++        }
 +        val accountId = obj.str("accountId")
 +        if (accountId != null && accountId != userId.toString()) {
 +            // Keep the enrollment session so the user can retry with the
@@ -77404,7 +78174,7 @@ index 0000000..476690c
 +            prefs[statusMaskedKey(userId)] = masked
 +        }
 +        return RecoverySetupStatus(complete = true, maskedGmail = masked)
-+            .also { cachedSetupStatus = it }
++            .also { cacheSetupStatus(userId, it) }
 +    }
 +
 +    // ------------------------------------------------------------ verify + wait
@@ -77426,7 +78196,8 @@ index 0000000..476690c
 +                )
 +            }
 +        }
-+        val obj = post("/v1/recovery/verify", buildJsonObject {
++        val obj = try {
++            post("/v1/recovery/verify", buildJsonObject {
 +            put("challengeId", session.challengeId)
 +            if (!gmailCode.isNullOrBlank()) put("emailOtp", gmailCode)
 +            put("telegramOtp", telegramCode)
@@ -77435,7 +78206,14 @@ index 0000000..476690c
 +                put("localProof", localProof)
 +                put("localProofRequired", true)
 +            }
-+        })
++            })
++        } catch (e: RecoveryVerificationException) {
++            // Locked (too many wrong codes) / superseded / expired:
++            // this challenge can never verify. Drop it so the next
++            // Send-code tap starts a fresh one with fresh codes.
++            if (e.isDeadSession()) saveChallenge(purpose, null)
++            throw e
++        }
 +        return RecoveryRequest(
 +            requestId = session.challengeId,
 +            readyAtEpochMs = obj.long("releaseAt") ?: throw mapError(null, 0),
@@ -77618,7 +78396,7 @@ index 0000000..476690c
 +            }
 +        }
 +        return RecoverySetupStatus(complete = true, maskedGmail = masked)
-+            .also { cachedSetupStatus = it }
++            .also { cacheSetupStatus(userId, it) }
 +    }
 +
 +    // ------------------------------------------------------------ helpers
@@ -77648,6 +78426,7 @@ index 0000000..476690c
 +
 +    private companion object {
 +        const val TIMEOUT_MS = 20_000
++        const val STATUS_CACHE_MS = 60_000L
 +        val ENROLL_ID = stringPreferencesKey("rec_enroll_id")
 +        val ENROLL_EMAIL = stringPreferencesKey("rec_enroll_email")
 +        val ENROLL_SECRET = stringPreferencesKey("rec_enroll_secret")
@@ -77889,10 +78668,10 @@ index 0000000..476690c
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/SecurityRecoveryScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/SecurityRecoveryScreens.kt
 new file mode 100644
-index 0000000..b8b949f
+index 0000000..d047b34
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/SecurityRecoveryScreens.kt
-@@ -0,0 +1,2709 @@
+@@ -0,0 +1,2711 @@
 +package com.drdisagree.teledrive.presentation.security
 +
 +import com.drdisagree.teledrive.presentation.common.trf
@@ -79097,6 +79876,15 @@ index 0000000..b8b949f
 +                    }
 +                    ErrorText(error)
 +                }
++                is RecoveryPreflight.AlreadyComplete -> Card {
++                    CardHeader(
++                        icon = { IconBadge(GIcons.Check) },
++                        title = tr("Recovery is already set up"),
++                        body = tr("You do not need to set it up again."),
++                    )
++                    Spacer(Modifier.height(12.dp))
++                    GButton(tr("Done")) { onComplete(pf.status) }
++                }
 +                is RecoveryPreflight.Ready -> Unit
 +            }
 +            return@ScreenScaffold
@@ -79803,25 +80591,10 @@ index 0000000..b8b949f
 +                GmailSpamHelp(backend.gmailOtpSenderLabel) {
 +                    urlOpener.open("https://mail.google.com/mail/u/0/#search/Megh%20Drive%20recovery%20code")
 +                }
-+                GmailLinkBackup(
-+                    linkSent = gmailLinkSent,
-+                    linkVerified = gmailLinkVerified,
-+                    enabled = backendAvailable && !busy,
-+                    onSendLink = {
-+                        run {
-+                            backend.sendGmailVerificationLink(null, purpose)
-+                            gmailLinkSent = true
-+                        }
-+                    },
-+                    onCheckLink = {
-+                        run {
-+                            gmailLinkVerified = backend.checkGmailLinkVerified(purpose)
-+                            if (!gmailLinkVerified) {
-+                                error = tr("Link not verified yet. Open it in Gmail and return to Megh Drive.")
-+                            }
-+                        }
-+                    },
-+                )
++                // No Gmail-link backup here: completing a Firebase
++                // email link in-app needs the exact address and this
++                // screen only knows the masked one, so the button
++                // could only error. Resend above is the working path.
 +            }
 +        }
 +
@@ -80171,6 +80944,14 @@ index 0000000..b8b949f
 +) {
 +    var state by remember { mutableStateOf<ForgotState>(ForgotState.Verifying) }
 +    var deviceNowAtResponse by remember { mutableLongStateOf(0L) }
++    // Resume a verified recovery still in its 24-hour wait (app was
++    // closed / phone restarted) instead of asking for codes again.
++    LaunchedEffect(Unit) {
++        runCatching { backend.pendingRecoveryRequest() }.getOrNull()?.let {
++            deviceNowAtResponse = System.currentTimeMillis()
++            state = ForgotState.Waiting(it)
++        }
++    }
 +    when (val current = state) {
 +        ForgotState.Verifying -> ForgotPasswordScreen(
 +            backend = backend,
@@ -81710,7 +82491,7 @@ index 322276a..b36edc0 100644
 +        }
      }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
-index 3e7f4de..bce81b1 100644
+index 3e7f4de..ea89abc 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsScreen.kt
 @@ -2,9 +2,20 @@ package com.drdisagree.teledrive.presentation.settings
@@ -81867,7 +82648,7 @@ index 3e7f4de..bce81b1 100644
 +
 +/** The "আরও" tab: profile on top, then grouped cards that lead to the detailed settings pages. */
  @Composable
-@@ -50,60 +143,298 @@ fun SettingsScreen(
+@@ -50,60 +143,304 @@ fun SettingsScreen(
      onBack: (() -> Unit)?,
 -    onOpenSection: (SettingsSectionType) -> Unit
 +    onOpenPro: () -> Unit,
@@ -81903,7 +82684,13 @@ index 3e7f4de..bce81b1 100644
 +
 +    var confirmLogout by remember { mutableStateOf(false) }
 +    var confirmClearCache by remember { mutableStateOf(false) }
-+    val showPlans = !proStatus.checking && (proStatus.subscriptionOn || proStatus.freeForever)
++    // Cached Pro/trial shows instantly, even while the server check is
++    // still running: a signed-in user then sees the cached state (or a
++    // neutral checking inset when nothing is cached), never a false
++    // Free / subscription-off look. A guest (not signed in, still
++    // checking) shows no inset, as before.
++    val showPlans = (proStatus.subscriptionOn || proStatus.freeForever) &&
++        (!proStatus.checking || proStatus.signedIn)
 +
 +    /** Same rule as the detail pages: switching a Pro feature on needs Pro, switching it off never does. */
 +    fun proSwitch(feature: ProFeature, value: Boolean, action: () -> Unit) {
@@ -82215,7 +83002,7 @@ index 3e7f4de..bce81b1 100644
 +            onDismiss = { confirmClearCache = false }
 +        )
      }
-@@ -112,3 +443,11 @@ fun SettingsScreen(
+@@ -112,3 +449,11 @@ fun SettingsScreen(
  @Composable
 -private fun SectionRow(section: SettingsSectionType, onClick: () -> Unit) {
 +private fun ProfileCard(
@@ -82228,7 +83015,7 @@ index 3e7f4de..bce81b1 100644
 +    onClick: () -> Unit
 +) {
      Row(
-@@ -116,29 +455,160 @@ private fun SectionRow(section: SettingsSectionType, onClick: () -> Unit) {
+@@ -116,29 +461,160 @@ private fun SectionRow(section: SettingsSectionType, onClick: () -> Unit) {
              .fillMaxWidth()
 -            .clickable(role = Role.Button, onClick = onClick)
 -            .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -82408,7 +83195,7 @@ index 3e7f4de..bce81b1 100644
 +                overflow = TextOverflow.Ellipsis,
 +                modifier = Modifier.padding(start = 8.dp)
              )
-@@ -146,5 +616,6 @@ private fun SectionRow(section: SettingsSectionType, onClick: () -> Unit) {
+@@ -146,5 +622,6 @@ private fun SectionRow(section: SettingsSectionType, onClick: () -> Unit) {
          Icon(
 -            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
 -            contentDescription = null,
@@ -82418,7 +83205,7 @@ index 3e7f4de..bce81b1 100644
 +            tint = MaterialTheme.colorScheme.onSurfaceVariant,
 +            modifier = Modifier.size(20.dp)
          )
-@@ -153,17 +624,47 @@ private fun SectionRow(section: SettingsSectionType, onClick: () -> Unit) {
+@@ -153,17 +630,47 @@ private fun SectionRow(section: SettingsSectionType, onClick: () -> Unit) {
  
 -private val SECTION_GROUPS = listOf(
 -    listOf(SettingsSectionType.ACCOUNT, SettingsSectionType.BACKUP, SettingsSectionType.STORAGE),
@@ -85062,10 +85849,10 @@ index 709774d..3e21d57 100644
          )
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.kt
 new file mode 100644
-index 0000000..4c8d92c
+index 0000000..a4905fd
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.kt
-@@ -0,0 +1,73 @@
+@@ -0,0 +1,84 @@
 +package com.drdisagree.teledrive.presentation.settings
 +
 +import androidx.compose.runtime.Composable
@@ -85122,6 +85909,17 @@ index 0000000..4c8d92c
 +    autoPlay: Boolean = true,
 +    controller: TutorialPlayerController? = null
 +)
++
++/**
++ * App-open preload: warms [videoIds] (muted, hidden, one at a time)
++ * and downloads [thumbnailUrls] into the image cache, so opening the
++ * tutorial page and tapping play starts at once. The warmed players
++ * are kept in a small pool and adopted by the tutorial cards; a card
++ * for a video that is not pooled behaves exactly as before.
++ * No-op on desktop.
++ */
++@Composable
++expect fun TutorialPreloader(videoIds: List<String>, thumbnailUrls: List<String>)
 +
 +/** Rotate to landscape (true) or back to portrait (false); no-op on desktop. */
 +@Composable
