@@ -23923,10 +23923,10 @@ index 0000000..0ab774f
 +}
 diff --git a/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.android.kt b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.android.kt
 new file mode 100644
-index 0000000..8cbf371
+index 0000000..6713169
 --- /dev/null
 +++ b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/settings/TutorialPlayer.android.kt
-@@ -0,0 +1,644 @@
+@@ -0,0 +1,643 @@
 +package com.drdisagree.teledrive.presentation.settings
 +
 +import android.annotation.SuppressLint
@@ -24241,7 +24241,6 @@ index 0000000..8cbf371
 +                    </body></html>
 +                """.trimIndent()
 +                loadDataWithBaseURL("https://megh-drive.pages.dev/", html, "text/html", "utf-8", null)
-+            }
 +    }
 +}
 +
