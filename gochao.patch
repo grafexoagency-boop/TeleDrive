@@ -77214,7 +77214,7 @@ index c003c46..1736ad3 100644
          return
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/HttpRecoveryBackend.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/HttpRecoveryBackend.kt
 new file mode 100644
-index 0000000..5bf57a3
+index 0000000..e09010d
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/HttpRecoveryBackend.kt
 @@ -0,0 +1,1448 @@
@@ -78396,7 +78396,7 @@ index 0000000..5bf57a3
 +            }
 +        }
 +        return RecoverySetupStatus(complete = true, maskedGmail = masked)
-+            .also { cacheSetupStatus(userId, it) }
++            .also { status -> userId?.let { cacheSetupStatus(it, status) } }
 +    }
 +
 +    // ------------------------------------------------------------ helpers
