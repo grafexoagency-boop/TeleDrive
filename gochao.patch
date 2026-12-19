@@ -74,11 +74,13 @@ index 8562ea8..16b96d4 100644
          }
      }
  }
-@@ -93,6 +115,12 @@ android {
+@@ -93,6 +115,14 @@ android {
  @Suppress("UnstableApiUsage")
  androidComponents {
      onVariants { variant ->
 +        if (variant.buildType == "play") {
++            // Play Store listing package (website APK keeps com.ritom.gochaocloud).
++            variant.applicationId.set("com.meghdrive.app")
 +            variant.outputs.forEach { output ->
 +                output.versionCode.set(1277)
 +                output.versionName.set("1.0.0")
@@ -87,7 +89,7 @@ index 8562ea8..16b96d4 100644
          variant.outputs.forEach { output ->
              val abi = output.filters
                  .find { it.filterType == FilterConfiguration.FilterType.ABI }
-@@ -142,6 +170,12 @@ dependencies {
+@@ -142,6 +172,12 @@ dependencies {
      implementation(libs.androidx.room.paging)
  
      implementation(libs.androidx.work.runtime.ktx)
@@ -100,7 +102,7 @@ index 8562ea8..16b96d4 100644
      implementation(libs.androidx.datastore.preferences)
      implementation(libs.androidx.paging.runtime)
  
-@@ -149,6 +183,9 @@ dependencies {
+@@ -149,6 +185,9 @@ dependencies {
      implementation(libs.androidx.media3.exoplayer.hls)
      implementation(libs.androidx.media3.ui)
      implementation(libs.androidx.media3.session)
