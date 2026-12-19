@@ -10,10 +10,10 @@ index 0000000..c8bd12d
 +supplied at build time, upstream update check switched off, Inter font (SIL OFL 1.1),
 +Bangla language, redesigned home header.
 diff --git a/android/build.gradle.kts b/android/build.gradle.kts
-index 8562ea8..3a5858d 100644
+index 8562ea8..16b96d4 100644
 --- a/android/build.gradle.kts
 +++ b/android/build.gradle.kts
-@@ -12,12 +12,21 @@ android {
+@@ -12,12 +12,23 @@ android {
          version = release(37)
      }
  
@@ -34,11 +34,13 @@ index 8562ea8..3a5858d 100644
 +        versionCode = ciRun?.let { 1000 + it } ?: libs.versions.appVersionCode.get().toInt()
 +        versionName = ciRun?.let { "1.0.$it" } ?: libs.versions.appVersion.get()
 +        buildConfigField("int", "GOCHAO_BUILD", (ciRun ?: 0).toString())
++        // Play Store build: self-updater fully off (updates come from Play).
++        buildConfigField("boolean", "PLAY_BUILD", "false")
 +        buildConfigField("long", "GOCHAO_BUILD_TIME", "${System.currentTimeMillis()}L")
  
          testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
      }
-@@ -35,7 +44,7 @@ android {
+@@ -35,7 +46,7 @@ android {
              if (targetAbi != null) {
                  include(targetAbi)
              } else {
@@ -47,7 +49,24 @@ index 8562ea8..3a5858d 100644
              }
              isUniversalApk = splitAbis && targetAbi == null
          }
-@@ -86,6 +95,7 @@ android {
+@@ -74,6 +85,16 @@ android {
+             signingConfig = signingConfigs.getByName("debug")
+             matchingFallbacks += listOf("release")
+         }
++        // Play Store AAB: same app as release, only the self-updater is off
++        // (PLAY_BUILD) and the install permission is removed (src/play manifest).
++        create("play") {
++            initWith(getByName("release"))
++            if (ciKeystore != null) {
++                signingConfig = signingConfigs.getByName("release")
++            }
++            matchingFallbacks += listOf("release")
++            buildConfigField("boolean", "PLAY_BUILD", "true")
++        }
+     }
+     compileOptions {
+         sourceCompatibility = JavaVersion.VERSION_17
+@@ -86,6 +107,7 @@ android {
      packaging {
          jniLibs {
              useLegacyPackaging = false
@@ -55,7 +74,20 @@ index 8562ea8..3a5858d 100644
          }
      }
  }
-@@ -142,6 +152,12 @@ dependencies {
+@@ -93,6 +115,12 @@ android {
+ @Suppress("UnstableApiUsage")
+ androidComponents {
+     onVariants { variant ->
++        if (variant.buildType == "play") {
++            variant.outputs.forEach { output ->
++                output.versionCode.set(1277)
++                output.versionName.set("1.0.0")
++            }
++        }
+         variant.outputs.forEach { output ->
+             val abi = output.filters
+                 .find { it.filterType == FilterConfiguration.FilterType.ABI }
+@@ -142,6 +170,12 @@ dependencies {
      implementation(libs.androidx.room.paging)
  
      implementation(libs.androidx.work.runtime.ktx)
@@ -68,7 +100,7 @@ index 8562ea8..3a5858d 100644
      implementation(libs.androidx.datastore.preferences)
      implementation(libs.androidx.paging.runtime)
  
-@@ -149,6 +165,9 @@ dependencies {
+@@ -149,6 +183,9 @@ dependencies {
      implementation(libs.androidx.media3.exoplayer.hls)
      implementation(libs.androidx.media3.ui)
      implementation(libs.androidx.media3.session)
@@ -4102,10 +4134,28 @@ index 275e927..4c65ca4 100644
          return when (trashRepository.clearExpired(days)) {
              is AppResult.Success -> Result.success()
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/transfer/WorkMaintenanceScheduler.kt b/android/src/main/java/com/drdisagree/teledrive/core/transfer/WorkMaintenanceScheduler.kt
-index adbad8f..280c816 100644
+index adbad8f..e60bb18 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/transfer/WorkMaintenanceScheduler.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/transfer/WorkMaintenanceScheduler.kt
-@@ -47,6 +47,12 @@ class WorkMaintenanceScheduler(
+@@ -7,6 +7,7 @@ import androidx.work.NetworkType
+ import androidx.work.PeriodicWorkRequestBuilder
+ import androidx.work.WorkManager
+ import java.util.concurrent.TimeUnit
++import com.drdisagree.teledrive.BuildConfig
+ import com.drdisagree.teledrive.core.update.UpdateCheckWorker
+ 
+ class WorkMaintenanceScheduler(
+@@ -16,7 +17,8 @@ class WorkMaintenanceScheduler(
+ 
+     override fun scheduleUpdateCheck(enabled: Boolean) {
+         val workManager = WorkManager.getInstance(context)
+-        if (!enabled) {
++        // Play Store build: never schedule the self-update check.
++        if (!enabled || BuildConfig.PLAY_BUILD) {
+             workManager.cancelUniqueWork(UpdateCheckWorker.UNIQUE_NAME)
+             return
+         }
+@@ -47,6 +49,12 @@ class WorkMaintenanceScheduler(
              mediaTriggerScheduler.schedule()
          } else {
              mediaTriggerScheduler.cancel()
@@ -4530,22 +4580,37 @@ index ab3cfc0..c4c605d 100644
              ),
              version = release.version
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateModule.kt b/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateModule.kt
-index a0d53bb..14955ba 100644
+index a0d53bb..1b6df9a 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateModule.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateModule.kt
-@@ -4,8 +4,13 @@ import com.drdisagree.teledrive.BuildConfig
+@@ -4,8 +4,28 @@ import com.drdisagree.teledrive.BuildConfig
  import org.koin.androidx.workmanager.dsl.workerOf
  import org.koin.core.module.dsl.singleOf
  import org.koin.dsl.module
 +import com.drdisagree.teledrive.core.push.GochaoCheckWorker
 +import org.koin.android.ext.koin.androidContext
 +import com.drdisagree.teledrive.presentation.update.AppUpdater
++import com.drdisagree.teledrive.presentation.update.UpdaterState
++import kotlinx.coroutines.flow.MutableStateFlow
++import kotlinx.coroutines.flow.StateFlow
++
++/** Play Store build: no self-updater at all; state stays Idle forever. */
++private class NoOpAppUpdater : AppUpdater {
++    override val supported: Boolean = false
++    override val state: StateFlow<UpdaterState> = MutableStateFlow(UpdaterState.Idle)
++    override fun check(manual: Boolean) = Unit
++    override fun download() = Unit
++    override fun install() = Unit
++    override fun dismiss() = Unit
++}
  
  val updateModule = module {
      single { UpdateChecker(BuildConfig.VERSION_NAME) }
      workerOf(::UpdateCheckWorker)
 +    workerOf(::GochaoCheckWorker)
-+    single<AppUpdater> { GochaoUpdater(androidContext()) }
++    single<AppUpdater> {
++        if (BuildConfig.PLAY_BUILD) NoOpAppUpdater() else GochaoUpdater(androidContext())
++    }
  }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/data/local/database/DatabaseModule.kt b/android/src/main/java/com/drdisagree/teledrive/data/local/database/DatabaseModule.kt
 index 32558ca..df43f7c 100644
@@ -19007,6 +19072,21 @@ index a69e7c7..79a36ca 100644
 +            <item name="android:windowSplashScreenBackground">#EAEFF2</item>
      </style>
  </resources>
+diff --git a/android/src/play/AndroidManifest.xml b/android/src/play/AndroidManifest.xml
+new file mode 100644
+index 0000000..66e9b8b
+--- /dev/null
++++ b/android/src/play/AndroidManifest.xml
+@@ -0,0 +1,9 @@
++<?xml version="1.0" encoding="utf-8"?>
++<manifest xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:tools="http://schemas.android.com/tools">
++
++    <!-- Play Store build has no self-updater, so it must not ask to install packages. -->
++    <uses-permission
++        android:name="android.permission.REQUEST_INSTALL_PACKAGES"
++        tools:node="remove" />
++</manifest>
 diff --git a/desktop/src/main/composeResources/values-es/strings.xml b/desktop/src/main/composeResources/values-es/strings.xml
 index c3f0974..a22498e 100644
 --- a/desktop/src/main/composeResources/values-es/strings.xml
@@ -82135,7 +82215,7 @@ index 0000000..b2a7b14
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/AboutSection.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/AboutSection.kt
-index eff21c1..5aee3af 100644
+index eff21c1..3653d56 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/AboutSection.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/AboutSection.kt
 @@ -1,5 +1,51 @@
@@ -82268,7 +82348,7 @@ index eff21c1..5aee3af 100644
          )
          Text(
              text = stringResource(Res.string.about_version, LocalAppVersion.current),
-@@ -86,25 +135,43 @@ fun AboutSection(state: SettingsUiState, viewModel: SettingsViewModel) {
+@@ -86,25 +135,44 @@ fun AboutSection(state: SettingsUiState, viewModel: SettingsViewModel) {
              color = MaterialTheme.colorScheme.onSurfaceVariant,
              textAlign = TextAlign.Center
          )
@@ -82280,10 +82360,11 @@ index eff21c1..5aee3af 100644
 +        )
      }
  
++    val updater = LocalAppUpdater.current
++    if (updater.supported) {
      SettingsSectionTitle(stringResource(Res.string.about_section_updates))
      SettingsGroup {
          add {
-+            val updater = LocalAppUpdater.current
 +            val gState by updater.state.collectAsState()
 +            val busy = gState is UpdaterState.Checking || gState is UpdaterState.Downloading
              SettingsClickRow(
@@ -82308,7 +82389,9 @@ index eff21c1..5aee3af 100644
 +                    is UpdaterState.NeedsPermission -> stringResource(Res.string.gupd_permission_help)
 +                    is UpdaterState.Failed -> stringResource(Res.string.gupd_failed)
 +                    UpdaterState.Idle -> stringResource(Res.string.gupd_current, LocalAppVersion.current)
-+                },
+                 },
+-                onClick = { if (!checking) viewModel.checkForUpdates() },
+-                trailing = if (checking) {
 +                onClick = {
 +                    when (gState) {
 +                        is UpdaterState.Available, is UpdaterState.Failed -> updater.download()
@@ -82316,16 +82399,16 @@ index eff21c1..5aee3af 100644
 +                        UpdaterState.Checking, is UpdaterState.Downloading -> Unit
 +                        else -> updater.check(manual = true)
 +                    }
-                 },
--                onClick = { if (!checking) viewModel.checkForUpdates() },
--                trailing = if (checking) {
++                },
 +                trailing = if (busy) {
                      { LoadingIndicator(modifier = Modifier.size(24.dp)) }
                  } else null
              )
-@@ -122,44 +189,140 @@ fun AboutSection(state: SettingsUiState, viewModel: SettingsViewModel) {
+@@ -121,45 +189,142 @@ fun AboutSection(state: SettingsUiState, viewModel: SettingsViewModel) {
+             )
          }
      }
++    }
  
 -    SettingsSectionTitle(stringResource(Res.string.about_section_project))
 +    SettingsSectionTitle(stringResource(Res.string.about_section_company))
@@ -90366,10 +90449,10 @@ index ca006a7..1bfea78 100644
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/update/AppUpdater.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/update/AppUpdater.kt
 new file mode 100644
-index 0000000..bc81955
+index 0000000..3cf3dd9
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/update/AppUpdater.kt
-@@ -0,0 +1,286 @@
+@@ -0,0 +1,290 @@
 +package com.drdisagree.teledrive.presentation.update
 +
 +import com.drdisagree.teledrive.presentation.gochao.G
@@ -90435,6 +90518,9 @@ index 0000000..bc81955
 +
 +/** In-app updates from the public GitHub release, without the Play Store. */
 +interface AppUpdater {
++    /** False where self-updates do not exist (Play Store build): update UI stays hidden. */
++    val supported: Boolean get() = true
++
 +    val state: StateFlow<UpdaterState>
 +
 +    /** [manual] skips the "checked recently" shortcut. */
@@ -90448,6 +90534,7 @@ index 0000000..bc81955
 +}
 +
 +private object NoUpdater : AppUpdater {
++    override val supported: Boolean = false
 +    override val state: StateFlow<UpdaterState> = MutableStateFlow(UpdaterState.Idle)
 +    override fun check(manual: Boolean) = Unit
 +    override fun download() = Unit
