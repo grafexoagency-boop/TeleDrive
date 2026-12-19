@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [master]
-    paths: ['gochao.patch', '.github/workflows/gochao.yml']
+    paths: ['gochao.patch']
 permissions:
   contents: write
 concurrency:
@@ -42,21 +42,33 @@ jobs:
           echo "KEYSTORE_PASSWORD=$SIGNPASS" >> "$GITHUB_ENV"
           echo "KEY_PASSWORD=$SIGNPASS" >> "$GITHUB_ENV"
           echo "KEY_ALIAS=gochao" >> "$GITHUB_ENV"
+      - name: Play Store AAB বানানো (শুধু হাতে চালালে)
+        if: github.event_name == 'workflow_dispatch'
+        run: ./gradlew :android:bundlePlay -PsplitAbis=false
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: megh-drive-play-aab
+          path: android/build/outputs/bundle/play/*.aab
+          if-no-files-found: error
       - name: APK বানানো
+        if: github.event_name == 'push'
         run: ./gradlew :android:assembleRelease
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push'
         with:
           name: gochao-apk
           path: android/build/outputs/apk/release/*.apk
           if-no-files-found: error
       - name: ফোনে সরাসরি নামানোর লিংক (Release)
+        if: github.event_name == 'push'
         run: |
           cp android/build/outputs/apk/release/*universal*.apk Megh-Drive.apk
           cp Megh-Drive.apk Megh-Drive-old-phone.apk
-          # পুরোনো নামেও একই ফাইল: পুরোনো ইনস্টলের আপডেটার ও পুরোনো লিংক চলতে থাকবে
           cp Megh-Drive.apk Gochao-Cloud.apk
           cp Megh-Drive.apk Gochao-Cloud-old-phone.apk
       - uses: softprops/action-gh-release@v2
+        if: github.event_name == 'push'
         with:
           tag_name: apk
           name: Megh Drive APK (সর্বশেষ)
