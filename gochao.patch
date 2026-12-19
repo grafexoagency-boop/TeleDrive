@@ -7773,7 +7773,7 @@ index e8f192d..b8810f6 100644
 +    }
 +}
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt
-index 3d826d3..f0e570c 100644
+index 3d826d3..665c14b 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt
 @@ -2,2 +2,11 @@ package com.drdisagree.teledrive.presentation.preview
@@ -7824,7 +7824,13 @@ index 3d826d3..f0e570c 100644
  import androidx.compose.ui.unit.dp
 +import androidx.compose.ui.unit.sp
  import androidx.core.content.FileProvider
-@@ -208,2 +230,8 @@ fun PreviewScreen(
+@@ -154,3 +176,5 @@ import com.drdisagree.teledrive.resources.common_expand
+ import com.drdisagree.teledrive.resources.common_free_space
++import com.drdisagree.teledrive.resources.common_make_available_offline
+ import com.drdisagree.teledrive.resources.common_move_trash
++import com.drdisagree.teledrive.resources.common_remove_from_offline
+ import com.drdisagree.teledrive.resources.common_rename
+@@ -208,2 +232,8 @@ fun PreviewScreen(
      val backgroundPlayback by viewModel.backgroundPlayback.collectAsStateWithLifecycle()
 +    val proGate = LocalProGate.current
 +    val settingsRepository = koinInject<SettingsRepository>()
@@ -7833,7 +7839,7 @@ index 3d826d3..f0e570c 100644
 +    }
 +    val autoPlayNext by autoPlayNextFlow.collectAsStateWithLifecycle(false)
      val preferredAudioLanguage by viewModel.preferredAudioLanguage.collectAsStateWithLifecycle()
-@@ -223,2 +251,14 @@ fun PreviewScreen(
+@@ -223,2 +253,14 @@ fun PreviewScreen(
      var showOverflow by remember { mutableStateOf(false) }
 +    // Cloud photo viewer state: same chrome and panel as Phone Gallery.
 +    var viewerMessage by remember { mutableStateOf<String?>(null) }
@@ -7848,7 +7854,7 @@ index 3d826d3..f0e570c 100644
 +    val textCopier = com.drdisagree.teledrive.presentation.platform.LocalTextCopier.current
 +    val textSharer = com.drdisagree.teledrive.presentation.platform.LocalTextSharer.current
  
-@@ -260,5 +300,27 @@ fun PreviewScreen(
+@@ -260,5 +302,27 @@ fun PreviewScreen(
  
 +    val isPhoto = currentFile.category == FileCategory.IMAGE || currentFile.category == FileCategory.VIDEO
 +    val isImage = currentFile.category == FileCategory.IMAGE
@@ -7877,13 +7883,13 @@ index 3d826d3..f0e570c 100644
              currentFile.category == FileCategory.VIDEO
 -    var chromeVisible by remember { mutableStateOf(true) }
      val playerSession = remember { PlayerSession() }
-@@ -266,2 +328,5 @@ fun PreviewScreen(
+@@ -266,2 +330,5 @@ fun PreviewScreen(
      val chromeShown = (chromeVisible || !immersive) && !inPipMode
 +    LaunchedEffect(isPhoto) {
 +        if (isPhoto) chromeVisible = true
 +    }
  
-@@ -300,2 +365,25 @@ fun PreviewScreen(
+@@ -300,2 +367,25 @@ fun PreviewScreen(
      val pageScope = rememberCoroutineScope()
 +    // Music queue = the audio files of whatever list opened this preview
 +    // (cloud folder, favorites, offline, recycle, hidden, search, gallery):
@@ -7909,7 +7915,7 @@ index 3d826d3..f0e570c 100644
 +        // Only one song in this list: stay put (never seek).
 +    }
      var stageFocused by remember { mutableStateOf(false) }
-@@ -313,2 +401,40 @@ fun PreviewScreen(
+@@ -313,2 +403,40 @@ fun PreviewScreen(
      val previewBackdrop = if (LocalLiquidGlass.current) rememberGlassBackdrop() else null
 +    // Stable stage insets: hiding the chrome also hides the system bars,
 +    // so live window insets drop to 0 and the photo used to resize/jump.
@@ -7950,7 +7956,7 @@ index 3d826d3..f0e570c 100644
 +        }
 +    }
      Scaffold(
-@@ -317,3 +443,10 @@ fun PreviewScreen(
+@@ -317,3 +445,10 @@ fun PreviewScreen(
      ) { _ ->
 -        Box(modifier = Modifier.fillMaxSize()) {
 +        // Photo/video stage is black edge to edge like Phone Gallery: the
@@ -7962,7 +7968,7 @@ index 3d826d3..f0e570c 100644
 +                .then(if (isPhoto) Modifier.background(androidx.compose.ui.graphics.Color.Black) else Modifier)
 +        ) {
              HorizontalPager(
-@@ -323,4 +456,27 @@ fun PreviewScreen(
+@@ -323,4 +458,27 @@ fun PreviewScreen(
                      .fillMaxSize()
 +                    .then(
 +                        // Photo sits between the top bar and bottom panel,
@@ -7991,12 +7997,12 @@ index 3d826d3..f0e570c 100644
 +                        }
 +                    )
                      .focusRequester(stageFocus)
-@@ -374,3 +530,3 @@ fun PreviewScreen(
+@@ -374,3 +532,3 @@ fun PreviewScreen(
                      chromeVisible = chromeVisible,
 -                    chromeHeld = showOverflow,
 +                    chromeHeld = showOverflow || viewerMore,
                      allowBackgroundPlayback = backgroundPlayback,
-@@ -380,5 +536,53 @@ fun PreviewScreen(
+@@ -380,5 +538,53 @@ fun PreviewScreen(
                      onPreferredSubtitleLanguage = viewModel::setPreferredSubtitleLanguage,
 +                    audioFavorite = if (file.isTrashed) null else if (file.id == currentFile.id) {
 +                        currentFile.isFavorite
@@ -8051,13 +8057,13 @@ index 3d826d3..f0e570c 100644
 +                    },
 +                    onPreviousMedia = { jumpToTrack(page, direction = -1) }
                  )
-@@ -387,3 +591,4 @@ fun PreviewScreen(
+@@ -387,3 +593,4 @@ fun PreviewScreen(
              AnimatedVisibility(
 -                visible = chromeShown,
 +                // Photos use the Phone Gallery viewer chrome below instead.
 +                visible = chromeShown && !isPhoto,
                  enter = slideInVertically { height -> -height } + fadeIn(),
-@@ -408,9 +613,40 @@ fun PreviewScreen(
+@@ -408,9 +615,40 @@ fun PreviewScreen(
                          title = {
 -                            GlassToolbarTitle {
 +                            if (isAudio) {
@@ -8102,12 +8108,12 @@ index 3d826d3..f0e570c 100644
 +                                    }
 +                                }
                              }
-@@ -433,3 +669,3 @@ fun PreviewScreen(
+@@ -433,3 +671,3 @@ fun PreviewScreen(
                                  Row(verticalAlignment = Alignment.CenterVertically) {
 -                                    if (MimeTypes.isText(currentFile.mimeType)) {
 +                                    if (!inTrash && MimeTypes.isText(currentFile.mimeType)) {
                                          IconButton(
-@@ -448,7 +684,19 @@ fun PreviewScreen(
+@@ -448,7 +686,19 @@ fun PreviewScreen(
                                      }
 -                                    IconButton(onClick = { viewModel.showInfo(currentFile) }) {
 -                                        Icon(
@@ -8132,7 +8138,7 @@ index 3d826d3..f0e570c 100644
 +                                            )
 +                                        }
                                      }
-@@ -466,2 +714,67 @@ fun PreviewScreen(
+@@ -466,2 +716,67 @@ fun PreviewScreen(
                                              FocusRingHost {
 +                                                if (inTrash) {
 +                                                    // View only in the Bin: Restore +
@@ -8200,11 +8206,29 @@ index 3d826d3..f0e570c 100644
 +                                                    )
 +                                                }
                                                  DropdownMenuItem(
-@@ -587,2 +900,3 @@ fun PreviewScreen(
+@@ -481,2 +796,17 @@ fun PreviewScreen(
+                                                 )
++                                                DropdownMenuItem(
++                                                    text = {
++                                                        Text(
++                                                            if (currentFile.isAvailableOffline) stringResource(Res.string.common_remove_from_offline)
++                                                            else stringResource(Res.string.common_make_available_offline)
++                                                        )
++                                                    },
++                                                    onClick = {
++                                                        showOverflow = false
++                                                        viewModel.setAvailableOffline(
++                                                            currentFile,
++                                                            !currentFile.isAvailableOffline
++                                                        )
++                                                    }
++                                                )
+                                                 if (currentFile.category == FileCategory.VIDEO ||
+@@ -587,2 +917,3 @@ fun PreviewScreen(
                                                  )
 +                                                }
                                              }
-@@ -593,9 +907,130 @@ fun PreviewScreen(
+@@ -593,9 +924,130 @@ fun PreviewScreen(
                          },
 -                        colors = TopAppBarDefaults.topAppBarColors(
 -                            containerColor = if (previewBackdrop != null) {
@@ -8340,7 +8364,7 @@ index 3d826d3..f0e570c 100644
 +                        },
 +                        onDelete = { deleteTarget = currentFile }
                      )
-@@ -631,2 +1066,38 @@ fun PreviewScreen(
+@@ -631,2 +1083,38 @@ fun PreviewScreen(
      }
 +    if (confirmPermanentDelete) {
 +        ConfirmDialog(
@@ -8379,7 +8403,7 @@ index 3d826d3..f0e570c 100644
 +        )
 +    }
      infoTarget?.let { file ->
-@@ -655,5 +1126,14 @@ private fun PreviewPage(
+@@ -655,5 +1143,14 @@ private fun PreviewPage(
      loadLinkMetadata: suspend (String) -> LinkMetadata?,
 +    audioFavorite: Boolean? = null,
 +    onAudioFavorite: (() -> Unit)? = null,
@@ -8395,7 +8419,7 @@ index 3d826d3..f0e570c 100644
 +    onNextMedia: () -> Unit = {},
 +    onPreviousMedia: () -> Unit = {}
  ) {
-@@ -687,3 +1167,21 @@ private fun PreviewPage(
+@@ -687,3 +1184,21 @@ private fun PreviewPage(
      when (content) {
 -        is PreviewContent.Loading -> LoadingState()
 +        is PreviewContent.Loading -> {
@@ -8418,11 +8442,11 @@ index 3d826d3..f0e570c 100644
 +            }
 +        }
          is PreviewContent.DownloadProgress -> Column(
-@@ -730,2 +1228,3 @@ private fun PreviewPage(
+@@ -730,2 +1245,3 @@ private fun PreviewPage(
              contentDescription = file.name,
 +            thumbnailFileId = file.id,
              onTap = onToggleChrome
-@@ -749,6 +1248,14 @@ private fun PreviewPage(
+@@ -749,6 +1265,14 @@ private fun PreviewPage(
                  onControlsVisibilityChanged = onChromeRequested,
 -                session = playerSession
 +                audioFavorite = audioFavorite,
@@ -8439,17 +8463,17 @@ index 3d826d3..f0e570c 100644
 -        is PreviewContent.Pdf -> PdfPreview(path = content.path)
 +        is PreviewContent.Pdf -> PdfPreview(path = content.path, onPageCount = onPdfPageCount)
          is PreviewContent.PlainText -> if (soleUrlOf(content.text) != null) {
-@@ -759,3 +1266,3 @@ private fun PreviewPage(
+@@ -759,3 +1283,3 @@ private fun PreviewPage(
                      .fillMaxSize()
 -                    .verticalScroll(rememberScrollState())
 +                    .verticalScroll(rememberScrollState(), overscrollEffect = null)
                      .then(pinchToScale)
-@@ -773,3 +1280,3 @@ private fun PreviewPage(
+@@ -773,3 +1297,3 @@ private fun PreviewPage(
                  .fillMaxSize()
 -                .verticalScroll(rememberScrollState())
 +                .verticalScroll(rememberScrollState(), overscrollEffect = null)
                  .then(pinchToScale)
-@@ -945,10 +1452,3 @@ private fun ArchiveList(archive: PreviewContent.Archive) {
+@@ -945,10 +1469,3 @@ private fun ArchiveList(archive: PreviewContent.Archive) {
                  },
 -                modifier = Modifier.animateItem(
 -                    fadeInSpec = tween(ROW_FADE_MS),
@@ -8461,7 +8485,7 @@ index 3d826d3..f0e570c 100644
 -                )
 +modifier = Modifier.animateItem(fadeInSpec = null, placementSpec = null, fadeOutSpec = null)
              )
-@@ -1191 +1691,72 @@ private const val TEXT_SCALE_MAX = 3f
+@@ -1191 +1708,72 @@ private const val TEXT_SCALE_MAX = 3f
  private const val TEXT_SCALE_SAVE_DELAY_MS = 400L
 +
 +/**
@@ -20794,10 +20818,10 @@ index a64f7bb..2bf157f 100644
  }
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/security/recovery/Recovery.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/security/recovery/Recovery.kt
 new file mode 100644
-index 0000000..b256b16
+index 0000000..2510de6
 --- /dev/null
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/security/recovery/Recovery.kt
-@@ -0,0 +1,538 @@
+@@ -0,0 +1,552 @@
 +package com.drdisagree.teledrive.core.security.recovery
 +
 +/**
@@ -21257,10 +21281,24 @@ index 0000000..b256b16
 +object OtpEntry {
 +    const val LENGTH = 6
 +
-+    fun sanitize(raw: String): String = raw.filter { it.isDigit() }.take(LENGTH)
++    // Bangla/Hindi keyboards can type ০-৯ / ०-९. Char.isDigit() keeps
++    // those, the boxes show the right-looking code, but the server
++    // hash is over ASCII digits, so a correct code failed with
++    // "That code is not correct". Always store/send ASCII.
++    private fun asciiDigit(c: Char): Char? = when (c) {
++        in '0'..'9' -> c
++        in '০'..'৯' -> '0' + (c - '০')
++        in '०'..'९' -> '0' + (c - '०')
++        in '٠'..'٩' -> '0' + (c - '٠')
++        in '۰'..'۹' -> '0' + (c - '۰')
++        else -> null
++    }
++
++    fun sanitize(raw: String): String =
++        raw.mapNotNull(::asciiDigit).joinToString("").take(LENGTH)
 +
 +    fun isComplete(code: String): Boolean =
-+        code.length == LENGTH && code.all { it.isDigit() }
++        code.length == LENGTH && code.all { it in '0'..'9' }
 +}
 +
 +object ResendCooldown {
@@ -23021,10 +23059,10 @@ index 0000000..b283f1b
 +}
 diff --git a/shared/src/jvmCommonTest/kotlin/com/drdisagree/teledrive/core/security/recovery/RecoveryTest.kt b/shared/src/jvmCommonTest/kotlin/com/drdisagree/teledrive/core/security/recovery/RecoveryTest.kt
 new file mode 100644
-index 0000000..daf5fe4
+index 0000000..ea0aefa
 --- /dev/null
 +++ b/shared/src/jvmCommonTest/kotlin/com/drdisagree/teledrive/core/security/recovery/RecoveryTest.kt
-@@ -0,0 +1,266 @@
+@@ -0,0 +1,271 @@
 +package com.drdisagree.teledrive.core.security.recovery
 +
 +import kotlinx.coroutines.runBlocking
@@ -23216,6 +23254,11 @@ index 0000000..daf5fe4
 +        assertEquals("123456", OtpEntry.sanitize("12 34-56"))
 +        assertEquals("123456", OtpEntry.sanitize("123456789"))
 +        assertEquals("12", OtpEntry.sanitize("a1b2"))
++        // Bangla/Hindi keyboard digits must become ASCII, or a
++        // correct-looking code fails the server hash check.
++        assertEquals("123456", OtpEntry.sanitize("১২৩৪৫৬"))
++        assertEquals("123456", OtpEntry.sanitize("१२३४५६"))
++        assertFalse(OtpEntry.isComplete("১২৩৪৫৬"))
 +        assertTrue(OtpEntry.isComplete("123456"))
 +        assertFalse(OtpEntry.isComplete("12345"))
 +        assertFalse(OtpEntry.isComplete("12345a"))
@@ -37847,7 +37890,7 @@ index 0000000..f27ef6f
 +    </string-array>
 +</resources>
 diff --git a/ui/src/commonMain/composeResources/values/strings.xml b/ui/src/commonMain/composeResources/values/strings.xml
-index 69f9ac5..6ce7e43 100644
+index 69f9ac5..30c74a7 100644
 --- a/ui/src/commonMain/composeResources/values/strings.xml
 +++ b/ui/src/commonMain/composeResources/values/strings.xml
 @@ -2,3 +2,3 @@
@@ -37855,6 +37898,15 @@ index 69f9ac5..6ce7e43 100644
 -    <string name="app_name">TeleDrive</string>
 +    <string name="app_name">Megh Drive</string>
      <string name="app_backed_up">Backed up</string>
+@@ -99,6 +99,6 @@
+     <string name="common_content_description_favorite">Favorite</string>
+-    <string name="common_make_available_offline">Make available offline</string>
++    <string name="common_make_available_offline">Make offline</string>
+     <string name="common_organize">Organize</string>
+     <string name="common_storage_actions">Storage</string>
+-    <string name="common_remove_from_offline">Remove from offline</string>
++    <string name="common_remove_from_offline">Remove offline</string>
+     <string name="common_content_description_available_offline">Available offline</string>
 @@ -135,3 +135,3 @@
      <string name="common_share">Share</string>
 -    <string name="common_storage_channels">Storage channels</string>
@@ -37964,7 +38016,12 @@ index 69f9ac5..6ce7e43 100644
 +    <string name="permission_camera_title">Camera</string>
 +    <string name="permission_missing_message">Megh Drive cannot read your %1$s without permission.</string>
      <string name="permission_not_allowed">Not allowed \u00b7 %1$s</string>
-@@ -1027,10 +1032,5 @@
+@@ -941,2 +946,4 @@
+     <string name="message_download_queued">Download queued</string>
++    <string name="message_available_offline">Available offline</string>
++    <string name="message_removed_from_offline">Removed from offline</string>
+     <string name="message_key_backup_saved">Key backup saved to Telegram</string>
+@@ -1027,10 +1034,5 @@
      <string-array name="language_labels">
 -        <item>System default</item>
          <item>English</item>
@@ -37977,7 +38034,7 @@ index 69f9ac5..6ce7e43 100644
 +        <item>বাংলা</item>
 +        <item>हिन्दी</item>
      </string-array>
-@@ -1075,2 +1075,245 @@
+@@ -1075,2 +1077,245 @@
      </string-array>
 +    <string name="language_bangla">বাংলা</string>
 +    <string name="language_hindi">हिन्दी</string>
@@ -40051,19 +40108,27 @@ index 18abc8f..6666986 100644
 +    val language: AppLanguage = AppLanguage.ENGLISH,
      val themeColor: ThemeColor? = null,
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/AppViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/AppViewModel.kt
-index 9cd937e..9dff57a 100644
+index 9cd937e..fff2ac8 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/AppViewModel.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/AppViewModel.kt
-@@ -21,3 +21,2 @@ import kotlinx.coroutines.NonCancellable
+@@ -5,2 +5,3 @@ import androidx.lifecycle.viewModelScope
+ import com.drdisagree.teledrive.core.common.AppResult
++import com.drdisagree.teledrive.core.publish.PublishScheduler
+ import com.drdisagree.teledrive.core.security.AppLockManager
+@@ -21,3 +22,2 @@ import kotlinx.coroutines.NonCancellable
  import com.drdisagree.teledrive.presentation.platform.PowerSaveMonitor
 -import kotlinx.coroutines.ExperimentalCoroutinesApi
  import kotlinx.coroutines.flow.Flow
-@@ -32,4 +31,2 @@ import kotlinx.coroutines.flow.distinctUntilChanged
+@@ -32,4 +32,2 @@ import kotlinx.coroutines.flow.distinctUntilChanged
  import kotlinx.coroutines.flow.filter
 -import kotlinx.coroutines.flow.flatMapLatest
 -import kotlinx.coroutines.flow.flowOf
  import kotlinx.coroutines.flow.first
-@@ -73,13 +70,6 @@ class AppViewModel(
+@@ -50,2 +48,3 @@ class AppViewModel(
+     private val localDataWiper: LocalDataWiper,
++    private val publishScheduler: PublishScheduler,
+     private val updateChecker: UpdateChecker,
+@@ -73,13 +72,6 @@ class AppViewModel(
  
 -    @OptIn(ExperimentalCoroutinesApi::class)
 -    private val glassPaused: Flow<Boolean> = settingsRepository.preferences
@@ -40079,7 +40144,7 @@ index 9cd937e..9dff57a 100644
 +        appLockManager.locked
 +    ) { prefs, locked ->
          AppUiState(
-@@ -91,4 +81,5 @@ class AppViewModel(
+@@ -91,4 +83,5 @@ class AppViewModel(
              themeStyle = prefs.themeStyle,
 -            pureBlack = prefs.pureBlack,
 -            liquidGlass = prefs.liquidGlass && !paused,
@@ -40087,7 +40152,7 @@ index 9cd937e..9dff57a 100644
 +            // Liquid glass was removed: always off, even if an old preference says on.
 +            liquidGlass = false,
              compactLayout = prefs.layoutDensity == LayoutDensity.COMPACT,
-@@ -144,3 +135,7 @@ class AppViewModel(
+@@ -144,3 +137,7 @@ class AppViewModel(
      private suspend fun catchUpBackup() {
 -        val chatId = settingsRepository.preferences.first().storageChatId ?: return
 +        // Open catch-up is automatic: never when auto backup is off
@@ -40096,14 +40161,20 @@ index 9cd937e..9dff57a 100644
 +        if (!prefs.autoBackupEnabled) return
 +        val chatId = prefs.storageChatId ?: return
          if (channelRepository.activeBackupFolders(chatId).isEmpty()) return
-@@ -197,2 +192,6 @@ class AppViewModel(
+@@ -193,2 +190,5 @@ class AppViewModel(
+             withContext(NonCancellable) {
++                // Publish pending favorites etc. into their captions before the wipe drops the
++                // only local copy; bounded, so a broken session cannot hang the reset.
++                publishScheduler.flush()
+                 telegramAuthRepository.logout()
+@@ -197,2 +197,6 @@ class AppViewModel(
                  settingsRepository.update {
 +                    // Account-bound state must not carry into the next
 +                    // sign-in: drive, backup, encryption/backup flags,
 +                    // notification inbox and Pro limits all reset. Device
 +                    // choices (theme, app lock) stay.
                      it.copy(
-@@ -200,3 +199,12 @@ class AppViewModel(
+@@ -200,3 +204,12 @@ class AppViewModel(
                          storageChatId = null,
 -                        backupFolders = emptySet()
 +                        backupFolders = emptySet(),
@@ -43088,7 +43159,7 @@ index 231f859..71352bc 100644
 +                                GRoundIcon(Icons.Filled.Delete, size = 36.dp, iconSize = 19.dp)
                                  Text(
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt
-index 02e818b..cb4c161 100644
+index 02e818b..36090c7 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionScreen.kt
 @@ -2,2 +2,26 @@ package com.drdisagree.teledrive.presentation.collection
@@ -43147,18 +43218,27 @@ index 02e818b..cb4c161 100644
 +import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 +import androidx.compose.foundation.lazy.grid.items as gridItems
  import androidx.compose.foundation.lazy.itemsIndexed
-@@ -27,3 +73,6 @@ import androidx.compose.material3.IconButton
+@@ -21,2 +67,3 @@ import androidx.compose.material.icons.filled.Delete
+ import androidx.compose.material.icons.filled.Deselect
++import androidx.compose.material.icons.filled.MoreVert
+ import androidx.compose.material.icons.filled.RemoveCircleOutline
+@@ -27,3 +74,6 @@ import androidx.compose.material3.IconButton
  import androidx.compose.material3.Text
 +import androidx.compose.material3.MaterialTheme
 +import androidx.compose.material3.Scaffold
  import androidx.compose.material3.TopAppBar
 +import androidx.compose.material3.TopAppBarDefaults
  import androidx.compose.runtime.Composable
-@@ -45,2 +94,3 @@ import com.drdisagree.teledrive.presentation.components.ConfirmDialog
+@@ -42,2 +92,3 @@ import com.drdisagree.teledrive.presentation.common.AppBackHandler
+ import com.drdisagree.teledrive.presentation.common.isInitialLoad
++import com.drdisagree.teledrive.presentation.components.ActionMenu
+ import com.drdisagree.teledrive.presentation.components.CollectionShortcuts
+@@ -45,15 +96,11 @@ import com.drdisagree.teledrive.presentation.components.ConfirmDialog
  import com.drdisagree.teledrive.presentation.components.EmptyState
 +import com.drdisagree.teledrive.presentation.components.FileGridItem
  import com.drdisagree.teledrive.presentation.components.FileListItem
-@@ -48,12 +98,6 @@ import com.drdisagree.teledrive.presentation.components.FolderRow
+ import com.drdisagree.teledrive.presentation.components.FolderRow
++import com.drdisagree.teledrive.presentation.components.MenuAction
  import com.drdisagree.teledrive.presentation.components.VerticalScrollbar
 -import com.drdisagree.teledrive.presentation.components.glass.GlassScaffold
 -import com.drdisagree.teledrive.presentation.components.glass.GlassToolbarItem
@@ -43171,7 +43251,17 @@ index 02e818b..cb4c161 100644
 -import com.drdisagree.teledrive.presentation.components.rememberToolbarLift
 -import com.drdisagree.teledrive.presentation.components.skeleton.CollectionSkeleton
  import com.drdisagree.teledrive.presentation.preview.PreviewSequence
-@@ -82,2 +126,11 @@ fun CollectionScreen(
+@@ -63,2 +110,3 @@ import com.drdisagree.teledrive.resources.collection_offline_download_missing
+ import com.drdisagree.teledrive.resources.collection_remove_from
++import com.drdisagree.teledrive.resources.common_actions
+ import com.drdisagree.teledrive.resources.common_back
+@@ -67,3 +115,5 @@ import com.drdisagree.teledrive.resources.common_confirm_trash_count_title
+ import com.drdisagree.teledrive.resources.common_deselect_all
++import com.drdisagree.teledrive.resources.common_make_available_offline
+ import com.drdisagree.teledrive.resources.common_move_trash
++import com.drdisagree.teledrive.resources.common_remove_from_offline
+ import com.drdisagree.teledrive.resources.common_restore_trash_emptied
+@@ -82,4 +132,14 @@ fun CollectionScreen(
  ) {
 +    // Pro vault: with app lock on, the hidden collection asks for the phone's PIN or fingerprint.
 +    val vaultPrefs by koinInject<SettingsRepository>().preferences
@@ -43183,7 +43273,10 @@ index 02e818b..cb4c161 100644
 +    val hiddenCat by viewModel.hiddenCategory.collectAsStateWithLifecycle()
 +    val offlineCat by viewModel.offlineCategory.collectAsStateWithLifecycle()
      val files = viewModel.files.collectAsLazyPagingItems()
-@@ -93,2 +146,26 @@ fun CollectionScreen(
+     val folders by viewModel.folders.collectAsStateWithLifecycle()
++    var showSelectionMenu by remember { mutableStateOf(false) }
+     val selection by viewModel.selection.collectAsStateWithLifecycle()
+@@ -93,2 +153,26 @@ fun CollectionScreen(
      var confirmTrash by remember { mutableStateOf(false) }
 +    // Phone Gallery favorites live in DataStore paths; show them here too,
 +    // otherwise tapping Favorite on a phone photo never appears in Favorites.
@@ -43210,7 +43303,7 @@ index 02e818b..cb4c161 100644
 +    var everLoaded by remember { mutableStateOf(folders.isNotEmpty()) }
 +    androidx.compose.runtime.LaunchedEffect(files.isInitialLoad) { if (!files.isInitialLoad) everLoaded = true }
  
-@@ -110,38 +187,58 @@ fun CollectionScreen(
+@@ -110,38 +194,58 @@ fun CollectionScreen(
  
 +    openPhoneFavorite?.let { pf ->
 +        PhonePhotoViewerDialog(
@@ -43297,48 +43390,88 @@ index 02e818b..cb4c161 100644
 -                        }
 +                        )
                      }
-@@ -150,3 +247,2 @@ fun CollectionScreen(
+@@ -150,3 +254,2 @@ fun CollectionScreen(
                      if (selectionMode || missingCount > 0) {
 -                        GlassToolbarItem {
                              Row(verticalAlignment = Alignment.CenterVertically) {
-@@ -158,4 +254,4 @@ fun CollectionScreen(
+@@ -158,4 +261,4 @@ fun CollectionScreen(
                                      IconButton(onClick = viewModel::downloadMissing) {
 -                                        Icon(
 -                                            Icons.Filled.CloudDownload,
 +                                        GRoundIcon(
 +                                            Icons.Filled.CloudDownload, size = 40.dp, iconSize = 20.dp,
                                              contentDescription = stringResource(
-@@ -172,4 +268,4 @@ fun CollectionScreen(
+@@ -172,4 +275,4 @@ fun CollectionScreen(
                                      ) {
 -                                        Icon(
 -                                            imageVector = if (allSelected) {
 +                                        GRoundIcon(
 +                                            if (allSelected) {
                                                  Icons.Filled.Deselect
-@@ -177,3 +273,3 @@ fun CollectionScreen(
+@@ -177,3 +280,3 @@ fun CollectionScreen(
                                                  Icons.Filled.SelectAll
 -                                            },
 +                                            }, size = 40.dp, iconSize = 20.dp,
                                              contentDescription = if (allSelected) {
-@@ -186,4 +282,4 @@ fun CollectionScreen(
-                                     IconButton(onClick = viewModel::removeFromCollection) {
+@@ -185,15 +288,41 @@ fun CollectionScreen(
+                                     }
+-                                    IconButton(onClick = viewModel::removeFromCollection) {
 -                                        Icon(
 -                                            Icons.Filled.RemoveCircleOutline,
-+                                        GRoundIcon(
-+                                            Icons.Filled.RemoveCircleOutline, size = 40.dp, iconSize = 20.dp,
-                                             contentDescription = stringResource(
-@@ -195,4 +291,4 @@ fun CollectionScreen(
-                                     IconButton(onClick = { confirmTrash = true }) {
+-                                            contentDescription = stringResource(
+-                                                Res.string.collection_remove_from,
+-                                                stringResource(viewModel.type.titleRes)
++                                    Box {
++                                        IconButton(onClick = { showSelectionMenu = true }) {
++                                            GRoundIcon(
++                                                Icons.Filled.MoreVert, size = 40.dp, iconSize = 20.dp,
++                                                contentDescription = stringResource(
++                                                    Res.string.common_actions
++                                                )
++                                            )
++                                        }
++                                        ActionMenu(
++                                            expanded = showSelectionMenu,
++                                            onDismissRequest = { showSelectionMenu = false },
++                                            actions = listOf(
++                                                MenuAction(
++                                                    label = stringResource(
++                                                        if (offline) {
++                                                            Res.string.common_remove_from_offline
++                                                        } else {
++                                                            Res.string.common_make_available_offline
++                                                        }
++                                                    ),
++                                                    icon = Icons.Filled.OfflinePin
++                                                ) {
++                                                    viewModel.setSelectedAvailableOffline(!offline)
++                                                },
++                                                MenuAction(
++                                                    label = stringResource(
++                                                        Res.string.collection_remove_from,
++                                                        stringResource(viewModel.type.titleRes)
++                                                    ),
++                                                    icon = Icons.Filled.RemoveCircleOutline
++                                                ) { viewModel.removeFromCollection() },
++                                                MenuAction(
++                                                    label = stringResource(
++                                                        Res.string.common_move_trash
++                                                    ),
++                                                    icon = Icons.Filled.Delete
++                                                ) { confirmTrash = true }
+                                             )
+-                                        )
+-                                    }
+-                                    IconButton(onClick = { confirmTrash = true }) {
 -                                        Icon(
 -                                            Icons.Filled.Delete,
-+                                        GRoundIcon(
-+                                            Icons.Filled.Delete, size = 40.dp, iconSize = 20.dp,
-                                             contentDescription = stringResource(Res.string.common_move_trash)
-@@ -202,3 +298,2 @@ fun CollectionScreen(
+-                                            contentDescription = stringResource(Res.string.common_move_trash)
+                                         )
+@@ -202,3 +331,2 @@ fun CollectionScreen(
                              }
 -                        }
                      }
-@@ -208,15 +303,22 @@ fun CollectionScreen(
+@@ -208,15 +336,22 @@ fun CollectionScreen(
      ) { padding ->
 -        if (files.isInitialLoad) {
 -            CollectionSkeleton(
@@ -43370,7 +43503,7 @@ index 02e818b..cb4c161 100644
 +            viewModel.type != CollectionType.AVAILABLE_OFFLINE
 +        ) {
              EmptyState(
-@@ -230,3 +332,303 @@ fun CollectionScreen(
+@@ -230,3 +365,303 @@ fun CollectionScreen(
              )
 -            return@GlassScaffold
 +            return@Scaffold
@@ -43675,12 +43808,12 @@ index 02e818b..cb4c161 100644
 +            }
 +            return@Scaffold
          }
-@@ -270,3 +672,3 @@ fun CollectionScreen(
+@@ -270,3 +705,3 @@ fun CollectionScreen(
          )
 -        Box {
 +        Box(Modifier.fillMaxSize()) {
              LazyColumn(
-@@ -284,2 +686,10 @@ fun CollectionScreen(
+@@ -284,2 +719,10 @@ fun CollectionScreen(
              ) {
 +                if (viewModel.type == CollectionType.HIDDEN) {
 +                    item(key = "hidden-categories") {
@@ -43691,17 +43824,17 @@ index 02e818b..cb4c161 100644
 +                    }
 +                }
                  itemsIndexed(folders, key = { _, it -> "folder-${it.id}" }) { index, folder ->
-@@ -297,3 +707,3 @@ fun CollectionScreen(
+@@ -297,3 +740,3 @@ fun CollectionScreen(
                              .keyboardCollectionItem(keyboard, index)
 -                            .animateItem()
 +                            .animateItem(fadeInSpec = null, placementSpec = null, fadeOutSpec = null)
                      )
-@@ -329,3 +739,3 @@ fun CollectionScreen(
+@@ -329,3 +772,3 @@ fun CollectionScreen(
                              .keyboardCollectionItem(keyboard, folders.size + index)
 -                            .animateItem()
 +                            .animateItem(fadeInSpec = null, placementSpec = null, fadeOutSpec = null)
                      )
-@@ -337 +747,27 @@ fun CollectionScreen(
+@@ -337 +780,27 @@ fun CollectionScreen(
  }
 +
 +
@@ -43753,19 +43886,34 @@ index 3f764c0..5042af0 100644
 -    ),
      HIDDEN(
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionViewModel.kt
-index 09b45c2..f677aca 100644
+index 09b45c2..c1bd960 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionViewModel.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionViewModel.kt
-@@ -21,2 +21,3 @@ import com.drdisagree.teledrive.presentation.preview.PreviewSequence
+@@ -18,5 +18,12 @@ import com.drdisagree.teledrive.domain.repository.TrashRepository
+ import com.drdisagree.teledrive.domain.usecase.MakeAvailableOfflineUseCase
++import com.drdisagree.teledrive.presentation.common.UiText
++import com.drdisagree.teledrive.presentation.common.UserNotices
+ import com.drdisagree.teledrive.presentation.navigation.Route
+ import com.drdisagree.teledrive.presentation.preview.PreviewSequence
++import com.drdisagree.teledrive.resources.Res
++import com.drdisagree.teledrive.resources.files_queued_for_download
++import com.drdisagree.teledrive.resources.message_available_offline
++import com.drdisagree.teledrive.resources.message_removed_from_offline
  import kotlinx.coroutines.flow.Flow
 +import kotlinx.coroutines.flow.onEach
  import kotlinx.coroutines.flow.MutableStateFlow
-@@ -25,2 +26,4 @@ import kotlinx.coroutines.flow.StateFlow
+@@ -25,2 +32,4 @@ import kotlinx.coroutines.flow.StateFlow
  import kotlinx.coroutines.flow.asStateFlow
 +import kotlinx.coroutines.flow.flatMapLatest
 +import kotlinx.coroutines.ExperimentalCoroutinesApi
  import kotlinx.coroutines.flow.combine
-@@ -53,5 +56,8 @@ class CollectionViewModel(
+@@ -37,3 +46,4 @@ class CollectionViewModel(
+     private val transferRepository: TransferRepository,
+-    private val makeAvailableOffline: MakeAvailableOfflineUseCase
++    private val makeAvailableOffline: MakeAvailableOfflineUseCase,
++    private val notices: UserNotices
+ ) : ViewModel() {
+@@ -53,5 +63,8 @@ class CollectionViewModel(
          CollectionType.AVAILABLE_OFFLINE -> fileRepository.observeAvailableOfflineFolders()
 -        CollectionType.ARCHIVED -> fileRepository.observeArchivedFolders()
          CollectionType.HIDDEN -> fileRepository.observeHiddenFolders()
@@ -43776,7 +43924,7 @@ index 09b45c2..f677aca 100644
 +            lastFolders[type] ?: emptyList()
 +        )
  
-@@ -60,2 +66,16 @@ class CollectionViewModel(
+@@ -60,2 +73,16 @@ class CollectionViewModel(
  
 +    /** Hidden files category filter (All = null). */
 +    val hiddenCategory = MutableStateFlow<com.drdisagree.teledrive.domain.model.FileCategory?>(null)
@@ -43793,7 +43941,7 @@ index 09b45c2..f677aca 100644
 +    }
 +
      private var rangeBase: Pair<Set<String>, Set<String>>? = null
-@@ -66,5 +86,5 @@ class CollectionViewModel(
+@@ -66,5 +93,5 @@ class CollectionViewModel(
          hiddenOnly = type == CollectionType.HIDDEN,
 -        archivedOnly = type == CollectionType.ARCHIVED,
          showHidden = type == CollectionType.HIDDEN,
@@ -43801,11 +43949,11 @@ index 09b45c2..f677aca 100644
 +        // Archive removed: previously archived files show in normal lists.
 +        showArchived = true,
          sortField = FileSortField.DATE_ADDED,
-@@ -77,3 +97,2 @@ class CollectionViewModel(
+@@ -77,3 +104,2 @@ class CollectionViewModel(
          hiddenOnly = type == CollectionType.HIDDEN,
 -        archivedOnly = type == CollectionType.ARCHIVED,
          sortField = FileSortField.DATE_ADDED,
-@@ -82,4 +101,23 @@ class CollectionViewModel(
+@@ -82,4 +108,23 @@ class CollectionViewModel(
  
 -    val files: Flow<PagingData<DriveFile>> = fileRepository.pagedFiles(spec)
 -        .cachedIn(viewModelScope)
@@ -43831,7 +43979,7 @@ index 09b45c2..f677aca 100644
 +            .flatMapLatest { fileRepository.pagedFiles(it) }
 +            .cachedIn(viewModelScope)
  
-@@ -131,4 +169,11 @@ class CollectionViewModel(
+@@ -131,4 +176,11 @@ class CollectionViewModel(
          viewModelScope.launch {
 -            _selection.update { fileRepository.fileIds(spec).toSet() }
 -            _folderSelection.update { folders.value.map { folder -> folder.id }.toSet() }
@@ -43845,7 +43993,7 @@ index 09b45c2..f677aca 100644
 +                else emptySet()
 +            }
              _allSelected.update { true }
-@@ -166,7 +211,2 @@ class CollectionViewModel(
+@@ -166,7 +218,2 @@ class CollectionViewModel(
  
 -                CollectionType.ARCHIVED -> {
 -                    if (ids.isNotEmpty()) fileRepository.setFilesArchived(ids, false)
@@ -43853,7 +44001,27 @@ index 09b45c2..f677aca 100644
 -                }
 -
                  CollectionType.HIDDEN -> {
-@@ -188,2 +228,25 @@ class CollectionViewModel(
+@@ -179,2 +226,19 @@ class CollectionViewModel(
+ 
++    fun setSelectedAvailableOffline(available: Boolean) {
++        val ids = _selection.value.toList()
++        val folderIds = _folderSelection.value.toList()
++        clearSelection()
++        viewModelScope.launch {
++            val queued = makeAvailableOffline(ids, folderIds, available)
++            notices.post(
++                when {
++                    queued > 0 ->
++                        UiText.Resource(Res.string.files_queued_for_download, queued)
++                    available -> UiText.Resource(Res.string.message_available_offline)
++                    else -> UiText.Resource(Res.string.message_removed_from_offline)
++                }
++            )
++        }
++    }
++
+     fun trashSelected() {
+@@ -188,2 +252,25 @@ class CollectionViewModel(
      }
 +    companion object {
 +        private val lastFolders =
@@ -43881,10 +44049,10 @@ index 09b45c2..f677aca 100644
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/HiddenVaultScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/HiddenVaultScreen.kt
 new file mode 100644
-index 0000000..a74fa67
+index 0000000..2469d30
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/HiddenVaultScreen.kt
-@@ -0,0 +1,1783 @@
+@@ -0,0 +1,1792 @@
 +package com.drdisagree.teledrive.presentation.collection
 +
 +import com.drdisagree.teledrive.presentation.common.trf
@@ -43971,6 +44139,7 @@ index 0000000..a74fa67
 +import com.drdisagree.teledrive.presentation.gochao.GCard
 +import com.drdisagree.teledrive.presentation.gochao.GIconTile
 +import com.drdisagree.teledrive.presentation.gochao.GIcons
++import com.drdisagree.teledrive.presentation.gochao.GLinkCopiedBar
 +import com.drdisagree.teledrive.presentation.applock.GOutlineButton
 +import com.drdisagree.teledrive.presentation.applock.GPinDots
 +import com.drdisagree.teledrive.presentation.gochao.GText
@@ -44883,6 +45052,9 @@ index 0000000..a74fa67
 +    // mid-open, so tapping a hidden file always "couldn't be opened".
 +    var localBusy by remember { mutableStateOf<String?>(null) }
 +    var confirmShare by remember { mutableStateOf(false) }
++    // Bumped when an unhide-and-share copy lands, so the same
++    // percentage bar as the share card plays here too.
++    var linkCopyTick by remember { mutableStateOf(0) }
 +    var legacyAttempted by remember { mutableStateOf(false) }
 +    var tab by remember { mutableStateOf(VaultTab.ALL) }
 +    var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -45058,6 +45230,10 @@ index 0000000..a74fa67
 +                }
 +            }
 +        }
++        GLinkCopiedBar(
++            linkCopyTick,
++            Modifier.padding(horizontal = 20.dp)
++        )
 +        if (message != null) {
 +            GText(
 +                message, 12.5.sp, color = G.muted, align = TextAlign.Center,
@@ -45180,6 +45356,7 @@ index 0000000..a74fa67
 +                        when {
 +                            urls.isNotEmpty() -> {
 +                                copier.copy(urls.joinToString("\n"))
++                                linkCopyTick++
 +                                onMessage(tr("Share link copied. The file is no longer hidden."))
 +                            }
 +                            failure != null -> onMessage(failure)
@@ -45762,10 +45939,10 @@ index 1fac333..bccd23e 100644
      }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Tr.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Tr.kt
 new file mode 100644
-index 0000000..89e2f1f
+index 0000000..eeb50d5
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Tr.kt
-@@ -0,0 +1,3132 @@
+@@ -0,0 +1,3134 @@
 +package com.drdisagree.teledrive.presentation.common
 +
 +import com.drdisagree.teledrive.domain.model.AppLanguage
@@ -47255,6 +47432,7 @@ index 0000000..89e2f1f
 +        "Recovery setup is not available yet. Please try again later." to "ফিরিয়ে আনার ব্যবস্থা এখনো পাওয়া যাচ্ছে না। পরে আবার চেষ্টা করুন।",
 +        "That code is not correct. Check and try again." to "ওই কোড ঠিক নয়। দেখে আবার চেষ্টা করুন।",
 +        "That code has expired. Send a new code." to "ওই কোডের মেয়াদ শেষ। নতুন কোড পাঠান।",
++        "The Authenticator code is not correct. Wait for a new code, or check the Megh Drive entry in your Authenticator app." to "Authenticator কোড ঠিক নয়। নতুন কোডের জন্য অপেক্ষা করুন, অথবা Authenticator অ্যাপে Megh Drive-এর entry ঠিক আছে কিনা দেখুন।",
 +        "Too many wrong tries. Wait a while, then start again." to "অনেকবার ভুল চেষ্টা হয়েছে। কিছুক্ষণ অপেক্ষা করে আবার শুরু করুন।",
 +        "Please wait a minute before sending another code." to "আরেকটি কোড পাঠানোর আগে এক মিনিট অপেক্ষা করুন।",
 +        "Open the Megh Drive bot in Telegram and tap Start first, then come back." to "টেলিগ্রামে মেঘ ড্রাইভ বট খুলে আগে Start চাপুন, তারপর ফিরে আসুন।",
@@ -48811,6 +48989,7 @@ index 0000000..89e2f1f
 +        "Recovery setup is not available yet. Please try again later." to "वापसी की व्यवस्था अभी उपलब्ध नहीं है। बाद में फिर कोशिश करें।",
 +        "That code is not correct. Check and try again." to "वह कोड सही नहीं है। देखकर फिर कोशिश करें।",
 +        "That code has expired. Send a new code." to "उस कोड का समय ख़त्म हो गया। नया कोड भेजें।",
++        "The Authenticator code is not correct. Wait for a new code, or check the Megh Drive entry in your Authenticator app." to "Authenticator कोड सही नहीं है। नए कोड का इंतज़ार करें, या Authenticator ऐप में Megh Drive entry जाँचें।",
 +        "Too many wrong tries. Wait a while, then start again." to "बहुत बार गलत कोशिश हुई। कुछ देर प्रतीक्षा करके फिर शुरू करें।",
 +        "Please wait a minute before sending another code." to "एक और कोड भेजने से पहले एक मिनट प्रतीक्षा करें।",
 +        "Open the Megh Drive bot in Telegram and tap Start first, then come back." to "टेलीग्राम में मेघ ड्राइव बॉट खोलकर पहले Start दबाएँ, फिर लौट आएँ।",
@@ -51414,7 +51593,7 @@ index 0000000..e25f1c1
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
-index 82d6044..402a3a9 100644
+index 82d6044..aa546e6 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
 @@ -2,4 +2,16 @@ package com.drdisagree.teledrive.presentation.files
@@ -51547,8 +51726,20 @@ index 82d6044..402a3a9 100644
  
 +    AppBackHandler(enabled = showAddMenu) { showAddMenu = false }
      AppBackHandler(enabled = state.selectionMode) { viewModel.clearSelection() }
-@@ -358,14 +423,2 @@ fun FilesScreen(
+@@ -346,26 +411,2 @@ fun FilesScreen(
              )
+-            add(
+-                MenuAction(
+-                    label = stringResource(
+-                        if (state.allSelectedAvailableOffline) {
+-                            Res.string.common_remove_from_offline
+-                        } else {
+-                            Res.string.common_make_available_offline
+-                        }
+-                    ),
+-                    icon = Icons.Filled.OfflinePin
+-                ) { viewModel.setSelectedAvailableOffline(!state.allSelectedAvailableOffline) }
+-            )
 -            add(
 -                MenuAction(
 -                    label = stringResource(Res.string.files_hide),
@@ -51562,12 +51753,12 @@ index 82d6044..402a3a9 100644
 -                ) { viewModel.archiveSelected(true) }
 -            )
          }
-@@ -394,3 +447,3 @@ fun FilesScreen(
+@@ -394,3 +435,3 @@ fun FilesScreen(
                          icon = Icons.Filled.CleaningServices
 -                    ) { confirmDeleteLocal = true }
 +                    ) { proGate.guard(ProFeature.CLEANUP) { confirmDeleteLocal = true } }
                  )
-@@ -408,2 +461,10 @@ fun FilesScreen(
+@@ -408,2 +449,10 @@ fun FilesScreen(
          val actions = buildList {
 +            // Hide sits directly in the top-corner ⋮ menu (never a
 +            // bottom button, never buried in a submenu).
@@ -51578,7 +51769,7 @@ index 82d6044..402a3a9 100644
 +                ) { viewModel.hideSelected(true) }
 +            )
              if (filesOnly) {
-@@ -424,2 +485,11 @@ fun FilesScreen(
+@@ -424,2 +473,11 @@ fun FilesScreen(
              }
 +            val soleFolder = state.folders.singleOrNull { it.id in state.folderSelection }
 +            if (soleFolder != null && state.selection.isEmpty()) {
@@ -51590,11 +51781,25 @@ index 82d6044..402a3a9 100644
 +                )
 +            }
              if (filesOnly) {
-@@ -429,3 +499,3 @@ fun FilesScreen(
+@@ -429,5 +487,17 @@ fun FilesScreen(
                          icon = Icons.Filled.ContentCopy
 -                    ) { showCopyPicker = true }
 +                    ) { if (state.selectionCount > 1) { proGate.guard(ProFeature.BULK_ACTIONS) { showCopyPicker = true } } else { showCopyPicker = true } }
                  )
+             }
++            add(
++                MenuAction(
++                    label = stringResource(
++                        if (state.allSelectedAvailableOffline) {
++                            Res.string.common_remove_from_offline
++                        } else {
++                            Res.string.common_make_available_offline
++                        }
++                    ),
++                    icon = Icons.Filled.OfflinePin
++                ) { viewModel.setSelectedAvailableOffline(!state.allSelectedAvailableOffline) }
++            )
+             if (storage.isNotEmpty()) {
 @@ -452,3 +522,3 @@ fun FilesScreen(
                          label = stringResource(Res.string.note_edit_action),
 -                        icon = Icons.Filled.EditNote
@@ -52019,7 +52224,7 @@ index 954f7d0..693f555 100644
 +    val folderColors: Map<String, Long> = emptyMap(),
      val selection: Set<String> = emptySet(),
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesViewModel.kt
-index b5cad2e..1da41f2 100644
+index b5cad2e..7b59044 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesViewModel.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesViewModel.kt
 @@ -2,2 +2,6 @@ package com.drdisagree.teledrive.presentation.files
@@ -52033,24 +52238,32 @@ index b5cad2e..1da41f2 100644
  import com.drdisagree.teledrive.resources.Res
 +import com.drdisagree.teledrive.resources.gpro_too_big
  import com.drdisagree.teledrive.resources.files_copied_all
-@@ -73,2 +78,3 @@ import kotlinx.coroutines.delay
+@@ -60,2 +65,3 @@ import com.drdisagree.teledrive.resources.files_share_needs_local
+ import com.drdisagree.teledrive.resources.files_sync_result
++import com.drdisagree.teledrive.resources.message_available_offline
+ import com.drdisagree.teledrive.resources.message_folder_deleted
+@@ -65,2 +71,3 @@ import com.drdisagree.teledrive.resources.message_moved_to_trash_count
+ import com.drdisagree.teledrive.resources.message_nothing_to_download
++import com.drdisagree.teledrive.resources.message_removed_from_offline
+ import com.drdisagree.teledrive.resources.note_not_editable
+@@ -73,2 +80,3 @@ import kotlinx.coroutines.delay
  import kotlinx.coroutines.flow.Flow
 +import kotlinx.coroutines.flow.onEach
  import kotlinx.coroutines.flow.MutableSharedFlow
-@@ -107,3 +113,4 @@ class FilesViewModel(
+@@ -107,3 +115,4 @@ class FilesViewModel(
      private val notices: UserNotices,
 -    private val mergedFolders: MergedFolders
 +    private val mergedFolders: MergedFolders,
 +    private val hiddenVault: com.drdisagree.teledrive.presentation.hidden.HiddenVaultRepository
  ) : ViewModel() {
-@@ -129,2 +136,6 @@ class FilesViewModel(
+@@ -129,2 +138,6 @@ class FilesViewModel(
  
 +    /** Fires when a file was too big for the free plan, so the screen can show Pro. */
 +    private val _openPro = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 +    val openPro = _openPro.asSharedFlow()
 +
      private val _folderInfoTarget = MutableStateFlow<DriveFolder?>(null)
-@@ -147,2 +158,15 @@ class FilesViewModel(
+@@ -147,2 +160,15 @@ class FilesViewModel(
  
 +    fun setFolderColor(folderId: String, argb: Long) {
 +        viewModelScope.launch {
@@ -52066,14 +52279,14 @@ index b5cad2e..1da41f2 100644
 +    }
 +
      fun refresh() {
-@@ -235,2 +259,6 @@ class FilesViewModel(
+@@ -235,2 +261,6 @@ class FilesViewModel(
              folders = folders,
 +            folderColors = prefs.folderColors.split(";").mapNotNull { entry ->
 +                val parts = entry.split("=", limit = 2)
 +                if (parts.size == 2) parts[1].toLongOrNull()?.let { parts[0] to it } else null
 +            }.toMap(),
              selection = selected,
-@@ -246,3 +274,17 @@ class FilesViewModel(
+@@ -246,3 +276,17 @@ class FilesViewModel(
          )
 -    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FilesUiState())
 +    }.onEach { state ->
@@ -52092,7 +52305,7 @@ index b5cad2e..1da41f2 100644
 +        synchronized(lastStates) { lastStates[folderId] } ?: FilesUiState()
 +    )
  
-@@ -344,2 +386,13 @@ class FilesViewModel(
+@@ -344,2 +388,13 @@ class FilesViewModel(
  
 +    /** Grid <-> list toggle for Cloud Files; choice is saved in prefs. */
 +    fun toggleViewMode() = updatePrefs { prefs ->
@@ -52106,7 +52319,21 @@ index b5cad2e..1da41f2 100644
 +    }
 +
      fun zoomIn() = applyZoom(GridZoomLevel::zoomedIn)
-@@ -512,4 +565,11 @@ class FilesViewModel(
+@@ -491,5 +546,10 @@ class FilesViewModel(
+             val queued = makeAvailableOffline(ids, folderIds, available)
+-            if (queued > 0) {
+-                _messages.tryEmit(UiText.Resource(Res.string.files_queued_for_download, queued))
+-            }
++            _messages.tryEmit(
++                when {
++                    queued > 0 ->
++                        UiText.Resource(Res.string.files_queued_for_download, queued)
++                    available -> UiText.Resource(Res.string.message_available_offline)
++                    else -> UiText.Resource(Res.string.message_removed_from_offline)
++                }
++            )
+         }
+@@ -512,4 +572,11 @@ class FilesViewModel(
          viewModelScope.launch {
 -            if (ids.isNotEmpty()) fileRepository.setFilesHidden(ids, hidden)
 -            folderIds.forEach { fileRepository.setFolderHidden(it, hidden) }
@@ -52120,13 +52347,13 @@ index b5cad2e..1da41f2 100644
 +                )
 +            }
          }
-@@ -719,2 +779,5 @@ class FilesViewModel(
+@@ -719,2 +786,5 @@ class FilesViewModel(
          val clashes = mutableListOf<PendingImport>()
 +        val maxUploadMb = settingsRepository.preferences.first().gochaoMaxUploadMb
 +        val maxUploadBytes = maxUploadMb.toLong() * 1024 * 1024
 +        var tooBig = 0
          for (source in sources) {
-@@ -729,2 +792,7 @@ class FilesViewModel(
+@@ -729,2 +799,7 @@ class FilesViewModel(
              }
 +            if (maxUploadBytes > 0 && file.sizeBytes > maxUploadBytes) {
 +                tooBig++
@@ -52134,14 +52361,14 @@ index b5cad2e..1da41f2 100644
 +                continue
 +            }
              val existing = fileRepository.findDuplicate(file.path)
-@@ -758,2 +826,6 @@ class FilesViewModel(
+@@ -758,2 +833,6 @@ class FilesViewModel(
          if (clashes.isNotEmpty()) _fileConflict.value = FileConflict(clashes)
 +        if (tooBig > 0) {
 +            _messages.tryEmit(UiText.Resource(Res.string.gpro_too_big, tooBig, maxUploadMb))
 +            _openPro.tryEmit(Unit)
 +        }
      }
-@@ -901,4 +973,5 @@ class FilesViewModel(
+@@ -901,4 +980,5 @@ class FilesViewModel(
      companion object {
 -        private const val MIN_REFRESH_VISIBLE_MS = 700L
 +        private const val MIN_REFRESH_VISIBLE_MS = 250L
@@ -53034,7 +53261,7 @@ index 0000000..32fcd1c
 +
 +private const val PEOPLE_THUMBNAIL_LIMIT = 300
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryScreen.kt
-index 9ab57f5..aadf619 100644
+index 9ab57f5..642cb65 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryScreen.kt
 @@ -2,2 +2,4 @@ package com.drdisagree.teledrive.presentation.gallery
@@ -53096,14 +53323,26 @@ index 9ab57f5..aadf619 100644
 +        if (!media.isInitialLoad && state.loaded) everLoaded = true
 +    }
      val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
-@@ -521,2 +537,6 @@ fun GalleryScreen(
+@@ -509,14 +525,6 @@ fun GalleryScreen(
              )
+-            add(
+-                MenuAction(
+-                    label = stringResource(
+-                        if (state.allSelectedAvailableOffline) {
+-                            Res.string.common_remove_from_offline
+-                        } else {
+-                            Res.string.common_make_available_offline
+-                        }
+-                    ),
+-                    icon = Icons.Filled.OfflinePin
+-                ) { viewModel.setSelectedAvailableOffline(!state.allSelectedAvailableOffline) }
+-            )
 +        }
 +        val actions = buildList {
 +            // Hide sits directly in the top-corner ⋮ menu (never a
 +            // bottom button, never buried in a submenu).
              add(
-@@ -527,10 +547,2 @@ fun GalleryScreen(
+@@ -527,10 +535,2 @@ fun GalleryScreen(
              )
 -            add(
 -                MenuAction(
@@ -53114,26 +53353,54 @@ index 9ab57f5..aadf619 100644
 -        }
 -        val actions = buildList {
              if (state.selection.size == 1) {
-@@ -547,3 +559,3 @@ fun GalleryScreen(
+@@ -547,3 +547,15 @@ fun GalleryScreen(
                      icon = Icons.AutoMirrored.Filled.DriveFileMove
 -                ) { showMovePicker = true }
 +                ) { if (state.selection.size > 1) { proGate.guard(ProFeature.BULK_ACTIONS) { showMovePicker = true } } else { showMovePicker = true } }
++            )
++            add(
++                MenuAction(
++                    label = stringResource(
++                        if (state.allSelectedAvailableOffline) {
++                            Res.string.common_remove_from_offline
++                        } else {
++                            Res.string.common_make_available_offline
++                        }
++                    ),
++                    icon = Icons.Filled.OfflinePin
++                ) { viewModel.setSelectedAvailableOffline(!state.allSelectedAvailableOffline) }
              )
-@@ -614,3 +626,5 @@ fun GalleryScreen(
-                 icon = Icons.Filled.OfflinePin
--            ) { viewModel.setAlbumAvailableOffline(folder.id, !folder.isAvailableOffline) },
-+            ) { viewModel.setAlbumAvailableOffline(folder.id, !folder.isAvailableOffline) }
+@@ -604,3 +616,13 @@ fun GalleryScreen(
+                 icon = if (folder.isFavorite) Icons.Filled.Star else Icons.Filled.StarOutline
+-            ) { viewModel.setAlbumFavorite(folder.id, !folder.isFavorite) },
++            ) { viewModel.setAlbumFavorite(folder.id, !folder.isFavorite) }
 +        )
 +        listOf(
++            MenuAction(
++                label = stringResource(Res.string.files_hide),
++                icon = Icons.Filled.VisibilityOff
++            ) { viewModel.setAlbumHidden(folder.id, true) },
++            MenuAction(
++                label = stringResource(Res.string.common_rename),
++                icon = Icons.Filled.DriveFileRenameOutline
++            ) { viewModel.requestAlbumRename(folder) },
              MenuAction(
-@@ -619,8 +633,2 @@ fun GalleryScreen(
-             ) { viewModel.setAlbumHidden(folder.id, true) },
+@@ -615,16 +637,2 @@ fun GalleryScreen(
+             ) { viewModel.setAlbumAvailableOffline(folder.id, !folder.isAvailableOffline) },
+-            MenuAction(
+-                label = stringResource(Res.string.files_hide),
+-                icon = Icons.Filled.VisibilityOff
+-            ) { viewModel.setAlbumHidden(folder.id, true) },
 -            MenuAction(
 -                label = stringResource(Res.string.files_archive),
 -                icon = Icons.Filled.Archive
 -            ) { viewModel.setAlbumArchived(folder.id, true) }
 -        )
 -        listOf(
+-            MenuAction(
+-                label = stringResource(Res.string.common_rename),
+-                icon = Icons.Filled.DriveFileRenameOutline
+-            ) { viewModel.requestAlbumRename(folder) },
              MenuAction(
 @@ -791,3 +799,3 @@ fun GalleryScreen(
                          )
@@ -53270,7 +53537,7 @@ index f657f8f..59cc8d8 100644
 +    DOCUMENTS(Res.string.common_category_documents),
      ALBUMS(Res.string.gallery_tab_albums)
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryViewModel.kt
-index 40427e3..12ca854 100644
+index 40427e3..7a8b7d9 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryViewModel.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryViewModel.kt
 @@ -2,2 +2,6 @@ package com.drdisagree.teledrive.presentation.gallery
@@ -53280,17 +53547,22 @@ index 40427e3..12ca854 100644
 +import com.drdisagree.teledrive.presentation.common.tr
 +
  import androidx.lifecycle.SavedStateHandle
-@@ -47,2 +51,3 @@ import kotlinx.coroutines.delay
+@@ -43,2 +47,4 @@ import com.drdisagree.teledrive.resources.files_cut_count
+ import com.drdisagree.teledrive.resources.files_queued_for_download
++import com.drdisagree.teledrive.resources.message_available_offline
++import com.drdisagree.teledrive.resources.message_removed_from_offline
+ import kotlin.time.Duration.Companion.milliseconds
+@@ -47,2 +53,3 @@ import kotlinx.coroutines.delay
  import kotlinx.coroutines.flow.Flow
 +import kotlinx.coroutines.flow.onEach
  import kotlinx.coroutines.flow.MutableSharedFlow
-@@ -73,3 +78,4 @@ class GalleryViewModel(
+@@ -73,3 +80,4 @@ class GalleryViewModel(
      private val makeAvailableOffline: MakeAvailableOfflineUseCase,
 -    private val clipboard: FileClipboard
 +    private val clipboard: FileClipboard,
 +    private val hiddenVault: com.drdisagree.teledrive.presentation.hidden.HiddenVaultRepository
  ) : ViewModel() {
-@@ -119,3 +125,9 @@ class GalleryViewModel(
+@@ -119,3 +127,9 @@ class GalleryViewModel(
                  GalleryTab.VIDEOS -> listOf(FileCategory.VIDEO)
 -                else -> listOf(FileCategory.IMAGE, FileCategory.VIDEO)
 +                GalleryTab.MUSIC -> listOf(FileCategory.AUDIO)
@@ -53301,7 +53573,7 @@ index 40427e3..12ca854 100644
 +                    FileCategory.AUDIO, FileCategory.DOCUMENT
 +                )
              },
-@@ -143,3 +155,8 @@ class GalleryViewModel(
+@@ -143,3 +157,8 @@ class GalleryViewModel(
                  GalleryTab.VIDEOS -> listOf(FileCategory.VIDEO)
 -                else -> listOf(FileCategory.IMAGE, FileCategory.VIDEO)
 +                GalleryTab.MUSIC -> listOf(FileCategory.AUDIO)
@@ -53311,12 +53583,12 @@ index 40427e3..12ca854 100644
 +                    FileCategory.AUDIO, FileCategory.DOCUMENT
 +                )
              },
-@@ -159,3 +176,3 @@ class GalleryViewModel(
+@@ -159,3 +178,3 @@ class GalleryViewModel(
              flow {
 -                emit(ids to SelectionCapabilities.of(fileRepository.getFiles(ids.toList())))
 +                emit(ids to if (ids.isEmpty()) SelectionCapabilities.of(emptyList()) else SelectionCapabilities.of(fileRepository.getFiles(ids.toList())))
              }
-@@ -192,3 +209,13 @@ class GalleryViewModel(
+@@ -192,3 +211,13 @@ class GalleryViewModel(
          )
 -    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GalleryUiState())
 +    }.onEach { state ->
@@ -53331,7 +53603,21 @@ index 40427e3..12ca854 100644
 +        synchronized(lastStates) { lastStates[albumFolderId] } ?: GalleryUiState()
 +    )
  
-@@ -428,3 +455,10 @@ class GalleryViewModel(
+@@ -421,5 +450,10 @@ class GalleryViewModel(
+             val queued = makeAvailableOffline(emptyList(), listOf(folderId), available)
+-            if (queued > 0) {
+-                _messages.tryEmit(UiText.Resource(Res.string.files_queued_for_download, queued))
+-            }
++            _messages.tryEmit(
++                when {
++                    queued > 0 ->
++                        UiText.Resource(Res.string.files_queued_for_download, queued)
++                    available -> UiText.Resource(Res.string.message_available_offline)
++                    else -> UiText.Resource(Res.string.message_removed_from_offline)
++                }
++            )
+         }
+@@ -428,3 +462,10 @@ class GalleryViewModel(
      fun setAlbumHidden(folderId: String, hidden: Boolean) {
 -        viewModelScope.launch { fileRepository.setFolderHidden(folderId, hidden) }
 +        viewModelScope.launch {
@@ -53343,7 +53629,21 @@ index 40427e3..12ca854 100644
 +            }
 +        }
      }
-@@ -492,3 +526,10 @@ class GalleryViewModel(
+@@ -483,5 +524,10 @@ class GalleryViewModel(
+             val queued = makeAvailableOffline(ids, available = available)
+-            if (queued > 0) {
+-                _messages.tryEmit(UiText.Resource(Res.string.files_queued_for_download, queued))
+-            }
++            _messages.tryEmit(
++                when {
++                    queued > 0 ->
++                        UiText.Resource(Res.string.files_queued_for_download, queued)
++                    available -> UiText.Resource(Res.string.message_available_offline)
++                    else -> UiText.Resource(Res.string.message_removed_from_offline)
++                }
++            )
+         }
+@@ -492,3 +538,10 @@ class GalleryViewModel(
          clearSelection()
 -        viewModelScope.launch { fileRepository.setFilesHidden(ids, hidden) }
 +        viewModelScope.launch {
@@ -53355,7 +53655,7 @@ index 40427e3..12ca854 100644
 +            }
 +        }
      }
-@@ -502,3 +543,4 @@ class GalleryViewModel(
+@@ -502,3 +555,4 @@ class GalleryViewModel(
      companion object {
 -        private const val MIN_REFRESH_VISIBLE_MS = 700L
 +        private const val MIN_REFRESH_VISIBLE_MS = 250L
@@ -59058,10 +59358,10 @@ index 0000000..bb4e78f
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoShare.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoShare.kt
 new file mode 100644
-index 0000000..7dfccb9
+index 0000000..a472acd
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoShare.kt
-@@ -0,0 +1,280 @@
+@@ -0,0 +1,339 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import com.drdisagree.teledrive.presentation.common.trf
@@ -59082,9 +59382,13 @@ index 0000000..7dfccb9
 +import androidx.compose.foundation.layout.size
 +import androidx.compose.foundation.layout.width
 +import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.animation.core.Animatable
++import androidx.compose.animation.core.LinearEasing
++import androidx.compose.animation.core.tween
 +import androidx.compose.material3.CircularProgressIndicator
 +import androidx.compose.material3.Icon
 +import androidx.compose.runtime.Composable
++import androidx.compose.runtime.LaunchedEffect
 +import androidx.compose.runtime.collectAsState
 +import androidx.compose.runtime.getValue
 +import androidx.compose.runtime.mutableStateOf
@@ -59093,6 +59397,7 @@ index 0000000..7dfccb9
 +import androidx.compose.runtime.setValue
 +import androidx.compose.ui.Alignment
 +import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.alpha
 +import androidx.compose.ui.draw.clip
 +import androidx.compose.ui.graphics.Color
 +import androidx.compose.ui.graphics.vector.ImageVector
@@ -59105,6 +59410,8 @@ index 0000000..7dfccb9
 +import com.drdisagree.teledrive.presentation.pro.LocalProGate
 +import com.drdisagree.teledrive.presentation.pro.ProFeature
 +import com.drdisagree.teledrive.presentation.pro.ShareLinks
++import kotlin.math.roundToInt
++import kotlinx.coroutines.delay
 +import kotlinx.coroutines.launch
 +import org.koin.compose.koinInject
 +
@@ -59120,6 +59427,9 @@ index 0000000..7dfccb9
 +    var busy by remember(file.id) { mutableStateOf(false) }
 +    var uploadPercent by remember(file.id) { mutableStateOf<Int?>(null) }
 +    var error by remember(file.id) { mutableStateOf<String?>(null) }
++    // Bumped on every copy so the percentage bar replays, even when
++    // the button already reads "Copied".
++    var copyTick by remember(file.id) { mutableStateOf(0) }
 +    var copied by remember(file.id) { mutableStateOf(false) }
 +    var previewOnly by remember(file.id) { mutableStateOf(false) }
 +    var confirmDecryptShare by remember(file.id) { mutableStateOf(false) }
@@ -59136,6 +59446,7 @@ index 0000000..7dfccb9
 +        busyLabel = uploadPercent?.let { trf("Uploading for link… %1\$s%%", it) },
 +        error = error,
 +        copied = copied,
++        copyTick = copyTick,
 +        modifier = modifier,
 +        onCreate = {
 +            proGate.guard(ProFeature.SHARE_LINKS) {
@@ -59145,7 +59456,7 @@ index 0000000..7dfccb9
 +                    // files copy inside Telegram. No manual backup step.
 +                    when (val r = shareLinks.create(file, previewOnly) { uploadPercent = it }) {
 +                        is ShareLinks.Result.Ok -> {
-+                            copier.copy(r.url); copied = true
++                            copier.copy(r.url); copied = true; copyTick++
 +                            recordNotif(settings, "share_" + file.id + "_" + System.currentTimeMillis(),
 +                                "share", tr("Share link created"),
 +                                trf("\"%1\$s\" can now be opened with its link.", file.name), "home")
@@ -59160,12 +59471,12 @@ index 0000000..7dfccb9
 +        onDecryptShare = { confirmDecryptShare = true },
 +        previewOnly = links[file.id]?.previewOnly ?: previewOnly,
 +        onPreviewOnlyChange = { previewOnly = it },
-+        onCopy = { url -> copier.copy(url); copied = true },
++        onCopy = { url -> copier.copy(url); copied = true; copyTick++ },
 +        onRevoke = {
 +            busy = true; error = null
 +            scope.launch {
 +                when (val r = shareLinks.revoke(file.id)) {
-+                    is ShareLinks.Result.Ok -> copied = false
++                    is ShareLinks.Result.Ok -> { copied = false; copyTick = 0 }
 +                    is ShareLinks.Result.Error -> error = r.message
 +                }
 +                busy = false
@@ -59229,6 +59540,7 @@ index 0000000..7dfccb9
 +    busyLabel: String? = null,
 +    error: String?,
 +    copied: Boolean,
++    copyTick: Int = 0,
 +    modifier: Modifier = Modifier,
 +    previewOnly: Boolean = false,
 +    encrypted: Boolean = false,
@@ -59277,6 +59589,7 @@ index 0000000..7dfccb9
 +                ) {
 +                    GText(url.removePrefix("https://"), 14.sp, FontWeight.Medium, color = G.TgBlue, maxLines = 1, modifier = Modifier.weight(1f))
 +                }
++                GLinkCopiedBar(copyTick)
 +                Spacer(Modifier.height(10.dp))
 +                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 +                    SmallButton(if (copied) tr("Copied") else tr("Copy link"), GIcons.Copy, G.TgBlue, filled = true, enabled = !busy, modifier = Modifier.weight(1f)) { onCopy(url) }
@@ -59302,6 +59615,52 @@ index 0000000..7dfccb9
 +        if (error != null) {
 +            Spacer(Modifier.height(10.dp))
 +            Note(error, G.Danger)
++        }
++    }
++}
++
++/**
++ * Small percentage bar shown after every share-link copy: fills to
++ * 100% with "Link copied", holds a moment, then fades out slowly.
++ * [tick] is bumped by the caller on each copy so it replays.
++ */
++@Composable
++fun GLinkCopiedBar(tick: Int, modifier: Modifier = Modifier) {
++    var shown by remember { mutableStateOf(false) }
++    val progress = remember { Animatable(0f) }
++    val alpha = remember { Animatable(0f) }
++    LaunchedEffect(tick) {
++        if (tick == 0) return@LaunchedEffect
++        shown = true
++        progress.snapTo(0f)
++        alpha.snapTo(1f)
++        if (GMotion.reduced) {
++            progress.snapTo(1f)
++            delay(1400)
++            alpha.snapTo(0f)
++        } else {
++            progress.animateTo(1f, tween(700, easing = GMotion.Easing))
++            delay(650)
++            alpha.animateTo(0f, tween(900, easing = LinearEasing))
++        }
++        shown = false
++    }
++    if (!shown) return
++    Column(modifier.fillMaxWidth().alpha(alpha.value).padding(top = 10.dp)) {
++        Row(verticalAlignment = Alignment.CenterVertically) {
++            GText("Link copied", 12.5.sp, FontWeight.SemiBold, color = G.Green)
++            Spacer(Modifier.weight(1f))
++            GText("${(progress.value * 100).roundToInt()}%", 12.5.sp, FontWeight.SemiBold, color = G.Green)
++        }
++        Spacer(Modifier.height(6.dp))
++        Box(
++            Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp))
++                .background(G.Green.copy(alpha = .18f))
++        ) {
++            Box(
++                Modifier.fillMaxWidth(progress.value).height(6.dp)
++                    .clip(RoundedCornerShape(3.dp)).background(G.Green)
++            )
 +        }
 +    }
 +}
@@ -72276,7 +72635,7 @@ index 2d555e8..b815370 100644
 +        fileIds = fileIds.takeIf { it.isNotEmpty() }?.joinToString(CATEGORY_SEPARATOR)
      )
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/preview/PreviewViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/preview/PreviewViewModel.kt
-index 82712f4..6d1999a 100644
+index 82712f4..59195c3 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/preview/PreviewViewModel.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/preview/PreviewViewModel.kt
 @@ -2,2 +2,6 @@ package com.drdisagree.teledrive.presentation.preview
@@ -72286,13 +72645,27 @@ index 82712f4..6d1999a 100644
 +import com.drdisagree.teledrive.presentation.common.tr
 +
  import androidx.lifecycle.SavedStateHandle
-@@ -69,3 +73,4 @@ class PreviewViewModel(
+@@ -20,2 +24,3 @@ import com.drdisagree.teledrive.domain.repository.TransferRepository
+ import com.drdisagree.teledrive.domain.repository.TrashRepository
++import com.drdisagree.teledrive.domain.usecase.MakeAvailableOfflineUseCase
+ import com.drdisagree.teledrive.presentation.common.UiText
+@@ -25,2 +30,4 @@ import com.drdisagree.teledrive.presentation.navigation.Route
+ import com.drdisagree.teledrive.resources.Res
++import com.drdisagree.teledrive.resources.files_queued_for_download
++import com.drdisagree.teledrive.resources.message_available_offline
+ import com.drdisagree.teledrive.resources.message_download_queued
+@@ -28,2 +35,3 @@ import com.drdisagree.teledrive.resources.message_file_deleted
+ import com.drdisagree.teledrive.resources.message_moved_to_trash
++import com.drdisagree.teledrive.resources.message_removed_from_offline
+ import com.drdisagree.teledrive.resources.message_renamed
+@@ -69,3 +77,5 @@ class PreviewViewModel(
      private val localStreamServer: LocalStreamServer,
 -    private val notices: UserNotices
 +    private val notices: UserNotices,
-+    private val hiddenVault: com.drdisagree.teledrive.presentation.hidden.HiddenVaultRepository
++    private val hiddenVault: com.drdisagree.teledrive.presentation.hidden.HiddenVaultRepository,
++    private val makeAvailableOffline: MakeAvailableOfflineUseCase
  ) : ViewModel() {
-@@ -87,2 +92,17 @@ class PreviewViewModel(
+@@ -87,2 +97,17 @@ class PreviewViewModel(
  
 +    /**
 +     * Files that were already in the Recycle Bin when this viewer opened
@@ -72310,7 +72683,7 @@ index 82712f4..6d1999a 100644
 +    }
 +
      init {
-@@ -94,2 +114,23 @@ class PreviewViewModel(
+@@ -94,2 +119,23 @@ class PreviewViewModel(
              }
 +            rememberTrashedAtOpen(listOf(target))
 +            // Exact list from the caller (duplicate copies / Recycle Bin):
@@ -72334,11 +72707,11 @@ index 82712f4..6d1999a 100644
 +                return@launch
 +            }
              val prefs = settingsRepository.preferences.first()
-@@ -140,2 +181,3 @@ class PreviewViewModel(
+@@ -140,2 +186,3 @@ class PreviewViewModel(
              val files = if (siblings.any { it.id == target.id }) siblings else listOf(target)
 +            rememberTrashedAtOpen(files)
              _uiState.update {
-@@ -217,3 +259,13 @@ class PreviewViewModel(
+@@ -217,3 +264,13 @@ class PreviewViewModel(
              fileRepository.observeFile(fileId).onEach { file ->
 -                if (file == null || file.isTrashed) onFileGone(fileId)
 +                when {
@@ -72353,23 +72726,41 @@ index 82712f4..6d1999a 100644
 +                    !file.isTrashed -> trashedAtOpen -= fileId
 +                }
              }
-@@ -310,9 +362,9 @@ class PreviewViewModel(
+@@ -308,10 +365,13 @@ class PreviewViewModel(
+ 
+-    fun setHidden(file: DriveFile, hidden: Boolean) {
++    fun setAvailableOffline(file: DriveFile, available: Boolean) {
          viewModelScope.launch {
 -            fileRepository.setFilesHidden(listOf(file.id), hidden)
++            val queued = makeAvailableOffline(listOf(file.id), available = available)
+             refreshFile(file.id)
+             _messages.tryEmit(
+-                if (hidden) UiText.Resource(Res.string.preview_hidden) else UiText.Resource(
+-                    Res.string.preview_unhidden
+-                )
++                when {
++                    queued > 0 ->
++                        UiText.Resource(Res.string.files_queued_for_download, queued)
++                    available -> UiText.Resource(Res.string.message_available_offline)
++                    else -> UiText.Resource(Res.string.message_removed_from_offline)
++                }
+             )
+@@ -320,2 +380,14 @@ class PreviewViewModel(
+ 
++    fun setHidden(file: DriveFile, hidden: Boolean) {
++        viewModelScope.launch {
 +            if (hidden) {
 +                _messages.tryEmit(UiText.Plain("Hiding safely…"))
 +                _messages.tryEmit(UiText.Plain(hiddenVault.hideByIds(listOf(file.id))))
 +            } else {
 +                _messages.tryEmit(UiText.Plain(tr("Unhide from More → Hidden files, with your Hidden PIN.")))
 +            }
-             refreshFile(file.id)
--            _messages.tryEmit(
--                if (hidden) UiText.Resource(Res.string.preview_hidden) else UiText.Resource(
--                    Res.string.preview_unhidden
--                )
--            )
-         }
-@@ -359,2 +411,55 @@ class PreviewViewModel(
++            refreshFile(file.id)
++        }
++    }
++
+     fun setArchived(file: DriveFile, archived: Boolean) {
+@@ -359,2 +431,55 @@ class PreviewViewModel(
  
 +    /**
 +     * Recycle Bin viewer: Restore is the one bottom action. On success the
@@ -77213,10 +77604,10 @@ index c003c46..1736ad3 100644
          return
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/HttpRecoveryBackend.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/HttpRecoveryBackend.kt
 new file mode 100644
-index 0000000..e09010d
+index 0000000..32a52f3
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/HttpRecoveryBackend.kt
-@@ -0,0 +1,1448 @@
+@@ -0,0 +1,1492 @@
 +package com.drdisagree.teledrive.presentation.security
 +
 +import com.drdisagree.teledrive.presentation.common.tr
@@ -77230,6 +77621,7 @@ index 0000000..e09010d
 +import com.drdisagree.teledrive.core.crypto.WrappedKeyRepository
 +import com.drdisagree.teledrive.core.security.recovery.DecryptAuthorization
 +import com.drdisagree.teledrive.core.security.recovery.MaskedGmail
++import com.drdisagree.teledrive.core.security.recovery.OtpEntry
 +import com.drdisagree.teledrive.core.security.recovery.RecoveryAvailability
 +import com.drdisagree.teledrive.core.security.recovery.RecoveryBackend
 +import com.drdisagree.teledrive.core.security.recovery.RecoveryKeyRelease
@@ -77499,6 +77891,13 @@ index 0000000..e09010d
 +        )
 +        "verification_failed", "invalid_cancel_token", "unauthorized" ->
 +            RecoveryVerificationException(tr("That code is not correct. Check and try again."))
++        // Server sends this only after the Gmail + Telegram codes
++        // already passed, so naming the Authenticator leaks nothing
++        // and stops the "all codes correct but it fails" loop when
++        // the Authenticator entry is an old/replaced secret.
++        "totp_failed" -> RecoveryVerificationException(
++            tr("The Authenticator code is not correct. Wait for a new code, or check the Megh Drive entry in your Authenticator app.")
++        )
 +        "otp_expired", "expired", "email_link_expired" ->
 +            RecoveryVerificationException(tr("That code has expired. Send a new code."))
 +        "locked" -> RecoveryVerificationException(
@@ -77769,6 +78168,7 @@ index 0000000..e09010d
 +                            put("statusToken", existing.statusToken)
 +                            put("channel", "email")
 +                        })
++                        refreshStaleTelegramCode(purpose, existing)
 +                        return
 +                    } catch (e: RecoveryVerificationException) {
 +                        if (!e.isDeadSession()) throw e
@@ -77792,6 +78192,7 @@ index 0000000..e09010d
 +                            put("statusToken", existing.statusToken)
 +                            put("channel", "email")
 +                        })
++                        refreshStaleTelegramCode(purpose, existing)
 +                        return
 +                    } catch (e: RecoveryVerificationException) {
 +                        if (!e.isDeadSession()) throw e
@@ -77870,6 +78271,34 @@ index 0000000..e09010d
 +    private fun RecoveryVerificationException.isDeadSession(): Boolean =
 +        serverCode in setOf("invalid_state", "not_found", "expired", "locked")
 +
++    /**
++     * Resending only the Gmail code on a reused challenge left the
++     * Telegram code from the original start in place: expired after
++     * 30 minutes, yet it is still the newest code in the bot chat, so
++     * entering it (correct-looking) failed verification. When the
++     * Telegram code is near/past expiry, resend it together with the
++     * Gmail code. A failed refresh never blocks the Gmail send: the
++     * user can still tap Send Telegram code, which surfaces errors.
++     */
++    private suspend fun refreshStaleTelegramCode(
++        purpose: RecoveryPurpose,
++        session: ChallengeSession,
++    ) {
++        val ageMs = System.currentTimeMillis() - session.telegramSentAt
++        if (session.telegramSentAt > 0 && ageMs < TELEGRAM_CODE_FRESH_MS) return
++        runCatching {
++            post("/v1/recovery/resend", buildJsonObject {
++                put("challengeId", session.challengeId)
++                put("statusToken", session.statusToken)
++                put("channel", "telegram")
++            })
++            saveChallenge(
++                purpose,
++                session.copy(telegramSentAt = System.currentTimeMillis())
++            )
++        }
++    }
++
 +    override suspend fun pendingRecoveryRequest(): RecoveryRequest? {
 +        val session = liveChallenge(RecoveryPurpose.FORGOT_PASSWORD)
 +            ?: return null
@@ -77895,16 +78324,16 @@ index 0000000..e09010d
 +                    ?: throw RecoveryVerificationException(tr("Send the Gmail code first."))
 +                post("/v1/enroll/verify-email", buildJsonObject {
 +                    put("enrollmentId", session.enrollmentId)
-+                    put("otp", code)
++                    put("otp", OtpEntry.sanitize(code))
 +                })
 +            }
 +            else -> {
-+                val session = loadChallenge(purpose)
++                val session = liveChallenge(purpose)
 +                    ?: throw RecoveryVerificationException(tr("Send the Gmail code first."))
 +                post("/v1/recovery/verify-email-otp", buildJsonObject {
 +                    put("challengeId", session.challengeId)
 +                    put("statusToken", session.statusToken)
-+                    put("otp", code)
++                    put("otp", OtpEntry.sanitize(code))
 +                })
 +                saveChallenge(purpose, session.copy(emailVerified = true))
 +            }
@@ -78028,7 +78457,7 @@ index 0000000..e09010d
 +                })
 +            }
 +            else -> {
-+                val session = loadChallenge(purpose)
++                val session = liveChallenge(purpose)
 +                    ?: throw RecoveryVerificationException(tr("Send the Gmail code first."))
 +                // The challenge start already sent the Telegram code.
 +                if (System.currentTimeMillis() - session.telegramSentAt < 55_000) return
@@ -78053,7 +78482,7 @@ index 0000000..e09010d
 +            ?: throw RecoveryVerificationException(tr("Verify your Gmail first."))
 +        post("/v1/enroll/verify-telegram-code", buildJsonObject {
 +            put("enrollmentId", session.enrollmentId)
-+            put("otp", code)
++            put("otp", OtpEntry.sanitize(code))
 +        })
 +    }
 +
@@ -78082,7 +78511,7 @@ index 0000000..e09010d
 +            ?: throw RecoveryVerificationException(tr("Verify Gmail and Telegram first."))
 +        post("/v1/enroll/verify-totp", buildJsonObject {
 +            put("enrollmentId", session.enrollmentId)
-+            put("totpCode", code)
++            put("totpCode", OtpEntry.sanitize(code))
 +        })
 +    }
 +
@@ -78185,7 +78614,7 @@ index 0000000..e09010d
 +        authenticatorCode: String,
 +        localProof: String? = null,
 +    ): RecoveryRequest {
-+        val session = loadChallenge(purpose)
++        val session = liveChallenge(purpose)
 +            ?: throw RecoveryVerificationException(tr("Send the Gmail code first."))
 +        if (purpose == RecoveryPurpose.CHANGE_GMAIL) {
 +            val required = requiredLocalProof(telegramId())
@@ -78198,9 +78627,11 @@ index 0000000..e09010d
 +        val obj = try {
 +            post("/v1/recovery/verify", buildJsonObject {
 +            put("challengeId", session.challengeId)
-+            if (!gmailCode.isNullOrBlank()) put("emailOtp", gmailCode)
-+            put("telegramOtp", telegramCode)
-+            put("totpCode", authenticatorCode)
++            if (!gmailCode.isNullOrBlank()) {
++                put("emailOtp", OtpEntry.sanitize(gmailCode))
++            }
++            put("telegramOtp", OtpEntry.sanitize(telegramCode))
++            put("totpCode", OtpEntry.sanitize(authenticatorCode))
 +            if (localProof != null) {
 +                put("localProof", localProof)
 +                put("localProofRequired", true)
@@ -78426,6 +78857,10 @@ index 0000000..e09010d
 +    private companion object {
 +        const val TIMEOUT_MS = 20_000
 +        const val STATUS_CACHE_MS = 60_000L
++        // Server OTPs live 30 min; refresh the Telegram code with a
++        // Gmail resend once it is 25 min old so it cannot expire
++        // while the user is entering the three codes.
++        const val TELEGRAM_CODE_FRESH_MS = 25 * 60_000L
 +        val ENROLL_ID = stringPreferencesKey("rec_enroll_id")
 +        val ENROLL_EMAIL = stringPreferencesKey("rec_enroll_email")
 +        val ENROLL_SECRET = stringPreferencesKey("rec_enroll_secret")
@@ -85447,7 +85882,7 @@ index 3b4d0b7..0a1b707 100644
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsViewModel.kt
-index 7891800..bb20df8 100644
+index 7891800..dedcac8 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsViewModel.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsViewModel.kt
 @@ -2,2 +2,6 @@ package com.drdisagree.teledrive.presentation.settings
@@ -85457,24 +85892,32 @@ index 7891800..bb20df8 100644
 +import com.drdisagree.teledrive.presentation.common.tr
 +
  import androidx.lifecycle.ViewModel
-@@ -16,2 +20,3 @@ import com.drdisagree.teledrive.core.update.UpdateChecker
+@@ -9,2 +13,3 @@ import com.drdisagree.teledrive.core.logging.DebugLogRecorder
+ import com.drdisagree.teledrive.core.permissions.PermissionChecker
++import com.drdisagree.teledrive.core.publish.PublishScheduler
+ import com.drdisagree.teledrive.core.security.AppLockManager
+@@ -16,2 +21,3 @@ import com.drdisagree.teledrive.core.update.UpdateChecker
  import com.drdisagree.teledrive.data.repository.LocalDataWiper
 +import com.drdisagree.teledrive.domain.model.BackupSessionStatus
  import com.drdisagree.teledrive.domain.model.BackupTrigger
-@@ -80,3 +85,5 @@ class SettingsViewModel(
+@@ -72,2 +78,3 @@ class SettingsViewModel(
+     private val localDataWiper: LocalDataWiper,
++    private val publishScheduler: PublishScheduler,
+     private val channelRepository: ChannelRepository,
+@@ -80,3 +87,5 @@ class SettingsViewModel(
      private val debugLogRecorder: DebugLogRecorder,
 -    private val spaceCleanupScheduler: SpaceCleanupScheduler
 +    private val spaceCleanupScheduler: SpaceCleanupScheduler,
 +    private val gochaoLock: com.drdisagree.teledrive.presentation.applock.GochaoLock,
 +    private val recoveryBackend: com.drdisagree.teledrive.presentation.security.HttpRecoveryBackend
  ) : ViewModel() {
-@@ -115,4 +122,4 @@ class SettingsViewModel(
+@@ -115,4 +124,4 @@ class SettingsViewModel(
      init {
 +        viewModelScope.launch { cacheRepository.refreshStats() }
          viewModelScope.launch {
 -            cacheRepository.refreshStats()
              when (val result = telegramAuthRepository.getCurrentUser()) {
-@@ -141,4 +148,24 @@ class SettingsViewModel(
+@@ -141,4 +150,24 @@ class SettingsViewModel(
              }
 +            if (previous.autoBackupEnabled && !current.autoBackupEnabled) {
 +                // Turning auto backup off stops the ongoing auto session too,
@@ -85499,23 +85942,23 @@ index 7891800..bb20df8 100644
 +                }
 +            }
          }
-@@ -147,3 +174,5 @@ class SettingsViewModel(
+@@ -147,3 +176,5 @@ class SettingsViewModel(
      private suspend fun scanForNewBackupWork() {
 -        when (val result = backupRepository.startBackup(BackupTrigger.MANUAL)) {
 +        // Adding/unpausing a folder is not "Back up now": with auto backup
 +        // off this must not start anything, so it goes through the guard.
 +        when (val result = backupRepository.startBackup(BackupTrigger.AUTOMATIC)) {
              is AppResult.Success -> result.value?.let {
-@@ -234,2 +263,4 @@ class SettingsViewModel(
+@@ -234,2 +265,4 @@ class SettingsViewModel(
                  is AppResult.Success -> {
 +                    // Only now retire the old auto recovery code.
 +                    gochaoLock.markPassphraseBackup()
                      settingsRepository.update {
-@@ -237,2 +268,3 @@ class SettingsViewModel(
+@@ -237,2 +270,3 @@ class SettingsViewModel(
                              keyBackupCreated = true,
 +                            recoveryBackupPending = false,
                              encryptFiles = if (enableEncryption) true else it.encryptFiles
-@@ -248,5 +280,57 @@ class SettingsViewModel(
+@@ -248,5 +282,57 @@ class SettingsViewModel(
  
 -    /** Only callable once a key backup exists. */
 +    /**
@@ -85575,19 +86018,26 @@ index 7891800..bb20df8 100644
 +            }
 +        }
      }
-@@ -278,3 +362,5 @@ class SettingsViewModel(
+@@ -278,3 +364,5 @@ class SettingsViewModel(
                      if (result.value) {
 -                        settingsRepository.update { it.copy(keyBackupCreated = true) }
 +                        settingsRepository.update {
 +                            it.copy(keyBackupCreated = true, recoveryBackupPending = false)
 +                        }
                          _messages.tryEmit(UiText.Resource(Res.string.message_key_restored))
-@@ -410,2 +496,4 @@ class SettingsViewModel(
+@@ -404,2 +492,6 @@ class SettingsViewModel(
+         viewModelScope.launch {
++            // Favorites and the like live only in the local index until their caption edit lands;
++            // the wipe below would drop anything still pending, so publish first, while the
++            // session that can edit those captions is still alive.
++            withContext(NonCancellable) { publishScheduler.flush() }
+             when (val result = telegramAuthRepository.logout()) {
+@@ -410,2 +502,4 @@ class SettingsViewModel(
                          settingsRepository.update {
 +                            // Same account-bound reset as AppViewModel.resetSession:
 +                            // nothing of the old account carries into the next sign-in.
                              it.copy(
-@@ -413,3 +501,12 @@ class SettingsViewModel(
+@@ -413,3 +507,12 @@ class SettingsViewModel(
                                  storageChatId = null,
 -                                backupFolders = emptySet()
 +                                backupFolders = emptySet(),
@@ -88980,3 +89430,159 @@ index 0000000..9ec0e46
 +        }
 +    }
 +}
+diff --git a/android/src/main/java/com/drdisagree/teledrive/core/publish/WorkPublishScheduler.kt b/android/src/main/java/com/drdisagree/teledrive/core/publish/WorkPublishScheduler.kt
+index 3b1fcb5..384cac7 100644
+--- a/android/src/main/java/com/drdisagree/teledrive/core/publish/WorkPublishScheduler.kt
++++ b/android/src/main/java/com/drdisagree/teledrive/core/publish/WorkPublishScheduler.kt
+@@ -11,7 +11,27 @@ import androidx.work.WorkManager
+ import java.util.concurrent.TimeUnit
++import kotlinx.coroutines.CancellationException
++import kotlinx.coroutines.withTimeoutOrNull
+ 
+ class WorkPublishScheduler(
+-    private val context: Context
++    private val context: Context,
++    private val drainer: PublishOutboxDrainer
+ ) : PublishScheduler {
+ 
++    /**
++     * Drains in-process instead of waiting for the worker: logout wipes the index right after,
++     * and the worker would find nothing left to publish. Bounded, so an offline or flood-waited
++     * logout still goes through.
++     */
++    override suspend fun flush() {
++        try {
++            withTimeoutOrNull(PublishScheduler.FLUSH_TIMEOUT_MS) {
++                drainer.drain(isStopped = { false })
++            }
++        } catch (e: CancellationException) {
++            throw e
++        } catch (_: Exception) {
++            // Best effort: a failed flush must never block logging out.
++        }
++    }
++
+     /** Appends rather than keeps, so a row marked during a drain still gets a pass. */
+diff --git a/desktop/src/main/kotlin/com/drdisagree/teledrive/desktop/publish/DesktopPublishScheduler.kt b/desktop/src/main/kotlin/com/drdisagree/teledrive/desktop/publish/DesktopPublishScheduler.kt
+index 23074e9..523f77b 100644
+--- a/desktop/src/main/kotlin/com/drdisagree/teledrive/desktop/publish/DesktopPublishScheduler.kt
++++ b/desktop/src/main/kotlin/com/drdisagree/teledrive/desktop/publish/DesktopPublishScheduler.kt
+@@ -7,2 +7,3 @@ import java.util.concurrent.atomic.AtomicBoolean
+ import kotlin.time.Duration.Companion.seconds
++import kotlinx.coroutines.CancellationException
+ import kotlinx.coroutines.CoroutineScope
+@@ -11,2 +12,3 @@ import kotlinx.coroutines.delay
+ import kotlinx.coroutines.launch
++import kotlinx.coroutines.withTimeoutOrNull
+ 
+@@ -20,2 +22,15 @@ class DesktopPublishScheduler(
+ 
++    /** Bounded in-process drain, so a logout wipe cannot drop unpublished favorites. */
++    override suspend fun flush() {
++        try {
++            withTimeoutOrNull(PublishScheduler.FLUSH_TIMEOUT_MS) {
++                drainer.drain(isStopped = { false })
++            }
++        } catch (e: CancellationException) {
++            throw e
++        } catch (_: Exception) {
++            // Best effort: a failed flush must never block logging out.
++        }
++    }
++
+     override fun kick() {
+diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/publish/PublishScheduler.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/publish/PublishScheduler.kt
+index 99e4afe..dc7f0cb 100644
+--- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/publish/PublishScheduler.kt
++++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/publish/PublishScheduler.kt
+@@ -5,2 +5,13 @@ interface PublishScheduler {
+     fun kick()
++
++    /**
++     * Publishes everything still pending (favorites, hidden, renames, folder state, deletes)
++     * before returning, best effort and bounded in time. Logging out wipes the local index, so
++     * anything not yet in a Telegram caption at that point is lost for good; callers flush first.
++     */
++    suspend fun flush()
++
++    companion object {
++        const val FLUSH_TIMEOUT_MS = 30_000L
++    }
+ }
+diff --git a/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/data/repository/CountingScheduler.kt b/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/data/repository/CountingScheduler.kt
+index 0a65a0b..28d1954 100644
+--- a/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/data/repository/CountingScheduler.kt
++++ b/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/data/repository/CountingScheduler.kt
+@@ -6,2 +6,3 @@ internal class CountingScheduler : PublishScheduler {
+     var kicks = 0
++    var flushes = 0
+     override fun kick() {
+@@ -9,2 +10,6 @@ internal class CountingScheduler : PublishScheduler {
+     }
++
++    override suspend fun flush() {
++        flushes++
++    }
+ }
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/publish/PublishOutboxDrainer.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/publish/PublishOutboxDrainer.kt
+index dc82d6b..9f4c79d 100644
+--- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/publish/PublishOutboxDrainer.kt
++++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/publish/PublishOutboxDrainer.kt
+@@ -19,2 +19,4 @@ import kotlin.time.Duration.Companion.milliseconds
+ import kotlinx.coroutines.delay
++import kotlinx.coroutines.sync.Mutex
++import kotlinx.coroutines.sync.withLock
+ 
+@@ -35,2 +37,8 @@ class PublishOutboxDrainer(
+ 
++    /**
++     * The worker and a logout flush can ask at the same time; two drains publishing the same
++     * caption race, and the second edit can be rejected as not-modified and dropped as permanent.
++     */
++    private val drainMutex = Mutex()
++
+     suspend fun drain(
+@@ -39,2 +47,8 @@ class PublishOutboxDrainer(
+         onWaiting: suspend (secondsLeft: Int) -> Unit = {}
++    ): Boolean = drainMutex.withLock { drainLocked(isStopped, onProgress, onWaiting) }
++
++    private suspend fun drainLocked(
++        isStopped: () -> Boolean,
++        onProgress: suspend (published: Int, total: Int) -> Unit,
++        onWaiting: suspend (secondsLeft: Int) -> Unit
+     ): Boolean {
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/search/SearchViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/search/SearchViewModel.kt
+index f692b01..4b97182 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/search/SearchViewModel.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/search/SearchViewModel.kt
+@@ -14,3 +14,9 @@ import com.drdisagree.teledrive.domain.repository.TrashRepository
+ import com.drdisagree.teledrive.domain.usecase.MakeAvailableOfflineUseCase
++import com.drdisagree.teledrive.presentation.common.UiText
++import com.drdisagree.teledrive.presentation.common.UserNotices
+ import com.drdisagree.teledrive.presentation.navigation.Route
++import com.drdisagree.teledrive.resources.Res
++import com.drdisagree.teledrive.resources.files_queued_for_download
++import com.drdisagree.teledrive.resources.message_available_offline
++import com.drdisagree.teledrive.resources.message_removed_from_offline
+ import kotlinx.coroutines.ExperimentalCoroutinesApi
+@@ -42,3 +48,4 @@ class SearchViewModel(
+     private val transferRepository: TransferRepository,
+-    private val makeAvailableOffline: MakeAvailableOfflineUseCase
++    private val makeAvailableOffline: MakeAvailableOfflineUseCase,
++    private val notices: UserNotices
+ ) : ViewModel() {
+@@ -163,3 +170,13 @@ class SearchViewModel(
+         clearSelection()
+-        viewModelScope.launch { makeAvailableOffline(ids, available = available) }
++        viewModelScope.launch {
++            val queued = makeAvailableOffline(ids, available = available)
++            notices.post(
++                when {
++                    queued > 0 ->
++                        UiText.Resource(Res.string.files_queued_for_download, queued)
++                    available -> UiText.Resource(Res.string.message_available_offline)
++                    else -> UiText.Resource(Res.string.message_removed_from_offline)
++                }
++            )
++        }
+     }
