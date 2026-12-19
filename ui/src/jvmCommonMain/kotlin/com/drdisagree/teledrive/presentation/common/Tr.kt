@@ -22,6 +22,12 @@ fun trf(englishTemplate: String, vararg args: Any?): String =
     String.format(java.util.Locale.US, tr(englishTemplate), *args)
 
 private val BANGLA: Map<String, String> = mapOf(
+        "Scanning…" to "স্ক্যান হচ্ছে…",
+        "Delete from phone" to "ফোন থেকে মুছুন",
+        "%1\$s backed-up files · %2\$s" to "%1\$sটি ব্যাকআপ করা ফাইল · %2\$s",
+        "Could not delete from phone. Please try again." to "ফোন থেকে মোছা যায়নি। আবার চেষ্টা করুন।",
+        "Backup could not start. Please try again." to "ব্যাকআপ শুরু করা যায়নি। আবার চেষ্টা করুন।",
+        "Clean up could not finish. Please try again." to "পরিষ্কার করা শেষ হয়নি। আবার চেষ্টা করুন।",
         // Audit fix D (2026-12-19): untranslated strings + onboarding text.
         "%1\$s on this phone" to "এই ফোনে %1\$s",
         "Backup now" to "এখন ব্যাকআপ করুন",
@@ -1643,6 +1649,12 @@ private val BANGLA: Map<String, String> = mapOf(
 )
 
 private val HINDI: Map<String, String> = mapOf(
+        "Scanning…" to "स्कैन हो रहा है…",
+        "Delete from phone" to "फ़ोन से हटाएँ",
+        "%1\$s backed-up files · %2\$s" to "%1\$s बैकअप फ़ाइलें · %2\$s",
+        "Could not delete from phone. Please try again." to "फ़ोन से हटाया नहीं जा सका। फिर कोशिश करें।",
+        "Backup could not start. Please try again." to "बैकअप शुरू नहीं हो सका। फिर कोशिश करें।",
+        "Clean up could not finish. Please try again." to "सफ़ाई पूरी नहीं हो सकी। फिर कोशिश करें।",
         // Audit fix D (2026-12-19): untranslated strings + onboarding text.
         "%1\$s on this phone" to "इस फ़ोन पर %1\$s",
         "Backup now" to "अभी बैकअप करें",
