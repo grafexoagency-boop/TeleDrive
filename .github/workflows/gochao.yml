@@ -44,7 +44,11 @@ jobs:
           echo "KEY_ALIAS=gochao" >> "$GITHUB_ENV"
       - name: Play Store AAB বানানো (শুধু হাতে চালালে)
         if: github.event_name == 'workflow_dispatch'
-        run: ./gradlew :android:bundlePlay -PsplitAbis=false
+        run: |
+          sed -i -E 's/^appVersionCode = "[0-9]+"/appVersionCode = "1278"/; s/^appVersion = "[^"]+"/appVersion = "1.0.1"/' gradle/libs.versions.toml
+          grep -E '^appVersion' gradle/libs.versions.toml
+          grep -q '^appVersionCode = "1278"' gradle/libs.versions.toml
+          ./gradlew :android:bundlePlay -PsplitAbis=false
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'workflow_dispatch'
         with:
@@ -80,7 +84,6 @@ jobs:
             Gochao-Cloud-old-phone.apk
           make_latest: true
           overwrite_files: true
-
       - name: Publish signed AAB as draft release asset
         if: github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
