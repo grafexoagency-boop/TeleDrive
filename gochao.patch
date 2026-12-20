@@ -90816,3 +90816,484 @@ index 0000000..9ec0e46
 +        }
 +    }
 +}
+diff --git a/android/src/main/java/com/drdisagree/teledrive/core/media/AudioPlaybackService.kt b/android/src/main/java/com/drdisagree/teledrive/core/media/AudioPlaybackService.kt
+index 6ab7cf2..74a4e09 100644
+--- a/android/src/main/java/com/drdisagree/teledrive/core/media/AudioPlaybackService.kt
++++ b/android/src/main/java/com/drdisagree/teledrive/core/media/AudioPlaybackService.kt
+@@ -236,7 +236,17 @@ class AudioPlaybackService : MediaSessionService() {
+      * own notification into the same slot.
+      */
+     private fun promoteToForeground() {
+-        if (pendingPlayer == null || placeholderPosted) return
++        if (placeholderPosted) return
++        // Promote even with no player attached. This service is exported
++        // as a MediaSessionService, so the system (media button, Bluetooth,
++        // playback resumption) can start it with startForegroundService()
++        // when pendingPlayer is null; bindSession() then stopSelf()s, and
++        // skipping promotion here left the startForegroundService deadline
++        // unsatisfied -> ForegroundServiceDidNotStartInTimeException, the
++        // "foreground service did not start in time" crash seen on build
++        // 1.0.249. The generic "Megh Drive" notification below is removed
++        // again as soon as the already-requested stop destroys the service,
++        // so nothing visible changes in normal playback.
+         ensureChannel()
+         val player = pendingPlayer
+         val playing = player != null && player.playWhenReady &&
+diff --git a/android/src/main/java/com/drdisagree/teledrive/core/media/StreamingService.kt b/android/src/main/java/com/drdisagree/teledrive/core/media/StreamingService.kt
+index 6ad1318..ff0b71d 100644
+--- a/android/src/main/java/com/drdisagree/teledrive/core/media/StreamingService.kt
++++ b/android/src/main/java/com/drdisagree/teledrive/core/media/StreamingService.kt
+@@ -14,6 +14,7 @@ import androidx.core.content.ContextCompat
+ import com.drdisagree.teledrive.R
+ import com.drdisagree.teledrive.core.common.AppNotifications
+ import com.drdisagree.teledrive.core.common.NotificationIcons
++import com.drdisagree.teledrive.core.common.SafeLog
+ import kotlin.time.Duration.Companion.milliseconds
+ import kotlinx.coroutines.CoroutineScope
+ import kotlinx.coroutines.Dispatchers
+@@ -39,12 +40,27 @@ class StreamingService : Service() {
+             return START_NOT_STICKY
+         }
+         appNotifications.createChannels()
+-        ServiceCompat.startForeground(
+-            this,
+-            AppNotifications.NOTIFICATION_ID_STREAM,
+-            notification(intent?.getStringExtra(EXTRA_NAME).orEmpty()),
+-            ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+-        )
++        // Promotion can be refused with
++        // ForegroundServiceStartNotAllowedException: Android 15+ caps
++        // dataSync foreground services at 6 hours per 24 hours (shared
++        // with transfers/backup), and a start that lands while the app is
++        // backgrounded is restricted too. Uncaught, that crashed the app;
++        // now the service stops itself instead and the external player
++        // simply loses its stream, same as the idle timeout below.
++        val promoted = runCatching {
++            ServiceCompat.startForeground(
++                this,
++                AppNotifications.NOTIFICATION_ID_STREAM,
++                notification(intent?.getStringExtra(EXTRA_NAME).orEmpty()),
++                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
++            )
++        }.onFailure { error ->
++            SafeLog.w(TAG, "startForeground(dataSync) refused, stopping", error)
++        }.isSuccess
++        if (!promoted) {
++            stopSelf()
++            return START_NOT_STICKY
++        }
+         watcher?.cancel()
+         watcher = scope.launch {
+             while (true) {
+@@ -86,12 +102,24 @@ class StreamingService : Service() {
+         stopSelf()
+     }
+ 
++    /**
++     * Android 15+ dataSync budget (6h/24h, shared with transfers) ran out:
++     * stop cleanly instead of being force-stopped by the system. Only
++     * called on API 35+; harmless on older versions.
++     */
++    override fun onTimeout(startId: Int, fgsType: Int) {
++        SafeLog.w(TAG, "dataSync foreground service timed out, stopping")
++        stopStreaming()
++        super.onTimeout(startId, fgsType)
++    }
++
+     override fun onDestroy() {
+         scope.cancel()
+         super.onDestroy()
+     }
+ 
+     companion object {
++        private const val TAG = "StreamingService"
+         private const val ACTION_STOP = "com.drdisagree.teledrive.STOP_STREAMING"
+         private const val EXTRA_NAME = "name"
+         private const val REQUEST_STOP = 1
+diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/MainActivity.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/MainActivity.kt
+index fd8b421..67cb24d 100644
+--- a/android/src/main/java/com/drdisagree/teledrive/presentation/MainActivity.kt
++++ b/android/src/main/java/com/drdisagree/teledrive/presentation/MainActivity.kt
+@@ -2,16 +2,14 @@ package com.drdisagree.teledrive.presentation
+ 
+ import android.content.Intent
+ import android.content.res.Configuration
+-import android.graphics.Color
+ import android.net.Uri
+ import android.os.Build
+ import android.os.Bundle
+ import android.view.WindowManager
+-import androidx.activity.SystemBarStyle
+ import androidx.activity.compose.setContent
+-import androidx.activity.enableEdgeToEdge
+ import androidx.core.content.IntentCompat
+ import androidx.core.graphics.drawable.toDrawable
++import androidx.core.view.WindowCompat
+ import androidx.fragment.app.FragmentActivity
+ import androidx.lifecycle.Lifecycle
+ import androidx.lifecycle.compose.collectAsStateWithLifecycle
+@@ -291,10 +289,39 @@ class MainActivity : FragmentActivity() {
+                 contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f
+             ) == 0f
+         }.getOrDefault(false)
+-        enableEdgeToEdge(
+-            statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
+-            navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
+-        )
++        // Edge-to-edge, set up by hand instead of enableEdgeToEdge():
++        // androidx.activity 1.13's implementation still calls the
++        // Android 15-deprecated Window.setStatusBarColor /
++        // setNavigationBarColor and LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
++        // internally, which Play Console flags on every release. With no
++        // reference left, R8 strips those classes from the bundle. The
++        // result is the same window the old call produced:
++        // - decorFitsSystemWindows off (content draws behind the bars;
++        //   every screen already applies its own system-bar insets),
++        // - transparent bars, from android:statusBarColor /
++        //   navigationBarColor in Theme.TeleDrive (all four theme files),
++        // - no system contrast scrim behind the navigation bar,
++        // - window extends into the display cutout (on Android 15+ with
++        //   targetSdk 35+ the system treats every mode as "always" anyway),
++        // - bar icons light/dark from the system night mode for the first
++        //   frame; PlatformThemeSideEffects then follows the in-app theme,
++        //   exactly as it already overrode enableEdgeToEdge().
++        WindowCompat.setDecorFitsSystemWindows(window, false)
++        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
++            window.isNavigationBarContrastEnforced = false
++        }
++        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
++            val attrs = window.attributes
++            attrs.layoutInDisplayCutoutMode =
++                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
++            window.attributes = attrs
++        }
++        val systemDark = (resources.configuration.uiMode and
++            Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
++        WindowCompat.getInsetsController(window, window.decorView).apply {
++            isAppearanceLightStatusBars = !systemDark
++            isAppearanceLightNavigationBars = !systemDark
++        }
+         applyWindowBackground()
+         observeScreenshotProtection()
+         observeLauncherIcon()
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/security/recovery/Recovery.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/security/recovery/Recovery.kt
+index e467c18..d5676e6 100644
+--- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/security/recovery/Recovery.kt
++++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/security/recovery/Recovery.kt
+@@ -95,6 +95,21 @@ sealed interface PendingRecovery {
+         val deviceNowAtResponseMs: Long,
+     ) : PendingRecovery
+ 
++    /**
++     * A verified 24-hour wait is running on the server but was started
++     * on another phone / app install (e.g. the GitHub APK before the
++     * Play install): this phone holds no challenge session or device
++     * key, so it can neither finish nor cancel that wait in-app. Show
++     * its timer; verifying all 3 checks here restarts recovery on this
++     * phone (the worker cancels the old wait only after that proof).
++     * [kind] is the worker kind: "recovery", "decrypt" or "change_gmail".
++     */
++    data class WaitingElsewhere(
++        val request: RecoveryRequest,
++        val deviceNowAtResponseMs: Long,
++        val kind: String,
++    ) : PendingRecovery
++
+     data object NotVerified : PendingRecovery
+     data object None : PendingRecovery
+     data object Unknown : PendingRecovery
+@@ -485,6 +500,14 @@ sealed interface ForgotState {
+     /** All three verified; 24-hour wait running, warnings sent. */
+     data class Waiting(val request: RecoveryRequest) : ForgotState
+ 
++    /** Wait running from another phone/app: timer only, no finish or
++     *  in-app cancel here. [canVerifyHere] = same kind, so verifying
++     *  all 3 checks here may restart it on this phone. */
++    data class WaitingElsewhere(
++        val request: RecoveryRequest,
++        val canVerifyHere: Boolean,
++    ) : ForgotState
++
+     /** Wait finished; user sets a new password. */
+     data class ReadyToSetPassword(val requestId: String) : ForgotState
+ 
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/HiddenVaultScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/HiddenVaultScreen.kt
+index 67f3966..fe76afa 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/HiddenVaultScreen.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/HiddenVaultScreen.kt
+@@ -179,7 +179,20 @@ fun HiddenVaultScreen(onBack: () -> Unit) {
+         // the wait was cached (no marker on disk yet).
+         val local = runCatching { recoveryBackend.persistedPendingRecovery() }
+             .getOrDefault(PendingRecovery.Unknown)
+-        if (local !is PendingRecovery.Unknown) {
++        if (local == PendingRecovery.None) {
++            // No session on THIS phone is not proof no wait is running:
++            // it may belong to another phone/app install. Keep the
++            // neutral checking screen (gate still null) until the
++            // server answers, so Restore never flashes before a timer.
++            val server = runCatching { recoveryBackend.pendingRecoveryState() }
++                .getOrDefault(PendingRecovery.Unknown)
++            if (server is PendingRecovery.Unknown) {
++                if (gate == null) gateCheckFailed = true
++            } else if (!gateUserChanged) {
++                gate = server
++                gateCheckFailed = false
++            }
++        } else if (local !is PendingRecovery.Unknown) {
+             gate = local
+             gateCheckFailed = false
+             if (local is PendingRecovery.Waiting ||
+@@ -441,7 +454,9 @@ fun HiddenVaultScreen(onBack: () -> Unit) {
+             // Timer running and no local PIN to enter (new phone /
+             // not set up here): straight to the timer. Cancel returns
+             // to the normal screen; Back leaves. Never setup first.
+-            gate is PendingRecovery.Waiting && !unlocked && !restoreMode ->
++            (gate is PendingRecovery.Waiting ||
++                gate is PendingRecovery.WaitingElsewhere) &&
++                !unlocked && !restoreMode ->
+                 com.drdisagree.teledrive.presentation.security.ForgotRecoveryHost(
+                     backend = recoveryBackend,
+                     maskedGmail = maskedGmail,
+@@ -474,8 +489,11 @@ fun HiddenVaultScreen(onBack: () -> Unit) {
+             // setup screen while a recovery wait may be running.
+             gate == null && !unlocked && !restoreMode &&
+                 status is HiddenVaultRepository.Status.NeedsSetup &&
+-                (status as HiddenVaultRepository.Status.NeedsSetup)
+-                    .cloudVaultExists == false -> Column(Modifier.fillMaxSize()) {
++                ((status as HiddenVaultRepository.Status.NeedsSetup)
++                    .cloudVaultExists == false ||
++                    ((status as HiddenVaultRepository.Status.NeedsSetup)
++                        .cloudVaultExists == true && !gateCheckFailed)) ->
++                Column(Modifier.fillMaxSize()) {
+                 TopBar(tr("Hidden files"), leave, centerTitle = true)
+                 Box(
+                     Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp),
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/HttpRecoveryBackend.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/HttpRecoveryBackend.kt
+index 4b70f5c..c6224c0 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/HttpRecoveryBackend.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/HttpRecoveryBackend.kt
+@@ -883,9 +883,7 @@ class HttpRecoveryBackend(
+ 
+     override suspend fun pendingRecoveryState(): PendingRecovery {
+         val session = liveChallenge(RecoveryPurpose.FORGOT_PASSWORD)
+-            ?: return PendingRecovery.None.also {
+-                cachedGate = null to PendingRecovery.None
+-            }
++            ?: return serverPendingElsewhere()
+         if (session.telegramId != null &&
+             session.telegramId != runCatching {
+                 telegramClient.getCurrentUser().id
+@@ -951,6 +949,55 @@ class HttpRecoveryBackend(
+         }
+     }
+ 
++    /**
++     * No challenge session on this phone: the wait may still be running
++     * on the server from another phone / app install (GitHub APK ->
++     * Play install). Ask the worker (account status carries the pending
++     * wait's timer, never its id/token) so Hidden shows that timer
++     * instead of a Restore screen whose first code-send can only fail
++     * with "already waiting". Offline proves nothing: Unknown, so the
++     * caller shows its neutral checking / retry screen, never a guess.
++     * An old worker without the pending field answers None, as before.
++     */
++    private suspend fun serverPendingElsewhere(): PendingRecovery {
++        val userId = runCatching { telegramClient.getCurrentUser().id }.getOrNull()
++            ?: return PendingRecovery.Unknown
++        val obj = try {
++            post("/v1/account/status", buildJsonObject {
++                put("telegramId", userId.toString())
++            })
++        } catch (e: Exception) {
++            return PendingRecovery.Unknown
++        }
++        val pending = obj["pending"] as? JsonObject
++        val releaseAt = pending?.long("releaseAt")
++        if (pending == null || pending.str("state") != "waiting" ||
++            releaseAt == null
++        ) {
++            return PendingRecovery.None.also {
++                cachedGate = userId to PendingRecovery.None
++            }
++        }
++        val deviceNow = System.currentTimeMillis()
++        val gate = PendingRecovery.WaitingElsewhere(
++            request = RecoveryRequest(
++                // No local session: never a real challenge id, so no
++                // finish/cancel call can be made with it by mistake.
++                requestId = "",
++                readyAtEpochMs = releaseAt,
++                serverNowEpochMs = pending.long("serverNow")
++                    ?: obj.long("serverNow") ?: deviceNow,
++                gmailWarningSent = pending.bool("gmailWarningSent") == true,
++                telegramWarningSent =
++                    pending.bool("telegramWarningSent") == true,
++            ),
++            deviceNowAtResponseMs = deviceNow,
++            kind = pending.str("kind") ?: "recovery",
++        )
++        cachedGate = userId to gate
++        return gate
++    }
++
+     private suspend fun requiredLocalProof(userId: Long): String? = when {
+         gochaoLock.hiddenHasPin(userId).first() -> "hidden"
+         gochaoLock.state.first().hasCredential -> "app_lock"
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/SecurityRecoveryScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/SecurityRecoveryScreens.kt
+index b2a7b14..afbaf78 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/SecurityRecoveryScreens.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/SecurityRecoveryScreens.kt
+@@ -2220,6 +2220,11 @@ fun RecoveryWaitScreen(
+     afterWaitBody: String? = null,
+     cancelButtonText: String = tr("Cancel recovery"),
+     onCancelRequest: (suspend (requestId: String) -> Unit)? = null,
++    /** Wait started on another phone/app: timer + this note only; no
++     *  finish and no in-app cancel (no local session/device key). */
++    elsewhereNote: String? = null,
++    /** Restart here by verifying all 3 checks (same-kind wait only). */
++    onVerifyHere: (() -> Unit)? = null,
+     onBack: () -> Unit,
+     onCancelled: () -> Unit,
+     onReadyToSetPassword: (requestId: String) -> Unit,
+@@ -2317,14 +2322,21 @@ fun RecoveryWaitScreen(
+         }
+ 
+         ErrorText(error)
+-        if (ready) {
++        if (elsewhereNote != null && onVerifyHere != null) {
++            GButton(
++                text = tr("Verify on this phone"),
++                enabled = !busy,
++                onClick = onVerifyHere,
++            )
++        }
++        if (ready && elsewhereNote == null) {
+             GButton(
+                 text = readyButtonText,
+                 enabled = !busy,
+                 onClick = { onReadyToSetPassword(request.requestId) },
+             )
+         }
+-        Box(
++        if (elsewhereNote == null) Box(
+             Modifier
+                 .fillMaxWidth()
+                 .height(50.dp)
+@@ -2352,7 +2364,7 @@ fun RecoveryWaitScreen(
+             GText(cancelButtonText, 14.5.sp, FontWeight.Bold, color = DangerRed, maxLines = 1)
+         }
+         GText(
+-            tr("Cancelling stops this request immediately."),
++            elsewhereNote ?: tr("Cancelling stops this request immediately."),
+             12.sp,
+             color = G.muted,
+             modifier = Modifier.fillMaxWidth(),
+@@ -2469,6 +2481,9 @@ fun ForgotRecoveryHost(
+         mutableStateOf<ForgotState?>(
+             when (val gate = backend.cachedPendingRecovery(userIdHint)) {
+                 is PendingRecovery.Waiting -> ForgotState.Waiting(gate.request)
++                is PendingRecovery.WaitingElsewhere -> ForgotState.WaitingElsewhere(
++                    gate.request, canVerifyHere = gate.kind == "recovery",
++                )
+                 PendingRecovery.NotVerified, PendingRecovery.None ->
+                     ForgotState.Verifying
+                 else -> null
+@@ -2477,8 +2492,11 @@ fun ForgotRecoveryHost(
+     }
+     var deviceNowAtResponse by remember {
+         mutableLongStateOf(
+-            (backend.cachedPendingRecovery(userIdHint) as? PendingRecovery.Waiting)
+-                ?.deviceNowAtResponseMs ?: 0L
++            when (val gate = backend.cachedPendingRecovery(userIdHint)) {
++                is PendingRecovery.Waiting -> gate.deviceNowAtResponseMs
++                is PendingRecovery.WaitingElsewhere -> gate.deviceNowAtResponseMs
++                else -> 0L
++            }
+         )
+     }
+     var checkFailed by remember { mutableStateOf(false) }
+@@ -2496,6 +2514,14 @@ fun ForgotRecoveryHost(
+                     checkFailed = false
+                     true
+                 }
++                is PendingRecovery.WaitingElsewhere -> {
++                    deviceNowAtResponse = gate.deviceNowAtResponseMs
++                    state = ForgotState.WaitingElsewhere(
++                        gate.request, canVerifyHere = gate.kind == "recovery",
++                    )
++                    checkFailed = false
++                    true
++                }
+                 PendingRecovery.NotVerified, PendingRecovery.None -> {
+                     state = ForgotState.Verifying
+                     checkFailed = false
+@@ -2508,11 +2534,21 @@ fun ForgotRecoveryHost(
+         // server confirms / catches a legacy challenge with no cache.
+         val local = runCatching { backend.persistedPendingRecovery() }
+             .getOrDefault(PendingRecovery.Unknown)
+-        if (!apply(local)) {
++        // Local None only means no session on THIS phone: a wait from
++        // another phone/app must still be found on the server before
++        // the verification screen shows, or its first code-send fails
++        // with "already waiting" and no timer/cancel anywhere.
++        if (local == PendingRecovery.None) {
+             val server = runCatching { backend.pendingRecoveryState() }
+                 .getOrDefault(PendingRecovery.Unknown)
+             if (!apply(server) && state == null) checkFailed = true
+-        } else if (state is ForgotState.Waiting) {
++        } else if (!apply(local)) {
++            val server = runCatching { backend.pendingRecoveryState() }
++                .getOrDefault(PendingRecovery.Unknown)
++            if (!apply(server) && state == null) checkFailed = true
++        } else if (state is ForgotState.Waiting ||
++            state is ForgotState.WaitingElsewhere
++        ) {
+             // Cached timer: refresh silently; only a definitive
+             // "no timer" from the server replaces it.
+             val server = runCatching { backend.pendingRecoveryState() }
+@@ -2577,6 +2613,28 @@ fun ForgotRecoveryHost(
+             },
+         )
+ 
++        is ForgotState.WaitingElsewhere -> RecoveryWaitScreen(
++            backend = backend,
++            request = current.request,
++            deviceNowAtResponseMs = deviceNowAtResponse,
++            onBack = onBack,
++            onCancelled = {},
++            onReadyToSetPassword = {},
++            elsewhereNote = if (current.canVerifyHere) {
++                tr("This recovery was started on another phone or app, so it cannot finish or be cancelled here. Verify all 3 checks on this phone to restart it here, or cancel it from the Gmail or Telegram warning.")
++            } else {
++                tr("This wait was started on another phone or app and cannot finish or be cancelled here. Cancel it from the Gmail or Telegram warning, or wait for it to finish.")
++            },
++            onVerifyHere = if (current.canVerifyHere) {
++                {
++                    userMovedOn = true
++                    state = ForgotState.Verifying
++                }
++            } else {
++                null
++            },
++        )
++
+         is ForgotState.ReadyToSetPassword -> NewRecoveryPasswordScreen(
+             onBack = onBack,
+             onSubmit = { newPassword ->
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
+index 2f3df6c..736e441 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
+@@ -1833,8 +1833,10 @@ private fun SecuritySection(
+             // Timer running: straight to the timer, never a PIN
+             // screen the user cannot pass. Otherwise verify the
+             // current Hidden PIN, then set the new one.
+-            if (recoveryBackend.cachedPendingRecovery(telegramUserId)
+-                is com.drdisagree.teledrive.core.security.recovery.PendingRecovery.Waiting
++            if (recoveryBackend.cachedPendingRecovery(telegramUserId).let {
++                    it is com.drdisagree.teledrive.core.security.recovery.PendingRecovery.Waiting ||
++                        it is com.drdisagree.teledrive.core.security.recovery.PendingRecovery.WaitingElsewhere
++                }
+             ) {
+                 showForgotRecovery = true
+             } else if (telegramUserId != null) {
