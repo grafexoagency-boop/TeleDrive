@@ -80,3 +80,12 @@ jobs:
             Gochao-Cloud-old-phone.apk
           make_latest: true
           overwrite_files: true
+
+      - name: Publish signed AAB as draft release asset
+        if: github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: play-aab-${{ github.run_number }}
+          name: Megh Drive Play AAB (build ${{ github.run_number }})
+          draft: true
+          files: android/build/outputs/bundle/play/*.aab
