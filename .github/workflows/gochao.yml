@@ -45,15 +45,16 @@ jobs:
       - name: Play Store AAB বানানো (শুধু হাতে চালালে)
         if: github.event_name == 'workflow_dispatch'
         run: |
-          sed -i -E 's/^appVersionCode = "[0-9]+"/appVersionCode = "1278"/; s/^appVersion = "[^"]+"/appVersion = "1.0.1"/' gradle/libs.versions.toml
-          grep -E '^appVersion' gradle/libs.versions.toml
-          grep -q '^appVersionCode = "1278"' gradle/libs.versions.toml
+          echo "Play versionCode = $((1000 + ${{ github.run_number }})), versionName = 1.0.${{ github.run_number }}"
+          grep -n "1000 + it" android/build.gradle.kts
           ./gradlew :android:bundlePlay -PsplitAbis=false
+          cp android/build/outputs/bundle/play/*.aab "Megh-Drive-Play-${{ github.run_number }}.aab"
+          ls -lh Megh-Drive-Play-*.aab
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'workflow_dispatch'
         with:
           name: megh-drive-play-aab
-          path: android/build/outputs/bundle/play/*.aab
+          path: Megh-Drive-Play-*.aab
           if-no-files-found: error
       - name: APK বানানো
         if: github.event_name == 'push'
@@ -91,4 +92,4 @@ jobs:
           tag_name: play-aab-${{ github.run_number }}
           name: Megh Drive Play AAB (build ${{ github.run_number }})
           draft: true
-          files: android/build/outputs/bundle/play/*.aab
+          files: Megh-Drive-Play-${{ github.run_number }}.aab
