@@ -45,9 +45,16 @@ jobs:
       - name: Play Store AAB বানানো (শুধু হাতে চালালে)
         if: github.event_name == 'workflow_dispatch'
         run: |
-          echo "Play versionCode = $((1000 + ${{ github.run_number }})), versionName = 1.0.${{ github.run_number }}"
-          grep -n "1000 + it" android/build.gradle.kts
-          ./gradlew :android:bundlePlay -PsplitAbis=false
+          VC=$((1000 + ${{ github.run_number }}))
+          echo "Forcing Play versionCode=$VC versionName=1.0.${{ github.run_number }}"
+          sed -i -E "s/^appVersionCode = \"[0-9]+\"/appVersionCode = \"$VC\"/; s/^appVersion = \"[^\"]+\"/appVersion = \"1.0.${{ github.run_number }}\"/" gradle/libs.versions.toml
+          sed -i -E "s/versionCode = ciRun.*/versionCode = $VC/; s/versionName = ciRun.*/versionName = \"1.0.${{ github.run_number }}\"/" android/build.gradle.kts
+          grep -n "versionCode =" android/build.gradle.kts
+          grep -n "versionName =" android/build.gradle.kts
+          grep -E '^appVersion' gradle/libs.versions.toml
+          grep -q "versionCode = $VC" android/build.gradle.kts
+          grep -q "appVersionCode = \"$VC\"" gradle/libs.versions.toml
+          ./gradlew :android:bundlePlay -PsplitAbis=false --no-configuration-cache
           cp android/build/outputs/bundle/play/*.aab "Megh-Drive-Play-${{ github.run_number }}.aab"
           ls -lh Megh-Drive-Play-*.aab
       - uses: actions/upload-artifact@v4
