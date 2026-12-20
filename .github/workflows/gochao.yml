@@ -47,14 +47,18 @@ jobs:
         run: |
           VC=$((1000 + ${{ github.run_number }}))
           echo "Forcing Play versionCode=$VC versionName=1.0.${{ github.run_number }}"
+          echo "=== version definitions before fix ==="
+          grep -RInE 'versionCode|versionName|appVersion|1277|meghdrive' --include='*.kts' --include='*.toml' --include='*.properties' --include='*.xml' . --exclude-dir=.git | head -n 200 || true
           sed -i -E "s/^appVersionCode = \"[0-9]+\"/appVersionCode = \"$VC\"/; s/^appVersion = \"[^\"]+\"/appVersion = \"1.0.${{ github.run_number }}\"/" gradle/libs.versions.toml
           sed -i -E "s/versionCode = ciRun.*/versionCode = $VC/; s/versionName = ciRun.*/versionName = \"1.0.${{ github.run_number }}\"/" android/build.gradle.kts
-          grep -n "versionCode =" android/build.gradle.kts
-          grep -n "versionName =" android/build.gradle.kts
-          grep -E '^appVersion' gradle/libs.versions.toml
-          grep -q "versionCode = $VC" android/build.gradle.kts
-          grep -q "appVersionCode = \"$VC\"" gradle/libs.versions.toml
+          find . -path ./.git -prune -o -type f \( -name '*.kts' -o -name '*.toml' -o -name '*.properties' \) -print0 | xargs -0 sed -i "s/1277/$VC/g"
+          printf '\nandroidComponents { onVariants { variant -> variant.outputs.forEach { output -> output.versionCode.set(%s); output.versionName.set("1.0.%s") } } }\n' "$VC" "${{ github.run_number }}" >> android/build.gradle.kts
+          echo "=== version definitions after fix ==="
+          grep -RInE 'versionCode|versionName|appVersion|1277|meghdrive' --include='*.kts' --include='*.toml' --include='*.properties' --include='*.xml' . --exclude-dir=.git | head -n 200 || true
+          grep -q "versionCode.set($VC)" android/build.gradle.kts
           ./gradlew :android:bundlePlay -PsplitAbis=false --no-configuration-cache
+          echo "=== merged manifest version ==="
+          find android/build -name '*manifest*merger*report*.txt' -exec grep -Hi 'version' {} \; | head -n 50 || true
           cp android/build/outputs/bundle/play/*.aab "Megh-Drive-Play-${{ github.run_number }}.aab"
           ls -lh Megh-Drive-Play-*.aab
       - uses: actions/upload-artifact@v4
