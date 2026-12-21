@@ -95378,3 +95378,524 @@ index 6b180ba..6138b3b 100644
                                  color = G.cardMuted, maxLines = 1
                              )
                          }
+diff --git a/android/src/main/java/com/drdisagree/teledrive/core/files/MediaStoreLocalCopyDeleter.kt b/android/src/main/java/com/drdisagree/teledrive/core/files/MediaStoreLocalCopyDeleter.kt
+index 80a8079..c60f9bc 100644
+--- a/android/src/main/java/com/drdisagree/teledrive/core/files/MediaStoreLocalCopyDeleter.kt
++++ b/android/src/main/java/com/drdisagree/teledrive/core/files/MediaStoreLocalCopyDeleter.kt
+@@ -17,31 +17,42 @@ class MediaStoreLocalCopyDeleter(
+     private val context: Context
+ ) : LocalCopyDeleter {
+ 
++    // Blocking MediaStore work: callers must run this off the main
++    // thread (deleteLocalCopy does, on Dispatchers.IO).
+     override fun delete(paths: List<String>): LocalCleanup {
+         if (paths.isEmpty()) return LocalCleanup(0)
+ 
+-        val mediaUris = paths.mapNotNull { mediaUriFor(it) }
+-        if (needsUserConsent() && mediaUris.isNotEmpty()) {
+-            val request = runCatching {
+-                MediaStore.createDeleteRequest(
+-                    context.contentResolver,
+-                    mediaUris.take(CONSENT_BATCH)
+-                )
+-            }.getOrNull()
+-            if (request != null) return LocalCleanup(0, request.intentSender)
++        if (needsUserConsent()) {
++            // Only one consent batch is asked for at a time, so stop
++            // querying once it is full instead of scanning every path.
++            val mediaUris = ArrayList<Uri>(CONSENT_BATCH)
++            for (path in paths) {
++                mediaUriFor(path)?.let { mediaUris.add(it) }
++                if (mediaUris.size >= CONSENT_BATCH) break
++            }
++            if (mediaUris.isNotEmpty()) {
++                val request = runCatching {
++                    MediaStore.createDeleteRequest(
++                        context.contentResolver,
++                        mediaUris
++                    )
++                }.getOrNull()
++                if (request != null) return LocalCleanup(0, request.intentSender)
++            }
+         }
+ 
++        // One MediaStore query per path, reused for the delete itself.
++        val uris = paths.associateWith { mediaUriFor(it) }
+         var deleted = 0
+         for (path in paths) {
+-            if (deleteOne(path)) deleted++
++            if (deleteOne(path, uris[path])) deleted++
+         }
+         return LocalCleanup(deleted)
+     }
+ 
+     override fun isGone(path: String): Boolean = !File(path).exists()
+ 
+-    private fun deleteOne(path: String): Boolean {
+-        val uri = mediaUriFor(path)
++    private fun deleteOne(path: String, uri: Uri?): Boolean {
+         if (uri != null) {
+             val removed = runCatching {
+                 context.contentResolver.delete(uri, null, null) > 0
+diff --git a/android/src/main/java/com/drdisagree/teledrive/core/transfer/MediaStoreWatcher.kt b/android/src/main/java/com/drdisagree/teledrive/core/transfer/MediaStoreWatcher.kt
+index 5bc0199..5a3b802 100644
+--- a/android/src/main/java/com/drdisagree/teledrive/core/transfer/MediaStoreWatcher.kt
++++ b/android/src/main/java/com/drdisagree/teledrive/core/transfer/MediaStoreWatcher.kt
+@@ -4,7 +4,7 @@ import android.content.Context
+ import android.database.ContentObserver
+ import android.net.Uri
+ import android.os.Handler
+-import android.os.Looper
++import android.os.HandlerThread
+ import android.provider.MediaStore
+ import com.drdisagree.teledrive.core.common.SafeLog
+ import com.drdisagree.teledrive.domain.model.BackupTrigger
+@@ -31,7 +31,12 @@ class MediaStoreWatcher(
+     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+     private var pending: Job? = null
+ 
+-    private val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
++    // Background looper, never main: deleting many backed-up files
++    // fires one onChange per file, and that flood must not queue up
++    // on the UI thread (it froze the Backup page after Delete).
++    private val observerThread = HandlerThread("MediaStoreWatcher").apply { start() }
++
++    private val observer = object : ContentObserver(Handler(observerThread.looper)) {
+         override fun onChange(selfChange: Boolean, uri: Uri?) {
+             pending?.cancel()
+             pending = scope.launch {
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/BackupRepositoryImpl.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/BackupRepositoryImpl.kt
+index e99d57c..0dbab89 100644
+--- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/BackupRepositoryImpl.kt
++++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/BackupRepositoryImpl.kt
+@@ -121,8 +121,74 @@ class BackupRepositoryImpl(
+     private val restoreSession = MutableStateFlow<RestoreSession?>(null)
+ 
+     // Speed smoothing for the countdown (single collector: stateIn below).
+-    private var smoothedSpeed = 0L
+-    private var smoothedRestoreSpeed = 0L
++    private val heldSpeed = HeldSpeed()
++    private val heldRestoreSpeed = HeldSpeed()
++
++    /**
++     * Last known transfer speed, held across the short gaps between
++     * files where the raw speed drops to 0. Without the hold the
++     * countdown and the speed line vanished and came back every time
++     * one file finished and the next had not started yet (flicker).
++     * The held speed stays for up to [HOLD_MS] after the last real
++     * reading, then hides instead of pretending it still holds;
++     * pause / finish clears it at once.
++     */
++    private class HeldSpeed {
++        private var smoothed = 0L
++        private var lastRawAt = 0L
++        private var key: String? = null
++        private var shownEta: Long? = null
++
++        fun clear() {
++            smoothed = 0L
++            lastRawAt = 0L
++            key = null
++            shownEta = null
++        }
++
++        /** Speed to display now; 0 when nothing is known any more. */
++        fun update(raw: Long, sessionKey: String?, now: Long): Long {
++            if (sessionKey != key) {
++                clear()
++                key = sessionKey
++            }
++            if (raw > 0) {
++                smoothed = when {
++                    smoothed <= 0 -> raw
++                    // A long stall makes the old speed meaningless.
++                    now - lastRawAt > HOLD_MS -> raw
++                    else -> (smoothed * 85 + raw * 15) / 100
++                }
++                lastRawAt = now
++                return smoothed
++            }
++            if (smoothed <= 0 || lastRawAt == 0L) return 0L
++            // Hold through the gap between files; after HOLD_MS with
++            // no real reading, hide rather than show a stale speed
++            // (and a countdown computed from it) forever.
++            return if (now - lastRawAt <= HOLD_MS) smoothed else 0L
++        }
++
++        /** Eta eased toward the freshly computed one: no sudden jumps. */
++        fun easeEta(eta: Long?): Long? {
++            if (eta == null) {
++                shownEta = null
++                return null
++            }
++            val previous = shownEta
++            val eased = if (previous == null || eta == 0L) {
++                eta
++            } else {
++                (previous * 3 + eta) / 4
++            }
++            shownEta = eased
++            return eased
++        }
++
++        companion object {
++            const val HOLD_MS = 30_000L
++        }
++    }
+ 
+     override fun observeActiveSession(): Flow<BackupSession?> =
+         backupDao.observeActiveSession().map { it?.toDomain() }
+@@ -160,14 +226,27 @@ class BackupRepositoryImpl(
+         noticeValue: Notice?,
+         lastBackupAt: Long?
+     ): BackupLiveState {
++        val paused = scan?.paused == true ||
++            session?.status == BackupSessionStatus.PAUSED
+         val rawSpeed = stats?.speedBytesPerSecond ?: 0L
+-        smoothedSpeed = smooth(smoothedSpeed, rawSpeed)
+-        val speed = if (rawSpeed > 0) smoothedSpeed else 0L
++        // Hold the last known speed through the gaps between files so
++        // the countdown and speed line stay put instead of flickering;
++        // paused / finished / idle clears it exactly as before.
++        val speed = if (paused || (scan == null && session == null)) {
++            heldSpeed.clear()
++            0L
++        } else {
++            heldSpeed.update(
++                rawSpeed,
++                session?.id ?: scan?.sessionId,
++                System.currentTimeMillis()
++            )
++        }
+ 
+         fun eta(): Long? {
+-            if (stats == null || speed <= 0) return null
++            if (stats == null || speed <= 0) return heldSpeed.easeEta(null)
+             val remaining = (stats.totalBytes - stats.transferredBytes).coerceAtLeast(0)
+-            return remaining / speed
++            return heldSpeed.easeEta(remaining / speed)
+         }
+ 
+         val base = BackupLiveState(
+@@ -237,12 +316,6 @@ class BackupRepositoryImpl(
+         }
+     }
+ 
+-    private fun smooth(previous: Long, raw: Long): Long = when {
+-        raw <= 0 -> previous
+-        previous <= 0 -> raw
+-        else -> (previous * 7 + raw * 3) / 10
+-    }
+-
+     private val restoreState: StateFlow<RestoreLiveState> = combine(
+         restoreSession,
+         transferDao.observeRestores()
+@@ -267,7 +340,10 @@ class BackupRepositoryImpl(
+                 startedAt = it.minOf { transfer -> transfer.createdAt },
+                 enqueueDone = true
+             )
+-        } ?: return RestoreLiveState()
++        } ?: run {
++            heldRestoreSpeed.clear()
++            return RestoreLiveState()
++        }
+ 
+         val mine = restores.filter {
+             it.fileId in effective.fileIds &&
+@@ -281,9 +357,6 @@ class BackupRepositoryImpl(
+         val queued = mine.count { it.state == TransferState.QUEUED }
+         val paused = mine.count { it.state == TransferState.PAUSED }
+         val total = effective.fileIds.size
+-        val rawSpeed = running.sumOf { it.speedBytesPerSecond }
+-        smoothedRestoreSpeed = smooth(smoothedRestoreSpeed, rawSpeed)
+-        val speed = if (rawSpeed > 0) smoothedRestoreSpeed else 0L
+         val transferred = mine.sumOf {
+             when (it.state) {
+                 TransferState.COMPLETED -> it.sizeBytes
+@@ -295,6 +368,20 @@ class BackupRepositoryImpl(
+         val settled = effective.enqueueDone && mine.isNotEmpty() &&
+             running.isEmpty() && queued == 0 && paused == 0 &&
+             completed + failed >= mine.size
++        // Same hold as backup: the countdown and speed line stay put
++        // through the gaps between files instead of flickering.
++        val rawSpeed = running.sumOf { it.speedBytesPerSecond }
++        val restorePaused = paused > 0 && running.isEmpty() && queued == 0
++        val speed = if (settled || restorePaused) {
++            heldRestoreSpeed.clear()
++            0L
++        } else {
++            heldRestoreSpeed.update(
++                rawSpeed,
++                effective.startedAt.toString(),
++                System.currentTimeMillis()
++            )
++        }
+         return RestoreLiveState(
+             phase = when {
+                 settled && failed > 0 -> RestorePhase.FAILED
+@@ -308,11 +395,13 @@ class BackupRepositoryImpl(
+             failedFiles = failed,
+             totalBytes = effective.totalBytes,
+             speedBytesPerSecond = speed,
+-            etaSeconds = if (speed > 0 && !settled && paused == 0) {
+-                (effective.totalBytes - transferred).coerceAtLeast(0) / speed
+-            } else {
+-                null
+-            },
++            etaSeconds = heldRestoreSpeed.easeEta(
++                if (speed > 0 && !settled && paused == 0) {
++                    (effective.totalBytes - transferred).coerceAtLeast(0) / speed
++                } else {
++                    null
++                }
++            ),
+             currentFolder = current?.fileId?.let { effective.folderByFileId[it] },
+             currentFile = current?.displayName
+         )
+@@ -864,7 +953,9 @@ class BackupRepositoryImpl(
+     override suspend fun clearBackedUpFromPhone(): AppResult<LocalCleanup> =
+         // freeUpSpace only ever touches verified cloud copies (offline-kept
+         // files are excluded in the query), never a not-yet-backed-up file.
+-        fileRepository.freeUpSpace()
++        // IO dispatcher: deleting thousands of files (MediaStore query +
++        // delete per file) on the main thread froze the app (ANR).
++        withContext(dispatchers.io) { fileRepository.freeUpSpace() }
+ 
+     /** One missing cloud file and the original folder it returns to. */
+     private data class RestoreCandidate(
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FileRepositoryImpl.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FileRepositoryImpl.kt
+index e7cb145..72f4b6e 100644
+--- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FileRepositoryImpl.kt
++++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FileRepositoryImpl.kt
+@@ -51,8 +51,10 @@ import java.net.URI
+ import java.time.LocalDate
+ import java.time.ZoneId
+ import java.util.UUID
++import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.ExperimentalCoroutinesApi
+ import kotlinx.coroutines.flow.Flow
++import kotlinx.coroutines.withContext
+ import kotlinx.coroutines.flow.combine
+ import kotlinx.coroutines.flow.first
+ import kotlinx.coroutines.flow.flatMapLatest
+@@ -762,26 +764,37 @@ class FileRepositoryImpl(
+         return fileDao.byId(match.id)?.toDomain()
+     }
+ 
+-    override suspend fun deleteLocalCopy(ids: List<String>): AppResult<LocalCleanup> {
+-        val kept = ids.chunked(SQL_BATCH).flatMapTo(mutableSetOf()) { fileDao.keptOfflineIds(it) }
+-        val candidates = rowsByIds(ids - kept).filter { entity ->
+-            entity.localPath != null &&
+-                    entity.messageId != null &&
+-                    entity.backupState == BackupState.BACKED_UP
+-        }
+-        if (candidates.isEmpty()) {
+-            return AppResult.Success(LocalCleanup(0, keptOffline = kept.size))
+-        }
++    override suspend fun deleteLocalCopy(ids: List<String>): AppResult<LocalCleanup> =
++        // The deleter does a blocking MediaStore query + delete per file;
++        // on the main thread that froze the app ("isn't responding")
++        // when many backed-up files were deleted at once. Always IO,
++        // whoever the caller is. Only verified backed-up copies are
++        // candidates, so the cloud copy always stays.
++        withContext(Dispatchers.IO) {
++            val kept = ids.chunked(SQL_BATCH)
++                .flatMapTo(mutableSetOf()) { fileDao.keptOfflineIds(it) }
++            val candidates = rowsByIds(ids - kept).filter { entity ->
++                entity.localPath != null &&
++                        entity.messageId != null &&
++                        entity.backupState == BackupState.BACKED_UP
++            }
++            if (candidates.isEmpty()) {
++                return@withContext AppResult.Success(
++                    LocalCleanup(0, keptOffline = kept.size)
++                )
++            }
+ 
+-        val cleanup = localCopyDeleter.delete(candidates.mapNotNull { it.localPath })
+-        if (cleanup.consentRequest != null) return AppResult.Success(cleanup)
++            val cleanup = localCopyDeleter.delete(candidates.mapNotNull { it.localPath })
++            if (cleanup.consentRequest != null) return@withContext AppResult.Success(cleanup)
+ 
+-        val gone = candidates.filter { entity ->
+-            entity.localPath?.let(localCopyDeleter::isGone) == true
++            val gone = candidates.filter { entity ->
++                entity.localPath?.let(localCopyDeleter::isGone) == true
++            }
++            gone.chunked(SQL_BATCH).forEach { batch ->
++                fileDao.clearLocalPaths(batch.map { it.id })
++            }
++            AppResult.Success(LocalCleanup(gone.size, keptOffline = kept.size))
+         }
+-        gone.chunked(SQL_BATCH).forEach { batch -> fileDao.clearLocalPaths(batch.map { it.id }) }
+-        return AppResult.Success(LocalCleanup(gone.size, keptOffline = kept.size))
+-    }
+ 
+     companion object {
+         private const val MAX_FOLDER_DEPTH = 64
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneBackupCard.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneBackupCard.kt
+index d896f93..2eafbd7 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneBackupCard.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneBackupCard.kt
+@@ -98,6 +98,8 @@ data class PhoneBackupUiState(
+     val confirmClear: Boolean = false,
+     /** Delete finished: done card on the Backup page itself. */
+     val deleteDone: DeleteDoneInfo? = null,
++    /** Files being deleted from the phone right now; 0 = not deleting. */
++    val deletingCount: Int = 0,
+     val restoreTotalCloud: Int = 0,
+     val restoreFolders: List<RestoreFolder> = emptyList(),
+     val restoreLoading: Boolean = false,
+@@ -127,6 +129,8 @@ class PhoneBackupViewModel(
+     private var lastCompletedFiles = -1
+     private var pendingDeleteCount = 0
+     private var pendingDeleteBytes = 0L
++    /** True from Delete tap until done, across consent rounds. */
++    private var deleteFlowActive = false
+ 
+     init {
+         viewModelScope.launch {
+@@ -289,21 +293,43 @@ class PhoneBackupViewModel(
+ 
+     fun dismissDeleteDone() = _state.update { it.copy(deleteDone = null) }
+ 
++    /** System delete consent was denied: end the delete flow cleanly. */
++    fun deleteConsentDenied() {
++        deleteFlowActive = false
++        _state.update { it.copy(busy = false, deletingCount = 0) }
++    }
++
+     fun clearBackedUp() {
+         if (_state.value.busy) return
+-        pendingDeleteCount = _state.value.backedUpCount
+-        pendingDeleteBytes = _state.value.backedUpBytes
+-        _state.update { it.copy(confirmClear = false, busy = true, message = null) }
++        if (!deleteFlowActive) {
++            // First tap only: consent rounds re-enter here and must
++            // keep the original count/bytes for the done card.
++            deleteFlowActive = true
++            pendingDeleteCount = _state.value.backedUpCount
++            pendingDeleteBytes = _state.value.backedUpBytes
++        }
++        _state.update {
++            it.copy(
++                confirmClear = false,
++                busy = true,
++                deletingCount = pendingDeleteCount,
++                message = null
++            )
++        }
+         viewModelScope.launch {
+-            // Crash-safe: a delete failure shows a message, never crashes.
++            // Background (IO) in the repository: the page stays alive
++            // and shows Deleting… until the done card. Crash-safe: a
++            // delete failure shows a message, never crashes.
+             val result = try {
+                 backupRepository.clearBackedUpFromPhone()
+             } catch (e: CancellationException) {
+                 throw e
+             } catch (e: Exception) {
++                deleteFlowActive = false
+                 _state.update {
+                     it.copy(
+                         busy = false,
++                        deletingCount = 0,
+                         message = UiText.Plain(
+                             tr("Could not delete from phone. Please try again.")
+                         )
+@@ -315,13 +341,17 @@ class PhoneBackupViewModel(
+                 is AppResult.Success -> {
+                     val consent = result.value.consentRequest
+                     if (consent != null) {
++                        // System consent dialog next; flow stays active
++                        // and re-enters clearBackedUp() when granted.
+                         _state.update { it.copy(busy = false) }
+                         _consentRequests.tryEmit(consent)
+                     } else {
++                        deleteFlowActive = false
+                         val deleted = result.value.deletedCount
+                         _state.update {
+                             it.copy(
+                                 busy = false,
++                                deletingCount = 0,
+                                 deleteDone = if (deleted > 0) {
+                                     DeleteDoneInfo(
+                                         count = deleted,
+@@ -347,8 +377,15 @@ class PhoneBackupViewModel(
+                         refreshCounts()
+                     }
+                 }
+-                is AppResult.Failure -> _state.update {
+-                    it.copy(busy = false, message = result.error.toUiText())
++                is AppResult.Failure -> {
++                    deleteFlowActive = false
++                    _state.update {
++                        it.copy(
++                            busy = false,
++                            deletingCount = 0,
++                            message = result.error.toUiText()
++                        )
++                    }
+                 }
+             }
+         }
+@@ -737,7 +774,11 @@ fun BackupClearDialogs(
+     LaunchedEffect(viewModel) {
+         viewModel.consentRequests.collect { request ->
+             deleteConsentLauncher.launch(request) { granted ->
+-                if (granted) viewModel.clearBackedUp()
++                if (granted) {
++                    viewModel.clearBackedUp()
++                } else {
++                    viewModel.deleteConsentDenied()
++                }
+             }
+         }
+     }
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
+index 6138b3b..744419a 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
+@@ -767,8 +767,12 @@ private fun BackupSection(
+         }
+ 
+         // Delete from phone: only verified backed-up files, confirm
+-        // first, never an automatic popup after backup.
+-        if (backupState.connected && backupState.backedUpCount > 0) {
++        // first, never an automatic popup after backup. While the
++        // background delete runs, this same row shows Deleting…; the
++        // done card above appears on this page when it finishes.
++        if (backupState.connected &&
++            (backupState.backedUpCount > 0 || backupState.deletingCount > 0)
++        ) {
+             Row(
+                 Modifier.fillMaxWidth().height(52.dp)
+                     .clip(RoundedCornerShape(16.dp))
+@@ -787,14 +791,25 @@ private fun BackupSection(
+                 )
+                 Spacer(Modifier.width(10.dp))
+                 GText(
+-                    tr("Delete from phone"), 14.5.sp, FontWeight.Bold,
++                    if (backupState.deletingCount > 0) {
++                        tr("Deleting…")
++                    } else {
++                        tr("Delete from phone")
++                    },
++                    14.5.sp, FontWeight.Bold,
+                     color = if (backupState.busy) G.cardMuted else G.cardText,
+                     maxLines = 1, modifier = Modifier.weight(1f)
+                 )
+                 GText(
+                     trf(
+                         "%1\$s backed-up files",
+-                        gCount(backupState.backedUpCount)
++                        gCount(
++                            if (backupState.deletingCount > 0) {
++                                backupState.deletingCount
++                            } else {
++                                backupState.backedUpCount
++                            }
++                        )
+                     ),
+                     12.5.sp, color = G.cardMuted, maxLines = 1
+                 )
