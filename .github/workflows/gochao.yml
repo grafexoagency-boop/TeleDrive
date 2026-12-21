@@ -44,12 +44,50 @@ jobs:
           echo "KEY_ALIAS=gochao" >> "$GITHUB_ENV"
       - name: Play Store AAB বানানো (শুধু হাতে চালালে)
         if: github.event_name == 'workflow_dispatch'
-        run: ./gradlew :android:bundlePlay -PsplitAbis=false
+        env:
+          EXPECT_VN: "1.0.${{ github.run_number }}"
+        run: |
+          VC=$((1000 + ${{ github.run_number }}))
+          VN="1.0.${{ github.run_number }}"
+          echo "Forcing Play versionCode=$VC versionName=$VN"
+          grep -rn "versionCode\|versionName" android/build.gradle.kts || true
+          sed -i -E "s/versionCode[[:space:]]*=[[:space:]]*[0-9]+/versionCode = $VC/g" android/build.gradle.kts
+          sed -i -E "s/versionName[[:space:]]*=[[:space:]]*\"[0-9.]+\"/versionName = \"$VN\"/g" android/build.gradle.kts
+          cat >> android/build.gradle.kts <<'EOF'
+
+          androidComponents {
+              onVariants(selector().withBuildType("release")) { variant ->
+                  if (variant.flavorName == "play") {
+                      variant.outputs.forEach { output ->
+                          output.versionCode.set(VC_PLACEHOLDER)
+                          output.versionName.set("VN_PLACEHOLDER")
+                      }
+                  }
+              }
+          }
+          EOF
+          sed -i "s/VC_PLACEHOLDER/$VC/; s/VN_PLACEHOLDER/$VN/" android/build.gradle.kts
+          grep -rn "versionCode\|versionName" android/build.gradle.kts || true
+          ./gradlew :android:bundlePlay -PsplitAbis=false
+          ls -la android/build/outputs/bundle/play/
+          python3 - <<'PY'
+          import zipfile, glob, os, re, sys
+          aabs = glob.glob("android/build/outputs/bundle/play/*.aab")
+          print(aabs)
+          for a in aabs:
+              z = zipfile.ZipFile(a)
+              data = z.read("base/manifest/AndroidManifest.xml")
+              text = data.decode("utf-16le", errors="ignore") + data.decode("utf-8", errors="ignore")
+              print(a, [m for m in re.findall(r"1\.0\.\d+", text)][:10])
+              print("contains expected VN:", os.environ.get("EXPECT_VN","") in text)
+          PY
+          mv android/build/outputs/bundle/play/*.aab "Megh-Drive-Play-${{ github.run_number }}.aab"
+          ls -la Megh-Drive-Play-*.aab
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'workflow_dispatch'
         with:
-          name: megh-drive-play-aab
-          path: android/build/outputs/bundle/play/*.aab
+          name: megh-drive-play-aab-${{ github.run_number }}
+          path: Megh-Drive-Play-${{ github.run_number }}.aab
           if-no-files-found: error
       - name: APK বানানো
         if: github.event_name == 'push'
