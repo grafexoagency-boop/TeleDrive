@@ -96802,3 +96802,795 @@ index 208f770..89f7bb1 100644
          }
      }
      return HiddenMergeResult(
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/DecryptOldFilesService.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/DecryptOldFilesService.kt
+index bc30b61..1cd062a 100644
+--- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/DecryptOldFilesService.kt
++++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/DecryptOldFilesService.kt
+@@ -77,6 +77,33 @@ class DecryptOldFilesService(
+         return runCatching { decryptOne(entity); true }.getOrDefault(false)
+     }
+ 
++    /**
++     * Decrypt ONE file to a verified plain staging copy WITHOUT
++     * changing the cloud file (Decrypt & Share): the caller creates
++     * the share link from this copy first, and only on success calls
++     * [decryptOneFile] with it to commit. A failed share therefore
++     * leaves the file encrypted and untouched. The caller owns the
++     * returned file and must delete it (or hand it to
++     * [decryptOneFile], which deletes it). Null = could not stage;
++     * the encrypted original is untouched either way.
++     */
++    suspend fun stageDecryptedCopy(fileId: String): File? {
++        val entity = fileDao.encryptedCloudFiles().firstOrNull { it.id == fileId }
++            ?: return null
++        return runCatching { stagePlain(entity) }.getOrNull()
++    }
++
++    /** Commit a copy staged by [stageDecryptedCopy]; deletes it. */
++    suspend fun decryptOneFile(fileId: String, stagedPlain: File): Boolean {
++        val entity = fileDao.encryptedCloudFiles().firstOrNull { it.id == fileId }
++        if (entity == null) {
++            withContext(NonCancellable + dispatchers.io) { stagedPlain.delete() }
++            return false
++        }
++        return runCatching { decryptOne(entity, stagedPlain); true }
++            .getOrDefault(false)
++    }
++
+     suspend fun decryptAll() {
+         val files = fileDao.encryptedCloudFiles()
+         _progress.value = DecryptOldFilesProgress(total = files.size, running = files.isNotEmpty())
+@@ -109,8 +136,53 @@ class DecryptOldFilesService(
+         }
+     }
+ 
+-    private suspend fun decryptOne(entity: FileEntity) {
++    private suspend fun decryptOne(entity: FileEntity, stagedPlain: File? = null) {
+         val chatId = entity.chatId ?: error("No cloud chat")
++        val oldParts = filePartDao.partsOf(entity.id)
++        val plain = stagedPlain ?: stagePlain(entity)
++        try {
++            val plainHash = withContext(dispatchers.io) { Hashing.sha256(plain) }
++                ?: error("Cannot hash decrypted file")
++            check(plain.length() == entity.sizeBytes) { "Decrypted size mismatch" }
++            if (entity.contentHash != null) {
++                check(plainHash.equals(entity.contentHash, ignoreCase = true)) { "Decrypted hash mismatch" }
++            }
++
++            val manifest = RemoteFileManifest(
++                fileId = entity.id,
++                name = entity.name,
++                folderPath = folderPathResolver.pathOf(entity.folderId),
++                folderId = entity.folderId,
++                mimeType = entity.mimeType,
++                sizeBytes = entity.sizeBytes,
++                contentHash = plainHash,
++                hidden = false,
++                archived = entity.isArchived,
++                favorite = entity.isFavorite,
++                trashedAt = entity.trashedAt,
++                encrypted = false,
++                createdAt = entity.createdAt,
++                modifiedAt = entity.modifiedAt,
++                width = entity.width,
++                height = entity.height,
++                durationMs = entity.durationMs,
++            )
++
++            if (FileParts.countFor(plain.length()) > 1) {
++                decryptSplit(entity, chatId, plain, plainHash, manifest, oldParts.mapNotNull { it.messageId })
++            } else {
++                decryptSingle(entity, chatId, plain, plainHash, manifest, oldParts.mapNotNull { it.messageId })
++            }
++        } finally {
++            withContext(NonCancellable + dispatchers.io) { plain.delete() }
++        }
++    }
++
++    /**
++     * Download + decrypt to staging and hash-verify. The cloud file
++     * is not changed; on any failure the staging copy is deleted.
++     */
++    private suspend fun stagePlain(entity: FileEntity): File {
+         val stagingDir = File(storagePaths.cacheDir, "decrypt-old-files").apply { mkdirs() }
+         val plain = File(stagingDir, "${entity.id}.plain")
+         try {
+@@ -156,33 +228,10 @@ class DecryptOldFilesService(
+                 check(plainHash.equals(entity.contentHash, ignoreCase = true)) { "Decrypted hash mismatch" }
+             }
+ 
+-            val manifest = RemoteFileManifest(
+-                fileId = entity.id,
+-                name = entity.name,
+-                folderPath = folderPathResolver.pathOf(entity.folderId),
+-                folderId = entity.folderId,
+-                mimeType = entity.mimeType,
+-                sizeBytes = entity.sizeBytes,
+-                contentHash = plainHash,
+-                hidden = false,
+-                archived = entity.isArchived,
+-                favorite = entity.isFavorite,
+-                trashedAt = entity.trashedAt,
+-                encrypted = false,
+-                createdAt = entity.createdAt,
+-                modifiedAt = entity.modifiedAt,
+-                width = entity.width,
+-                height = entity.height,
+-                durationMs = entity.durationMs,
+-            )
+-
+-            if (FileParts.countFor(plain.length()) > 1) {
+-                decryptSplit(entity, chatId, plain, plainHash, manifest, oldParts.mapNotNull { it.messageId })
+-            } else {
+-                decryptSingle(entity, chatId, plain, plainHash, manifest, oldParts.mapNotNull { it.messageId })
+-            }
+-        } finally {
++            return plain
++        } catch (e: Throwable) {
+             withContext(NonCancellable + dispatchers.io) { plain.delete() }
++            throw e
+         }
+     }
+ 
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferExecutor.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferExecutor.kt
+index 29e4911..805b506 100644
+--- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferExecutor.kt
++++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferExecutor.kt
+@@ -182,6 +182,18 @@ class TransferExecutor(
+             supersededMessageId = supersededMessageId
+         )
+ 
++        // Favorite travels with the upload: the cloud row's own flag, or
++        // a phone favorite handed over (favorited on the phone before or
++        // while this upload was queued). Persist it first, marked
++        // pending-publish, so a sync of the old cloud copy cannot revert
++        // it before this upload lands; the caption below then carries it.
++        val phoneFavorite = localPath in settingsRepository.phoneFavoritePaths()
++        val favorite = entity.isFavorite || phoneFavorite
++        if (favorite && !entity.isFavorite) {
++            fileDao.setFavorite(listOf(entity.id), true)
++            fileDao.markPendingPublish(listOf(entity.id))
++        }
++
+         val manifest = RemoteFileManifest(
+             fileId = entity.id,
+             name = entity.name,
+@@ -192,6 +204,7 @@ class TransferExecutor(
+             contentHash = contentHash,
+             hidden = entity.isHidden,
+             archived = entity.isArchived,
++            favorite = favorite,
+             encrypted = encrypt,
+             createdAt = entity.createdAt,
+             modifiedAt = entity.modifiedAt,
+@@ -322,6 +335,7 @@ class TransferExecutor(
+                             encrypted = encrypt
+                         )
+                         fileDao.setRemoteBase(entity.id, FileBase.of(manifest).toText())
++                        finishFavoriteHandover(entity, localPath, manifest)
+                         if (transfer.type == TransferType.BACKUP) {
+                             backupDao.upsertRecord(
+                                 BackupRecordEntity(
+@@ -371,6 +385,41 @@ class TransferExecutor(
+         }
+     }
+ 
++    /**
++     * Upload confirmed and the caption carries the favorite: the phone
++     * entry has handed over, so it goes (exact path, or the same
++     * name + size twin a staged import came from). Without this the
++     * phone card would reappear if the cloud copy is unfavorited later.
++     */
++    private suspend fun finishFavoriteHandover(
++        entity: FileEntity,
++        localPath: String,
++        manifest: RemoteFileManifest
++    ) {
++        if (!manifest.favorite) return
++        val paths = settingsRepository.phoneFavoritePaths()
++        if (paths.isEmpty()) return
++        // Exact path is the normal case; name + size only for a staged
++        // import copy, so a large backup never stats every favorite
++        // for every uploaded file.
++        val handedOver = if (localPath in paths) {
++            listOf(localPath)
++        } else if (fileImporter.isStaged(localPath)) {
++            paths.filter { path ->
++                File(path).let { favorite ->
++                    favorite.exists() &&
++                        favorite.name.equals(entity.name, ignoreCase = true) &&
++                        favorite.length() == manifest.sizeBytes
++                }
++            }
++        } else {
++            emptyList()
++        }
++        if (handedOver.isNotEmpty()) {
++            settingsRepository.removePhoneFavoritePaths(handedOver)
++        }
++    }
++
+     private suspend fun finishPreview(preview: PendingPreview, messageId: Long?) {
+         val oldMessageId = preview.entity.messageId
+         val sameMessage = oldMessageId != null && oldMessageId == messageId
+@@ -494,6 +543,7 @@ class TransferExecutor(
+                                 encrypted = encrypt
+                             )
+                             fileDao.setRemoteBase(entity.id, FileBase.of(manifest).toText())
++                        finishFavoriteHandover(entity, localPath, manifest)
+                             if (transfer.type == TransferType.BACKUP) {
+                                 backupDao.upsertRecord(
+                                     BackupRecordEntity(
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/BackupRepositoryImpl.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/BackupRepositoryImpl.kt
+index 0dbab89..a208e6d 100644
+--- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/BackupRepositoryImpl.kt
++++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/BackupRepositoryImpl.kt
+@@ -525,6 +525,22 @@ class BackupRepositoryImpl(
+         val totalCandidates = scanCandidates(folders, skipHidden).files.count()
+         scanState.update { it?.copy(total = totalCandidates, checked = 0) }
+         val index = loadScanIndex(activeChatId)
++        // Phone favorites hand over to their cloud copy. Read once per
++        // run (never per file): files already backed up are marked
++        // favorite here, new ones carry it from registerFile/adoption,
++        // and the phone entry is dropped once the cloud copy holds it.
++        val phoneFavorites = settingsRepository.phoneFavoritePaths()
++        if (phoneFavorites.isNotEmpty()) {
++            val handedOver = phoneFavorites.mapNotNull { path ->
++                index.linked[path]?.let { path to it }
++            }
++            val toMark = handedOver.filter { !it.second.isFavorite }
++                .map { it.second.id }
++            if (toMark.isNotEmpty()) fileRepository.setFilesFavorite(toMark, true)
++            if (handedOver.isNotEmpty()) {
++                settingsRepository.removePhoneFavoritePaths(handedOver.map { it.first })
++            }
++        }
+         val scan = scanCandidates(folders, skipHidden)
+ 
+         var session: BackupSessionEntity? = null
+@@ -558,7 +574,10 @@ class BackupRepositoryImpl(
+                 scanState.update { state -> state?.copy(sessionId = it.id) }
+             }
+             val fileIds = batch.map {
+-                registerFile(it, backupFolderIdFor(it, activeChatId), activeChatId)
++                registerFile(
++                    it, backupFolderIdFor(it, activeChatId), activeChatId,
++                    phoneFavorites
++                )
+             }
+             enqueuedFiles += batch.size
+             enqueuedBytes += batch.sumOf { it.length() }
+@@ -598,7 +617,7 @@ class BackupRepositoryImpl(
+ 
+             val record = index.records[candidate.absolutePath]
+             val adopted = record == null && adoptAlreadyCloud(
+-                candidate, activeChatId, index
++                candidate, activeChatId, index, phoneFavorites
+             )
+             if (adopted) {
+                 skipped++
+@@ -708,10 +727,23 @@ class BackupRepositoryImpl(
+      * an identical unlinked cloud file. All lookups hit the bulk index;
+      * hashing happens only when name+size already match a cloud file.
+      */
++    /** Phone favorite -> adopted cloud copy, then the phone entry goes. */
++    private suspend fun handOverPhoneFavorite(
++        candidate: File,
++        fileId: String,
++        alreadyFavorite: Boolean,
++        phoneFavorites: Set<String>
++    ) {
++        if (candidate.absolutePath !in phoneFavorites) return
++        if (!alreadyFavorite) fileRepository.setFilesFavorite(listOf(fileId), true)
++        settingsRepository.removePhoneFavoritePaths(listOf(candidate.absolutePath))
++    }
++
+     private suspend fun adoptAlreadyCloud(
+         candidate: File,
+         chatId: Long?,
+-        index: ScanIndex
++        index: ScanIndex,
++        phoneFavorites: Set<String>
+     ): Boolean {
+         index.linked[candidate.absolutePath]?.let { linked ->
+             // Same path but changed content is not backed up yet.
+@@ -721,6 +753,9 @@ class BackupRepositoryImpl(
+                     Hashing.sha256(candidate) == linked.contentHash
+                 )
+             if (unchanged) {
++                handOverPhoneFavorite(
++                    candidate, linked.id, linked.isFavorite, phoneFavorites
++                )
+                 recordBackedUp(candidate, linked.id, linked.contentHash, chatId)
+                 index.records[candidate.absolutePath] = BackupRecordEntity(
+                     id = UUID.randomUUID().toString(),
+@@ -758,6 +793,9 @@ class BackupRepositoryImpl(
+             }
+             if (match != null) {
+                 fileDao.setLocalPath(match.id, candidate.absolutePath)
++                handOverPhoneFavorite(
++                    candidate, match.id, match.isFavorite, phoneFavorites
++                )
+                 recordBackedUp(candidate, match.id, localHash, chatId)
+                 SafeLog.d(TAG, "Linked an existing upload to its local copy")
+                 return true
+@@ -809,11 +847,19 @@ class BackupRepositoryImpl(
+     private suspend fun registerFile(
+         source: File,
+         folderId: String?,
+-        chatId: Long?
++        chatId: Long?,
++        phoneFavorites: Set<String>
+     ): String {
++        val phoneFavorite = source.absolutePath in phoneFavorites
+         val linked = fileDao.byLocalPath(source.absolutePath, chatId)
+         if (linked?.messageId != null) fileDao.setLocalPath(linked.id, null)
+         linked?.takeIf { it.messageId == null }?.let { existing ->
++            // Queued earlier without the favorite: hand it over now, the
++            // upload manifest carries it and completion drops the phone
++            // entry.
++            if (phoneFavorite && !existing.isFavorite) {
++                fileRepository.setFilesFavorite(listOf(existing.id), true)
++            }
+             val changed = existing.sizeBytes != source.length() ||
+                     existing.modifiedAt != source.lastModified()
+             if (changed) {
+@@ -852,6 +898,7 @@ class BackupRepositoryImpl(
+             remoteFileId = null,
+             remoteUniqueId = null,
+             backupState = BackupState.QUEUED,
++            isFavorite = phoneFavorite,
+             width = media.width,
+             height = media.height,
+             durationMs = media.durationMs,
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FileRepositoryImpl.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FileRepositoryImpl.kt
+index 72f4b6e..8a96bf9 100644
+--- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FileRepositoryImpl.kt
++++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FileRepositoryImpl.kt
+@@ -368,6 +368,8 @@ class FileRepositoryImpl(
+             return AppResult.Failure(AppError.NotFound)
+         }
+         val existingNames = fileDao.namesInFolder(targetFolderId).toMutableList()
++        // A phone favorite copied into the cloud keeps its favorite.
++        val phoneFavorites = settingsRepository.phoneFavoritePaths()
+         var copied = 0
+         var lastError: AppError? = null
+ 
+@@ -385,6 +387,7 @@ class FileRepositoryImpl(
+                 remoteFileId = null,
+                 remoteUniqueId = null,
+                 backupState = BackupState.NONE,
++                isFavorite = source.isFavorite || source.localPath in phoneFavorites,
+                 localPath = duplicateLocalCopy(source.localPath, name),
+                 trashedAt = null,
+                 preTrashFolderId = null,
+@@ -541,6 +544,22 @@ class FileRepositoryImpl(
+     override suspend fun setFilesFavorite(ids: List<String>, favorite: Boolean) {
+         ids.chunked(SQL_BATCH).forEach { fileDao.setFavorite(it, favorite) }
+         markFilesDirty(ids)
++        if (favorite) {
++            // The cloud copy holds the favorite now, so a phone entry
++            // for the same file has handed over. Only confirmed cloud
++            // copies: a still-uploading file keeps its phone entry
++            // until the upload lands.
++            val phoneFavorites = settingsRepository.phoneFavoritePaths()
++            if (phoneFavorites.isNotEmpty()) {
++                val handedOver = rowsByIds(ids)
++                    .filter { it.messageId != null }
++                    .mapNotNull { it.localPath }
++                    .filter { it in phoneFavorites }
++                if (handedOver.isNotEmpty()) {
++                    settingsRepository.removePhoneFavoritePaths(handedOver)
++                }
++            }
++        }
+     }
+ 
+     override suspend fun setFilesHidden(ids: List<String>, hidden: Boolean) {
+@@ -575,8 +594,21 @@ class FileRepositoryImpl(
+     ): AppResult<DriveFile> {
+         val source = File(localPath)
+         if (!source.exists() || !source.isFile) return AppResult.Failure(AppError.NotFound)
++        // Phone favorite hands over to the cloud copy: the row is created
++        // (or the existing twin marked) favorite, so upload/backup ending
++        // never leaves the file unfavorited. The phone entry itself is
++        // dropped once the cloud copy is confirmed (upload completion in
++        // TransferExecutor, or right here for an already-cloud twin).
++        val phoneFavorite = phoneFavoriteMatch(source, displayName)
+         fileDao.byLocalPath(localPath, activeChannel.id())?.takeIf { it.trashedAt == null }?.let {
+             if (it.messageId == null || holdsSameContent(it, source)) {
++                if (phoneFavorite != null) {
++                    if (!it.isFavorite) setFilesFavorite(listOf(it.id), true)
++                    if (it.messageId != null) {
++                        settingsRepository.removePhoneFavoritePaths(listOf(phoneFavorite))
++                    }
++                    return AppResult.Success(it.copy(isFavorite = true).toDomain())
++                }
+                 return AppResult.Success(it.toDomain())
+             }
+             fileDao.setLocalPath(it.id, null)
+@@ -601,6 +633,7 @@ class FileRepositoryImpl(
+             remoteFileId = null,
+             remoteUniqueId = null,
+             backupState = BackupState.NONE,
++            isFavorite = phoneFavorite != null,
+             createdAt = capturedAt ?: source.lastModified().takeIf { it > 0 } ?: now,
+             modifiedAt = source.lastModified().takeIf { it > 0 } ?: now,
+             addedAt = now
+@@ -609,6 +642,27 @@ class FileRepositoryImpl(
+         return AppResult.Success(entity.toDomain())
+     }
+ 
++    /**
++     * The phone-favorite path [source] corresponds to, if any: exact path,
++     * or same name + size for a staged import copy (the same twin rule the
++     * Favorites page uses to show a phone/cloud pair once).
++     */
++    private suspend fun phoneFavoriteMatch(source: File, displayName: String?): String? {
++        val paths = settingsRepository.phoneFavoritePaths()
++        if (paths.isEmpty()) return null
++        if (source.absolutePath in paths) return source.absolutePath
++        // Name + size only for a staged import copy, whose path is not
++        // the phone original; a real phone path either matches exactly
++        // or is simply not a favorite.
++        if (!fileImporter.isStaged(source.absolutePath)) return null
++        val name = displayName ?: source.name
++        return paths.firstOrNull { path ->
++            val favorite = File(path)
++            favorite.exists() && favorite.name.equals(name, ignoreCase = true) &&
++                favorite.length() == source.length()
++        }
++    }
++
+     override fun observeFilesByIds(ids: List<String>): Flow<List<DriveFile>> {
+         if (ids.isEmpty()) return flowOf(emptyList())
+         return combine(ids.chunked(SQL_BATCH).map { fileDao.observeByIds(it) }) { batches ->
+@@ -760,7 +814,17 @@ class FileRepositoryImpl(
+         fileDao.restoreFromTrash(listOf(match.id))
+         fileDao.move(listOf(match.id), folderId(), now)
+         fileDao.setLocalPath(match.id, source.absolutePath)
+-        markFilesDirty(listOf(match.id))
++        // A phone favorite revived into the cloud keeps its favorite on
++        // the cloud copy; the phone entry has done its job.
++        val phoneFavorite = source.absolutePath in settingsRepository.phoneFavoritePaths()
++        if (phoneFavorite && !match.isFavorite) {
++            setFilesFavorite(listOf(match.id), true)
++        } else {
++            markFilesDirty(listOf(match.id))
++        }
++        if (phoneFavorite) {
++            settingsRepository.removePhoneFavoritePaths(listOf(source.absolutePath))
++        }
+         return fileDao.byId(match.id)?.toDomain()
+     }
+ 
+@@ -778,24 +842,52 @@ class FileRepositoryImpl(
+                         entity.messageId != null &&
+                         entity.backupState == BackupState.BACKED_UP
+             }
+-            if (candidates.isEmpty()) {
++            // A file edited after its backup is NOT the file in the
++            // cloud: deleting the phone copy would lose that edit
++            // forever. Only copies proved unchanged are deleted.
++            val verified = candidates.filter { unchangedSinceBackup(it) }
++            val keptChanged = candidates.size - verified.size
++            if (verified.isEmpty()) {
+                 return@withContext AppResult.Success(
+-                    LocalCleanup(0, keptOffline = kept.size)
++                    LocalCleanup(0, keptOffline = kept.size, keptChanged = keptChanged)
+                 )
+             }
+ 
+-            val cleanup = localCopyDeleter.delete(candidates.mapNotNull { it.localPath })
+-            if (cleanup.consentRequest != null) return@withContext AppResult.Success(cleanup)
++            val cleanup = localCopyDeleter.delete(verified.mapNotNull { it.localPath })
++            if (cleanup.consentRequest != null) {
++                return@withContext AppResult.Success(
++                    cleanup.copy(keptOffline = kept.size, keptChanged = keptChanged)
++                )
++            }
+ 
+-            val gone = candidates.filter { entity ->
++            val gone = verified.filter { entity ->
+                 entity.localPath?.let(localCopyDeleter::isGone) == true
+             }
+             gone.chunked(SQL_BATCH).forEach { batch ->
+                 fileDao.clearLocalPaths(batch.map { it.id })
+             }
+-            AppResult.Success(LocalCleanup(gone.size, keptOffline = kept.size))
++            AppResult.Success(
++                LocalCleanup(gone.size, keptOffline = kept.size, keptChanged = keptChanged)
++            )
+         }
+ 
++    /**
++     * True only when the phone copy is still exactly what was backed
++     * up: same size, and either the same modified time (fast path, no
++     * reading the file) or a matching content hash. A changed size, or
++     * a changed time with no hash to prove the bytes are the same,
++     * keeps the file — the cloud copy does not hold that edit.
++     */
++    private fun unchangedSinceBackup(entity: FileEntity): Boolean {
++        val file = entity.localPath?.let(::File) ?: return false
++        if (!file.exists()) return true // already gone; nothing to lose
++        if (!file.isFile) return false
++        if (file.length() != entity.sizeBytes) return false
++        if (file.lastModified() == entity.modifiedAt) return true
++        val hash = entity.contentHash ?: return false
++        return Hashing.sha256(file)?.equals(hash, ignoreCase = true) == true
++    }
++
+     companion object {
+         private const val MAX_FOLDER_DEPTH = 64
+         private const val SQL_BATCH = 500
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/TrashRepositoryImpl.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/TrashRepositoryImpl.kt
+index 961fd0c..474a63d 100644
+--- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/TrashRepositoryImpl.kt
++++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/TrashRepositoryImpl.kt
+@@ -323,7 +323,10 @@ class TrashRepositoryImpl(
+ 
+     override suspend fun emptyTrash(): AppResult<Unit> {
+         val chatId = activeChannel.id()
+-        val files = fileDao.trashInChat(chatId)
++        // Hidden files never show in the trash list, so emptying the
++        // trash must never permanently delete them unseen. Hidden
++        // folders stay too, so a kept hidden file keeps its parent.
++        val files = fileDao.trashInChat(chatId).filter { !it.isHidden }
+         SafeLog.d(TAG, "Emptying trash: ${files.size} files")
+         var failure: AppResult.Failure? = null
+         for (chunk in files.chunked(REMOTE_DELETE_BATCH)) {
+@@ -331,7 +334,7 @@ class TrashRepositoryImpl(
+             if (result is AppResult.Failure) failure = result
+         }
+         if (failure != null) return failure
+-        val folders = folderDao.trashInChat(chatId)
++        val folders = folderDao.trashInChat(chatId).filter { !it.isHidden }
+         recordDeleted(folders.map { it.id to it.chatId })
+         folders.forEach { folderDao.delete(it.id) }
+         if (folders.isNotEmpty()) markFolderStateDirty()
+@@ -341,10 +344,12 @@ class TrashRepositoryImpl(
+     override suspend fun clearExpired(days: Int): AppResult<Int> {
+         if (days <= 0) return AppResult.Success(0)
+         val threshold = System.currentTimeMillis() - days * MILLIS_PER_DAY
+-        val files = fileDao.trashOlderThan(threshold)
++        // Same Hidden guard as emptyTrash: auto-clear must not delete
++        // unseen hidden files/folders either.
++        val files = fileDao.trashOlderThan(threshold).filter { !it.isHidden }
+         val result = deleteFilesPermanently(files.map { it.id })
+         if (result is AppResult.Failure) return result
+-        val folders = folderDao.trashOlderThan(threshold)
++        val folders = folderDao.trashOlderThan(threshold).filter { !it.isHidden }
+         recordDeleted(folders.map { it.id to it.chatId })
+         folders.forEach { folderDao.delete(it.id) }
+         if (folders.isNotEmpty()) markFolderStateDirty()
+diff --git a/shared/src/jvmCommonTest/kotlin/com/drdisagree/teledrive/core/crypto/HiddenVaultCryptoTest.kt b/shared/src/jvmCommonTest/kotlin/com/drdisagree/teledrive/core/crypto/HiddenVaultCryptoTest.kt
+index 4ddefd0..4a6b5f4 100644
+--- a/shared/src/jvmCommonTest/kotlin/com/drdisagree/teledrive/core/crypto/HiddenVaultCryptoTest.kt
++++ b/shared/src/jvmCommonTest/kotlin/com/drdisagree/teledrive/core/crypto/HiddenVaultCryptoTest.kt
+@@ -83,6 +83,25 @@ class HiddenVaultCryptoTest {
+         assertTrue("a" in merged.tombstonedIds)
+     }
+ 
++    @Test
++    fun `re-hide after unhide survives its old tombstone`() {
++        // Unhide tombstones the entry; hiding the same phone file
++        // again writes a NEW entry under the same deterministic id,
++        // created after the tombstone. It must stay live, and only
++        // the old copy is dead.
++        val merged = mergeHiddenDocs(
++            listOf(
++                entry("a", 10, createdAt = 100L),
++                HiddenVaultDoc.TombstoneDoc(12, HiddenTombstoneRecord("a", 200L)),
++                entry("a", 20, createdAt = 300L)
++            ),
++            locallyTombstoned = setOf("a")
++        )
++        assertEquals(1, merged.entries.size)
++        assertEquals(1020L, merged.entries.single().messageId)
++        assertEquals(listOf(10L), merged.deadEntryDocs.map { it.docMessageId })
++    }
++
+     @Test
+     fun `duplicate entry docs keep the smallest document id deterministically`() {
+         val merged = mergeHiddenDocs(listOf(entry("a", 20), entry("a", 15), entry("a", 18)))
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/AppViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/AppViewModel.kt
+index 5b131d8..f1b7792 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/AppViewModel.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/AppViewModel.kt
+@@ -195,6 +195,10 @@ class AppViewModel(
+     }
+ 
+     fun resetSession() {
++        // Wipe guard, behind the dialog's lock gate: while the App
++        // lock is on, nothing may wipe the session without the PIN,
++        // whatever path asks.
++        if (appLockManager.locked.value) return
+         viewModelScope.launch {
+             withContext(NonCancellable) {
+                 // Publish pending favorites etc. into their captions before the wipe drops the
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/TeleDriveApp.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/TeleDriveApp.kt
+index eb293ee..2d74fa3 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/TeleDriveApp.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/TeleDriveApp.kt
+@@ -310,7 +310,10 @@ fun TeleDriveApp(
+                     driveMissing = viewModel.driveMissing
+                 )
+             }
+-            if (sessionBroken || sessionRevoked) {
++            // Never over the App lock: this dialog's button wipes the
++            // local session, so it must wait for the PIN like the
++            // damaged-upload and update dialogs below.
++            if ((sessionBroken || sessionRevoked) && !state.loading && !state.locked) {
+                 SessionBrokenDialog(
+                     revoked = sessionRevoked && !sessionBroken,
+                     onSignInAgain = viewModel::resetSession
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/HiddenVaultScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/HiddenVaultScreen.kt
+index fe76afa..b3be41b 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/HiddenVaultScreen.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/HiddenVaultScreen.kt
+@@ -351,15 +351,20 @@ fun HiddenVaultScreen(onBack: () -> Unit) {
+                 },
+                 onDone = { forgotMode = false },
+                 onSetNewPassword = { requestId, newPassword ->
+-                    scope.launch {
+-                        runCatching { recoveryBackend.finishRecovery(requestId, newPassword) }
+-                            .onSuccess {
+-                                message = tr("Hidden PIN changed. Old sessions are closed.")
+-                                refreshStatus()
+-                            }
+-                            .onFailure { message = it.message }
+-                        forgotMode = false
+-                    }
++                    // Null = success (host then closes); a message
++                    // keeps the new-PIN screen open with the error.
++                    runCatching {
++                        recoveryBackend.finishRecovery(requestId, newPassword)
++                    }.fold(
++                        onSuccess = {
++                            message = tr("Hidden PIN changed. Old sessions are closed.")
++                            refreshStatus()
++                            null
++                        },
++                        onFailure = {
++                            it.message ?: tr("Recovery could not be finished.")
++                        }
++                    )
+                 }
+             )
+             busy != null -> BusyPane(busy!!)
+@@ -473,15 +478,19 @@ fun HiddenVaultScreen(onBack: () -> Unit) {
+                         refreshStatus()
+                     },
+                     onSetNewPassword = { requestId, newPassword ->
+-                        scope.launch {
+-                            runCatching {
+-                                recoveryBackend.finishRecovery(requestId, newPassword)
+-                            }.onSuccess {
++                        runCatching {
++                            recoveryBackend.finishRecovery(requestId, newPassword)
++                        }.fold(
++                            onSuccess = {
+                                 message = tr("Hidden PIN changed. Old sessions are closed.")
+                                 refreshStatus()
+-                            }.onFailure { message = it.message }
+-                            gate = PendingRecovery.None
+-                        }
++                                null
++                            },
++                            onFailure = {
++                                it.message
++                                    ?: tr("Recovery could not be finished.")
++                            }
++                        )
+                     }
+                 )
+             // State unknown (legacy challenge / offline) and no vault
+@@ -1486,8 +1495,40 @@ private fun VaultPane(
+                         )
+                         val urls = mutableListOf<String>()
+                         var failure: String? = null
++                        // Share failed after unhide: hide it again
++                        // through the same verified vault path, so a
++                        // failed share never leaves the file unhidden.
++                        suspend fun rehide(
++                            r: HiddenVaultRepository.OpResult,
++                            entry: HiddenVaultRepository.Entry?
++                        ): Boolean = when {
++                            r.restoredFileId != null -> {
++                                val f = fileRepository
++                                    .getFiles(listOf(r.restoredFileId))
++                                    .firstOrNull()
++                                f != null && vault.hide(listOf(f))
++                                    .firstOrNull()?.ok == true
++                            }
++                            r.restoredPath != null && entry != null ->
++                                vault.hidePhoneFiles(
++                                    listOf(
++                                        PhoneFile(
++                                            path = r.restoredPath,
++                                            name = r.name,
++                                            bytes = entry.sizeBytes,
++                                            modifiedAt = entry.createdAt,
++                                            mimeType = entry.record.mimeType
++                                        )
++                                    ),
++                                    deleteOriginal = {
++                                        phoneStorage?.delete(it) == true
++                                    }
++                                ).firstOrNull()?.ok == true
++                            else -> false
++                        }
+                         for ((index, r) in results.withIndex()) {
+                             if (!r.ok) { failure = r.message; continue }
++                            val entry = toShare.getOrNull(index)
+                             val link = when {
+                                 r.restoredFileId != null -> {
+                                     val f = fileRepository
+@@ -1497,17 +1538,28 @@ private fun VaultPane(
+                                 r.restoredPath != null -> shareLinks.createFromLocal(
+                                     r.restoredPath,
+                                     r.name,
+-                                    toShare.getOrNull(index)
+-                                        ?.record?.mimeType ?: ""
++                                    entry?.record?.mimeType ?: ""
+                                 )
+                                 else -> null
+                             }
+                             when (link) {
+                                 is com.drdisagree.teledrive.presentation.pro
+                                     .ShareLinks.Result.Ok -> urls += link.url
+-                                is com.drdisagree.teledrive.presentation.pro
+-                                    .ShareLinks.Result.Error -> failure = link.message
+-                                null -> Unit
++                                else -> {
++                                    val reason = (link as? com.drdisagree
++                                        .teledrive.presentation.pro
++                                        .ShareLinks.Result.Error)?.message
++                                        ?: tr("Couldn't create a share link. Try again.")
++                                    failure = if (rehide(r, entry)) {
++                                        reason + " " + tr(
++                                            "It stays hidden safely."
++                                        )
++                                    } else {
++                                        tr(
++                                            "Couldn't create a share link, and the file could not be hidden again. It is no longer hidden — hide it again from your files."
++                                        )
++                                    }
++                                }
+                             }
+                         }
+                         selected = emptySet()
+@@ -1516,7 +1568,10 @@ private fun VaultPane(
+                             urls.isNotEmpty() -> {
+                                 copier.copy(urls.joinToString("\n"))
+                                 linkCopyTick++
+-                                onMessage(tr("Share link copied. The file is no longer hidden."))
++                                onMessage(
++                                    tr("Share link copied. The file is no longer hidden.") +
++                                        (failure?.let { " " + it } ?: "")
++                                )
+                             }
+                             failure != null -> onMessage(failure)
+                             else -> onMessage(
+@@ -1976,9 +2031,18 @@ private fun HiddenSettingsDialog(
+                         } else if (pin == firstPin) {
+                             scope.launch {
+                                 vault.changePin(userId, pin)
+-                                    .onSuccess { onMessage(tr("Hidden PIN changed.")) }
+-                                    .onFailure { onMessage(it.message) }
+-                                onDismiss()
++                                    .onSuccess {
++                                        onMessage(tr("Hidden PIN changed."))
++                                        onDismiss()
++                                    }
++                                    .onFailure {
++                                        // Stay open with the error so
++                                        // the user can try again; the
++                                        // old PIN still works.
++                                        error = it.message
++                                            ?: tr("Hidden PIN could not be changed.")
++                                        firstPin = null
++                                    }
+                             }
+                         } else {
+                             error = tr("PINs don't match. Start again.")
