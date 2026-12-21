@@ -91297,3 +91297,4058 @@ index 2f3df6c..736e441 100644
              ) {
                  showForgotRecovery = true
              } else if (telegramUserId != null) {
+diff --git a/android/build.gradle.kts b/android/build.gradle.kts
+index feeeb84..db4e3c0 100644
+--- a/android/build.gradle.kts
++++ b/android/build.gradle.kts
+@@ -118,10 +118,8 @@ androidComponents {
+         if (variant.buildType == "play") {
+             // Play Store listing package (website APK keeps com.ritom.gochaocloud).
+             variant.applicationId.set("com.meghdrive.app")
+-            variant.outputs.forEach { output ->
+-                output.versionCode.set(1277)
+-                output.versionName.set("1.0.0")
+-            }
++            // No version override: defaultConfig CI version
++            // (1000+GITHUB_RUN_NUMBER, 1.0.<run>) stays in the Play AAB.
+         }
+         variant.outputs.forEach { output ->
+             val abi = output.filters
+diff --git a/android/src/main/java/com/drdisagree/teledrive/core/transfer/NotifyingBackupSessionTracker.kt b/android/src/main/java/com/drdisagree/teledrive/core/transfer/NotifyingBackupSessionTracker.kt
+index bce2f3e..7363fc7 100644
+--- a/android/src/main/java/com/drdisagree/teledrive/core/transfer/NotifyingBackupSessionTracker.kt
++++ b/android/src/main/java/com/drdisagree/teledrive/core/transfer/NotifyingBackupSessionTracker.kt
+@@ -31,12 +31,27 @@ class NotifyingBackupSessionTracker(
+             )
+         }
+         appNotifications.notifyBackupResult(
+-            title = context.appString(R.string.notification_backup_complete),
+-            message = context.appString(
+-                R.string.notification_backup_summary,
+-                counts.completedFiles,
+-                counts.totalFiles
+-            )
++            title = context.appString(
++                if (failed) {
++                    R.string.notification_backup_failed
++                } else {
++                    R.string.notification_backup_complete
++                }
++            ),
++            message = if (failed) {
++                context.appString(
++                    R.string.notification_backup_failed_summary,
++                    counts.completedFiles,
++                    counts.totalFiles,
++                    counts.failedFiles
++                )
++            } else {
++                context.appString(
++                    R.string.notification_backup_summary,
++                    counts.completedFiles,
++                    counts.totalFiles
++                )
++            }
+         )
+     }
+ }
+diff --git a/android/src/main/java/com/drdisagree/teledrive/core/transfer/TransferQueueWorker.kt b/android/src/main/java/com/drdisagree/teledrive/core/transfer/TransferQueueWorker.kt
+index 01637f2..3b64709 100644
+--- a/android/src/main/java/com/drdisagree/teledrive/core/transfer/TransferQueueWorker.kt
++++ b/android/src/main/java/com/drdisagree/teledrive/core/transfer/TransferQueueWorker.kt
+@@ -14,6 +14,7 @@ import com.drdisagree.teledrive.R
+ import com.drdisagree.teledrive.core.common.AppNotifications
+ import com.drdisagree.teledrive.core.common.NotificationIcons
+ import com.drdisagree.teledrive.core.telegram.TelegramSession
++import com.drdisagree.teledrive.data.local.dao.BackupDao
+ import com.drdisagree.teledrive.data.local.dao.TransferDao
+ import com.drdisagree.teledrive.data.local.entity.TransferEntity
+ import com.drdisagree.teledrive.domain.model.TransferState
+@@ -32,6 +33,7 @@ class TransferQueueWorker(
+     private val drainer: TransferQueueDrainer,
+     private val appNotifications: AppNotifications,
+     private val transferDao: TransferDao,
++    private val backupDao: BackupDao,
+     private val telegramSession: TelegramSession
+ ) : CoroutineWorker(appContext, params) {
+ 
+@@ -78,7 +80,9 @@ class TransferQueueWorker(
+         val seen = mutableMapOf<String, TransferEntity>()
+         transferDao.observeActive(PROGRESS_ROW_LIMIT).conflate().collect { active ->
+             active.forEach { seen[it.id] = it }
+-            progressNotification(active, seen.values)?.let { notification ->
++            // Same file-count numbers as the Backup page / Home card.
++            val backupSession = backupDao.activeSession()
++            progressNotification(active, seen.values, backupSession)?.let { notification ->
+                 runCatching { setForeground(foregroundInfo(notification)) }
+             }
+             delay(PROGRESS_INTERVAL_MS.milliseconds)
+@@ -87,7 +91,8 @@ class TransferQueueWorker(
+ 
+     private fun progressNotification(
+         active: List<TransferEntity>,
+-        seen: Collection<TransferEntity>
++        seen: Collection<TransferEntity>,
++        backupSession: com.drdisagree.teledrive.data.local.entity.BackupSessionEntity?
+     ): Notification? {
+         val running = active.filter { it.state == TransferState.RUNNING }
+         if (running.isEmpty()) return null
+@@ -127,10 +132,29 @@ class TransferQueueWorker(
+         val totalBytes = seen.sumOf { it.sizeBytes }
+         val doneBytes = finished.sumOf { it.sizeBytes } +
+                 running.sumOf { it.transferredBytes.coerceAtMost(it.sizeBytes) }
+-        val percent = if (totalBytes > 0) (doneBytes * 100 / totalBytes).toInt() else 0
++        val bytePercent = if (totalBytes > 0) (doneBytes * 100 / totalBytes).toInt() else 0
++        // A running backup reports the shared file-count percent, exactly
++        // like the pages; other transfers keep byte progress.
++        val backupActive = backupSession != null &&
++            active.any { it.backupSessionId == backupSession.id }
++        val percent = if (backupActive && backupSession.totalFiles > 0) {
++            (backupSession.completedFiles * 100 / backupSession.totalFiles)
++                .coerceIn(0, 100)
++        } else {
++            bytePercent
++        }
++        val finalTitle = if (backupActive) {
++            applicationContext.appString(
++                R.string.notification_backup_progress,
++                backupSession.completedFiles,
++                backupSession.totalFiles
++            )
++        } else {
++            title
++        }
+ 
+         return baseNotification()
+-            .setContentTitle(title)
++            .setContentTitle(finalTitle)
+             .setContentText(text)
+             .setSubText("$percent%")
+             .setProgress(100, percent, false)
+diff --git a/android/src/main/res/values/strings.xml b/android/src/main/res/values/strings.xml
+index 7e84fde..0934ad7 100644
+--- a/android/src/main/res/values/strings.xml
++++ b/android/src/main/res/values/strings.xml
+@@ -38,6 +38,9 @@
+     <!-- Notifications -->
+     <string name="notification_backup_complete">Backup complete</string>
+     <string name="notification_backup_summary">%1$d of %2$d files backed up</string>
++    <string name="notification_backup_progress">Backing up %1$d of %2$d files</string>
++    <string name="notification_backup_failed">Backup finished with problems</string>
++    <string name="notification_backup_failed_summary">%1$d of %2$d files backed up · %3$d failed</string>
+     <string name="notification_channel_backup">Backup</string>
+     <string name="notification_channel_backup_desc">Backup progress and results</string>
+     <string name="notification_channel_failures">Failures</string>
+diff --git a/android/src/main/res/values-bn/strings.xml b/android/src/main/res/values-bn/strings.xml
+index 303ed23..d1a4044 100644
+--- a/android/src/main/res/values-bn/strings.xml
++++ b/android/src/main/res/values-bn/strings.xml
+@@ -30,6 +30,9 @@
+     <string name="transfer_error_upload_damaged">আপলোড মূল ফাইলের সঙ্গে মেলেনি। আবার আপলোড করুন।</string>
+     <string name="notification_backup_complete">ব্যাকআপ শেষ</string>
+     <string name="notification_backup_summary">%2$dটির মধ্যে %1$dটি ফাইলের ব্যাকআপ হয়েছে</string>
++    <string name="notification_backup_progress">%2$dটির মধ্যে %1$dটি ফাইলের ব্যাকআপ হচ্ছে</string>
++    <string name="notification_backup_failed">ব্যাকআপ শেষ, কিছু সমস্যা হয়েছে</string>
++    <string name="notification_backup_failed_summary">%2$dটির মধ্যে %1$dটি ফাইলের ব্যাকআপ হয়েছে · %3$dটি হয়নি</string>
+     <string name="notification_channel_backup">ব্যাকআপ</string>
+     <string name="notification_channel_backup_desc">ব্যাকআপের অগ্রগতি ও ফল</string>
+     <string name="notification_channel_failures">না-হওয়া</string>
+diff --git a/android/src/main/res/values-hi/strings.xml b/android/src/main/res/values-hi/strings.xml
+index a9b1576..3c8b6e5 100644
+--- a/android/src/main/res/values-hi/strings.xml
++++ b/android/src/main/res/values-hi/strings.xml
+@@ -30,6 +30,9 @@
+     <string name="transfer_error_upload_damaged">अपलोड मूल फ़ाइल से नहीं मिला। फिर अपलोड करें।</string>
+     <string name="notification_backup_complete">बैकअप खत्म</string>
+     <string name="notification_backup_summary">%2$d में से %1$d फ़ाइलों का बैकअप हुआ</string>
++    <string name="notification_backup_progress">%2$d में से %1$d फ़ाइलों का बैकअप हो रहा है</string>
++    <string name="notification_backup_failed">बैकअप खत्म, कुछ समस्याएँ हुईं</string>
++    <string name="notification_backup_failed_summary">%2$d में से %1$d फ़ाइलों का बैकअप हुआ · %3$d नहीं हुईं</string>
+     <string name="notification_channel_backup">बैकअप</string>
+     <string name="notification_channel_backup_desc">बैकअप की प्रगति और परिणाम</string>
+     <string name="notification_channel_failures">न हुए</string>
+diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/BackupDao.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/BackupDao.kt
+index 78536b1..37581f2 100644
+--- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/BackupDao.kt
++++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/BackupDao.kt
+@@ -26,7 +26,7 @@ interface BackupDao {
+     @Query("SELECT * FROM backup_sessions ORDER BY startedAt DESC LIMIT :limit")
+     fun observeRecentSessions(limit: Int): Flow<List<BackupSessionEntity>>
+ 
+-    @Query("SELECT * FROM backup_sessions WHERE status IN ('RUNNING', 'PAUSED') ORDER BY startedAt DESC LIMIT 1")
++    @Query("SELECT * FROM backup_sessions WHERE status IN ('SCANNING', 'RUNNING', 'PAUSED') ORDER BY startedAt DESC LIMIT 1")
+     fun observeActiveSession(): Flow<BackupSessionEntity?>
+ 
+     @Query(
+@@ -36,7 +36,7 @@ interface BackupDao {
+     )
+     fun observeLastBackupAt(): Flow<Long?>
+ 
+-    @Query("SELECT * FROM backup_sessions WHERE status IN ('RUNNING', 'PAUSED') ORDER BY startedAt DESC LIMIT 1")
++    @Query("SELECT * FROM backup_sessions WHERE status IN ('SCANNING', 'RUNNING', 'PAUSED') ORDER BY startedAt DESC LIMIT 1")
+     suspend fun activeSession(): BackupSessionEntity?
+ 
+     @Query(
+@@ -53,6 +53,10 @@ interface BackupDao {
+     @Query("SELECT * FROM backup_records WHERE sourcePath = :sourcePath AND chatId IS :chatId")
+     suspend fun recordByPath(sourcePath: String, chatId: Long?): BackupRecordEntity?
+ 
++    /** Whole backup index in one query: a scan must not query per file. */
++    @Query("SELECT * FROM backup_records WHERE chatId IS :chatId")
++    suspend fun recordsForChat(chatId: Long?): List<BackupRecordEntity>
++
+     @Query("DELETE FROM backup_records WHERE fileId IN (:fileIds)")
+     suspend fun deleteRecordsForFiles(fileIds: List<String>)
+ 
+diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/FileDao.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/FileDao.kt
+index 2cf301d..a9fbcc9 100644
+--- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/FileDao.kt
++++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/FileDao.kt
+@@ -15,6 +15,7 @@ import com.drdisagree.teledrive.data.local.entity.GalleryDayRow
+ import com.drdisagree.teledrive.data.local.entity.GalleryRowEntity
+ import com.drdisagree.teledrive.data.local.entity.HomeAggregates
+ import com.drdisagree.teledrive.data.local.entity.LocalCopyRef
++import com.drdisagree.teledrive.data.local.entity.NameSizeRef
+ import com.drdisagree.teledrive.domain.model.BackupState
+ import kotlinx.coroutines.flow.Flow
+ 
+@@ -566,6 +567,40 @@ interface FileDao {
+     )
+     suspend fun cloudFileLocalCopies(chatId: Long?): List<LocalCopyRef>
+ 
++    /**
++     * Bulk scan index, one query each instead of one per phone file:
++     * verified cloud copies already linked to a phone path, cloud files
++     * with no phone path (adopt candidates), and trashed name+size keys.
++     */
++    @Query(
++        """SELECT * FROM files
++           WHERE localPath IS NOT NULL AND messageId IS NOT NULL
++             AND backupState = 'BACKED_UP' AND trashedAt IS NULL
++             AND chatId IS :chatId"""
++    )
++    suspend fun backedUpLinkedFiles(chatId: Long?): List<FileEntity>
++
++    @Query(
++        """SELECT * FROM files
++           WHERE localPath IS NULL AND messageId IS NOT NULL
++             AND trashedAt IS NULL AND chatId IS :chatId"""
++    )
++    suspend fun unlinkedRemoteFiles(chatId: Long?): List<FileEntity>
++
++    @Query(
++        """SELECT name, sizeBytes FROM files
++           WHERE trashedAt IS NOT NULL AND chatId IS :chatId"""
++    )
++    suspend fun trashedNameSizes(chatId: Long?): List<NameSizeRef>
++
++    /** Every cloud file that could come back to this phone (restore). */
++    @Query(
++        """SELECT * FROM files
++           WHERE trashedAt IS NULL AND messageId IS NOT NULL
++             AND remoteFileId IS NOT NULL AND chatId IS :chatId"""
++    )
++    suspend fun cloudFilesForRestore(chatId: Long?): List<FileEntity>
++
+     /** A backup scan only walks device folders, so these need queueing by id. */
+     @Query(
+         """SELECT id FROM files
+diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/TransferDao.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/TransferDao.kt
+index 9f88b1f..0c71b47 100644
+--- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/TransferDao.kt
++++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/TransferDao.kt
+@@ -5,6 +5,7 @@ import androidx.room.Insert
+ import androidx.room.OnConflictStrategy
+ import androidx.room.Query
+ import androidx.room.Update
++import com.drdisagree.teledrive.data.local.entity.SessionTransferStats
+ import com.drdisagree.teledrive.data.local.entity.TransferEntity
+ import com.drdisagree.teledrive.domain.model.TransferStage
+ import com.drdisagree.teledrive.domain.model.TransferState
+@@ -279,4 +280,33 @@ interface TransferDao {
+ 
+     @Query("SELECT * FROM transfers WHERE backupSessionId = :sessionId")
+     suspend fun bySession(sessionId: String): List<TransferEntity>
++
++    @Query(
++        """SELECT COUNT(*) AS totalFiles,
++              COALESCE(SUM(state = 'COMPLETED'), 0) AS completedFiles,
++              COALESCE(SUM(state = 'FAILED'), 0) AS failedFiles,
++              COALESCE(SUM(state = 'QUEUED'), 0) AS queuedFiles,
++              COALESCE(SUM(state = 'RUNNING'), 0) AS runningFiles,
++              COALESCE(SUM(state = 'PAUSED'), 0) AS pausedFiles,
++              COALESCE(SUM(sizeBytes), 0) AS totalBytes,
++              COALESCE(SUM(CASE
++                  WHEN state = 'COMPLETED' THEN sizeBytes
++                  WHEN state = 'RUNNING' THEN MIN(transferredBytes, sizeBytes)
++                  ELSE 0 END), 0) AS transferredBytes,
++              COALESCE(SUM(CASE WHEN state = 'RUNNING'
++                  THEN speedBytesPerSecond ELSE 0 END), 0) AS speedBytesPerSecond
++           FROM transfers
++           WHERE backupSessionId = :sessionId AND state != 'CANCELLED'"""
++    )
++    fun observeSessionStats(sessionId: String): Flow<SessionTransferStats>
++
++    /** Every restore transfer; the restore state derives from these rows. */
++    @Query("SELECT * FROM transfers WHERE type = 'RESTORE' ORDER BY createdAt ASC")
++    fun observeRestores(): Flow<List<TransferEntity>>
++
++    @Query(
++        """UPDATE transfers SET state = :to, updatedAt = :updatedAt
++           WHERE type = 'RESTORE' AND state = :from"""
++    )
++    suspend fun setRestoreState(from: TransferState, to: TransferState, updatedAt: Long)
+ }
+diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/entity/LocalCopyRef.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/entity/LocalCopyRef.kt
+index cd9191e..f91353c 100644
+--- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/entity/LocalCopyRef.kt
++++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/entity/LocalCopyRef.kt
+@@ -4,3 +4,9 @@ data class LocalCopyRef(
+     val id: String,
+     val localPath: String
+ )
++
++/** Name+size key of a trashed file, for the bulk backup scan index. */
++data class NameSizeRef(
++    val name: String,
++    val sizeBytes: Long
++)
+diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/entity/SessionTransferStats.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/entity/SessionTransferStats.kt
+new file mode 100644
+index 0000000..d1caabb
+--- /dev/null
++++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/entity/SessionTransferStats.kt
+@@ -0,0 +1,14 @@
++package com.drdisagree.teledrive.data.local.entity
++
++/** One-row aggregate over a backup session's transfers (live state). */
++data class SessionTransferStats(
++    val totalFiles: Int,
++    val completedFiles: Int,
++    val failedFiles: Int,
++    val queuedFiles: Int,
++    val runningFiles: Int,
++    val pausedFiles: Int,
++    val totalBytes: Long,
++    val transferredBytes: Long,
++    val speedBytesPerSecond: Long
++)
+diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/BackupLiveState.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/BackupLiveState.kt
+new file mode 100644
+index 0000000..95aa21a
+--- /dev/null
++++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/BackupLiveState.kt
+@@ -0,0 +1,123 @@
++package com.drdisagree.teledrive.domain.model
++
++import com.drdisagree.teledrive.core.common.AppError
++
++/**
++ * The one true backup state every surface reads (Backup page, Home card,
++ * Files card, Transfers, notification): same phase, same file counts,
++ * same percent everywhere. Percent is by file count, never bytes.
++ */
++enum class BackupPhase {
++    /** Nothing running and nothing known to be left (or not checked yet). */
++    IDLE,
++
++    /** Checking phone files; uploads already found run at the same time. */
++    SCANNING,
++
++    BACKING_UP,
++
++    PAUSED,
++
++    /** Queued but nothing running (Wi-Fi / charging / network hold). */
++    WAITING,
++
++    /** Finished with everything backed up. */
++    DONE,
++
++    /** Finished, but some files failed. */
++    FAILED
++}
++
++data class BackupLiveState(
++    val phase: BackupPhase = BackupPhase.IDLE,
++    val sessionId: String? = null,
++    val trigger: BackupTrigger? = null,
++    /** Scan progress (SCANNING): files checked so far / files to check. */
++    val scanChecked: Int = 0,
++    val scanTotal: Int = 0,
++    /** Upload progress by file count. */
++    val completedFiles: Int = 0,
++    val totalFiles: Int = 0,
++    val failedFiles: Int = 0,
++    /** Files in the backup folders in total (uploaded + already safe). */
++    val totalProtectedFiles: Int = 0,
++    val speedBytesPerSecond: Long = 0,
++    /** Seconds left at the current speed; null until a speed is known. */
++    val etaSeconds: Long? = null,
++    val lastBackupAt: Long? = null,
++    /** One-shot message for the user (start failure, nothing to do). */
++    val notice: AppError? = null,
++    val noticeText: String? = null
++) {
++    val filesLeft: Int
++        get() = (totalFiles - completedFiles - failedFiles).coerceAtLeast(0)
++
++    /** 0..100, by file count; scanning counts checked files. */
++    val percent: Int
++        get() = when {
++            phase == BackupPhase.SCANNING ||
++                (phase == BackupPhase.PAUSED && scanTotal > 0 && scanChecked < scanTotal) ->
++                if (scanTotal > 0) (scanChecked * 100 / scanTotal).coerceIn(0, 100) else 0
++            BackupPhase.DONE -> 100
++            else ->
++                if (totalFiles > 0) (completedFiles * 100 / totalFiles).coerceIn(0, 100) else 0
++        }
++
++    val progress: Float get() = percent / 100f
++
++    val isActive: Boolean
++        get() = phase == BackupPhase.SCANNING || phase == BackupPhase.BACKING_UP ||
++            phase == BackupPhase.PAUSED || phase == BackupPhase.WAITING
++}
++
++/** One folder that can be restored, with only its missing files counted. */
++data class RestoreFolder(
++    /** Full original folder path relative to storage root ("" = root). */
++    val key: String,
++    /** Leaf folder name shown to the user (file/folder titles stay as-is). */
++    val name: String,
++    val missingFiles: Int,
++    val missingBytes: Long,
++    val totalFiles: Int
++)
++
++enum class RestorePhase {
++    IDLE,
++    RESTORING,
++    PAUSED,
++    WAITING,
++    DONE,
++    FAILED
++}
++
++data class RestoreLiveState(
++    val phase: RestorePhase = RestorePhase.IDLE,
++    val completedFiles: Int = 0,
++    val totalFiles: Int = 0,
++    val failedFiles: Int = 0,
++    val totalBytes: Long = 0,
++    val speedBytesPerSecond: Long = 0,
++    val etaSeconds: Long? = null,
++    /** Folder leaf name + file name currently downloading, when known. */
++    val currentFolder: String? = null,
++    val currentFile: String? = null
++) {
++    val filesLeft: Int
++        get() = (totalFiles - completedFiles - failedFiles).coerceAtLeast(0)
++
++    val percent: Int
++        get() = when (phase) {
++            RestorePhase.DONE -> 100
++            else -> if (totalFiles > 0) {
++                (completedFiles * 100 / totalFiles).coerceIn(0, 100)
++            } else {
++                0
++            }
++        }
++
++    val progress: Float get() = percent / 100f
++
++    val isActive: Boolean
++        get() = phase == RestorePhase.RESTORING || phase == RestorePhase.PAUSED ||
++            phase == RestorePhase.WAITING
++}
+diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/BackupSession.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/BackupSession.kt
+index 8020532..e36e9b7 100644
+--- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/BackupSession.kt
++++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/BackupSession.kt
+@@ -13,11 +13,11 @@ data class BackupSession(
+     val startedAt: Long,
+     val completedAt: Long?
+ ) {
++    /** By file count everywhere, so every page shows the same percent. */
+     val progress: Float
+-        get() = when {
+-            totalBytes > 0 -> (transferredBytes.toFloat() / totalBytes).coerceIn(0f, 1f)
+-            totalFiles > 0 ->
+-                ((completedFiles + failedFiles).toFloat() / totalFiles).coerceIn(0f, 1f)
+-            else -> 0f
++        get() = if (totalFiles > 0) {
++            (completedFiles.toFloat() / totalFiles).coerceIn(0f, 1f)
++        } else {
++            0f
+         }
+ }
+diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/BackupSessionStatus.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/BackupSessionStatus.kt
+index 6a1e1ab..474bfc9 100644
+--- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/BackupSessionStatus.kt
++++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/BackupSessionStatus.kt
+@@ -1,6 +1,8 @@
+ package com.drdisagree.teledrive.domain.model
+ 
+ enum class BackupSessionStatus {
++    /** Scan still running; uploads found so far already run. */
++    SCANNING,
+     RUNNING,
+     PAUSED,
+     COMPLETED,
+diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/repository/BackupRepository.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/repository/BackupRepository.kt
+index 76acc1f..03f2b79 100644
+--- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/repository/BackupRepository.kt
++++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/repository/BackupRepository.kt
+@@ -2,8 +2,11 @@ package com.drdisagree.teledrive.domain.repository
+ 
+ import com.drdisagree.teledrive.core.common.AppResult
+ import com.drdisagree.teledrive.core.files.LocalCleanup
++import com.drdisagree.teledrive.domain.model.BackupLiveState
+ import com.drdisagree.teledrive.domain.model.BackupSession
+ import com.drdisagree.teledrive.domain.model.BackupTrigger
++import com.drdisagree.teledrive.domain.model.RestoreFolder
++import com.drdisagree.teledrive.domain.model.RestoreLiveState
+ import kotlinx.coroutines.flow.Flow
+ 
+ interface BackupRepository {
+@@ -12,11 +15,35 @@ interface BackupRepository {
+ 
+     fun observeLastBackupAt(): Flow<Long?>
+ 
++    /**
++     * The one true backup state: Backup page, Home card, Files card,
++     * Transfers and the notification all read this, so phase, counts and
++     * percent can never disagree between pages.
++     */
++    fun observeLiveState(): Flow<BackupLiveState>
++
++    /** The one true restore state, same idea as [observeLiveState]. */
++    fun observeRestoreState(): Flow<RestoreLiveState>
++
+     /** Returns the session id, or null when there is nothing to back up. */
+     suspend fun startBackup(trigger: BackupTrigger): AppResult<String?>
+ 
++    /**
++     * "Backup now" from the UI: the scan runs in the repository's own
++     * scope, so leaving the page (or the page's ViewModel dying) never
++     * cancels it or resets its state. Progress and any failure arrive
++     * through [observeLiveState].
++     */
++    fun startBackupInBackground(trigger: BackupTrigger)
++
+     suspend fun pauseBackup(sessionId: String)
+ 
++    /** Pause whatever is scanning/backing up right now (scan included). */
++    suspend fun pauseLiveBackup()
++
++    /** Resume whatever is paused right now, as a manual run. */
++    suspend fun resumeLiveBackup()
++
+     /**
+      * [manual] = the user pressed Resume / Back up now themselves: the
+      * session becomes a manual run, so Wi-Fi-only / charging / auto-off
+@@ -47,9 +74,29 @@ interface BackupRepository {
+      */
+     suspend fun clearBackedUpFromPhone(): AppResult<LocalCleanup>
+ 
++    /**
++     * Restore page: cloud backup folders with their missing-file counts,
++     * plus the total cloud backup file count. Only missing files restore,
++     * into their original folders.
++     */
++    suspend fun restoreFolders(): AppResult<Pair<Int, List<RestoreFolder>>>
++
++    /**
++     * Queues a restore for every missing cloud file in [folderKeys]
++     * (null = all folders). Returns how many were queued.
++     */
++    suspend fun restoreSelected(folderKeys: Set<String>?): AppResult<Int>
++
++    suspend fun pauseRestore()
++
++    suspend fun resumeRestore()
++
++    /** Dismisses the restore done/failed summary. */
++    fun dismissRestore()
++
+     /**
+      * Restore (e.g. a new phone): queues a download for every cloud file
+      * that has no copy on this phone. Returns how many were queued.
+      */
+-    suspend fun restoreMissing(): AppResult<Int>
++    suspend fun restoreMissing(): AppResult<Int> = restoreSelected(null)
+ }
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/CountingBackupSessionTracker.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/CountingBackupSessionTracker.kt
+index 3ed9852..6a51841 100644
+--- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/CountingBackupSessionTracker.kt
++++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/CountingBackupSessionTracker.kt
+@@ -20,7 +20,14 @@ open class CountingBackupSessionTracker(
+         if (session.status == BackupSessionStatus.CANCELLED) return
+ 
+         val counts = countSession(transferDao.bySession(id))
+-        val wasRunning = session.status != BackupSessionStatus.COMPLETED
++        val wasActive = session.status == BackupSessionStatus.SCANNING ||
++            session.status == BackupSessionStatus.RUNNING ||
++            session.status == BackupSessionStatus.PAUSED
++        // While the scan is still running more files are coming, so the
++        // session can never settle early just because the first uploads
++        // finished before the scan did.
++        val scanning = session.status == BackupSessionStatus.SCANNING
++        val settled = counts.settled && !scanning
+         backupDao.updateSession(
+             session.copy(
+                 totalFiles = counts.totalFiles,
+@@ -29,14 +36,18 @@ open class CountingBackupSessionTracker(
+                 totalBytes = counts.totalBytes,
+                 transferredBytes = counts.transferredBytes,
+                 status = when {
++                    scanning -> BackupSessionStatus.SCANNING
+                     counts.pausedFiles > 0 &&
+-                        session.status == BackupSessionStatus.PAUSED -> BackupSessionStatus.PAUSED
+-                    counts.settled && counts.totalFiles == 0 -> BackupSessionStatus.CANCELLED
+-                    counts.settled -> BackupSessionStatus.COMPLETED
++                        session.status == BackupSessionStatus.PAUSED ->
++                        BackupSessionStatus.PAUSED
++                    settled && counts.totalFiles == 0 -> BackupSessionStatus.CANCELLED
++                    settled && counts.failedFiles > 0 ->
++                        BackupSessionStatus.COMPLETED_WITH_ERRORS
++                    settled -> BackupSessionStatus.COMPLETED
+                     counts.allPaused -> BackupSessionStatus.PAUSED
+                     else -> BackupSessionStatus.RUNNING
+                 },
+-                completedAt = if (counts.settled && counts.pausedFiles == 0) {
++                completedAt = if (settled && counts.pausedFiles == 0) {
+                     System.currentTimeMillis()
+                 } else {
+                     session.completedAt
+@@ -44,7 +55,7 @@ open class CountingBackupSessionTracker(
+             )
+         )
+ 
+-        if (counts.settled && wasRunning && counts.totalFiles > 0) {
++        if (settled && wasActive && counts.totalFiles > 0) {
+             onSessionSettled(counts)
+         }
+     }
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferExecutor.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferExecutor.kt
+index d1ecaff..29e4911 100644
+--- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferExecutor.kt
++++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferExecutor.kt
+@@ -597,7 +597,7 @@ class TransferExecutor(
+         transfer: TransferEntity,
+         entity: FileEntity
+     ): TransferOutcome {
+-        val folderPath = downloadFolderOf(entity)
++        val folderPath = downloadFolderOf(transfer, entity)
+         val target = downloadWriter.openPartial(
+             fileName = entity.name,
+             mimeType = entity.mimeType,
+@@ -664,8 +664,16 @@ class TransferExecutor(
+         }
+     }
+ 
+-    private suspend fun downloadFolderOf(entity: FileEntity): String? =
+-        if (settingsRepository.preferences.first().keepFolderStructure) {
++    private suspend fun downloadFolderOf(
++        transfer: TransferEntity,
++        entity: FileEntity
++    ): String? =
++        // Restore always returns a file to its original folder (the drive
++        // folder of a backed-up file is its phone folder), whatever the
++        // download folder-structure setting says.
++        if (transfer.type == TransferType.RESTORE ||
++            settingsRepository.preferences.first().keepFolderStructure
++        ) {
+             folderPathResolver.pathOf(entity.folderId)
+         } else {
+             null
+@@ -676,7 +684,7 @@ class TransferExecutor(
+         entity: FileEntity
+     ): TransferOutcome? {
+         val contentHash = entity.contentHash ?: return null
+-        val folderPath = downloadFolderOf(entity)
++        val folderPath = downloadFolderOf(transfer, entity)
+         val existing = withContext(Dispatchers.IO) {
+             downloadWriter.findCopy(entity.name, folderPath, entity.sizeBytes, contentHash)
+         } ?: return null
+@@ -732,7 +740,7 @@ class TransferExecutor(
+         var writtenBytes = 0L
+         var verificationFailed = false
+ 
+-        val folderPath = downloadFolderOf(entity)
++        val folderPath = downloadFolderOf(transfer, entity)
+         val savedPath = downloadWriter.write(
+             fileName = entity.name,
+             mimeType = entity.mimeType,
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferQueueDrainer.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferQueueDrainer.kt
+index 9600746..c96ff06 100644
+--- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferQueueDrainer.kt
++++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferQueueDrainer.kt
+@@ -78,7 +78,12 @@ class TransferQueueDrainer(
+                             val next = claimNextQueued(
+                                 includeBackups = true,
+                                 includeAutoBackups = prefs.autoBackupEnabled && hold == null,
+-                                maxUploadMb = prefs.gochaoMaxUploadMb
++                                maxUploadMb = prefs.gochaoMaxUploadMb,
++                                // 2-3 uploads at once (inside the user's /
++                                // Pro concurrency limit): one slow or failed
++                                // file never holds the whole queue.
++                                maxUploads = concurrencyOf(prefs)
++                                    .coerceAtMost(MAX_UPLOAD_CONCURRENCY)
+                             )
+                             if (next == null) {
+                                 if (hold != null &&
+@@ -214,12 +219,13 @@ class TransferQueueDrainer(
+     private suspend fun claimNextQueued(
+         includeBackups: Boolean,
+         includeAutoBackups: Boolean,
+-        maxUploadMb: Int
++        maxUploadMb: Int,
++        maxUploads: Int
+     ): String? = claimLock.withLock {
+-        val uploading = executing.values.any { !it.isIncoming }
++        val uploading = executing.values.count { !it.isIncoming }
+         val next = nextClaimable(
+             includeBackups, includeAutoBackups, maxUploadMb,
+-            executing.keys, includeUploads = !uploading
++            executing.keys, includeUploads = uploading < maxUploads
+         )
+             ?: return@withLock null
+         transferDao.setState(next.id, TransferState.RUNNING, System.currentTimeMillis())
+@@ -299,6 +305,7 @@ class TransferQueueDrainer(
+     private companion object {
+         const val TAG = "TransferQueue"
+         const val MAX_CONCURRENCY = 6
++        const val MAX_UPLOAD_CONCURRENCY = 3
+         const val CLAIM_BATCH = 50
+         const val SLOT_WAIT_MS = 5_000L
+         const val IDLE_POLL_MS = 1_000L
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/BackupRepositoryImpl.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/BackupRepositoryImpl.kt
+index 4c80011..e99d57c 100644
+--- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/BackupRepositoryImpl.kt
++++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/BackupRepositoryImpl.kt
+@@ -17,15 +17,21 @@ import com.drdisagree.teledrive.data.local.dao.TransferDao
+ import com.drdisagree.teledrive.data.local.entity.BackupRecordEntity
+ import com.drdisagree.teledrive.data.local.entity.BackupSessionEntity
+ import com.drdisagree.teledrive.data.local.entity.FileEntity
++import com.drdisagree.teledrive.data.local.entity.SessionTransferStats
+ import com.drdisagree.teledrive.data.local.entity.TransferEntity
+ import com.drdisagree.teledrive.data.mapper.toDomain
+ import com.drdisagree.teledrive.domain.model.BackupDecision
++import com.drdisagree.teledrive.domain.model.BackupLiveState
++import com.drdisagree.teledrive.domain.model.BackupPhase
+ import com.drdisagree.teledrive.domain.model.BackupSession
+ import com.drdisagree.teledrive.domain.model.BackupSessionStatus
+ import com.drdisagree.teledrive.domain.model.BackupState
+ import com.drdisagree.teledrive.domain.model.BackupTrigger
+ import com.drdisagree.teledrive.domain.model.ExclusionType
+ import com.drdisagree.teledrive.domain.model.FileCategory
++import com.drdisagree.teledrive.domain.model.RestoreFolder
++import com.drdisagree.teledrive.domain.model.RestoreLiveState
++import com.drdisagree.teledrive.domain.model.RestorePhase
+ import com.drdisagree.teledrive.domain.model.TransferState
+ import com.drdisagree.teledrive.domain.repository.BackupRepository
+ import com.drdisagree.teledrive.domain.repository.ChannelRepository
+@@ -37,14 +43,37 @@ import com.drdisagree.teledrive.domain.usecase.ExclusionCandidate
+ import com.drdisagree.teledrive.domain.usecase.ExistingBackupRecord
+ import java.io.File
+ import java.util.UUID
++import kotlinx.coroutines.CoroutineScope
++import kotlinx.coroutines.ExperimentalCoroutinesApi
++import kotlinx.coroutines.SupervisorJob
++import kotlinx.coroutines.delay
+ import kotlinx.coroutines.flow.Flow
+-import kotlinx.coroutines.flow.firstOrNull
++import kotlinx.coroutines.flow.MutableStateFlow
++import kotlinx.coroutines.flow.SharingStarted
++import kotlinx.coroutines.flow.StateFlow
++import kotlinx.coroutines.flow.combine
+ import kotlinx.coroutines.flow.first
++import kotlinx.coroutines.flow.firstOrNull
++import kotlinx.coroutines.flow.flatMapLatest
++import kotlinx.coroutines.flow.flowOf
+ import kotlinx.coroutines.flow.map
++import kotlinx.coroutines.flow.stateIn
++import kotlinx.coroutines.flow.update
++import kotlinx.coroutines.launch
+ import kotlinx.coroutines.sync.Mutex
+ import kotlinx.coroutines.sync.withLock
+ import kotlinx.coroutines.withContext
+ 
++/**
++ * Backup engine + the one shared live state.
++ *
++ * Scan and upload overlap: files are queued in small batches as the scan
++ * finds them, so uploading starts long before the scan ends. The scan
++ * runs in this repository's own scope (see [startBackupInBackground]),
++ * never in a page's ViewModel, so leaving the Backup page cannot cancel
++ * it or reset its state.
++ */
++@OptIn(ExperimentalCoroutinesApi::class)
+ class BackupRepositoryImpl(
+     private val backupDao: BackupDao,
+     private val fileDao: FileDao,
+@@ -63,19 +92,302 @@ class BackupRepositoryImpl(
+ ) : BackupRepository {
+ 
+     private val scanLock = Mutex()
++    private val scope = CoroutineScope(SupervisorJob() + dispatchers.io)
++
++    private data class ScanState(
++        val trigger: BackupTrigger,
++        val id: String = UUID.randomUUID().toString(),
++        val checked: Int = 0,
++        val total: Int = 0,
++        val paused: Boolean = false,
++        val cancelled: Boolean = false,
++        val sessionId: String? = null,
++        val etaSeconds: Long? = null,
++        val startedAt: Long = System.currentTimeMillis()
++    )
++
++    private data class Notice(val error: AppError? = null, val text: String? = null)
++
++    private data class RestoreSession(
++        val fileIds: Set<String>,
++        val folderByFileId: Map<String, String>,
++        val totalBytes: Long,
++        val startedAt: Long,
++        val enqueueDone: Boolean = false
++    )
++
++    private val scanState = MutableStateFlow<ScanState?>(null)
++    private val notice = MutableStateFlow<Notice?>(null)
++    private val restoreSession = MutableStateFlow<RestoreSession?>(null)
++
++    // Speed smoothing for the countdown (single collector: stateIn below).
++    private var smoothedSpeed = 0L
++    private var smoothedRestoreSpeed = 0L
+ 
+     override fun observeActiveSession(): Flow<BackupSession?> =
+         backupDao.observeActiveSession().map { it?.toDomain() }
+ 
+     override fun observeLastBackupAt(): Flow<Long?> = backupDao.observeLastBackupAt()
+ 
++    private val sessionWithStats:
++        Flow<Pair<BackupSessionEntity?, SessionTransferStats?>> =
++        backupDao.observeActiveSession().flatMapLatest { session ->
++            if (session == null) {
++                flowOf(session to null)
++            } else {
++                transferDao.observeSessionStats(session.id).map { session to it }
++            }
++        }
++
++    private val liveState: StateFlow<BackupLiveState> = combine(
++        scanState,
++        sessionWithStats,
++        backupDao.observeRecentSessions(1),
++        notice,
++        backupDao.observeLastBackupAt()
++    ) { scan, sessionAndStats, recent, noticeValue, lastBackupAt ->
++        val (session, stats) = sessionAndStats
++        deriveLiveState(scan, session, stats, recent.firstOrNull(), noticeValue, lastBackupAt)
++    }.stateIn(scope, SharingStarted.Eagerly, BackupLiveState())
++
++    override fun observeLiveState(): Flow<BackupLiveState> = liveState
++
++    private fun deriveLiveState(
++        scan: ScanState?,
++        session: BackupSessionEntity?,
++        stats: SessionTransferStats?,
++        recent: BackupSessionEntity?,
++        noticeValue: Notice?,
++        lastBackupAt: Long?
++    ): BackupLiveState {
++        val rawSpeed = stats?.speedBytesPerSecond ?: 0L
++        smoothedSpeed = smooth(smoothedSpeed, rawSpeed)
++        val speed = if (rawSpeed > 0) smoothedSpeed else 0L
++
++        fun eta(): Long? {
++            if (stats == null || speed <= 0) return null
++            val remaining = (stats.totalBytes - stats.transferredBytes).coerceAtLeast(0)
++            return remaining / speed
++        }
++
++        val base = BackupLiveState(
++            sessionId = session?.id ?: scan?.sessionId,
++            trigger = scan?.trigger ?: session?.trigger ?: recent?.trigger,
++            scanChecked = scan?.checked ?: 0,
++            scanTotal = scan?.total ?: 0,
++            completedFiles = stats?.completedFiles ?: session?.completedFiles ?: 0,
++            totalFiles = stats?.totalFiles ?: session?.totalFiles ?: 0,
++            totalProtectedFiles = maxOf(
++                scan?.total ?: 0,
++                (stats?.totalFiles ?: session?.totalFiles ?: 0) +
++                    (session?.skippedFiles ?: 0)
++            ),
++            failedFiles = stats?.failedFiles ?: session?.failedFiles ?: 0,
++            speedBytesPerSecond = speed,
++            lastBackupAt = lastBackupAt,
++            notice = noticeValue?.error,
++            noticeText = noticeValue?.text
++        )
++        return when {
++            scan != null -> base.copy(
++                phase = if (scan.paused) BackupPhase.PAUSED else BackupPhase.SCANNING,
++                etaSeconds = if (scan.paused) null else scan.etaSeconds
++            )
++            session != null -> base.copy(
++                phase = when (session.status) {
++                    BackupSessionStatus.PAUSED -> BackupPhase.PAUSED
++                    BackupSessionStatus.SCANNING, BackupSessionStatus.RUNNING ->
++                        if ((stats?.runningFiles ?: 0) == 0 &&
++                            (stats?.queuedFiles ?: 0) > 0
++                        ) {
++                            BackupPhase.WAITING
++                        } else {
++                            BackupPhase.BACKING_UP
++                        }
++                    else -> BackupPhase.BACKING_UP
++                },
++                etaSeconds = if (session.status == BackupSessionStatus.PAUSED) {
++                    null
++                } else {
++                    eta()
++                }
++            )
++            recent?.status == BackupSessionStatus.COMPLETED -> base.copy(
++                phase = BackupPhase.DONE,
++                sessionId = recent.id,
++                completedFiles = recent.completedFiles,
++                totalFiles = recent.totalFiles,
++                failedFiles = recent.failedFiles,
++                totalProtectedFiles = recent.totalFiles + recent.skippedFiles,
++                speedBytesPerSecond = 0,
++                etaSeconds = null
++            )
++            recent?.status == BackupSessionStatus.COMPLETED_WITH_ERRORS ||
++                recent?.status == BackupSessionStatus.FAILED -> base.copy(
++                phase = BackupPhase.FAILED,
++                sessionId = recent.id,
++                completedFiles = recent.completedFiles,
++                totalFiles = recent.totalFiles,
++                failedFiles = recent.failedFiles,
++                totalProtectedFiles = recent.totalFiles + recent.skippedFiles,
++                speedBytesPerSecond = 0,
++                etaSeconds = null
++            )
++            else -> base.copy(phase = BackupPhase.IDLE, speedBytesPerSecond = 0)
++        }
++    }
++
++    private fun smooth(previous: Long, raw: Long): Long = when {
++        raw <= 0 -> previous
++        previous <= 0 -> raw
++        else -> (previous * 7 + raw * 3) / 10
++    }
++
++    private val restoreState: StateFlow<RestoreLiveState> = combine(
++        restoreSession,
++        transferDao.observeRestores()
++    ) { session, restores ->
++        deriveRestoreState(session, restores)
++    }.stateIn(scope, SharingStarted.Eagerly, RestoreLiveState())
++
++    override fun observeRestoreState(): Flow<RestoreLiveState> = restoreState
++
++    private fun deriveRestoreState(
++        session: RestoreSession?,
++        restores: List<TransferEntity>
++    ): RestoreLiveState {
++        val unfinished = restores.filter { !it.state.isTerminal }
++        // After a process restart the in-memory session is gone, but the
++        // restore rows are the truth: rebuild from the unfinished ones.
++        val effective = session ?: unfinished.takeIf { it.isNotEmpty() }?.let {
++            RestoreSession(
++                fileIds = it.mapNotNull { transfer -> transfer.fileId }.toSet(),
++                folderByFileId = emptyMap(),
++                totalBytes = it.sumOf { transfer -> transfer.sizeBytes },
++                startedAt = it.minOf { transfer -> transfer.createdAt },
++                enqueueDone = true
++            )
++        } ?: return RestoreLiveState()
++
++        val mine = restores.filter {
++            it.fileId in effective.fileIds &&
++                (it.createdAt >= effective.startedAt - 1_000 || !it.state.isTerminal)
++        }
++        val completed = mine.count { it.state == TransferState.COMPLETED }
++        val failed = mine.count {
++            it.state == TransferState.FAILED || it.state == TransferState.CANCELLED
++        }
++        val running = mine.filter { it.state == TransferState.RUNNING }
++        val queued = mine.count { it.state == TransferState.QUEUED }
++        val paused = mine.count { it.state == TransferState.PAUSED }
++        val total = effective.fileIds.size
++        val rawSpeed = running.sumOf { it.speedBytesPerSecond }
++        smoothedRestoreSpeed = smooth(smoothedRestoreSpeed, rawSpeed)
++        val speed = if (rawSpeed > 0) smoothedRestoreSpeed else 0L
++        val transferred = mine.sumOf {
++            when (it.state) {
++                TransferState.COMPLETED -> it.sizeBytes
++                TransferState.RUNNING -> minOf(it.transferredBytes, it.sizeBytes)
++                else -> 0L
++            }
++        }
++        val current = running.firstOrNull()
++        val settled = effective.enqueueDone && mine.isNotEmpty() &&
++            running.isEmpty() && queued == 0 && paused == 0 &&
++            completed + failed >= mine.size
++        return RestoreLiveState(
++            phase = when {
++                settled && failed > 0 -> RestorePhase.FAILED
++                settled -> RestorePhase.DONE
++                paused > 0 && running.isEmpty() && queued == 0 -> RestorePhase.PAUSED
++                running.isEmpty() && queued > 0 -> RestorePhase.WAITING
++                else -> RestorePhase.RESTORING
++            },
++            completedFiles = completed,
++            totalFiles = total,
++            failedFiles = failed,
++            totalBytes = effective.totalBytes,
++            speedBytesPerSecond = speed,
++            etaSeconds = if (speed > 0 && !settled && paused == 0) {
++                (effective.totalBytes - transferred).coerceAtLeast(0) / speed
++            } else {
++                null
++            },
++            currentFolder = current?.fileId?.let { effective.folderByFileId[it] },
++            currentFile = current?.displayName
++        )
++    }
++
++    override fun startBackupInBackground(trigger: BackupTrigger) {
++        // Instant feedback, and the old message is gone the moment a new
++        // backup starts (never a stale "already backed up" over a run).
++        notice.value = null
++        if (scanState.value == null && liveState.value.sessionId == null) {
++            scanState.value = ScanState(trigger)
++        }
++        scope.launch {
++            when (val result = startBackup(trigger)) {
++                is AppResult.Success -> {
++                    if (result.value == null && !liveState.value.isActive) {
++                        notice.value = Notice(text = "Everything is already backed up")
++                    }
++                }
++                is AppResult.Failure -> {
++                    if (trigger == BackupTrigger.MANUAL) {
++                        notice.value = Notice(error = result.error)
++                    }
++                }
++            }
++        }
++    }
++
+     override suspend fun startBackup(trigger: BackupTrigger): AppResult<String?> =
+         withContext(dispatchers.io) { scanLock.withLock { runBackup(trigger) } }
+ 
++    /** Bulk scan index: one query per table instead of several per file. */
++    private class ScanIndex(
++        val records: MutableMap<String, BackupRecordEntity>,
++        val linked: Map<String, FileEntity>,
++        val unlinked: Map<Pair<String, Long>, List<FileEntity>>,
++        val trashedKeys: Set<Pair<String, Long>>
++    )
++
++    private suspend fun loadScanIndex(chatId: Long?): ScanIndex = ScanIndex(
++        records = backupDao.recordsForChat(chatId)
++            .associateBy { it.sourcePath }.toMutableMap(),
++        linked = fileDao.backedUpLinkedFiles(chatId)
++            .mapNotNull { entity -> entity.localPath?.let { it to entity } }
++            .toMap(),
++        unlinked = fileDao.unlinkedRemoteFiles(chatId)
++            .groupBy { it.name to it.sizeBytes },
++        trashedKeys = fileDao.trashedNameSizes(chatId)
++            .map { it.name to it.sizeBytes }.toSet()
++    )
++
+     private suspend fun runBackup(trigger: BackupTrigger): AppResult<String?> {
++        // Adopt the optimistic state the UI tap created (keeping a Pause
++        // pressed in that instant), but own it by id so a queued second
++        // run can never clear this run's state.
++        val existing = scanState.value
++        val own = ScanState(
++            trigger = trigger,
++            paused = existing?.paused ?: false,
++            startedAt = existing?.startedAt ?: System.currentTimeMillis()
++        )
++        scanState.value = own
++        try {
++            return runBackupLocked(trigger)
++        } finally {
++            // The scan state only lives for the scan; the session row (or
++            // the recent-session row) carries the state from here on.
++            if (scanState.value?.id == own.id) scanState.value = null
++        }
++    }
++
++    private suspend fun runBackupLocked(trigger: BackupTrigger): AppResult<String?> {
+         val prefs = settingsRepository.preferences.first()
+         // Auto backup off means off: scheduled/instant/catch-up runs never
+-        // start; only an explicit manual "Back up now" may run. Checked
++        // start; only an explicit manual "Backup now" may run. Checked
+         // before the active-session test so a paused auto session cannot
+         // turn an automatic trigger into a retryable "already running".
+         if (trigger != BackupTrigger.MANUAL && !prefs.autoBackupEnabled) {
+@@ -88,10 +400,11 @@ class BackupRepositoryImpl(
+             if (trigger != BackupTrigger.MANUAL) {
+                 return AppResult.Failure(AppError.BackupAlreadyRunning)
+             }
+-            // "Back up now" while an automatic session exists (running but
++            // "Backup now" while an automatic session exists (running but
+             // held by Wi-Fi-only/charging, or paused): take that session
+             // over as a manual run so it starts on the first press, instead
+             // of failing or needing pause-then-resume by hand.
++            scanState.value = null
+             resumeBackup(active.id, manual = true)
+             return AppResult.Success(active.id)
+         }
+@@ -117,57 +430,149 @@ class BackupRepositoryImpl(
+             .minOrNull() ?: 0
+         val maxSizeBytes = maxSizeMb.toLong() * 1024 * 1024
+         val skipHidden = exclusions.any { it.type == ExclusionType.HIDDEN }
++
++        // Real scan progress needs the real total: one fast listing pass
++        // (names only, no database, no hashing), then the checking pass.
++        val totalCandidates = scanCandidates(folders, skipHidden).files.count()
++        scanState.update { it?.copy(total = totalCandidates, checked = 0) }
++        val index = loadScanIndex(activeChatId)
+         val scan = scanCandidates(folders, skipHidden)
+ 
+-        var totalBytes = 0L
++        var session: BackupSessionEntity? = null
++        var enqueuedFiles = 0
++        var enqueuedBytes = 0L
+         var skipped = 0
+         var candidateCount = 0
+         val reasons = mutableMapOf<BackupDecision, Int>()
+-        val toBackup = mutableListOf<File>()
+-        // Streamed, not collected: a huge backup folder must not hold
+-        // every candidate File in memory at once.
++        val batch = mutableListOf<File>()
++        var lastProgressAt = 0L
++        var lastChecked = 0
++        var scanRate = 0.0
++
++        suspend fun flushBatch() {
++            if (batch.isEmpty()) return
++            if (scanState.value?.cancelled == true) {
++                batch.clear()
++                return
++            }
++            val current = session ?: BackupSessionEntity(
++                id = UUID.randomUUID().toString(),
++                trigger = trigger,
++                status = BackupSessionStatus.SCANNING,
++                totalFiles = 0,
++                skippedFiles = skipped,
++                totalBytes = 0,
++                startedAt = scanState.value?.startedAt ?: System.currentTimeMillis()
++            ).also {
++                backupDao.upsertSession(it)
++                session = it
++                scanState.update { state -> state?.copy(sessionId = it.id) }
++            }
++            val fileIds = batch.map {
++                registerFile(it, backupFolderIdFor(it, activeChatId), activeChatId)
++            }
++            enqueuedFiles += batch.size
++            enqueuedBytes += batch.sumOf { it.length() }
++            batch.clear()
++            // Uploads start now, while the scan keeps checking: the
++            // session stays SCANNING so it cannot settle early.
++            transferRepository.enqueueBackupBatch(
++                fileIds, current.id,
++                requeuePaused = trigger == BackupTrigger.MANUAL &&
++                    scanState.value?.paused != true
++            )
++            if (scanState.value?.paused == true) {
++                pauseSessionTransfers(current.id)
++            }
++            backupDao.sessionById(current.id)?.let { row ->
++                if (row.status == BackupSessionStatus.SCANNING) {
++                    backupDao.updateSession(
++                        row.copy(
++                            totalFiles = maxOf(row.totalFiles, enqueuedFiles),
++                            totalBytes = maxOf(row.totalBytes, enqueuedBytes),
++                            skippedFiles = skipped
++                        )
++                    )
++                }
++            }
++        }
++
+         for (candidate in scan.files) {
+-            candidateCount++
+-            if (backupDao.recordByPath(candidate.absolutePath, activeChatId) == null &&
+-                (adoptLinkedUpload(candidate, activeChatId) ||
+-                        reviveTrashedUpload(candidate, activeChatId) ||
+-                        adoptUploadedCopy(candidate, activeChatId))
++            // Pause holds the scan itself (and its uploads); cancel stops it.
++            while (scanState.value?.paused == true &&
++                scanState.value?.cancelled != true
+             ) {
+-                skipped++
+-                continue
++                delay(200)
+             }
+-            val record = backupDao.recordByPath(candidate.absolutePath, activeChatId)
+-            val mime = MimeTypes.fromFileName(candidate.name)
+-            val decision = decideBackupAction(
+-                candidate = ExclusionCandidate(
+-                    absolutePath = candidate.absolutePath,
+-                    sizeBytes = candidate.length(),
+-                    mimeType = mime,
+-                    isHidden = candidate.name.startsWith('.')
+-                ),
+-                modifiedAt = candidate.lastModified(),
+-                existingRecord = record?.let {
+-                    ExistingBackupRecord(
+-                        it.sizeBytes, it.modifiedAt, it.contentHash
+-                    )
+-                },
+-                exclusions = exclusions,
+-                maxFileSizeBytes = maxSizeBytes,
+-                contentHashProvider = { Hashing.sha256(candidate) }
++            if (scanState.value?.cancelled == true) break
++            candidateCount++
++
++            val record = index.records[candidate.absolutePath]
++            val adopted = record == null && adoptAlreadyCloud(
++                candidate, activeChatId, index
+             )
+-            if (decision == BackupDecision.BACKUP) {
+-                toBackup.add(candidate)
+-                totalBytes += candidate.length()
+-            } else {
++            if (adopted) {
+                 skipped++
+-                reasons[decision] = (reasons[decision] ?: 0) + 1
++            } else {
++                val decision = decideBackupAction(
++                    candidate = ExclusionCandidate(
++                        absolutePath = candidate.absolutePath,
++                        sizeBytes = candidate.length(),
++                        mimeType = MimeTypes.fromFileName(candidate.name),
++                        isHidden = candidate.name.startsWith('.')
++                    ),
++                    modifiedAt = candidate.lastModified(),
++                    existingRecord = record?.let {
++                        ExistingBackupRecord(
++                            it.sizeBytes, it.modifiedAt, it.contentHash
++                        )
++                    },
++                    exclusions = exclusions,
++                    maxFileSizeBytes = maxSizeBytes,
++                    contentHashProvider = { Hashing.sha256(candidate) }
++                )
++                if (decision == BackupDecision.BACKUP) {
++                    batch.add(candidate)
++                    if (batch.size >= ENQUEUE_BATCH) flushBatch()
++                } else {
++                    skipped++
++                    reasons[decision] = (reasons[decision] ?: 0) + 1
++                }
++            }
++
++            // Progress at most every 100 ms: exact counts, no UI churn.
++            val now = System.currentTimeMillis()
++            if (now - lastProgressAt >= 100 || candidateCount == totalCandidates) {
++                if (lastProgressAt > 0 && now > lastProgressAt) {
++                    val rate = (candidateCount - lastChecked) * 1000.0 /
++                        (now - lastProgressAt)
++                    scanRate = if (scanRate <= 0) rate else scanRate * 0.7 + rate * 0.3
++                }
++                lastProgressAt = now
++                lastChecked = candidateCount
++                val remaining = (totalCandidates - candidateCount).coerceAtLeast(0)
++                scanState.update {
++                    it?.copy(
++                        checked = candidateCount,
++                        etaSeconds = if (scanRate > 0) {
++                            (remaining / scanRate).toLong()
++                        } else {
++                            null
++                        }
++                    )
++                }
+             }
+         }
++        flushBatch()
+ 
++        if (scanState.value?.cancelled == true) {
++            return AppResult.Success(session?.id)
++        }
+         if (candidateCount == 0 && (scan.unreadable > 0 || storageUnreadable())) {
+             return AppResult.Failure(AppError.BackupFoldersUnreadable)
+         }
+-        if (toBackup.isEmpty()) {
++        val current = session
++        if (current == null) {
+             SafeLog.d(
+                 TAG,
+                 "Backup scan: nothing to do, $skipped of $candidateCount skipped, " +
+@@ -177,95 +582,100 @@ class BackupRepositoryImpl(
+         }
+ 
+         // The scan can take a while; if auto backup was switched off during
+-        // it, this automatic run must not create a session at all.
+-        if (trigger != BackupTrigger.MANUAL &&
+-            !settingsRepository.preferences.first().autoBackupEnabled
+-        ) {
+-            return AppResult.Failure(
+-                AppError.UnsupportedOperation("Automatic backup is off.")
+-            )
++        // it, this automatic run pauses instead of uploading.
++        backupDao.sessionById(current.id)?.let { row ->
++            backupDao.updateSession(row.copy(skippedFiles = skipped))
+         }
+-        val session = BackupSessionEntity(
+-            id = UUID.randomUUID().toString(),
+-            trigger = trigger,
+-            status = BackupSessionStatus.RUNNING,
+-            totalFiles = toBackup.size,
+-            skippedFiles = skipped,
+-            totalBytes = totalBytes,
+-            startedAt = System.currentTimeMillis()
+-        )
+-        backupDao.upsertSession(session)
+-
+-        for (batch in toBackup.chunked(ENQUEUE_BATCH)) {
+-            val fileIds = batch.map {
+-                registerFile(it, backupFolderIdFor(it, activeChatId), activeChatId)
++        val autoOff = trigger != BackupTrigger.MANUAL &&
++            !settingsRepository.preferences.first().autoBackupEnabled
++        when {
++            autoOff || scanState.value?.paused == true -> {
++                pauseSessionTransfers(current.id)
++                backupDao.setSessionStatus(
++                    current.id, BackupSessionStatus.PAUSED, null
++                )
+             }
+-            transferRepository.enqueueBackupBatch(
+-                fileIds, session.id,
+-                requeuePaused = trigger == BackupTrigger.MANUAL
++            else -> backupDao.setSessionStatus(
++                current.id, BackupSessionStatus.RUNNING, null
+             )
+         }
+-        // Switched off while enqueueing: pause what was just queued. The
+-        // transfer drainer also refuses non-manual backups while off, so
+-        // nothing here can upload either way.
+-        if (trigger != BackupTrigger.MANUAL &&
+-            !settingsRepository.preferences.first().autoBackupEnabled
++        backupSessionTracker.refresh(current.id)
++        if (backupDao.sessionById(current.id)?.status ==
++            BackupSessionStatus.CANCELLED
+         ) {
+-            pauseBackup(session.id)
+-        }
+-        backupSessionTracker.refresh(session.id)
+-        if (backupDao.sessionById(session.id)?.status == BackupSessionStatus.CANCELLED) {
+             return AppResult.Success(null)
+         }
+-        return AppResult.Success(session.id)
+-    }
+-
+-    /**
+-     * A file uploaded by hand already has a remote mapping, so adding its folder to backup claims
+-     * it instead.
+-     */
+-    private suspend fun adoptLinkedUpload(candidate: File, chatId: Long?): Boolean {
+-        val existing = fileDao.byLocalPath(candidate.absolutePath, chatId) ?: return false
+-        if (existing.messageId == null || existing.backupState != BackupState.BACKED_UP) {
+-            return false
+-        }
+-        recordBackedUp(candidate, existing.id, existing.contentHash, chatId)
+-        SafeLog.d(TAG, "Claimed a manual upload already stored at this path")
+-        return true
++        return AppResult.Success(current.id)
+     }
+ 
+-    /** A file trashed in the app but still on disk is restored instead of uploaded again. */
+-    private suspend fun reviveTrashedUpload(candidate: File, chatId: Long?): Boolean {
+-        val revived = fileRepository.reviveTrashedCopy(candidate.absolutePath) {
+-            backupFolderIdFor(candidate, chatId)
+-        } ?: return false
+-        if (!revived.hasRemoteCopy) return false
+-        recordBackedUp(candidate, revived.id, revived.contentHash, chatId)
+-        SafeLog.d(TAG, "Restored a trashed file instead of uploading a copy")
+-        return true
++    private suspend fun pauseSessionTransfers(sessionId: String) {
++        setTransfers(sessionId, from = TransferState.QUEUED, to = TransferState.PAUSED)
++        setTransfers(sessionId, from = TransferState.RUNNING, to = TransferState.PAUSED)
+     }
+ 
+     /**
+-     * After a reinstall uploaded files have no local path; matching the identical file avoids a
+-     * second upload.
++     * A file already in the cloud is claimed, never uploaded again: a hand
++     * upload linked to this path, a trashed copy, or (after a reinstall)
++     * an identical unlinked cloud file. All lookups hit the bulk index;
++     * hashing happens only when name+size already match a cloud file.
+      */
+-    private suspend fun adoptUploadedCopy(candidate: File, chatId: Long?): Boolean {
+-        val matches = fileDao.unlinkedRemoteMatches(candidate.name, candidate.length(), chatId)
+-        if (matches.isEmpty()) return false
+-
+-        val localHash = Hashing.sha256(candidate)
+-        // Name+size alone can be a different file; without a matching
+-        // hash this candidate is uploaded, never adopted as backed up.
+-        val match = matches.firstOrNull {
+-            it.contentHash != null && localHash != null && it.contentHash == localHash
+-        } ?: return false
+-
+-        fileDao.setLocalPath(match.id, candidate.absolutePath)
+-        recordBackedUp(candidate, match.id, localHash, chatId)
+-        SafeLog.d(TAG, "Linked an existing upload to its local copy")
+-        return true
++    private suspend fun adoptAlreadyCloud(
++        candidate: File,
++        chatId: Long?,
++        index: ScanIndex
++    ): Boolean {
++        index.linked[candidate.absolutePath]?.let { linked ->
++            // Same path but changed content is not backed up yet.
++            val unchanged = linked.sizeBytes == candidate.length() && (
++                linked.modifiedAt == candidate.lastModified() ||
++                    linked.contentHash == null ||
++                    Hashing.sha256(candidate) == linked.contentHash
++                )
++            if (unchanged) {
++                recordBackedUp(candidate, linked.id, linked.contentHash, chatId)
++                index.records[candidate.absolutePath] = BackupRecordEntity(
++                    id = UUID.randomUUID().toString(),
++                    sourcePath = candidate.absolutePath,
++                    fileId = linked.id,
++                    sizeBytes = candidate.length(),
++                    modifiedAt = candidate.lastModified(),
++                    contentHash = linked.contentHash,
++                    backedUpAt = System.currentTimeMillis(),
++                    chatId = chatId
++                )
++                return true
++            }
++            return false
++        }
++        if ((candidate.name to candidate.length()) in index.trashedKeys) {
++            val revived = fileRepository.reviveTrashedCopy(candidate.absolutePath) {
++                backupFolderIdFor(candidate, chatId)
++            }
++            if (revived != null && revived.hasRemoteCopy) {
++                recordBackedUp(candidate, revived.id, revived.contentHash, chatId)
++                SafeLog.d(TAG, "Restored a trashed file instead of uploading a copy")
++                return true
++            }
++        }
++        val matches = index.unlinked[candidate.name to candidate.length()]
++            .orEmpty()
++            .filter { it.contentHash != null }
++        if (matches.isNotEmpty()) {
++            val localHash = Hashing.sha256(candidate)
++            // Name+size alone can be a different file; without a matching
++            // hash this candidate is uploaded, never adopted as backed up.
++            val match = matches.firstOrNull {
++                localHash != null && it.contentHash == localHash
++            }
++            if (match != null) {
++                fileDao.setLocalPath(match.id, candidate.absolutePath)
++                recordBackedUp(candidate, match.id, localHash, chatId)
++                SafeLog.d(TAG, "Linked an existing upload to its local copy")
++                return true
++            }
++        }
++        return false
+     }
+-
+     private suspend fun recordBackedUp(
+         candidate: File,
+         fileId: String,
+@@ -412,17 +822,17 @@ class BackupRepositoryImpl(
+             .filter { it > 0 }
+             .minOrNull() ?: 0
+         val skipHidden = exclusions.any { it.type == ExclusionType.HIDDEN }
++        // Same bulk index as a backup run: counting must not query per file.
++        val index = loadScanIndex(chatId)
+         val scan = scanCandidates(folders, skipHidden)
+         var left = 0
+         for (candidate in scan.files) {
+-            val record = backupDao.recordByPath(candidate.absolutePath, chatId)
++            val record = index.records[candidate.absolutePath]
+             if (record == null) {
+                 // Already in the cloud by hand: a backup run would adopt and
+                 // skip it, so it is not "left" either.
+-                val linked = fileDao.byLocalPath(candidate.absolutePath, chatId)
+-                if (linked?.messageId != null &&
+-                    linked.backupState == BackupState.BACKED_UP
+-                ) continue
++                val linked = index.linked[candidate.absolutePath]
++                if (linked != null && linked.sizeBytes == candidate.length()) continue
+             }
+             val decision = decideBackupAction(
+                 candidate = ExclusionCandidate(
+@@ -456,33 +866,138 @@ class BackupRepositoryImpl(
+         // files are excluded in the query), never a not-yet-backed-up file.
+         fileRepository.freeUpSpace()
+ 
+-    override suspend fun restoreMissing(): AppResult<Int> = withContext(dispatchers.io) {
++    /** One missing cloud file and the original folder it returns to. */
++    private data class RestoreCandidate(
++        val fileId: String,
++        val folderKey: String,
++        val sizeBytes: Long,
++        val missing: Boolean
++    )
++
++    private suspend fun restoreCandidates(chatId: Long): List<RestoreCandidate> {
++        val recordsByFileId = backupDao.recordsForChat(chatId)
++            .mapNotNull { record -> record.fileId?.let { it to record } }
++            .toMap()
++        val folderPathCache = mutableMapOf<String?, String>()
++        return fileDao.cloudFilesForRestore(chatId).map { entity ->
++            val record = recordsByFileId[entity.id]
++            val folderKey = if (record != null) {
++                val parent = File(record.sourcePath).parentFile?.absolutePath
++                parent?.let { relativeToStorageRoot(it) } ?: ""
++            } else {
++                // New phone / no backup record: the drive folder of a
++                // backed-up file is its original phone folder.
++                folderPathCache.getOrPut(entity.folderId) {
++                    folderPathResolver.pathOf(entity.folderId)
++                }
++            }
++            RestoreCandidate(
++                fileId = entity.id,
++                folderKey = folderKey,
++                sizeBytes = entity.sizeBytes,
++                missing = entity.localPath == null ||
++                    !File(entity.localPath).exists()
++            )
++        }
++    }
++
++    override suspend fun restoreFolders():
++        AppResult<Pair<Int, List<RestoreFolder>>> = withContext(dispatchers.io) {
++        val chatId = settingsRepository.preferences.first().storageChatId
++            ?: return@withContext AppResult.Failure(
++                AppError.UnsupportedOperation("Connect Telegram first.")
++            )
++        val candidates = restoreCandidates(chatId)
++        val folders = candidates.groupBy { it.folderKey }
++            .mapNotNull { (key, files) ->
++                val missing = files.filter { it.missing }
++                if (missing.isEmpty()) {
++                    null
++                } else {
++                    RestoreFolder(
++                        key = key,
++                        name = key.substringAfterLast('/'),
++                        missingFiles = missing.size,
++                        missingBytes = missing.sumOf { it.sizeBytes },
++                        totalFiles = files.size
++                    )
++                }
++            }
++            .sortedBy { it.name.lowercase() }
++        AppResult.Success(candidates.size to folders)
++    }
++
++    override suspend fun restoreSelected(
++        folderKeys: Set<String>?
++    ): AppResult<Int> = withContext(dispatchers.io) {
+         val chatId = settingsRepository.preferences.first().storageChatId
+             ?: return@withContext AppResult.Failure(
+                 AppError.UnsupportedOperation("Connect Telegram first.")
+             )
+-        val ids = fileDao.cloudOnlyFileIds(chatId) +
+-            fileDao.cloudFileLocalCopies(chatId)
+-                .filter { !File(it.localPath).exists() }
+-                .map { it.id }
+-        var queued = 0
+-        for (id in ids) {
+-            if (transferRepository.enqueueDownload(id) is AppResult.Success) queued++
++        val missing = restoreCandidates(chatId).filter {
++            it.missing && (folderKeys == null || it.folderKey in folderKeys)
+         }
++        if (missing.isEmpty()) return@withContext AppResult.Success(0)
++        restoreSession.value = RestoreSession(
++            fileIds = missing.map { it.fileId }.toSet(),
++            folderByFileId = missing.associate {
++                it.fileId to it.folderKey.substringAfterLast('/')
++            },
++            totalBytes = missing.sumOf { it.sizeBytes },
++            startedAt = System.currentTimeMillis()
++        )
++        val queued = transferRepository.enqueueRestoreBatch(missing.map { it.fileId })
++        restoreSession.update { it?.copy(enqueueDone = true) }
+         AppResult.Success(queued)
+     }
+ 
++    override suspend fun pauseRestore() = transferRepository.pauseRestores()
++
++    override suspend fun resumeRestore() = transferRepository.resumeRestores()
++
++    override fun dismissRestore() {
++        restoreSession.value = null
++    }
++
++    override suspend fun pauseLiveBackup() {
++        scanState.update { it?.copy(paused = true) }
++        val session = backupDao.activeSession() ?: return
++        pauseSessionTransfers(session.id)
++        // A scanning session keeps its SCANNING status so it can never
++        // settle early; the paused scan state carries the Paused phase.
++        if (session.status == BackupSessionStatus.RUNNING) {
++            backupDao.setSessionStatus(session.id, BackupSessionStatus.PAUSED, null)
++        }
++    }
++
++    override suspend fun resumeLiveBackup() {
++        notice.value = null
++        scanState.update { it?.copy(paused = false) }
++        val session = backupDao.activeSession() ?: return
++        resumeBackup(session.id, manual = true)
++    }
++
+     override suspend fun pauseBackup(sessionId: String) {
+-        if (backupDao.sessionById(sessionId)?.status != BackupSessionStatus.RUNNING) return
+-        setTransfers(sessionId, from = TransferState.QUEUED, to = TransferState.PAUSED)
+-        setTransfers(sessionId, from = TransferState.RUNNING, to = TransferState.PAUSED)
+-        backupDao.setSessionStatus(sessionId, BackupSessionStatus.PAUSED, null)
++        val session = backupDao.sessionById(sessionId) ?: return
++        if (session.status != BackupSessionStatus.RUNNING &&
++            session.status != BackupSessionStatus.SCANNING
++        ) return
++        if (scanState.value?.sessionId == sessionId ||
++            scanState.value != null && session.status == BackupSessionStatus.SCANNING
++        ) {
++            scanState.update { it?.copy(paused = true) }
++        }
++        pauseSessionTransfers(sessionId)
++        if (session.status == BackupSessionStatus.RUNNING) {
++            backupDao.setSessionStatus(sessionId, BackupSessionStatus.PAUSED, null)
++        }
+     }
+ 
+     override suspend fun resumeBackup(sessionId: String, manual: Boolean) {
+         val session = backupDao.sessionById(sessionId) ?: return
+         if (session.status != BackupSessionStatus.PAUSED &&
+-            session.status != BackupSessionStatus.RUNNING
++            session.status != BackupSessionStatus.RUNNING &&
++            session.status != BackupSessionStatus.SCANNING
+         ) return
+         // A hand-pressed resume (or auto backup off) is a manual run: mark
+         // it so, or the drainer's Wi-Fi/charging/auto-off guards hold it
+@@ -492,12 +1007,28 @@ class BackupRepositoryImpl(
+         ) {
+             backupDao.setSessionTrigger(sessionId, BackupTrigger.MANUAL)
+         }
++        if (scanState.value?.sessionId == sessionId) {
++            scanState.update { it?.copy(paused = false) }
++        }
+         setTransfers(sessionId, from = TransferState.PAUSED, to = TransferState.QUEUED)
+-        backupDao.setSessionStatus(sessionId, BackupSessionStatus.RUNNING, null)
++        backupDao.setSessionStatus(
++            sessionId,
++            if (scanState.value?.sessionId == sessionId) {
++                BackupSessionStatus.SCANNING
++            } else {
++                BackupSessionStatus.RUNNING
++            },
++            null
++        )
+         transferRepository.recoverOrphanedTransfers()
+     }
+ 
+     override suspend fun cancelBackup(sessionId: String) {
++        if (scanState.value?.sessionId == sessionId ||
++            backupDao.sessionById(sessionId)?.status == BackupSessionStatus.SCANNING
++        ) {
++            scanState.update { it?.copy(cancelled = true, paused = false) }
++        }
+         for (transfer in transferDao.bySession(sessionId)) {
+             if (!transfer.state.isTerminal) {
+                 cancelTransfer(transfer)
+@@ -540,12 +1071,33 @@ class BackupRepositoryImpl(
+         DriveFolderMapper.isInside(path, folder)
+ 
+     override suspend fun refreshActiveSession() {
+-        val session = backupDao.activeSession() ?: return
++        var session = backupDao.activeSession() ?: return
++        // A SCANNING session with no scan running in this process means
++        // the app died mid-scan: its queued uploads still finish, and the
++        // unscanned remainder is picked up by the next backup.
++        if (session.status == BackupSessionStatus.SCANNING && scanState.value == null) {
++            val transfers = transferDao.bySession(session.id)
++            val anyPaused = transfers.any { it.state == TransferState.PAUSED }
++            val anyActive = transfers.any {
++                it.state == TransferState.QUEUED || it.state == TransferState.RUNNING
++            }
++            backupDao.setSessionStatus(
++                session.id,
++                if (anyPaused && !anyActive) {
++                    BackupSessionStatus.PAUSED
++                } else {
++                    BackupSessionStatus.RUNNING
++                },
++                null
++            )
++            session = backupDao.sessionById(session.id) ?: return
++        }
+         // Auto backup off (toggled, Pro expired, killed mid-toggle) while an
+         // automatic session was running: settle it as paused on open, so it
+         // neither uploads nor claims to be backing up. Manual runs continue.
+         if (session.trigger != BackupTrigger.MANUAL &&
+-            session.status == BackupSessionStatus.RUNNING &&
++            (session.status == BackupSessionStatus.RUNNING ||
++                session.status == BackupSessionStatus.SCANNING) &&
+             !settingsRepository.preferences.first().autoBackupEnabled
+         ) {
+             pauseBackup(session.id)
+@@ -557,7 +1109,6 @@ class BackupRepositoryImpl(
+         transferDao.setSessionState(sessionId, from, to, System.currentTimeMillis())
+     }
+ 
+-
+     /**
+      * A marker like .nomedia says how a gallery indexes a folder, not whether its contents matter,
+      * so only the item itself is hidden.
+@@ -571,6 +1122,8 @@ class BackupRepositoryImpl(
+ 
+     companion object {
+         private const val TAG = "BackupRepository"
+-        private const val ENQUEUE_BATCH = 500
++
++        /** Small batches: the first uploads start seconds into the scan. */
++        private const val ENQUEUE_BATCH = 10
+     }
+ }
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/TransferRepositoryImpl.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/TransferRepositoryImpl.kt
+index 7bad95f..80af2e8 100644
+--- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/TransferRepositoryImpl.kt
++++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/TransferRepositoryImpl.kt
+@@ -152,6 +152,61 @@ class TransferRepositoryImpl(
+         priority: Int = 0
+     ): AppResult<String> = enqueue(fileId, TransferType.BACKUP, priority, sessionId)
+ 
++    /**
++     * Restore queue in batches: one insert + one worker kick per chunk,
++     * instead of a storage check and a kick for every single file.
++     * Files already queued/downloading/paused are not queued twice.
++     */
++    suspend fun enqueueRestoreBatch(fileIds: List<String>): Int {
++        if (fileIds.isEmpty()) return 0
++        var queued = 0
++        for (chunk in fileIds.distinct().chunked(SQL_BATCH)) enqueueLock.withLock {
++            val already = transferDao.unfinishedFileIdsOfTypes(chunk, DOWNLOAD_TYPES).toSet()
++            val now = System.currentTimeMillis()
++            val transfers = mutableListOf<TransferEntity>()
++            for (fileId in chunk) {
++                if (fileId in already) continue
++                val entity = fileDao.byId(fileId) ?: continue
++                if (entity.remoteFileId == null) continue
++                transfers += TransferEntity(
++                    id = UUID.randomUUID().toString(),
++                    type = TransferType.RESTORE,
++                    fileId = entity.id,
++                    displayName = entity.name,
++                    localPath = null,
++                    chatId = entity.chatId,
++                    messageId = null,
++                    remoteFileId = null,
++                    sizeBytes = entity.sizeBytes,
++                    state = TransferState.QUEUED,
++                    priority = 0,
++                    backupSessionId = null,
++                    createdAt = now,
++                    updatedAt = now
++                )
++            }
++            if (transfers.isNotEmpty()) {
++                transferDao.upsertAll(transfers)
++                queued += transfers.size
++            }
++        }
++        if (queued > 0) kickWorker()
++        return queued
++    }
++
++    suspend fun pauseRestores() {
++        val now = System.currentTimeMillis()
++        transferDao.setRestoreState(TransferState.QUEUED, TransferState.PAUSED, now)
++        transferDao.setRestoreState(TransferState.RUNNING, TransferState.PAUSED, now)
++    }
++
++    suspend fun resumeRestores() {
++        transferDao.setRestoreState(
++            TransferState.PAUSED, TransferState.QUEUED, System.currentTimeMillis()
++        )
++        kickWorker()
++    }
++
+     override suspend fun enqueueBackupBatch(
+         fileIds: List<String>,
+         sessionId: String,
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeMisc.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeMisc.kt
+index 265e54a..12c8bac 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeMisc.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeMisc.kt
+@@ -4,6 +4,7 @@ import com.drdisagree.teledrive.core.network.NetworkStatus
+ import com.drdisagree.teledrive.core.permissions.AppPermission
+ import com.drdisagree.teledrive.core.telegram.TelegramConnectionState
+ import com.drdisagree.teledrive.domain.model.BackupHold
++import com.drdisagree.teledrive.domain.model.BackupLiveState
+ import com.drdisagree.teledrive.domain.model.BackupSession
+ import com.drdisagree.teledrive.domain.model.DriveChannel
+ 
+@@ -19,5 +20,6 @@ internal data class HomeMisc(
+     val showArchivedSection: Boolean,
+     val showHiddenSection: Boolean,
+     val showRecentSection: Boolean,
+-    val backupHold: BackupHold?
++    val backupHold: BackupHold?,
++    val backupLive: BackupLiveState
+ )
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
+index f2f2e00..349ca19 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
+@@ -30,6 +30,10 @@ import com.drdisagree.teledrive.presentation.gochao.GText
+ import com.drdisagree.teledrive.presentation.gochao.GCategoryGrid
+ import com.drdisagree.teledrive.presentation.gochao.GCategory
+ import com.drdisagree.teledrive.presentation.gochao.GBackupStatusCard
++import com.drdisagree.teledrive.domain.model.BackupPhase
++import com.drdisagree.teledrive.presentation.phone.BackupHomeButtons
++import com.drdisagree.teledrive.presentation.phone.BackupLiveCard
++import com.drdisagree.teledrive.presentation.phone.PhoneBackupUiState
+ import com.drdisagree.teledrive.resources.home_gallery_subtitle
+ import com.drdisagree.teledrive.resources.nav_gallery
+ import com.drdisagree.teledrive.presentation.update.LocalAppUpdater
+@@ -477,11 +481,15 @@ fun HomeScreen(
+                                 size = Formatters.bytes(state.remoteBytes),
+                                 filesLine = tr("${gCount(state.totalFiles)}টি ফাইল", "${gCount(state.totalFiles)} files"),
+                                 backupLine = if (!capabilities.supportsAutoBackup) null else when {
+-                                    state.activeBackup != null -> tr("ব্যাকআপ চলছে…", "Backing up…")
++                                    state.backupLive.phase == BackupPhase.SCANNING ->
++                                        tr("স্ক্যান হচ্ছে…", "Scanning…")
++                                    state.backupLive.phase == BackupPhase.PAUSED ->
++                                        tr("ব্যাকআপ থামানো", "Backup paused")
++                                    state.backupLive.isActive -> tr("ব্যাকআপ চলছে…", "Backing up…")
+                                     backupOn -> tr("ব্যাকআপ চালু", "Backup on") + (state.lastBackupAt?.let { " · " + gAgo(it) } ?: "")
+-                                    else -> tr("ব্যাকআপ বন্ধ", "Backup off")
++                                    else -> tr("অটো ব্যাকআপ বন্ধ", "Auto backup off")
+                                 },
+-                                backupOn = backupOn || state.activeBackup != null,
++                                backupOn = backupOn || state.backupLive.isActive,
+                                 onClick = onOpenAllFiles,
+                                 planBadge = when {
+                                     proStatus.isPro || proStatus.freeForever -> {
+@@ -588,7 +596,7 @@ fun HomeScreen(
+                     }
+                 }
+                 if (capabilities.supportsAutoBackup && !proStatus.locked(ProFeature.AUTO_BACKUP) &&
+-                    (state.activeBackup != null || state.backupHold != null || !state.backupFoldersSelected ||
++                    (state.backupLive.isActive || state.backupHold != null || !state.backupFoldersSelected ||
+                         state.failedCount > 0 || state.pendingCount > 0)
+                 ) {
+                     item(key = "backup") {
+@@ -601,7 +609,8 @@ fun HomeScreen(
+                                 onBackUpPending = if (cloudConnected) viewModel::backUpPending else onRequireLogin,
+                                 onPause = if (cloudConnected) viewModel::pauseBackup else ({ _: String -> onRequireLogin() }),
+                                 onResume = if (cloudConnected) viewModel::resumeBackup else ({ _: String -> onRequireLogin() }),
+-                                onCancel = if (cloudConnected) ({ confirmCancelBackup = it }) else ({ _: String -> onRequireLogin() })
++                                onCancel = if (cloudConnected) ({ confirmCancelBackup = it }) else ({ _: String -> onRequireLogin() }),
++                                onOpenBackup = onOpenBackupSettings
+                             )
+                         }
+                     }
+@@ -756,8 +765,32 @@ private fun BackupCard(
+     onBackUpPending: () -> Unit,
+     onPause: (String) -> Unit,
+     onResume: (String) -> Unit,
+-    onCancel: (String) -> Unit
++    onCancel: (String) -> Unit,
++    onOpenBackup: () -> Unit = {}
+ ) {
++    // Running/paused/scanning: the approved card, same state and numbers
++    // as the Backup page, big Pause/Resume + Open (mockup).
++    if (state.backupLive.isActive) {
++        val phoneState = PhoneBackupUiState(
++            connected = true,
++            live = state.backupLive,
++            lastBackupAt = state.lastBackupAt,
++            filesLeft = null,
++            counting = false
++        )
++        BackupLiveCard(
++            state = phoneState,
++            buttons = {
++                BackupHomeButtons(
++                    state = phoneState,
++                    onPause = { onPause(state.backupLive.sessionId ?: "") },
++                    onResume = { onResume(state.backupLive.sessionId ?: "") },
++                    onOpen = onOpenBackup
++                )
++            }
++        )
++        return
++    }
+     val session = state.activeBackup
+     var optimisticPaused by remember(session?.id) { mutableStateOf<Boolean?>(null) }
+     val paused = optimisticPaused ?: (session?.status == BackupSessionStatus.PAUSED)
+@@ -825,7 +858,7 @@ private fun BackupCard(
+             progressLine = stringResource(
+                 Res.string.home_session_progress, session.completedFiles, session.totalFiles
+             ),
+-            primaryLabel = if (paused) tr("Backup now") else tr("Backup off"),
++            primaryLabel = if (paused) tr("Resume") else tr("Pause"),
+             onPrimary = {
+                 optimisticPaused = !paused
+                 if (paused) onResume(session.id) else onPause(session.id)
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeUiState.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeUiState.kt
+index 40a2300..39a31c5 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeUiState.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeUiState.kt
+@@ -3,6 +3,7 @@ package com.drdisagree.teledrive.presentation.home
+ import com.drdisagree.teledrive.core.permissions.AppPermission
+ import com.drdisagree.teledrive.core.telegram.TelegramConnectionState
+ import com.drdisagree.teledrive.domain.model.BackupHold
++import com.drdisagree.teledrive.domain.model.BackupLiveState
+ import com.drdisagree.teledrive.domain.model.BackupSession
+ import com.drdisagree.teledrive.domain.model.DriveChannel
+ import com.drdisagree.teledrive.domain.model.DriveFile
+@@ -35,5 +36,6 @@ data class HomeUiState(
+     val activeChannel: DriveChannel? = null,
+     val storage: List<StorageSlice> = emptyList(),
+     val autoBackupEnabled: Boolean = false,
+-    val lastBackupAt: Long? = null
++    val lastBackupAt: Long? = null,
++    val backupLive: BackupLiveState = BackupLiveState()
+ )
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeViewModel.kt
+index 2fbcb12..0c593af 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeViewModel.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeViewModel.kt
+@@ -226,7 +226,10 @@ class HomeViewModel(
+         fileRepository.observeFavoriteFolders(),
+         transferRepository.observeActiveCount(),
+         combine(
+-            backupRepository.observeActiveSession(),
++            combine(
++                backupRepository.observeActiveSession(),
++                backupRepository.observeLiveState()
++            ) { session, live -> session to live },
+             telegramAuthRepository.connectionState,
+             networkMonitor.status,
+             missingPermissions,
+@@ -237,7 +240,8 @@ class HomeViewModel(
+                 powerMonitor.charging,
+                 ::HomeSettings
+             )
+-        ) { session, connection, network, missing, settings ->
++        ) { sessionAndLive, connection, network, missing, settings ->
++            val (session, live) = sessionAndLive
+             val (prefs, syncing, drive, charging) = settings
+             HomeMisc(
+                 syncing,
+@@ -251,7 +255,8 @@ class HomeViewModel(
+                 prefs.showArchivedFiles,
+                 prefs.showHiddenFiles,
+                 prefs.showRecentFiles,
+-                BackupGate.hold(prefs, network, charging)
++                BackupGate.hold(prefs, network, charging),
++                live
+             )
+         }
+     ) { countsWithStorage, recents, favorites, activeTransfers, misc ->
+@@ -286,7 +291,8 @@ class HomeViewModel(
+             showRecentSection = misc.showRecentSection,
+             activeTransferCount = activeTransfers,
+             offlineBytes = counts.offlineBytes,
+-            backupHold = misc.backupHold
++            backupHold = misc.backupHold,
++            backupLive = misc.backupLive
+         )
+     }.onEach { lastState = it }
+         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), lastState ?: HomeUiState())
+@@ -343,30 +349,17 @@ class HomeViewModel(
+     }
+ 
+     fun scanNow() {
+-        if (_scanning.value) return
+-        _scanning.value = true // instant: Scanning… shows before any file scan
+-        viewModelScope.launch {
+-            val message = when (val result = backupRepository.startBackup(BackupTrigger.MANUAL)) {
+-                is AppResult.Success ->
+-                    if (result.value == null) {
+-                        UiText.Resource(Res.string.home_nothing_new_to_back_up)
+-                    } else {
+-                        UiText.Resource(Res.string.home_backing_up_new_files)
+-                    }
+-
+-                is AppResult.Failure -> result.error.toUiText()
+-            }
+-            _scanning.value = false
+-            _messages.tryEmit(message)
+-        }
++        // Repository scope: leaving Home never cancels the scan, and the
++        // shared live state shows Scanning… on every page at once.
++        backupRepository.startBackupInBackground(BackupTrigger.MANUAL)
+     }
+ 
+     fun pauseBackup(sessionId: String) {
+-        viewModelScope.launch { backupRepository.pauseBackup(sessionId) }
++        viewModelScope.launch { backupRepository.pauseLiveBackup() }
+     }
+ 
+     fun resumeBackup(sessionId: String) {
+-        viewModelScope.launch { backupRepository.resumeBackup(sessionId) }
++        viewModelScope.launch { backupRepository.resumeLiveBackup() }
+     }
+ 
+     fun cancelBackup(sessionId: String) {
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneBackupCard.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneBackupCard.kt
+index 9b60f23..d896f93 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneBackupCard.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneBackupCard.kt
+@@ -1,11 +1,11 @@
+ package com.drdisagree.teledrive.presentation.phone
+ 
+-import com.drdisagree.teledrive.presentation.common.trf
+-
+ import com.drdisagree.teledrive.presentation.common.tr
++import com.drdisagree.teledrive.presentation.common.trf
+ 
+ import androidx.compose.foundation.background
+ import androidx.compose.foundation.border
++import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Box
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.Row
+@@ -17,14 +17,18 @@ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.layout.width
+ import androidx.compose.foundation.shape.CircleShape
+ import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material.icons.Icons
++import androidx.compose.material.icons.filled.Pause
++import androidx.compose.material.icons.filled.PlayArrow
++import androidx.compose.material.icons.filled.Schedule
+ import androidx.compose.material3.Icon
+-import androidx.compose.ui.graphics.Color
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.getValue
+ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.draw.clip
++import androidx.compose.ui.graphics.Color
+ import androidx.compose.ui.semantics.Role
+ import androidx.compose.ui.text.font.FontWeight
+ import androidx.compose.ui.unit.dp
+@@ -35,26 +39,32 @@ import androidx.lifecycle.viewModelScope
+ import com.drdisagree.teledrive.core.common.AppResult
+ import com.drdisagree.teledrive.core.files.DeleteConsentRequest
+ import com.drdisagree.teledrive.core.transfer.MaintenanceScheduler
+-import com.drdisagree.teledrive.domain.model.BackupSession
+-import com.drdisagree.teledrive.domain.model.BackupSessionStatus
++import com.drdisagree.teledrive.domain.model.BackupLiveState
++import com.drdisagree.teledrive.domain.model.BackupPhase
+ import com.drdisagree.teledrive.domain.model.BackupTrigger
++import com.drdisagree.teledrive.domain.model.RestoreFolder
++import com.drdisagree.teledrive.domain.model.RestoreLiveState
+ import com.drdisagree.teledrive.domain.repository.BackupRepository
+ import com.drdisagree.teledrive.domain.repository.SettingsRepository
+ import com.drdisagree.teledrive.presentation.common.Formatters
+ import com.drdisagree.teledrive.presentation.common.UiText
+ import com.drdisagree.teledrive.presentation.common.resolve
+ import com.drdisagree.teledrive.presentation.common.toUiText
+-import com.drdisagree.teledrive.presentation.components.ConfirmDialog
+ import com.drdisagree.teledrive.presentation.gochao.G
+-import com.drdisagree.teledrive.presentation.gochao.GRoundIcon
+ import com.drdisagree.teledrive.presentation.gochao.GIcons
++import com.drdisagree.teledrive.presentation.gochao.GRoundIcon
+ import com.drdisagree.teledrive.presentation.gochao.GText
++import com.drdisagree.teledrive.presentation.gochao.MeghMark
+ import com.drdisagree.teledrive.presentation.gochao.gAgo
+ import com.drdisagree.teledrive.presentation.gochao.gClickable
+ import com.drdisagree.teledrive.presentation.gochao.gCount
+ import com.drdisagree.teledrive.presentation.platform.LocalDeleteConsentLauncher
+ import com.drdisagree.teledrive.presentation.pro.LocalProGate
+ import com.drdisagree.teledrive.presentation.pro.ProFeature
++import java.text.SimpleDateFormat
++import java.util.Calendar
++import java.util.Date
++import java.util.Locale
+ import kotlinx.coroutines.CancellationException
+ import kotlinx.coroutines.flow.MutableSharedFlow
+ import kotlinx.coroutines.flow.MutableStateFlow
+@@ -67,10 +77,15 @@ import kotlinx.coroutines.flow.update
+ import kotlinx.coroutines.launch
+ import org.koin.compose.viewmodel.koinViewModel
+ 
++data class DeleteDoneInfo(val count: Int, val bytes: Long)
++
+ data class PhoneBackupUiState(
+     val connected: Boolean = false,
+     val autoBackup: Boolean = false,
+-    val session: BackupSession? = null,
++    /** The one shared backup state (same on every page). */
++    val live: BackupLiveState = BackupLiveState(),
++    /** The one shared restore state. */
++    val restore: RestoreLiveState = RestoreLiveState(),
+     val lastBackupAt: Long? = null,
+     /** Null = still checking, or no backup folders selected. */
+     val filesLeft: Int? = null,
+@@ -78,19 +93,22 @@ data class PhoneBackupUiState(
+     val backedUpCount: Int = 0,
+     val backedUpBytes: Long = 0,
+     val busy: Boolean = false,
+-    /** True the instant Backup now is tapped, before the session row appears. */
+-    val starting: Boolean = false,
+     val message: UiText? = null,
+     /** User tapped Delete from phone on the Backup page: confirm first. */
+-    val confirmClear: Boolean = false
++    val confirmClear: Boolean = false,
++    /** Delete finished: done card on the Backup page itself. */
++    val deleteDone: DeleteDoneInfo? = null,
++    val restoreTotalCloud: Int = 0,
++    val restoreFolders: List<RestoreFolder> = emptyList(),
++    val restoreLoading: Boolean = false,
++    val restoreSelected: Set<String> = emptySet()
+ )
+ 
+ /**
+- * Backup state/actions shared by the Files-tab card and the one Backup
+- * page (More > Backup). Reuses the existing backup engine:
+- * manual run skips files already in the cloud, progress comes from the
+- * active session, clear only removes verified cloud copies, restore queues
+- * downloads for cloud files missing on this phone.
++ * Backup state/actions shared by the Files-tab card, the Home card and
++ * the one Backup page. The truth itself lives in the repository
++ * ([BackupLiveState]); this ViewModel only mirrors it, so leaving a page
++ * never resets or cancels a scan/backup.
+  */
+ class PhoneBackupViewModel(
+     private val backupRepository: BackupRepository,
+@@ -104,48 +122,50 @@ class PhoneBackupViewModel(
+     private val _consentRequests = MutableSharedFlow<DeleteConsentRequest>(extraBufferCapacity = 1)
+     val consentRequests = _consentRequests.asSharedFlow()
+ 
+-    private var hadSession = false
++    private var wasActive = false
+     private var wasConnected = false
++    private var lastCompletedFiles = -1
++    private var pendingDeleteCount = 0
++    private var pendingDeleteBytes = 0L
+ 
+     init {
+         viewModelScope.launch {
+             combine(
+                 settingsRepository.preferences,
+-                backupRepository.observeActiveSession(),
+-                backupRepository.observeLastBackupAt()
+-            ) { prefs, session, lastBackupAt -> Triple(prefs, session, lastBackupAt) }
+-                .collect { (prefs, session, lastBackupAt) ->
+-                    val finished = hadSession && session == null
+-                    hadSession = session != null
++                backupRepository.observeLiveState(),
++                backupRepository.observeRestoreState()
++            ) { prefs, live, restore -> Triple(prefs, live, restore) }
++                .collect { (prefs, live, restore) ->
++                    val finished = wasActive && !live.isActive
++                    wasActive = live.isActive
+                     val justConnected = !wasConnected && prefs.storageChatId != null
+                     wasConnected = prefs.storageChatId != null
++                    val completedChanged = live.completedFiles != lastCompletedFiles
++                    lastCompletedFiles = live.completedFiles
+                     _state.update {
+                         it.copy(
+                             connected = prefs.storageChatId != null,
+                             autoBackup = prefs.autoBackupEnabled,
+-                            session = session,
+-                            lastBackupAt = lastBackupAt
++                            live = live,
++                            restore = restore,
++                            lastBackupAt = live.lastBackupAt
+                         )
+                     }
+-                    if (finished) refreshCounts()
+-                    else if (justConnected) refreshCounts()
++                    when {
++                        finished || justConnected -> refreshCounts()
++                        // Delete-from-phone count grows as files finish.
++                        live.isActive && completedChanged -> refreshBackedUpCount()
++                    }
+                 }
+         }
+         refreshCounts()
+-        viewModelScope.launch {
+-            while (true) {
+-                // Fast only while a backup is actually running; idle
+-                // polling every 2s just woke the CPU for nothing.
+-                val running = _state.value.session?.status == BackupSessionStatus.RUNNING
+-                kotlinx.coroutines.delay(if (running) 2_000 else 15_000)
+-                if (_state.value.session?.status == BackupSessionStatus.RUNNING) {
+-                    backupRepository.refreshActiveSession()
+-                }
+-            }
+-        }
+     }
+ 
+     fun refreshCounts() {
++        if (_state.value.live.isActive) {
++            refreshBackedUpCount()
++            return
++        }
+         viewModelScope.launch {
+             _state.update { it.copy(counting = true) }
+             val left = runCatching { backupRepository.countFilesLeft() }.getOrNull()
+@@ -162,72 +182,80 @@ class PhoneBackupViewModel(
+         }
+     }
+ 
++    private fun refreshBackedUpCount() {
++        viewModelScope.launch {
++            val (count, bytes) = runCatching { backupRepository.backedUpOnPhone() }
++                .getOrDefault(0 to 0L)
++            _state.update { it.copy(backedUpCount = count, backedUpBytes = bytes) }
++        }
++    }
++
++    /** Backup now / Resume: the scan runs in the repository, not here. */
+     fun backupNow() {
+-        if (_state.value.busy || _state.value.starting) return
+-        val paused = _state.value.session?.takeIf { it.status == BackupSessionStatus.PAUSED }
+-        // Instant: show Backing up / Backup off immediately on tap.
+-        _state.update {
+-            it.copy(
+-                starting = paused == null, message = null,
+-                session = paused?.copy(status = BackupSessionStatus.RUNNING) ?: it.session
+-            )
++        _state.update { it.copy(message = null, deleteDone = null) }
++        if (_state.value.live.phase == BackupPhase.PAUSED) {
++            viewModelScope.launch { backupRepository.resumeLiveBackup() }
++        } else {
++            backupRepository.startBackupInBackground(BackupTrigger.MANUAL)
+         }
++    }
++
++    fun pause() {
++        _state.update { it.copy(message = null) }
++        viewModelScope.launch { backupRepository.pauseLiveBackup() }
++    }
++
++    fun loadRestoreFolders() {
++        if (_state.value.restoreLoading) return
+         viewModelScope.launch {
+-          try {
+-            _state.update { it.copy(busy = true) }
+-            if (paused != null) {
+-                // Hand-pressed: a manual run, never held by auto rules.
+-                backupRepository.resumeBackup(paused.id, manual = true)
+-                _state.update { it.copy(busy = false, starting = false) }
+-                return@launch
+-            }
+-            when (val result = backupRepository.startBackup(BackupTrigger.MANUAL)) {
+-                is AppResult.Success -> {
+-                    _state.update { it.copy(busy = false, starting = false) }
+-                    if (result.value == null) {
+-                        // Nothing new: everything is already in the cloud.
+-                        _state.update {
+-                            it.copy(message = UiText.Plain(tr("Everything is already backed up")))
+-                        }
+-                        refreshCounts()
+-                    }
++            _state.update { it.copy(restoreLoading = true, message = null) }
++            when (val result = backupRepository.restoreFolders()) {
++                is AppResult.Success -> _state.update {
++                    it.copy(
++                        restoreLoading = false,
++                        restoreTotalCloud = result.value.first,
++                        restoreFolders = result.value.second,
++                        restoreSelected = result.value.second.map { folder ->
++                            folder.key
++                        }.toSet()
++                    )
+                 }
+                 is AppResult.Failure -> _state.update {
+-                    it.copy(busy = false, starting = false, message = result.error.toUiText())
++                    it.copy(restoreLoading = false, message = result.error.toUiText())
+                 }
+             }
+-          } catch (e: CancellationException) {
+-            throw e
+-          } catch (e: Exception) {
+-            _state.update {
+-                it.copy(
+-                    busy = false, starting = false,
+-                    message = UiText.Plain(tr("Backup could not start. Please try again."))
+-                )
+-            }
+-          }
+         }
+     }
+ 
+-    fun pause() {
+-        val session = _state.value.session ?: return
+-        // Instant feedback; the DB write follows.
+-        _state.update { it.copy(starting = false, session = session.copy(status = BackupSessionStatus.PAUSED)) }
+-        viewModelScope.launch { backupRepository.pauseBackup(session.id) }
++    fun toggleRestoreFolder(key: String) {
++        _state.update {
++            it.copy(
++                restoreSelected = if (key in it.restoreSelected) {
++                    it.restoreSelected - key
++                } else {
++                    it.restoreSelected + key
++                }
++            )
++        }
+     }
+ 
+-    fun restore() {
++    fun restoreSelected(all: Boolean) {
+         if (_state.value.busy) return
++        val keys = if (all) null else _state.value.restoreSelected
++        if (!all && keys.isNullOrEmpty()) return
+         viewModelScope.launch {
+             _state.update { it.copy(busy = true, message = null) }
+-            when (val result = backupRepository.restoreMissing()) {
++            when (val result = backupRepository.restoreSelected(keys)) {
+                 is AppResult.Success -> _state.update {
+                     it.copy(
+                         busy = false,
+-                        message = UiText.Plain(
+-                            if (result.value == 0) tr("Nothing to restore — all files are on this phone")
+-                            else trf("Restoring %1\$s files to this phone", gCount(result.value))
+-                        )
++                        message = if (result.value == 0) {
++                            UiText.Plain(
++                                tr("Nothing to restore — all files are on this phone")
++                            )
++                        } else {
++                            null
++                        }
+                     )
+                 }
+                 is AppResult.Failure -> _state.update {
+@@ -237,16 +265,34 @@ class PhoneBackupViewModel(
+         }
+     }
+ 
++    fun pauseRestore() {
++        viewModelScope.launch { backupRepository.pauseRestore() }
++    }
++
++    fun resumeRestore() {
++        viewModelScope.launch { backupRepository.resumeRestore() }
++    }
++
++    fun dismissRestore() {
++        backupRepository.dismissRestore()
++        loadRestoreFolders()
++        refreshCounts()
++    }
++
+     /** Delete-from-phone button on the Backup page (never automatic). */
+     fun askConfirmClear() {
+         if (_state.value.busy || _state.value.backedUpCount == 0) return
+-        _state.update { it.copy(confirmClear = true) }
++        _state.update { it.copy(confirmClear = true, message = null) }
+     }
+ 
+     fun dismissConfirmClear() = _state.update { it.copy(confirmClear = false) }
+ 
++    fun dismissDeleteDone() = _state.update { it.copy(deleteDone = null) }
++
+     fun clearBackedUp() {
+         if (_state.value.busy) return
++        pendingDeleteCount = _state.value.backedUpCount
++        pendingDeleteBytes = _state.value.backedUpBytes
+         _state.update { it.copy(confirmClear = false, busy = true, message = null) }
+         viewModelScope.launch {
+             // Crash-safe: a delete failure shows a message, never crashes.
+@@ -272,12 +318,30 @@ class PhoneBackupViewModel(
+                         _state.update { it.copy(busy = false) }
+                         _consentRequests.tryEmit(consent)
+                     } else {
++                        val deleted = result.value.deletedCount
+                         _state.update {
+                             it.copy(
+                                 busy = false,
+-                                message = UiText.Plain(
+-                                    trf("Cleared %1\$s backed-up files from this phone", gCount(result.value.deletedCount))
+-                                )
++                                deleteDone = if (deleted > 0) {
++                                    DeleteDoneInfo(
++                                        count = deleted,
++                                        bytes = if (pendingDeleteCount > 0) {
++                                            pendingDeleteBytes * deleted /
++                                                pendingDeleteCount
++                                        } else {
++                                            0L
++                                        }
++                                    )
++                                } else {
++                                    null
++                                },
++                                message = if (deleted == 0) {
++                                    UiText.Plain(
++                                        tr("Could not delete from phone. Please try again.")
++                                    )
++                                } else {
++                                    null
++                                }
+                             )
+                         }
+                         refreshCounts()
+@@ -306,41 +370,87 @@ class PhoneBackupViewModel(
+                 updateChecks = prefs.updateCheckEnabled
+             )
+             if (!enabled) {
+-                val session = backupRepository.observeActiveSession().first()
+-                if (session != null && session.trigger != BackupTrigger.MANUAL) {
+-                    backupRepository.pauseBackup(session.id)
+-                }
+-            } else {
+-                val session = backupRepository.observeActiveSession().first()
+-                if (session != null && session.trigger != BackupTrigger.MANUAL) {
+-                    backupRepository.resumeBackup(session.id)
+-                } else if (session == null) {
+-                    backupRepository.startBackup(BackupTrigger.SCHEDULED)
++                if (_state.value.live.trigger != BackupTrigger.MANUAL) {
++                    backupRepository.pauseLiveBackup()
+                 }
++            } else if (_state.value.live.phase == BackupPhase.PAUSED &&
++                _state.value.live.trigger != BackupTrigger.MANUAL
++            ) {
++                backupRepository.resumeLiveBackup()
++            } else if (!_state.value.live.isActive) {
++                backupRepository.startBackupInBackground(BackupTrigger.SCHEDULED)
+             }
+         }
+     }
+ }
+ 
++/** Countdown like the mockup: 0:45, then 12 min, then 1 h 5 min. */
++fun backupEtaText(etaSeconds: Long): String {
++    val seconds = etaSeconds.coerceAtLeast(0)
++    return when {
++        seconds < 60 -> "0:${seconds.toString().padStart(2, '0')}"
++        seconds < 3600 -> trf("%1\$s min", gCount(((seconds + 59) / 60).toInt()))
++        else -> trf(
++            "%1\$s h %2\$s min",
++            gCount((seconds / 3600).toInt()),
++            gCount(((seconds % 3600 + 59) / 60).toInt())
++        )
++    }
++}
++
++fun backupLastLine(state: PhoneBackupUiState): String =
++    state.lastBackupAt?.let { trf("Last backup · %1\$s", gAgo(it)) }
++        ?: tr("No backup yet")
++
++private fun backupDoneSubtitle(lastBackupAt: Long?): String {
++    if (lastBackupAt == null) return tr("All files are protected")
++    val now = Calendar.getInstance()
++    val then = Calendar.getInstance().apply { timeInMillis = lastBackupAt }
++    val time = SimpleDateFormat("h:mm a", Locale.US).format(Date(lastBackupAt))
++    val sameDay = now.get(Calendar.YEAR) == then.get(Calendar.YEAR) &&
++        now.get(Calendar.DAY_OF_YEAR) == then.get(Calendar.DAY_OF_YEAR)
++    return if (sameDay) {
++        trf("Last backup · Today, %1\$s", time)
++    } else {
++        trf("Last backup · %1\$s", gAgo(lastBackupAt))
++    }
++}
++
++/** True when the card may say Protected: finished, and nothing left. */
++fun backupIsProtected(state: PhoneBackupUiState): Boolean =
++    !state.live.isActive && state.filesLeft == 0 &&
++        (state.live.phase == BackupPhase.DONE || state.lastBackupAt != null ||
++            state.backedUpCount > 0)
++
+ /** One-line backup status, shared by the Files card and the Backup page. */
+ fun backupStatusLine(state: PhoneBackupUiState): String {
+-    val session = state.session
++    val live = state.live
+     return when {
+         !state.connected -> tr("Connect Telegram to back up this phone")
+-        state.starting -> if (state.counting || state.filesLeft == null) {
+-            tr("Scanning…")
++        live.phase == BackupPhase.SCANNING -> if (live.scanTotal > 0) {
++            trf(
++                "Scanning… %1\$s/%2\$s · %3\$s%%",
++                gCount(live.scanChecked), gCount(live.scanTotal),
++                gCount(live.percent)
++            )
+         } else {
+-            trf("Backing up · %1\$s files left", gCount(state.filesLeft))
+-        }
+-        session != null -> {
+-            val left = (session.totalFiles - session.completedFiles - session.failedFiles)
+-                .coerceAtLeast(0)
+-            if (session.status == BackupSessionStatus.PAUSED) {
+-                trf("Paused · %1\$s files left", gCount(left))
+-            } else {
+-                trf("Backing up · %1\$s files left", gCount(left))
+-            }
++            tr("Scanning…")
+         }
++        live.phase == BackupPhase.BACKING_UP -> trf(
++            "Backing up · %1\$s files left · %2\$s%%",
++            gCount(live.filesLeft), gCount(live.percent)
++        )
++        live.phase == BackupPhase.WAITING -> trf(
++            "Waiting · %1\$s files left · %2\$s%%",
++            gCount(live.filesLeft), gCount(live.percent)
++        )
++        live.phase == BackupPhase.PAUSED -> trf(
++            "Paused · %1\$s files left · %2\$s%%",
++            gCount(live.filesLeft), gCount(live.percent)
++        )
++        live.phase == BackupPhase.FAILED && state.filesLeft != 0 ->
++            trf("%1\$s files failed to back up", gCount(live.failedFiles))
++        backupIsProtected(state) -> tr("All files are protected")
+         state.counting -> tr("Checking files…")
+         state.filesLeft == null -> tr("Choose folders to back up")
+         state.filesLeft == 0 -> tr("All files are backed up")
+@@ -348,10 +458,276 @@ fun backupStatusLine(state: PhoneBackupUiState): String {
+     }
+ }
+ 
+-fun backupLastLine(state: PhoneBackupUiState): String =
+-    state.lastBackupAt?.let { trf("Last backup · %1\$s", gAgo(it)) } ?: tr("No backup yet")
++/**
++ * The approved Backup status card (mockup v4), one composable for the
++ * Backup page and the Home card so title, counts, countdown and percent
++ * are identical everywhere. [buttons] is the Home Pause/Open row.
++ */
++@Composable
++fun BackupLiveCard(
++    state: PhoneBackupUiState,
++    showProBadge: Boolean = false,
++    buttons: (@Composable () -> Unit)? = null
++) {
++    val live = state.live
++    val protected = backupIsProtected(state)
++    val failed = live.phase == BackupPhase.FAILED && state.filesLeft != 0
++    val done = protected || live.phase == BackupPhase.DONE && state.filesLeft == 0
++
++    val title = when {
++        !state.connected -> tr("Not connected")
++        live.phase == BackupPhase.SCANNING -> if (live.scanTotal > 0) {
++            trf(
++                "Scanning… %1\$s/%2\$s",
++                gCount(live.scanChecked), gCount(live.scanTotal)
++            )
++        } else {
++            tr("Scanning…")
++        }
++        live.isActive -> if (live.totalFiles > 0) {
++            trf("%1\$s files left", gCount(live.filesLeft))
++        } else {
++            tr("Paused")
++        }
++        failed -> tr("Backup finished with problems")
++        done -> tr("Backup complete")
++        state.counting -> tr("Checking files…")
++        state.filesLeft == null -> tr("Choose folders to back up")
++        state.filesLeft == 0 -> tr("All backed up")
++        else -> trf("%1\$s files left", gCount(state.filesLeft))
++    }
++    val subtitle = when {
++        !state.connected -> tr("Connect Telegram to back up this phone")
++        live.phase == BackupPhase.SCANNING -> tr("Checking your phone files")
++        live.phase == BackupPhase.BACKING_UP -> if (live.speedBytesPerSecond > 0) {
++            trf(
++                "%1\$s · uploading to Telegram",
++                Formatters.speed(live.speedBytesPerSecond)
++            )
++        } else {
++            tr("Uploading to Telegram")
++        }
++        live.phase == BackupPhase.WAITING -> tr("Waiting to continue")
++        live.phase == BackupPhase.PAUSED -> tr("Paused")
++        failed -> trf("%1\$s files failed", gCount(live.failedFiles))
++        done -> backupDoneSubtitle(state.lastBackupAt)
++        else -> backupLastLine(state)
++    }
++    val pillText = when {
++        live.phase == BackupPhase.SCANNING -> tr("Scanning")
++        live.phase == BackupPhase.BACKING_UP -> tr("Backing up")
++        live.phase == BackupPhase.WAITING -> tr("Waiting")
++        live.phase == BackupPhase.PAUSED -> tr("Paused")
++        failed -> tr("Failed")
++        done -> tr("Protected")
++        !state.connected -> tr("Not connected")
++        else -> null
++    }
++    val pillColor = when {
++        failed -> G.Danger
++        done -> G.Green
++        live.phase == BackupPhase.PAUSED || live.phase == BackupPhase.WAITING ->
++            G.Ochre
++        else -> G.TgBlue
++    }
++    val showProgress = live.isActive || done || failed
++    val panelLeft = when {
++        live.phase == BackupPhase.SCANNING ||
++            (live.phase == BackupPhase.PAUSED && live.scanTotal > 0 &&
++                live.scanChecked < live.scanTotal) -> trf(
++            "%1\$s of %2\$s checked",
++            gCount(live.scanChecked), gCount(live.scanTotal)
++        )
++        done -> trf(
++            "%1\$s of %2\$s files backed up",
++            gCount(maxOf(live.totalProtectedFiles, live.totalFiles)),
++            gCount(maxOf(live.totalProtectedFiles, live.totalFiles))
++        )
++        else -> trf(
++            "%1\$s of %2\$s files",
++            gCount(live.completedFiles), gCount(live.totalFiles)
++        )
++    }
+ 
+-/** Delete-consent + user-confirmed clear dialog. No automatic popup after backup. */
++    Column(
++        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
++            .background(G.card)
++            .border(1.dp, G.border, RoundedCornerShape(24.dp))
++            .padding(16.dp)
++    ) {
++        Row(verticalAlignment = Alignment.CenterVertically) {
++            Box(
++                Modifier.size(52.dp).clip(CircleShape)
++                    .background(G.TgBlue.copy(alpha = if (G.isDark) 0.18f else 0.10f)),
++                contentAlignment = Alignment.Center
++            ) { MeghMark(width = 32.dp) }
++            Spacer(Modifier.width(12.dp))
++            Column(Modifier.weight(1f)) {
++                Row(verticalAlignment = Alignment.CenterVertically) {
++                    GText(
++                        title, 19.sp, FontWeight.Bold,
++                        color = G.cardText, maxLines = 1,
++                        modifier = Modifier.weight(1f, fill = false)
++                    )
++                    if (showProBadge) {
++                        Spacer(Modifier.width(8.dp))
++                        Box(
++                            Modifier.clip(CircleShape).background(G.goldGradient)
++                                .padding(horizontal = 8.dp, vertical = 2.dp)
++                        ) {
++                            GText(
++                                tr("PRO"), 10.5.sp, FontWeight.Bold,
++                                color = G.GoldText, maxLines = 1
++                            )
++                        }
++                    }
++                }
++                Spacer(Modifier.height(2.dp))
++                GText(subtitle, 13.sp, color = G.cardMuted, maxLines = 1)
++            }
++            if (pillText != null) {
++                Spacer(Modifier.width(8.dp))
++                Box(
++                    Modifier.clip(CircleShape)
++                        .background(pillColor.copy(alpha = 0.14f))
++                        .padding(horizontal = 11.dp, vertical = 5.dp)
++                ) {
++                    GText(
++                        pillText, 11.5.sp, FontWeight.Bold,
++                        color = pillColor, maxLines = 1
++                    )
++                }
++            }
++        }
++        if (showProgress) {
++            Spacer(Modifier.height(14.dp))
++            Box(
++                Modifier.fillMaxWidth().height(7.dp).clip(CircleShape)
++                    .background(G.chip)
++            ) {
++                Box(
++                    Modifier.fillMaxWidth(live.progress.coerceIn(0.02f, 1f))
++                        .height(7.dp).clip(CircleShape)
++                        .background(if (failed) G.Danger else G.TgBlue)
++                )
++            }
++            Spacer(Modifier.height(12.dp))
++            Row(
++                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
++                    .background(G.TgBlue.copy(alpha = if (G.isDark) 0.14f else 0.07f))
++                    .padding(horizontal = 14.dp, vertical = 12.dp),
++                verticalAlignment = Alignment.CenterVertically
++            ) {
++                Column(Modifier.weight(1f)) {
++                    GText(panelLeft, 13.5.sp, color = G.cardMuted, maxLines = 1)
++                    if (done) {
++                        Spacer(Modifier.height(3.dp))
++                        Row(verticalAlignment = Alignment.CenterVertically) {
++                            Box(
++                                Modifier.size(18.dp).clip(CircleShape)
++                                    .background(G.Green),
++                                contentAlignment = Alignment.Center
++                            ) {
++                                Icon(
++                                    GIcons.Check, contentDescription = null,
++                                    tint = Color.White,
++                                    modifier = Modifier.size(12.dp)
++                                )
++                            }
++                            Spacer(Modifier.width(6.dp))
++                            GText(
++                                tr("All files are protected"), 13.5.sp,
++                                FontWeight.Bold, color = G.Green, maxLines = 1
++                            )
++                        }
++                    }
++                }
++                Spacer(Modifier.width(10.dp))
++                Row(verticalAlignment = Alignment.CenterVertically) {
++                    val eta = live.etaSeconds
++                    if (eta != null && live.isActive &&
++                        live.phase != BackupPhase.PAUSED
++                    ) {
++                        Icon(
++                            Icons.Filled.Schedule, contentDescription = null,
++                            tint = G.TgBlue, modifier = Modifier.size(19.dp)
++                        )
++                        Spacer(Modifier.width(5.dp))
++                        GText(
++                            backupEtaText(eta), 15.sp, FontWeight.Bold,
++                            color = G.TgBlue, maxLines = 1
++                        )
++                        Spacer(Modifier.width(7.dp))
++                        GText("•", 13.sp, color = G.cardMuted, maxLines = 1)
++                        Spacer(Modifier.width(7.dp))
++                    }
++                    GText(
++                        "${live.percent}%", 16.sp, FontWeight.Bold,
++                        color = G.cardText, maxLines = 1
++                    )
++                }
++            }
++        }
++        if (buttons != null) {
++            Spacer(Modifier.height(14.dp))
++            buttons()
++        }
++    }
++}
++
++/** Big Pause/Resume + Open row inside the Home backup card (mockup). */
++@Composable
++fun BackupHomeButtons(
++    state: PhoneBackupUiState,
++    onPause: () -> Unit,
++    onResume: () -> Unit,
++    onOpen: () -> Unit
++) {
++    val paused = state.live.phase == BackupPhase.PAUSED
++    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
++        Row(
++            Modifier.weight(1.6f).height(50.dp).clip(RoundedCornerShape(16.dp))
++                .background(G.inverseBox)
++                .gClickable(role = Role.Button) { if (paused) onResume() else onPause() },
++            verticalAlignment = Alignment.CenterVertically,
++            horizontalArrangement = Arrangement.Center
++        ) {
++            Icon(
++                if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
++                contentDescription = null, tint = G.inverseOnBox,
++                modifier = Modifier.size(20.dp)
++            )
++            Spacer(Modifier.width(8.dp))
++            GText(
++                if (paused) tr("Resume") else tr("Pause"), 15.sp,
++                FontWeight.Bold, color = G.inverseOnBox, maxLines = 1
++            )
++        }
++        Row(
++            Modifier.weight(1f).height(50.dp).clip(RoundedCornerShape(16.dp))
++                .background(G.card)
++                .border(1.dp, G.border, RoundedCornerShape(16.dp))
++                .gClickable(role = Role.Button, onClick = onOpen),
++            verticalAlignment = Alignment.CenterVertically,
++            horizontalArrangement = Arrangement.Center
++        ) {
++            GText(
++                tr("Open"), 15.sp, FontWeight.Bold,
++                color = G.cardText, maxLines = 1
++            )
++            Spacer(Modifier.width(4.dp))
++            Icon(
++                GIcons.ChevronRight, contentDescription = null,
++                tint = G.cardText, modifier = Modifier.size(18.dp)
++            )
++        }
++    }
++}
++
++/**
++ * Delete-from-phone confirm (approved mockup): count, space freed, and
++ * the cloud copies stay safe. No automatic popup after backup, ever.
++ */
+ @Composable
+ fun BackupClearDialogs(
+     state: PhoneBackupUiState,
+@@ -366,22 +742,106 @@ fun BackupClearDialogs(
+         }
+     }
+     if (state.confirmClear) {
+-        ConfirmDialog(
+-            title = tr("Clear backed-up files?"),
+-            message = tr("Only files already backed up to the cloud will be removed ") +
+-                trf("from this phone (%1\$s files, %2\$s). Files not backed up yet stay. You can restore them any time.", gCount(state.backedUpCount), Formatters.bytes(state.backedUpBytes)),
+-            confirmLabel = tr("Clear"),
+-            destructive = true,
+-            onConfirm = viewModel::clearBackedUp,
+-            onDismiss = viewModel::dismissConfirmClear
+-        )
++        androidx.compose.ui.window.Dialog(
++            onDismissRequest = viewModel::dismissConfirmClear
++        ) {
++            Column(
++                Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
++                    .background(G.card)
++                    .border(1.dp, G.border, RoundedCornerShape(28.dp))
++                    .padding(22.dp),
++                horizontalAlignment = Alignment.CenterHorizontally
++            ) {
++                Box(
++                    Modifier.size(64.dp).clip(CircleShape)
++                        .background(G.Danger.copy(alpha = 0.14f)),
++                    contentAlignment = Alignment.Center
++                ) {
++                    Icon(
++                        GIcons.Trash, contentDescription = null,
++                        tint = G.Danger, modifier = Modifier.size(30.dp)
++                    )
++                }
++                Spacer(Modifier.height(14.dp))
++                GText(
++                    tr("Delete from phone?"), 20.sp, FontWeight.Bold,
++                    color = G.cardText, maxLines = 1
++                )
++                Spacer(Modifier.height(8.dp))
++                GText(
++                    trf(
++                        "%1\$s backed-up files will be removed from this phone.",
++                        gCount(state.backedUpCount)
++                    ),
++                    14.sp, color = G.cardMuted, lineHeight = 19.sp,
++                    align = androidx.compose.ui.text.style.TextAlign.Center
++                )
++                Spacer(Modifier.height(16.dp))
++                Row(
++                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
++                        .background(
++                            G.TgBlue.copy(alpha = if (G.isDark) 0.14f else 0.07f)
++                        )
++                        .padding(horizontal = 16.dp, vertical = 14.dp),
++                    verticalAlignment = Alignment.CenterVertically
++                ) {
++                    GText(
++                        tr("Space freed"), 14.sp, color = G.cardMuted,
++                        maxLines = 1, modifier = Modifier.weight(1f)
++                    )
++                    GText(
++                        Formatters.bytes(state.backedUpBytes), 16.sp,
++                        FontWeight.Bold, color = G.cardText, maxLines = 1
++                    )
++                }
++                Spacer(Modifier.height(14.dp))
++                GText(
++                    tr("Cloud copies stay safe in Telegram."), 13.5.sp,
++                    FontWeight.SemiBold, color = G.TgBlue, maxLines = 1
++                )
++                Spacer(Modifier.height(18.dp))
++                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
++                    Box(
++                        Modifier.weight(1f).height(52.dp)
++                            .clip(RoundedCornerShape(16.dp))
++                            .background(G.chip)
++                            .gClickable(
++                                role = Role.Button,
++                                onClick = viewModel::dismissConfirmClear
++                            ),
++                        contentAlignment = Alignment.Center
++                    ) {
++                        GText(
++                            tr("Cancel"), 15.sp, FontWeight.Bold,
++                            color = G.cardText, maxLines = 1
++                        )
++                    }
++                    Box(
++                        Modifier.weight(1f).height(52.dp)
++                            .clip(RoundedCornerShape(16.dp))
++                            .background(Color(0xFFE5392B))
++                            .gClickable(
++                                role = Role.Button,
++                                onClick = viewModel::clearBackedUp
++                            ),
++                        contentAlignment = Alignment.Center
++                    ) {
++                        GText(
++                            tr("Delete"), 15.sp, FontWeight.Bold,
++                            color = Color.White, maxLines = 1
++                        )
++                    }
++                }
++            }
++        }
+     }
+ }
+ 
+ /**
+  * Compact Backup card on the Files tab: status only, tap opens the one
+- * Backup page. All controls (Back up now, Restore, Auto backup, folders)
+- * live on that page, so nothing is duplicated.
++ * Backup page. All controls (Backup now, Restore, Auto backup, folders)
++ * live on that page, so nothing is duplicated. The status text is the
++ * same shared live state as everywhere else.
+  */
+ @Composable
+ fun PhoneBackupCard(
+@@ -428,15 +888,30 @@ fun PhoneBackupCard(
+                 color = if (inverse) G.inverseOnBox.copy(alpha = .88f) else G.cardMuted,
+                 maxLines = 1
+             )
+-            Spacer(Modifier.height(2.dp))
+-            GText(
+-                backupLastLine(state), 12.sp,
+-                color = if (inverse) G.inverseOnBox.copy(alpha = .62f) else G.cardMuted,
+-                maxLines = 1
+-            )
++            // Never "No backup yet" while a backup is running.
++            if (!state.live.isActive) {
++                Spacer(Modifier.height(2.dp))
++                GText(
++                    backupLastLine(state), 12.sp,
++                    color = if (inverse) G.inverseOnBox.copy(alpha = .62f) else G.cardMuted,
++                    maxLines = 1
++                )
++            } else if (state.live.speedBytesPerSecond > 0 ||
++                state.live.etaSeconds != null
++            ) {
++                Spacer(Modifier.height(2.dp))
++                GText(
++                    listOfNotNull(
++                        state.live.speedBytesPerSecond.takeIf { it > 0 }
++                            ?.let { Formatters.speed(it) },
++                        state.live.etaSeconds?.let { backupEtaText(it) }
++                    ).joinToString(" · "),
++                    12.sp,
++                    color = if (inverse) G.inverseOnBox.copy(alpha = .62f) else G.cardMuted,
++                    maxLines = 1
++                )
++            }
+         }
+-        // No Backup now button here: only the arrow; tapping the card
+-        // opens the Backup page where all controls live.
+         Icon(
+             GIcons.ChevronRight, contentDescription = null,
+             tint = if (inverse) G.inverseOnBox else G.cardMuted,
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
+index 736e441..6b180ba 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
+@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.Straighten
+ import androidx.compose.material.icons.filled.Tune
+ import androidx.compose.material.icons.filled.Wifi
+ import androidx.compose.material.icons.filled.PlayArrow
++import androidx.compose.material.icons.filled.Pause
+ import androidx.compose.material.icons.filled.Headphones
+ import androidx.compose.material.icons.filled.SkipNext
+ import androidx.compose.material.icons.filled.Layers
+@@ -31,17 +32,21 @@ import androidx.compose.ui.geometry.Offset
+ import androidx.compose.ui.geometry.Size
+ import androidx.compose.ui.graphics.drawscope.Stroke
+ import androidx.compose.ui.semantics.Role
+-import com.drdisagree.teledrive.domain.model.BackupSessionStatus
++import com.drdisagree.teledrive.domain.model.BackupPhase
++import com.drdisagree.teledrive.domain.model.RestorePhase
++import com.drdisagree.teledrive.presentation.common.AppBackHandler
++import com.drdisagree.teledrive.presentation.common.toUiText
++import com.drdisagree.teledrive.presentation.phone.BackupLiveCard
++import com.drdisagree.teledrive.presentation.phone.PhoneBackupUiState
++import com.drdisagree.teledrive.presentation.phone.backupEtaText
+ import com.drdisagree.teledrive.presentation.common.resolve
+ import com.drdisagree.teledrive.presentation.gochao.G
+ import com.drdisagree.teledrive.presentation.gochao.GIcons
+ import com.drdisagree.teledrive.presentation.gochao.GText
+-import com.drdisagree.teledrive.presentation.gochao.MeghMark
+ import com.drdisagree.teledrive.presentation.gochao.gCount
+ import com.drdisagree.teledrive.presentation.gochao.gRoundIconBg
+ import com.drdisagree.teledrive.presentation.phone.BackupClearDialogs
+ import com.drdisagree.teledrive.presentation.phone.PhoneBackupViewModel
+-import com.drdisagree.teledrive.presentation.phone.backupLastLine
+ 
+ import com.drdisagree.teledrive.presentation.gochao.gSwitchColors
+ 
+@@ -68,6 +73,7 @@ import androidx.compose.foundation.layout.Spacer
+ import androidx.compose.foundation.layout.fillMaxSize
+ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.heightIn
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.foundation.layout.size
+ import androidx.compose.foundation.layout.width
+@@ -273,6 +279,7 @@ fun SettingsSectionScreen(
+     val state by viewModel.uiState.collectAsStateWithLifecycle()
+     val snackbarHostState = remember { SnackbarHostState() }
+     var confirmLogout by remember { mutableStateOf(false) }
++    var showBackupRestore by remember { mutableStateOf(false) }
+     var confirmClearCache by remember { mutableStateOf(false) }
+ 
+     val deleteConsentLauncher = LocalDeleteConsentLauncher.current
+@@ -306,11 +313,31 @@ fun SettingsSectionScreen(
+             TopAppBar(
+                 colors = liftedTopAppBarColors(lifted),
+                 title = {
+-                    GlassToolbarTitle { Text(stringResource(section.titleRes)) }
++                    GlassToolbarTitle {
++                        Text(
++                            if (section == SettingsSectionType.BACKUP &&
++                                showBackupRestore
++                            ) {
++                                tr("Restore")
++                            } else {
++                                stringResource(section.titleRes)
++                            }
++                        )
++                    }
+                 },
+                 navigationIcon = {
+                     GlassToolbarItem {
+-                        IconButton(onClick = onBack) {
++                        IconButton(
++                            onClick = {
++                                if (section == SettingsSectionType.BACKUP &&
++                                    showBackupRestore
++                                ) {
++                                    showBackupRestore = false
++                                } else {
++                                    onBack()
++                                }
++                            }
++                        ) {
+                             Icon(
+                                 Icons.AutoMirrored.Filled.ArrowBack,
+                                 contentDescription = stringResource(Res.string.common_back)
+@@ -360,7 +387,9 @@ fun SettingsSectionScreen(
+                     SettingsSectionType.BACKUP -> BackupSection(
+                         state = state,
+                         viewModel = viewModel,
+-                        onOpenExclusions = onOpenExclusions
++                        onOpenExclusions = onOpenExclusions,
++                        showRestore = showBackupRestore,
++                        onShowRestoreChange = { showBackupRestore = it }
+                     )
+ 
+                     SettingsSectionType.STORAGE -> StorageSection(
+@@ -493,8 +522,11 @@ private fun BackupSection(
+     state: SettingsUiState,
+     viewModel: SettingsViewModel,
+     onOpenExclusions: () -> Unit,
++    showRestore: Boolean = false,
++    onShowRestoreChange: (Boolean) -> Unit = {},
+     backupViewModel: PhoneBackupViewModel = koinViewModel()
+ ) {
++    AppBackHandler(enabled = showRestore) { onShowRestoreChange(false) }
+     val prefs = state.preferences
+     val proGate = LocalProGate.current
+     val capabilities = LocalPlatformCapabilities.current
+@@ -560,194 +592,148 @@ private fun BackupSection(
+     val standardPaths = standardFolders.map { it.path }.toSet()
+     val customFolders = backupFolders.filterNot { it in standardPaths }
+ 
+-    val session = backupState.session
+-    val running = session?.status == BackupSessionStatus.RUNNING
+-    val paused = session?.status == BackupSessionStatus.PAUSED
+-    val sessionLeft = session?.let {
+-        (it.totalFiles - it.completedFiles - it.failedFiles).coerceAtLeast(0)
+-    }
+-    val scanning = backupState.starting && session == null &&
+-        (backupState.counting || backupState.filesLeft == null)
+-    val statusTitle = when {
+-        !backupState.connected -> tr("Not connected")
+-        scanning -> tr("Scanning…")
+-        backupState.starting && session == null ->
+-            trf("Backing up · %1\$s files left", gCount(backupState.filesLeft ?: 0))
+-        session != null -> trf("%1\$s files left", gCount(sessionLeft ?: 0))
+-        backupState.counting -> tr("Checking files…")
+-        backupState.filesLeft == null -> tr("Choose folders to back up")
+-        backupState.filesLeft == 0 -> tr("All backed up")
+-        else -> trf("%1\$s files left", gCount(backupState.filesLeft ?: 0))
+-    }
+-
+-    Column(
+-        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+-        verticalArrangement = Arrangement.spacedBy(12.dp)
+-    ) {
+-        GText(
+-            tr("Phone files, safe in your cloud"), 12.sp,
+-            color = G.muted, maxLines = 1
+-        )
++    val live = backupState.live
++    val active = live.isActive
++    val paused = live.phase == BackupPhase.PAUSED
+ 
+-        // Status card
++    // Delete finished: done card on this same Backup page (mockup).
++    backupState.deleteDone?.let { done ->
+         Column(
+-            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+-                .background(G.card)
+-                .border(1.dp, G.border, RoundedCornerShape(20.dp))
+-                .padding(14.dp)
++            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
++            verticalArrangement = Arrangement.spacedBy(12.dp)
+         ) {
+-            Row(verticalAlignment = Alignment.CenterVertically) {
++            GText(
++                tr("Phone files, safe in your cloud"), 12.sp,
++                color = G.muted, maxLines = 1
++            )
++            Column(
++                Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
++                    .background(G.card)
++                    .border(1.dp, G.border, RoundedCornerShape(24.dp))
++                    .padding(22.dp),
++                horizontalAlignment = Alignment.CenterHorizontally
++            ) {
+                 Box(
+-                    Modifier.size(44.dp).gRoundIconBg(),
++                    Modifier.size(72.dp).clip(CircleShape).background(G.Green),
+                     contentAlignment = Alignment.Center
+-                ) { MeghMark(width = 28.dp) }
+-                Spacer(Modifier.width(12.dp))
+-                Column(Modifier.weight(1f)) {
+-                    Row(verticalAlignment = Alignment.CenterVertically) {
+-                        GText(
+-                            statusTitle, 17.sp, FontWeight.Bold,
+-                            color = G.cardText, maxLines = 1
+-                        )
+-                        if (proGate.locked(ProFeature.PHONE_BACKUP)) {
+-                            Spacer(Modifier.width(8.dp))
+-                            Box(
+-                                Modifier.clip(CircleShape).background(G.goldGradient)
+-                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+-                            ) {
+-                                GText(
+-                                    tr("PRO"), 10.5.sp, FontWeight.Bold,
+-                                    color = G.GoldText, maxLines = 1
+-                                )
+-                            }
+-                        }
+-                    }
+-                    GText(
+-                        backupLastLine(backupState), 11.5.sp,
+-                        color = G.cardMuted, maxLines = 1
+-                    )
+-                }
+-                val pillText = when {
+-                    scanning -> tr("Scanning…")
+-                    running || backupState.starting -> tr("Backing up")
+-                    paused -> tr("Paused")
+-                    backupState.connected -> tr("Protected")
+-                    else -> tr("Not connected")
+-                }
+-                val pillColor = when {
+-                    running || backupState.starting -> G.TgBlue
+-                    paused -> G.Ochre
+-                    backupState.connected -> G.Green
+-                    else -> G.cardMuted
+-                }
+-                Row(
+-                    Modifier.clip(CircleShape)
+-                        .background(pillColor.copy(alpha = 0.14f))
+-                        .padding(horizontal = 10.dp, vertical = 5.dp),
+-                    verticalAlignment = Alignment.CenterVertically
+                 ) {
+-                    if (backupState.connected && !running && !paused && !backupState.starting) {
+-                        Icon(
+-                            GIcons.Shield, contentDescription = null,
+-                            tint = pillColor, modifier = Modifier.size(14.dp)
+-                        )
+-                        Spacer(Modifier.width(4.dp))
+-                    }
+-                    GText(
+-                        pillText, 11.sp, FontWeight.Bold,
+-                        color = pillColor, maxLines = 1
+-                    )
+-                }
+-            }
+-            if (session != null) {
+-                Spacer(Modifier.height(11.dp))
+-                Row(verticalAlignment = Alignment.CenterVertically) {
+-                    GText(
+-                        trf("%1\$s of %2\$s files backed up", gCount(session.completedFiles), gCount(session.totalFiles)),
+-                        11.5.sp, color = G.cardMuted, maxLines = 1,
+-                        modifier = Modifier.weight(1f)
+-                    )
+-                    GText(
+-                        "${(session.progress * 100).toInt()}%", 12.sp,
+-                        FontWeight.Bold, color = G.cardText, maxLines = 1
++                    Icon(
++                        GIcons.Check, contentDescription = null,
++                        tint = Color.White, modifier = Modifier.size(36.dp)
+                     )
+                 }
+-                Spacer(Modifier.height(7.dp))
+-                Box(
+-                    Modifier.fillMaxWidth().height(7.dp).clip(CircleShape)
+-                        .background(G.chip)
++                Spacer(Modifier.height(16.dp))
++                GText(
++                    tr("Deleted from phone"), 21.sp, FontWeight.Bold,
++                    color = G.cardText, maxLines = 1
++                )
++                Spacer(Modifier.height(6.dp))
++                GText(
++                    trf("%1\$s files removed", gCount(done.count)), 14.sp,
++                    color = G.cardMuted, maxLines = 1
++                )
++                Spacer(Modifier.height(18.dp))
++                Column(
++                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
++                        .background(
++                            G.TgBlue.copy(alpha = if (G.isDark) 0.14f else 0.07f)
++                        )
++                        .padding(horizontal = 16.dp, vertical = 14.dp),
++                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                 ) {
+-                    Box(
+-                        Modifier.fillMaxWidth(session.progress.coerceIn(0.02f, 1f))
+-                            .height(7.dp).clip(CircleShape)
+-                            .background(G.TgBlue)
+-                    )
+-                }
+-            } else if (backupState.starting) {
+-                // Instant on Backup now: Scanning while files are counted,
+-                // otherwise the backup progress straight away (same state
+-                // as the Home/Files card) until the session row appears.
+-                Spacer(Modifier.height(11.dp))
+-                if (scanning) {
+                     Row(verticalAlignment = Alignment.CenterVertically) {
+-                        CircularProgressIndicator(
+-                            color = G.TgBlue, strokeWidth = 2.dp,
+-                            modifier = Modifier.size(16.dp)
++                        GText(
++                            tr("Space freed"), 14.sp, color = G.cardMuted,
++                            maxLines = 1, modifier = Modifier.weight(1f)
+                         )
+-                        Spacer(Modifier.width(8.dp))
+                         GText(
+-                            tr("Scanning…"), 11.5.sp,
+-                            color = G.cardMuted, maxLines = 1
++                            Formatters.bytes(done.bytes), 16.sp,
++                            FontWeight.Bold, color = G.cardText, maxLines = 1
+                         )
+                     }
+-                } else {
+                     Row(verticalAlignment = Alignment.CenterVertically) {
+                         GText(
+-                            trf("%1\$s of %2\$s files backed up", gCount(0), gCount(backupState.filesLeft ?: 0)),
+-                            11.5.sp, color = G.cardMuted, maxLines = 1,
+-                            modifier = Modifier.weight(1f)
++                            tr("Cloud copies"), 14.sp, color = G.cardMuted,
++                            maxLines = 1, modifier = Modifier.weight(1f)
+                         )
+                         GText(
+-                            "0%", 12.sp,
+-                            FontWeight.Bold, color = G.cardText, maxLines = 1
+-                        )
+-                    }
+-                    Spacer(Modifier.height(7.dp))
+-                    Box(
+-                        Modifier.fillMaxWidth().height(7.dp).clip(CircleShape)
+-                            .background(G.chip)
+-                    ) {
+-                        Box(
+-                            Modifier.fillMaxWidth(0.02f)
+-                                .height(7.dp).clip(CircleShape)
+-                                .background(G.TgBlue)
++                            tr("Safe"), 15.sp, FontWeight.Bold,
++                            color = G.Green, maxLines = 1
+                         )
+                     }
+                 }
+-            } else if (backupState.connected && backupState.filesLeft == null &&
+-                !backupState.counting
+-            ) {
+-                Spacer(Modifier.height(10.dp))
+-                GText(
+-                    tr("Pick at least one folder below, then tap Back up now."),
+-                    11.5.sp, color = G.cardMuted, lineHeight = 15.5.sp
+-                )
++                Spacer(Modifier.height(20.dp))
++                Box(
++                    Modifier.fillMaxWidth().height(54.dp)
++                        .clip(RoundedCornerShape(16.dp))
++                        .background(G.inverseBox)
++                        .gClickable(
++                            role = Role.Button,
++                            onClick = backupViewModel::dismissDeleteDone
++                        ),
++                    contentAlignment = Alignment.Center
++                ) {
++                    GText(
++                        tr("Done"), 16.sp, FontWeight.Bold,
++                        color = G.inverseOnBox, maxLines = 1
++                    )
++                }
+             }
+         }
++        return
++    }
++
++    if (showRestore) {
++        RestoreSection(
++            state = backupState,
++            viewModel = backupViewModel,
++            onClose = { onShowRestoreChange(false) }
++        )
++        return
++    }
++
++    Column(
++        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
++        verticalArrangement = Arrangement.spacedBy(12.dp)
++    ) {
++        GText(
++            tr("Phone files, safe in your cloud"), 12.sp,
++            color = G.muted, maxLines = 1
++        )
++
++        // Status card: the same shared live state as Home / Files.
++        BackupLiveCard(
++            state = backupState,
++            showProBadge = proGate.locked(ProFeature.PHONE_BACKUP)
++        )
++        if (backupState.connected && backupState.filesLeft == null &&
++            !backupState.counting && !active
++        ) {
++            GText(
++                tr("Pick at least one folder below, then tap Back up now."),
++                11.5.sp, color = G.muted, lineHeight = 15.5.sp
++            )
++        }
+ 
+-        // Back up now / Restore to phone
++        // Backup now / Pause / Resume + Restore to phone (mockup)
+         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+             BackupActionButton(
+                 label = when {
+-                    running || backupState.starting -> tr("Backup off")
++                    paused -> tr("Resume")
++                    active -> tr("Pause")
+                     else -> tr("Backup now")
+                 },
+-                icon = GIcons.Upload,
++                icon = when {
++                    paused -> Icons.Filled.PlayArrow
++                    active -> Icons.Filled.Pause
++                    else -> GIcons.Upload
++                },
+                 primary = true,
+                 enabled = backupState.connected,
+                 modifier = Modifier.weight(1f)
+             ) {
+                 when {
+-                    running || backupState.starting -> backupViewModel.pause()
++                    active && !paused -> backupViewModel.pause()
+                     proGate.locked(ProFeature.PHONE_BACKUP) -> proGate.openPro()
+                     else -> backupViewModel.backupNow()
+                 }
+@@ -759,51 +745,58 @@ private fun BackupSection(
+                 enabled = backupState.connected && !backupState.busy,
+                 modifier = Modifier.weight(1f)
+             ) {
+-                if (proGate.locked(ProFeature.PHONE_BACKUP)) proGate.openPro()
+-                else backupViewModel.restore()
++                if (proGate.locked(ProFeature.PHONE_BACKUP)) {
++                    proGate.openPro()
++                } else {
++                    backupViewModel.loadRestoreFolders()
++                    onShowRestoreChange(true)
++                }
+             }
+         }
+-        backupState.message?.let { message ->
+-            GText(
+-                message.resolve(), 11.5.sp, color = G.muted,
+-                lineHeight = 15.5.sp
+-            )
++        // Old messages never sit over a running backup.
++        if (!active) {
++            val message = backupState.message
++                ?: live.notice?.toUiText()
++                ?: live.noticeText?.let { UiText.Plain(tr(it)) }
++            message?.let {
++                GText(
++                    it.resolve(), 11.5.sp, color = G.muted,
++                    lineHeight = 15.5.sp
++                )
++            }
+         }
+ 
+-        // Small Delete from phone button (only when backed-up copies are
+-        // still on this phone; never an automatic popup after backup).
+-        if (backupState.connected && backupState.backedUpCount > 0 &&
+-            session == null && !backupState.starting
+-        ) {
++        // Delete from phone: only verified backed-up files, confirm
++        // first, never an automatic popup after backup.
++        if (backupState.connected && backupState.backedUpCount > 0) {
+             Row(
+-                Modifier.fillMaxWidth().height(42.dp)
+-                    .clip(RoundedCornerShape(14.dp))
++                Modifier.fillMaxWidth().height(52.dp)
++                    .clip(RoundedCornerShape(16.dp))
+                     .background(G.card)
+-                    .border(1.dp, G.border, RoundedCornerShape(14.dp))
++                    .border(1.dp, G.border, RoundedCornerShape(16.dp))
+                     .gClickable(role = Role.Button) {
+                         if (!backupState.busy) backupViewModel.askConfirmClear()
+                     }
+-                    .padding(horizontal = 14.dp),
++                    .padding(horizontal = 16.dp),
+                 verticalAlignment = Alignment.CenterVertically
+             ) {
+                 Icon(
+                     GIcons.Trash, contentDescription = null,
+                     tint = if (backupState.busy) G.cardMuted else G.Danger,
+-                    modifier = Modifier.size(18.dp)
++                    modifier = Modifier.size(20.dp)
+                 )
+-                Spacer(Modifier.width(8.dp))
++                Spacer(Modifier.width(10.dp))
+                 GText(
+-                    tr("Delete from phone"), 13.sp, FontWeight.Bold,
++                    tr("Delete from phone"), 14.5.sp, FontWeight.Bold,
+                     color = if (backupState.busy) G.cardMuted else G.cardText,
+                     maxLines = 1, modifier = Modifier.weight(1f)
+                 )
+                 GText(
+                     trf(
+-                        "%1\$s backed-up files · %2\$s",
+-                        gCount(backupState.backedUpCount),
+-                        Formatters.bytes(backupState.backedUpBytes)
++                        "%1\$s backed-up files",
++                        gCount(backupState.backedUpCount)
+                     ),
+-                    11.5.sp, color = G.cardMuted, maxLines = 1
++                    12.5.sp, color = G.cardMuted, maxLines = 1
+                 )
+             }
+         }
+@@ -1054,6 +1047,478 @@ private fun BackupSection(
+     }
+ }
+ 
++
++/**
++ * Restore page (approved mockup): choose folders or Restore all, only
++ * missing files come back, into their original folders. Progress,
++ * countdown and Pause read the shared restore state.
++ */
++@Composable
++private fun RestoreSection(
++    state: PhoneBackupUiState,
++    viewModel: PhoneBackupViewModel,
++    onClose: () -> Unit
++) {
++    val restore = state.restore
++    Column(
++        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
++        verticalArrangement = Arrangement.spacedBy(12.dp)
++    ) {
++        GText(
++            tr("Cloud files back to this phone"), 12.sp,
++            color = G.muted, maxLines = 1
++        )
++
++        when {
++            restore.phase == RestorePhase.DONE ||
++                restore.phase == RestorePhase.FAILED -> {
++                val failed = restore.phase == RestorePhase.FAILED
++                Column(
++                    Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
++                        .background(G.card)
++                        .border(1.dp, G.border, RoundedCornerShape(24.dp))
++                        .padding(22.dp),
++                    horizontalAlignment = Alignment.CenterHorizontally
++                ) {
++                    Box(
++                        Modifier.size(72.dp).clip(CircleShape)
++                            .background(if (failed) G.Danger else G.Green),
++                        contentAlignment = Alignment.Center
++                    ) {
++                        Icon(
++                            if (failed) GIcons.X else GIcons.Check,
++                            contentDescription = null,
++                            tint = Color.White, modifier = Modifier.size(36.dp)
++                        )
++                    }
++                    Spacer(Modifier.height(16.dp))
++                    GText(
++                        if (failed) {
++                            tr("Restore finished with problems")
++                        } else {
++                            tr("Restore complete")
++                        },
++                        21.sp, FontWeight.Bold, color = G.cardText, maxLines = 1
++                    )
++                    Spacer(Modifier.height(6.dp))
++                    GText(
++                        trf(
++                            "%1\$s files are back on this phone",
++                            gCount(restore.completedFiles)
++                        ),
++                        14.sp, color = G.cardMuted, maxLines = 1
++                    )
++                    Spacer(Modifier.height(18.dp))
++                    Column(
++                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
++                            .background(
++                                G.TgBlue.copy(alpha = if (G.isDark) 0.14f else 0.07f)
++                            )
++                            .padding(horizontal = 16.dp, vertical = 14.dp),
++                        verticalArrangement = Arrangement.spacedBy(8.dp)
++                    ) {
++                        Row(verticalAlignment = Alignment.CenterVertically) {
++                            GText(
++                                tr("Files restored"), 14.sp, color = G.cardMuted,
++                                maxLines = 1, modifier = Modifier.weight(1f)
++                            )
++                            GText(
++                                gCount(restore.completedFiles), 16.sp,
++                                FontWeight.Bold, color = G.cardText, maxLines = 1
++                            )
++                        }
++                        if (failed) {
++                            Row(verticalAlignment = Alignment.CenterVertically) {
++                                GText(
++                                    tr("Files failed"), 14.sp, color = G.cardMuted,
++                                    maxLines = 1, modifier = Modifier.weight(1f)
++                                )
++                                GText(
++                                    gCount(restore.failedFiles), 16.sp,
++                                    FontWeight.Bold, color = G.Danger, maxLines = 1
++                                )
++                            }
++                        }
++                        Row(verticalAlignment = Alignment.CenterVertically) {
++                            GText(
++                                tr("Size"), 14.sp, color = G.cardMuted,
++                                maxLines = 1, modifier = Modifier.weight(1f)
++                            )
++                            GText(
++                                Formatters.bytes(restore.totalBytes), 16.sp,
++                                FontWeight.Bold, color = G.cardText, maxLines = 1
++                            )
++                        }
++                    }
++                    Spacer(Modifier.height(20.dp))
++                    Box(
++                        Modifier.fillMaxWidth().height(54.dp)
++                            .clip(RoundedCornerShape(16.dp))
++                            .background(G.inverseBox)
++                            .gClickable(role = Role.Button) {
++                                viewModel.dismissRestore()
++                                onClose()
++                            },
++                        contentAlignment = Alignment.Center
++                    ) {
++                        GText(
++                            tr("Done"), 16.sp, FontWeight.Bold,
++                            color = G.inverseOnBox, maxLines = 1
++                        )
++                    }
++                }
++            }
++
++            restore.isActive -> {
++                val paused = restore.phase == RestorePhase.PAUSED
++                Column(
++                    Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
++                        .background(G.card)
++                        .border(1.dp, G.border, RoundedCornerShape(24.dp))
++                        .padding(16.dp)
++                ) {
++                    Row(verticalAlignment = Alignment.CenterVertically) {
++                        Box(
++                            Modifier.size(52.dp).clip(CircleShape)
++                                .background(
++                                    G.TgBlue.copy(alpha = if (G.isDark) 0.18f else 0.10f)
++                                ),
++                            contentAlignment = Alignment.Center
++                        ) {
++                            Icon(
++                                GIcons.Folder, contentDescription = null,
++                                tint = G.FolderBlue, modifier = Modifier.size(28.dp)
++                            )
++                        }
++                        Spacer(Modifier.width(12.dp))
++                        Column(Modifier.weight(1f)) {
++                            GText(
++                                trf(
++                                    "%1\$s files left",
++                                    gCount(restore.filesLeft)
++                                ),
++                                19.sp, FontWeight.Bold,
++                                color = G.cardText, maxLines = 1
++                            )
++                            Spacer(Modifier.height(2.dp))
++                            GText(
++                                when {
++                                    paused -> tr("Paused")
++                                    restore.phase == RestorePhase.WAITING ->
++                                        tr("Waiting to continue")
++                                    restore.speedBytesPerSecond > 0 -> trf(
++                                        "%1\$s · downloading from Telegram",
++                                        Formatters.speed(restore.speedBytesPerSecond)
++                                    )
++                                    else -> tr("Downloading from Telegram")
++                                },
++                                13.sp, color = G.cardMuted, maxLines = 1
++                            )
++                        }
++                        Spacer(Modifier.width(8.dp))
++                        val pillColor = if (paused ||
++                            restore.phase == RestorePhase.WAITING
++                        ) {
++                            G.Ochre
++                        } else {
++                            G.TgBlue
++                        }
++                        Box(
++                            Modifier.clip(CircleShape)
++                                .background(pillColor.copy(alpha = 0.14f))
++                                .padding(horizontal = 11.dp, vertical = 5.dp)
++                        ) {
++                            GText(
++                                when {
++                                    paused -> tr("Paused")
++                                    restore.phase == RestorePhase.WAITING ->
++                                        tr("Waiting")
++                                    else -> tr("Restoring")
++                                },
++                                11.5.sp, FontWeight.Bold,
++                                color = pillColor, maxLines = 1
++                            )
++                        }
++                    }
++                    Spacer(Modifier.height(14.dp))
++                    Box(
++                        Modifier.fillMaxWidth().height(7.dp).clip(CircleShape)
++                            .background(G.chip)
++                    ) {
++                        Box(
++                            Modifier.fillMaxWidth(
++                                restore.progress.coerceIn(0.02f, 1f)
++                            ).height(7.dp).clip(CircleShape).background(G.TgBlue)
++                        )
++                    }
++                    Spacer(Modifier.height(12.dp))
++                    Row(
++                        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
++                            .background(
++                                G.TgBlue.copy(alpha = if (G.isDark) 0.14f else 0.07f)
++                            )
++                            .padding(horizontal = 14.dp, vertical = 12.dp),
++                        verticalAlignment = Alignment.CenterVertically
++                    ) {
++                        GText(
++                            trf(
++                                "%1\$s of %2\$s files",
++                                gCount(restore.completedFiles),
++                                gCount(restore.totalFiles)
++                            ),
++                            13.5.sp, color = G.cardMuted, maxLines = 1,
++                            modifier = Modifier.weight(1f)
++                        )
++                        Spacer(Modifier.width(10.dp))
++                        Row(verticalAlignment = Alignment.CenterVertically) {
++                            val eta = restore.etaSeconds
++                            if (eta != null && !paused) {
++                                Icon(
++                                    Icons.Filled.Schedule,
++                                    contentDescription = null,
++                                    tint = G.TgBlue,
++                                    modifier = Modifier.size(19.dp)
++                                )
++                                Spacer(Modifier.width(5.dp))
++                                GText(
++                                    backupEtaText(eta), 15.sp, FontWeight.Bold,
++                                    color = G.TgBlue, maxLines = 1
++                                )
++                                Spacer(Modifier.width(7.dp))
++                                GText("•", 13.sp, color = G.cardMuted, maxLines = 1)
++                                Spacer(Modifier.width(7.dp))
++                            }
++                            GText(
++                                "${restore.percent}%", 16.sp, FontWeight.Bold,
++                                color = G.cardText, maxLines = 1
++                            )
++                        }
++                    }
++                }
++                BackupActionButton(
++                    label = if (paused) tr("Resume") else tr("Pause"),
++                    icon = if (paused) {
++                        Icons.Filled.PlayArrow
++                    } else {
++                        Icons.Filled.Pause
++                    },
++                    primary = true,
++                    enabled = true,
++                    modifier = Modifier.fillMaxWidth().height(54.dp)
++                ) {
++                    if (paused) viewModel.resumeRestore() else viewModel.pauseRestore()
++                }
++                if (restore.currentFile != null) {
++                    Row(
++                        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
++                            .background(G.card)
++                            .border(1.dp, G.border, RoundedCornerShape(20.dp))
++                            .padding(horizontal = 16.dp, vertical = 14.dp),
++                        verticalAlignment = Alignment.CenterVertically
++                    ) {
++                        Icon(
++                            GIcons.Folder, contentDescription = null,
++                            tint = G.FolderBlue, modifier = Modifier.size(28.dp)
++                        )
++                        Spacer(Modifier.width(12.dp))
++                        Column(Modifier.weight(1f)) {
++                            GText(
++                                if (restore.currentFolder.isNullOrBlank()) {
++                                    tr("Restoring to this phone")
++                                } else {
++                                    trf(
++                                        "Restoring to %1\$s",
++                                        restore.currentFolder
++                                    )
++                                },
++                                15.sp, FontWeight.Bold,
++                                color = G.cardText, maxLines = 1
++                            )
++                            Spacer(Modifier.height(2.dp))
++                            // File titles are never translated.
++                            GText(
++                                restore.currentFile, 12.5.sp,
++                                color = G.cardMuted, maxLines = 1
++                            )
++                        }
++                    }
++                }
++            }
++
++            else -> {
++                Column(
++                    Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
++                        .background(G.card)
++                        .border(1.dp, G.border, RoundedCornerShape(24.dp))
++                        .padding(16.dp)
++                ) {
++                    Row(verticalAlignment = Alignment.CenterVertically) {
++                        Icon(
++                            GIcons.Folder, contentDescription = null,
++                            tint = G.FolderBlue, modifier = Modifier.size(34.dp)
++                        )
++                        Spacer(Modifier.width(12.dp))
++                        Column(Modifier.weight(1f)) {
++                            GText(
++                                trf(
++                                    "%1\$s files in cloud backup",
++                                    gCount(state.restoreTotalCloud)
++                                ),
++                                17.sp, FontWeight.Bold,
++                                color = G.cardText, maxLines = 1
++                            )
++                            Spacer(Modifier.height(3.dp))
++                            GText(
++                                tr("Only files missing from this phone will be restored."),
++                                13.sp, color = G.cardMuted, lineHeight = 17.sp
++                            )
++                        }
++                    }
++                    Spacer(Modifier.height(14.dp))
++                    Box(
++                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
++                            .background(
++                                G.TgBlue.copy(alpha = if (G.isDark) 0.14f else 0.07f)
++                            )
++                            .padding(horizontal = 14.dp, vertical = 11.dp),
++                        contentAlignment = Alignment.Center
++                    ) {
++                        GText(
++                            tr("Files return to their original folders"),
++                            13.sp, FontWeight.SemiBold,
++                            color = G.TgBlue, maxLines = 1
++                        )
++                    }
++                }
++
++                if (state.restoreLoading) {
++                    Row(
++                        Modifier.fillMaxWidth().padding(vertical = 18.dp),
++                        verticalAlignment = Alignment.CenterVertically,
++                        horizontalArrangement = Arrangement.Center
++                    ) {
++                        CircularProgressIndicator(
++                            color = G.TgBlue, strokeWidth = 2.dp,
++                            modifier = Modifier.size(20.dp)
++                        )
++                        Spacer(Modifier.width(10.dp))
++                        GText(
++                            tr("Checking files…"), 13.5.sp,
++                            color = G.muted, maxLines = 1
++                        )
++                    }
++                } else if (state.restoreFolders.isEmpty()) {
++                    GText(
++                        tr("Nothing to restore — all files are on this phone"),
++                        13.5.sp, color = G.muted, lineHeight = 18.sp,
++                        modifier = Modifier.padding(vertical = 10.dp)
++                    )
++                } else {
++                    GText(
++                        tr("CHOOSE WHAT TO RESTORE"), 11.sp, FontWeight.Bold,
++                        color = G.muted, letterSpacing = 1.4.sp, maxLines = 1,
++                        modifier = Modifier.padding(top = 4.dp)
++                    )
++                    state.restoreFolders.forEach { folder ->
++                        val selected = folder.key in state.restoreSelected
++                        Row(
++                            Modifier.fillMaxWidth()
++                                .clip(RoundedCornerShape(20.dp))
++                                .background(G.card)
++                                .border(
++                                    if (selected) 1.5.dp else 1.dp,
++                                    if (selected) G.inverseBox else G.border,
++                                    RoundedCornerShape(20.dp)
++                                )
++                                .gClickable(role = Role.Button) {
++                                    viewModel.toggleRestoreFolder(folder.key)
++                                }
++                                .padding(horizontal = 16.dp, vertical = 14.dp),
++                            verticalAlignment = Alignment.CenterVertically
++                        ) {
++                            Icon(
++                                GIcons.Folder, contentDescription = null,
++                                tint = G.FolderBlue,
++                                modifier = Modifier.size(30.dp)
++                            )
++                            Spacer(Modifier.width(12.dp))
++                            Column(Modifier.weight(1f)) {
++                                // Folder titles are never translated.
++                                GText(
++                                    folder.name.ifBlank { tr("Phone files") },
++                                    16.sp, FontWeight.Bold,
++                                    color = G.cardText, maxLines = 1
++                                )
++                                Spacer(Modifier.height(2.dp))
++                                GText(
++                                    trf(
++                                        "%1\$s files · %2\$s",
++                                        gCount(folder.missingFiles),
++                                        Formatters.bytes(folder.missingBytes)
++                                    ),
++                                    12.5.sp, color = G.cardMuted, maxLines = 1
++                                )
++                            }
++                            if (selected) {
++                                Box(
++                                    Modifier.size(30.dp).clip(CircleShape)
++                                        .background(G.Green),
++                                    contentAlignment = Alignment.Center
++                                ) {
++                                    Icon(
++                                        GIcons.Check, contentDescription = null,
++                                        tint = Color.White,
++                                        modifier = Modifier.size(18.dp)
++                                    )
++                                }
++                            } else {
++                                Box(
++                                    Modifier.size(30.dp).clip(CircleShape)
++                                        .border(1.5.dp, G.border, CircleShape)
++                                )
++                            }
++                        }
++                    }
++                    val selectedFolders = state.restoreFolders.filter {
++                        it.key in state.restoreSelected
++                    }
++                    GText(
++                        trf(
++                            "%1\$s files selected · %2\$s",
++                            gCount(selectedFolders.sumOf { it.missingFiles }),
++                            Formatters.bytes(
++                                selectedFolders.sumOf { it.missingBytes }
++                            )
++                        ),
++                        13.sp, color = G.muted, maxLines = 1,
++                        modifier = Modifier.padding(top = 4.dp)
++                    )
++                    BackupActionButton(
++                        label = tr("Restore selected"),
++                        icon = GIcons.Download,
++                        primary = true,
++                        enabled = selectedFolders.isNotEmpty() && !state.busy,
++                        modifier = Modifier.fillMaxWidth().height(54.dp)
++                    ) { viewModel.restoreSelected(all = false) }
++                    BackupActionButton(
++                        label = tr("Restore all"),
++                        icon = GIcons.Download,
++                        primary = false,
++                        enabled = !state.busy,
++                        modifier = Modifier.fillMaxWidth().height(54.dp)
++                    ) { viewModel.restoreSelected(all = true) }
++                }
++                state.message?.let { message ->
++                    GText(
++                        message.resolve(), 11.5.sp, color = G.muted,
++                        lineHeight = 15.5.sp
++                    )
++                }
++            }
++        }
++    }
++}
++
+ private data class BackupFolderChipData(
+     val label: org.jetbrains.compose.resources.StringResource?,
+     val name: String?,
+@@ -1131,7 +1596,7 @@ private fun BackupActionButton(
+         else -> G.cardText
+     }
+     Row(
+-        modifier.height(48.dp).clip(RoundedCornerShape(16.dp))
++        modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp))
+             .then(
+                 if (primary) {
+                     Modifier.background(
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/transfers/TransfersScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/transfers/TransfersScreen.kt
+index 62d6ab1..f8274a8 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/transfers/TransfersScreen.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/transfers/TransfersScreen.kt
+@@ -68,7 +68,10 @@ import androidx.compose.ui.text.style.TextAlign
+ import androidx.compose.ui.unit.sp
+ import androidx.compose.ui.unit.dp
+ import androidx.lifecycle.compose.collectAsStateWithLifecycle
++import com.drdisagree.teledrive.domain.model.BackupPhase
+ import com.drdisagree.teledrive.domain.model.TransferStage
++import com.drdisagree.teledrive.presentation.gochao.gCount
++import com.drdisagree.teledrive.presentation.phone.backupEtaText
+ import com.drdisagree.teledrive.domain.model.TransferState
+ import com.drdisagree.teledrive.domain.model.TransferTask
+ import com.drdisagree.teledrive.domain.model.TransferType
+@@ -505,6 +508,38 @@ private fun TransfersSummary(
+                 )
+             }
+         }
++        // The backup line reads the same shared state as the Backup
++        // page / Home card: same counts, same percent, same countdown.
++        val live = state.backupLive
++        if (live.isActive) {
++            Spacer(Modifier.height(12.dp))
++            GText(
++                when (live.phase) {
++                    BackupPhase.SCANNING -> trf(
++                        "Backup · Scanning… %1\$s/%2\$s · %3\$s%%",
++                        gCount(live.scanChecked), gCount(live.scanTotal),
++                        gCount(live.percent)
++                    )
++                    BackupPhase.PAUSED -> trf(
++                        "Backup · Paused · %1\$s of %2\$s files · %3\$s%%",
++                        gCount(live.completedFiles), gCount(live.totalFiles),
++                        gCount(live.percent)
++                    )
++                    BackupPhase.WAITING -> trf(
++                        "Backup · Waiting · %1\$s of %2\$s files · %3\$s%%",
++                        gCount(live.completedFiles), gCount(live.totalFiles),
++                        gCount(live.percent)
++                    )
++                    else -> trf(
++                        "Backup · %1\$s of %2\$s files · %3\$s%%",
++                        gCount(live.completedFiles), gCount(live.totalFiles),
++                        gCount(live.percent)
++                    )
++                } + (live.etaSeconds?.let { " · " + backupEtaText(it) } ?: ""),
++                13.sp, FontWeight.SemiBold,
++                color = G.inverseOnBox.copy(alpha = 0.85f), maxLines = 1
++            )
++        }
+     }
+ }
+ 
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/transfers/TransfersUiState.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/transfers/TransfersUiState.kt
+index bd738be..3931f1c 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/transfers/TransfersUiState.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/transfers/TransfersUiState.kt
+@@ -1,5 +1,6 @@
+ package com.drdisagree.teledrive.presentation.transfers
+ 
++import com.drdisagree.teledrive.domain.model.BackupLiveState
+ import com.drdisagree.teledrive.domain.model.TransferTask
+ 
+ data class TransfersUiState(
+@@ -11,5 +12,6 @@ data class TransfersUiState(
+     val pausedTotal: Int = 0,
+     val failedTotal: Int = 0,
+     val completedTotal: Int = 0,
+-    val loading: Boolean = true
++    val loading: Boolean = true,
++    val backupLive: BackupLiveState = BackupLiveState()
+ )
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/transfers/TransfersViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/transfers/TransfersViewModel.kt
+index d51131d..b3e7101 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/transfers/TransfersViewModel.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/transfers/TransfersViewModel.kt
+@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
+ import androidx.lifecycle.viewModelScope
+ import com.drdisagree.teledrive.domain.model.TransferSection
+ import com.drdisagree.teledrive.domain.model.TransferTask
++import com.drdisagree.teledrive.domain.repository.BackupRepository
+ import com.drdisagree.teledrive.domain.repository.TransferRepository
+ import com.drdisagree.teledrive.presentation.common.UiText
+ import com.drdisagree.teledrive.presentation.common.toUiText
+@@ -17,7 +18,8 @@ import kotlinx.coroutines.flow.stateIn
+ import kotlinx.coroutines.launch
+ 
+ class TransfersViewModel(
+-    private val transferRepository: TransferRepository
++    private val transferRepository: TransferRepository,
++    private val backupRepository: BackupRepository
+ ) : ViewModel() {
+ 
+     private val rows = combine(
+@@ -45,7 +47,9 @@ class TransfersViewModel(
+         transferRepository.observeSectionCount(TransferSection.COMPLETED)
+     ) { counts -> counts.toList() }
+ 
+-    val uiState: StateFlow<TransfersUiState> = combine(rows, totals) { sections, counts ->
++    val uiState: StateFlow<TransfersUiState> = combine(
++        rows, totals, backupRepository.observeLiveState()
++    ) { sections, counts, backupLive ->
+         TransfersUiState(
+             active = sections[0],
+             paused = sections[1],
+@@ -55,7 +59,8 @@ class TransfersViewModel(
+             pausedTotal = counts[1],
+             failedTotal = counts[2],
+             completedTotal = counts[3],
+-            loading = false
++            loading = false,
++            backupLive = backupLive
+         )
+     }.onEach { lastState = it }
+         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), lastState ?: TransfersUiState())
