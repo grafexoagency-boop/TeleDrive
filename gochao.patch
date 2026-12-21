@@ -95899,3 +95899,906 @@ index 6138b3b..744419a 100644
                      ),
                      12.5.sp, color = G.cardMuted, maxLines = 1
                  )
+diff --git a/android/build.gradle.kts b/android/build.gradle.kts
+index db4e3c0..531e535 100644
+--- a/android/build.gradle.kts
++++ b/android/build.gradle.kts
+@@ -174,6 +174,10 @@ dependencies {
+     // QR scanning for phone-to-phone transfer (system scanner UI, no camera permission).
+     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+     implementation("com.google.android.gms:play-services-mlkit-face-detection:17.1.0")
++    // Play in-app updates: only the Play build runs it (PLAY_BUILD gate in
++    // UpdateModule); the website build's self-updater is unchanged and R8
++    // strips the unused Play prompt path from it.
++    implementation("com.google.android.play:app-update:2.1.0")
+     // Gochao: instant push (initialised manually from BrandConfig, no google-services.json).
+     implementation("com.google.firebase:firebase-messaging:24.1.2")
+     implementation(libs.androidx.datastore.preferences)
+diff --git a/android/src/main/java/com/drdisagree/teledrive/core/crash/GochaoCrash.kt b/android/src/main/java/com/drdisagree/teledrive/core/crash/GochaoCrash.kt
+index 17cb1e3..4ce51f4 100644
+--- a/android/src/main/java/com/drdisagree/teledrive/core/crash/GochaoCrash.kt
++++ b/android/src/main/java/com/drdisagree/teledrive/core/crash/GochaoCrash.kt
+@@ -1,10 +1,15 @@
+ package com.drdisagree.teledrive.core.crash
+ 
++import android.app.ActivityManager
++import android.app.ApplicationExitInfo
+ import android.content.Context
+ import android.os.Build
+ import com.drdisagree.teledrive.BuildConfig
++import org.json.JSONException
+ import org.json.JSONObject
+ import java.io.File
++import java.io.FileNotFoundException
++import java.io.IOException
+ import java.io.PrintWriter
+ import java.io.StringWriter
+ import java.net.HttpURLConnection
+@@ -13,16 +18,30 @@ import java.security.MessageDigest
+ import kotlin.concurrent.thread
+ 
+ /**
+- * Silent crash reports for the owner's admin panel. A crash is written to a small local file
+- * (nothing is shown to the user); on the next launch it is sent once to the Megh Drive push Worker,
+- * which stores it in Firestore. Only the build, phone model, Android version, a one-way hash of
+- * the Telegram id, the stack trace and the time are sent.
++ * Silent crash reports for the owner's admin panel. Every crash is written
++ * to its own small local file (nothing is shown to the user), so several
++ * crashes in a row are all kept instead of overwriting each other; on the
++ * next launch they are all sent to the Megh Drive push Worker, which stores
++ * them in Firestore. Only the build, phone model, Android version, a
++ * one-way hash of the Telegram id, the stack trace and the time are sent.
++ *
++ * Deaths that never reach the uncaught-exception handler are picked up on
++ * the next launch from [ApplicationExitInfo] (Android 11+): ANR, the system
++ * killing the app for low memory, native crashes and excessive resource
++ * use. An [OutOfMemoryError] crash is reported as its own kind with the
++ * heap size at the time.
+  */
+ object GochaoCrash {
+     private const val ENDPOINT = "https://gochao-push.grafexoagency.workers.dev/crash"
+-    private const val FILE = "gochao_crash.json"
++    private const val DIR = "gochao_crashes"
++    private const val LEGACY_FILE = "gochao_crash.json"
+     private const val PREFS = "gochao_crash"
+     private const val MAX_STACK = 15_000
++    private const val MAX_REPORTS = 20
++    private const val MAX_AGE_MS = 7 * 86_400_000L
++
++    /** A Java crash also appears in the exit history moments later; do not report it twice. */
++    private const val DEDUPE_WINDOW_MS = 15_000L
+ 
+     fun install(context: Context) {
+         val app = context.applicationContext
+@@ -38,16 +57,161 @@ object GochaoCrash {
+     }
+ 
+     private fun save(context: Context, t: Thread, e: Throwable) {
++        val outOfMemory = generateSequence(e) { it.cause }.any { it is OutOfMemoryError }
+         val sw = StringWriter()
+         e.printStackTrace(PrintWriter(sw))
+-        val json = JSONObject()
+-            .put("stack", sw.toString().take(MAX_STACK))
+-            .put("thread", t.name.take(80))
+-            .put("time", System.currentTimeMillis())
++        // Keep an OOM report small: the heap is already exhausted, and a
++        // short stack that reaches disk beats a long one that does not.
++        val stack = if (outOfMemory) {
++            val runtime = Runtime.getRuntime()
++            val usedMb = (runtime.totalMemory() - runtime.freeMemory()) / 1_048_576
++            val maxMb = runtime.maxMemory() / 1_048_576
++            "OutOfMemoryError · heap used $usedMb MB of $maxMb MB\n" +
++                sw.toString().take(4_000)
++        } else {
++            sw.toString().take(MAX_STACK)
++        }
++        val now = System.currentTimeMillis()
++        val json = baseJson(
++            kind = if (outOfMemory) "out_of_memory" else "crash",
++            time = now,
++            stack = stack,
++            thread = t.name
++        )
++        writeReport(context, json, now, System.nanoTime().toString(36))
++    }
++
++    private fun baseJson(kind: String, time: Long, stack: String, thread: String): JSONObject =
++        JSONObject()
++            .put("kind", kind)
++            .put("stack", stack.take(MAX_STACK))
++            .put("thread", thread.take(80))
++            .put("time", time)
+             .put("build", "${BuildConfig.VERSION_CODE} (${BuildConfig.VERSION_NAME})")
+             .put("device", "${Build.MANUFACTURER} ${Build.MODEL}".take(80))
+             .put("android", "${Build.VERSION.RELEASE} (${Build.VERSION.SDK_INT})")
+-        File(context.filesDir, FILE).writeText(json.toString())
++
++    /** One file per report, written via a temp file so a kill mid-write never leaves half a report. */
++    private fun writeReport(context: Context, json: JSONObject, time: Long, suffix: String) {
++        val dir = File(context.filesDir, DIR).apply { mkdirs() }
++        val file = File(dir, "crash_${time}_$suffix.json")
++        if (file.exists()) return
++        val tmp = File(dir, file.name + ".tmp")
++        tmp.writeText(json.toString())
++        if (!tmp.renameTo(file)) {
++            tmp.delete()
++            file.writeText(json.toString())
++        }
++    }
++
++    private fun reportTime(file: File): Long =
++        file.name.removePrefix("crash_").substringBefore('_').toLongOrNull()
++            ?: file.lastModified()
++
++    /** All waiting reports, oldest first, including the old single-file format. */
++    private fun reportFiles(context: Context): List<File> {
++        val dir = File(context.filesDir, DIR)
++        val files = dir.listFiles { f -> f.name.startsWith("crash_") && f.name.endsWith(".json") }
++            ?.toMutableList() ?: mutableListOf()
++        File(context.filesDir, LEGACY_FILE).takeIf { it.exists() }?.let { files += it }
++        return files.sortedBy { reportTime(it) }
++    }
++
++    /** Drops reports older than a week and keeps at most [MAX_REPORTS] newest. */
++    private fun prune(files: List<File>): List<File> {
++        val cutoff = System.currentTimeMillis() - MAX_AGE_MS
++        val fresh = files.filter { file ->
++            if (reportTime(file) < cutoff) {
++                file.delete()
++                false
++            } else {
++                true
++            }
++        }
++        if (fresh.size <= MAX_REPORTS) return fresh
++        val excess = fresh.size - MAX_REPORTS
++        fresh.take(excess).forEach { it.delete() }
++        return fresh.drop(excess)
++    }
++
++    /**
++     * Turns the system's record of how the process died last time into
++     * reports: ANR and low-memory kills never run any app code, so this is
++     * the only way to see them. Each exit is handled once (the newest seen
++     * timestamp is remembered), and a Java crash already saved by the
++     * handler is not reported a second time.
++     */
++    private fun collectExitReasons(context: Context) {
++        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
++        collectExitReasonsR(context)
++    }
++
++    @androidx.annotation.RequiresApi(Build.VERSION_CODES.R)
++    private fun collectExitReasonsR(context: Context) {
++        val manager = context.getSystemService(ActivityManager::class.java) ?: return
++        val infos = runCatching {
++            manager.getHistoricalProcessExitReasons(context.packageName, 0, MAX_REPORTS)
++        }.getOrNull() ?: return
++        if (infos.isEmpty()) return
++
++        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
++        var lastSeen = prefs.getLong("last_exit", 0L)
++        val cutoff = System.currentTimeMillis() - MAX_AGE_MS
++        val existingTimes = reportFiles(context).map { reportTime(it) }.toMutableList()
++
++        for (info in infos.sortedBy { it.timestamp }) {
++            if (info.timestamp <= lastSeen) continue
++            val kind = when (info.reason) {
++                ApplicationExitInfo.REASON_ANR -> "anr"
++                ApplicationExitInfo.REASON_LOW_MEMORY -> "low_memory"
++                ApplicationExitInfo.REASON_CRASH -> "crash"
++                ApplicationExitInfo.REASON_CRASH_NATIVE -> "native_crash"
++                ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "excessive_resource"
++                else -> null
++            }
++            val alreadySaved = existingTimes.any { saved ->
++                saved == info.timestamp ||
++                    (kind == "crash" && kotlin.math.abs(saved - info.timestamp) <= DEDUPE_WINDOW_MS)
++            }
++            if (kind != null && !alreadySaved && info.timestamp >= cutoff) {
++                val trace = runCatching {
++                    info.traceInputStream?.use { input ->
++                        // Manual bounded read: readNBytes needs Android 13.
++                        val buffer = ByteArray(MAX_STACK)
++                        var read = 0
++                        while (read < buffer.size) {
++                            val n = input.read(buffer, read, buffer.size - read)
++                            if (n < 0) break
++                            read += n
++                        }
++                        String(buffer, 0, read, Charsets.UTF_8)
++                    }
++                }.getOrNull()
++                val stack = buildString {
++                    append(kind.uppercase())
++                    info.description?.takeIf { it.isNotBlank() }?.let { append(" · ").append(it) }
++                    append("\nstatus=").append(info.status)
++                    append(" importance=").append(info.importance)
++                    append(" pss=").append(info.pss).append("KB")
++                    append(" rss=").append(info.rss).append("KB")
++                    if (!trace.isNullOrBlank()) append('\n').append(trace)
++                }
++                val json = baseJson(kind, info.timestamp, stack, info.processName ?: "main")
++                    .put("reason", info.reason)
++                    .put("status", info.status)
++                    .put("importance", info.importance)
++                    .put("pss_kb", info.pss)
++                    .put("rss_kb", info.rss)
++                // A failed write stops here without marking the exit seen,
++                // so the next launch tries again instead of losing it.
++                runCatching {
++                    writeReport(context, json, info.timestamp, "exit${info.reason}")
++                }.getOrElse { return }
++                existingTimes += info.timestamp
++            }
++            lastSeen = info.timestamp
++            prefs.edit().putLong("last_exit", lastSeen).commit()
++        }
+     }
+ 
+     /**
+@@ -66,33 +230,55 @@ object GochaoCrash {
+         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("user", hash).apply()
+     }
+ 
+-    /** Sends a saved crash (if any) in the background. Never throws. */
++    /** Collects exit-reason reports and sends every waiting report in the background. Never throws. */
+     fun uploadPending(context: Context) {
+         val app = context.applicationContext
+-        val file = File(app.filesDir, FILE)
+-        if (!file.exists()) return
+         thread(name = "gochao-crash", isDaemon = true) {
+-            runCatching {
+-                val json = JSONObject(file.readText())
+-                val user = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("user", null)
+-                if (user != null) json.put("user", user)
+-                val conn = (URL(ENDPOINT).openConnection() as HttpURLConnection).apply {
+-                    requestMethod = "POST"
+-                    connectTimeout = 10_000
+-                    readTimeout = 10_000
+-                    doOutput = true
+-                    setRequestProperty("Content-Type", "application/json")
+-                }
+-                conn.outputStream.use { it.write(json.toString().toByteArray()) }
+-                val code = conn.responseCode
+-                conn.disconnect()
+-                // Sent, or rejected for good (bad/too big): drop it. Network/server trouble: retry next launch,
+-                // but never keep a report older than a week.
+-                val old = System.currentTimeMillis() - json.optLong("time", 0L) > 7 * 86_400_000L
+-                if (code in 200..299 || code in 400..428 || code in 430..499 || old) file.delete()
+-            }.onFailure {
+-                if (it is org.json.JSONException) file.delete()
++            runCatching { collectExitReasons(app) }
++            val files = runCatching { prune(reportFiles(app)) }.getOrDefault(emptyList())
++            if (files.isEmpty()) return@thread
++            val user = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("user", null)
++            for (file in files) {
++                // Offline: stop and retry everything next launch instead of
++                // timing out once per report.
++                if (!uploadOne(file, user)) break
++            }
++        }
++    }
++
++    /** True when the next report may be tried; false when the network is unreachable. */
++    private fun uploadOne(file: File, user: String?): Boolean {
++        val json = try {
++            JSONObject(file.readText())
++        } catch (e: JSONException) {
++            file.delete()
++            return true
++        } catch (e: FileNotFoundException) {
++            return true
++        } catch (e: IOException) {
++            return false
++        }
++        if (user != null) json.put("user", user)
++        val code = try {
++            val conn = (URL(ENDPOINT).openConnection() as HttpURLConnection).apply {
++                requestMethod = "POST"
++                connectTimeout = 10_000
++                readTimeout = 10_000
++                doOutput = true
++                setRequestProperty("Content-Type", "application/json")
+             }
++            conn.outputStream.use { it.write(json.toString().toByteArray()) }
++            val response = conn.responseCode
++            conn.disconnect()
++            response
++        } catch (e: IOException) {
++            return false
+         }
++        // Sent, or rejected for good (bad/too big): drop it. Server trouble:
++        // keep it for the next launch, but never keep a report older than a week.
++        val time = json.optLong("time", 0L).takeIf { it > 0 } ?: reportTime(file)
++        val old = System.currentTimeMillis() - time > MAX_AGE_MS
++        if (code in 200..299 || code in 400..428 || code in 430..499 || old) file.delete()
++        return true
+     }
+ }
+diff --git a/android/src/main/java/com/drdisagree/teledrive/core/telegram/TdLibTelegramClient.kt b/android/src/main/java/com/drdisagree/teledrive/core/telegram/TdLibTelegramClient.kt
+index c96260d..9e34b1b 100644
+--- a/android/src/main/java/com/drdisagree/teledrive/core/telegram/TdLibTelegramClient.kt
++++ b/android/src/main/java/com/drdisagree/teledrive/core/telegram/TdLibTelegramClient.kt
+@@ -778,6 +778,12 @@ class TdLibTelegramClient(
+         )
+         val supergroupId = (chat.type as TdApi.ChatTypeSupergroup).supergroupId
+         var lastError: Throwable? = null
++        // Every share gets its own channel now, and Telegram limits how
++        // many public channels one account may own: a half-made channel
++        // left behind on failure would eat one of those slots forever.
++        suspend fun dropHalfMade() {
++            runCatching { send<TdApi.Ok>(TdApi.DeleteChat(chat.id)) }
++        }
+         repeat(4) {
+             val alphabet = "abcdefghijklmnopqrstuvwxyz0123456789"
+             val name = "gochao_" + (1..10).map { alphabet.random() }.joinToString("")
+@@ -789,10 +795,12 @@ class TdLibTelegramClient(
+             } catch (e: TelegramException) {
+                 lastError = e
+                 if (e.message.contains("CHANNELS_ADMIN_PUBLIC_TOO_MUCH", true)) {
+-                    throw TelegramException(e.code, "You already own too many public channels on Telegram. Make one of them private, then try again.")
++                    dropHalfMade()
++                    throw TelegramException(e.code, "Telegram allows only a limited number of public channels. Remove an old share link, or make another public channel private, then try again.")
+                 }
+             }
+         }
++        dropHalfMade()
+         throw (lastError as? TelegramException) ?: TelegramException(500, "Could not create the share channel")
+     }
+ 
+diff --git a/android/src/main/java/com/drdisagree/teledrive/core/update/PlayUpdater.kt b/android/src/main/java/com/drdisagree/teledrive/core/update/PlayUpdater.kt
+new file mode 100644
+index 0000000..323071d
+--- /dev/null
++++ b/android/src/main/java/com/drdisagree/teledrive/core/update/PlayUpdater.kt
+@@ -0,0 +1,264 @@
++package com.drdisagree.teledrive.core.update
++
++import android.app.Activity
++import android.app.Application
++import android.content.Context
++import android.content.Intent
++import android.net.Uri
++import android.os.Bundle
++import com.drdisagree.teledrive.core.common.SafeLog
++import com.drdisagree.teledrive.presentation.update.AppUpdater
++import com.drdisagree.teledrive.presentation.update.UpdaterState
++import com.google.android.play.core.appupdate.AppUpdateInfo
++import com.google.android.play.core.appupdate.AppUpdateManagerFactory
++import com.google.android.play.core.appupdate.AppUpdateOptions
++import com.google.android.play.core.install.InstallStateUpdatedListener
++import com.google.android.play.core.install.model.AppUpdateType
++import com.google.android.play.core.install.model.InstallStatus
++import com.google.android.play.core.install.model.UpdateAvailability
++import java.lang.ref.WeakReference
++import kotlinx.coroutines.CoroutineScope
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.SupervisorJob
++import kotlinx.coroutines.delay
++import kotlinx.coroutines.flow.MutableStateFlow
++import kotlinx.coroutines.flow.StateFlow
++import kotlinx.coroutines.flow.asStateFlow
++import kotlinx.coroutines.launch
++
++/**
++ * Play Store build updates, through Google Play's in-app update API.
++ *
++ * Fresh entry only: [checkFreshEntry] is called once when the main
++ * interface first composes (cold start). Returning from minimize never
++ * re-checks, and a check that finishes while the app is in the
++ * background is dropped instead of popping up on return. The prompt
++ * shows only when Play itself reports an update; "Later" hides it for
++ * this entry and the next fresh entry asks Play again. The website
++ * build never uses this class: its self-updater is unchanged.
++ */
++class PlayUpdater(context: Context) : AppUpdater {
++
++    // No self-update UI in the Play build: Home card and the About
++    // update row stay hidden, exactly as before.
++    override val supported: Boolean = false
++    override val state: StateFlow<UpdaterState> = MutableStateFlow(UpdaterState.Idle)
++    override val freshEntryPrompt: Boolean = true
++
++    private val appContext = context.applicationContext
++    private val manager = AppUpdateManagerFactory.create(appContext)
++    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
++
++    private val _playUpdateVersionCode = MutableStateFlow<Int?>(null)
++    override val playUpdateVersionCode: StateFlow<Int?> =
++        _playUpdateVersionCode.asStateFlow()
++
++    @Volatile
++    private var currentActivity: WeakReference<Activity>? = null
++
++    @Volatile
++    private var activityResumed = false
++
++    private var checking = false
++    private var pendingInfo: AppUpdateInfo? = null
++    private var startWhenReady = false
++    private var flexibleVersionCode: Int? = null
++    private var flexibleDownloadedVersionCode: Int? = null
++
++    private val installListener = InstallStateUpdatedListener { installState ->
++        when (installState.installStatus()) {
++            InstallStatus.DOWNLOADED -> {
++                // Flexible download finished: offer the same prompt
++                // again; "Update now" then completes the install.
++                flexibleDownloadedVersionCode = flexibleVersionCode
++                if (activityResumed) {
++                    _playUpdateVersionCode.value = flexibleVersionCode
++                }
++            }
++
++            InstallStatus.FAILED, InstallStatus.CANCELED -> {
++                flexibleVersionCode = null
++                flexibleDownloadedVersionCode = null
++            }
++
++            else -> Unit
++        }
++    }
++
++    init {
++        // Play's update flow needs the foreground Activity; track it
++        // without holding it (no leak, no MainActivity wiring).
++        (appContext as? Application)?.registerActivityLifecycleCallbacks(
++            object : Application.ActivityLifecycleCallbacks {
++                override fun onActivityResumed(activity: Activity) {
++                    currentActivity = WeakReference(activity)
++                    activityResumed = true
++                }
++
++                override fun onActivityPaused(activity: Activity) {
++                    if (currentActivity?.get() === activity) {
++                        activityResumed = false
++                    }
++                }
++
++                override fun onActivityDestroyed(activity: Activity) {
++                    if (currentActivity?.get() === activity) {
++                        currentActivity = null
++                        activityResumed = false
++                    }
++                }
++
++                override fun onActivityCreated(activity: Activity, state: Bundle?) = Unit
++                override fun onActivityStarted(activity: Activity) = Unit
++                override fun onActivityStopped(activity: Activity) = Unit
++                override fun onActivitySaveInstanceState(
++                    activity: Activity,
++                    outState: Bundle
++                ) = Unit
++            }
++        )
++    }
++
++    override fun check(manual: Boolean) = Unit
++
++    override fun download() = startPlayUpdate()
++
++    override fun install() = startPlayUpdate()
++
++    override fun dismiss() {
++        _playUpdateVersionCode.value = null
++    }
++
++    override fun checkFreshEntry() {
++        if (checking) return
++        checking = true
++        scope.launch {
++            // Let the opening logo animation finish first: the prompt
++            // belongs over the home interface, never over the splash.
++            delay(SPLASH_WAIT_MS)
++            queryPlay()
++            checking = false
++        }
++    }
++
++    private fun queryPlay() {
++        runCatching {
++            manager.appUpdateInfo
++                .addOnSuccessListener { info -> onPlayInfo(info) }
++                .addOnFailureListener { error ->
++                    SafeLog.w(TAG, "Play update check failed", error)
++                    startWhenReady = false
++                }
++        }.onFailure { error ->
++            SafeLog.w(TAG, "Play update check unavailable", error)
++            startWhenReady = false
++        }
++    }
++
++    private fun onPlayInfo(info: AppUpdateInfo) {
++        val availability = info.updateAvailability()
++        val available = availability == UpdateAvailability.UPDATE_AVAILABLE ||
++            availability == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS
++        if (!available) {
++            pendingInfo = null
++            flexibleDownloadedVersionCode = null
++            _playUpdateVersionCode.value = null
++            startWhenReady = false
++            return
++        }
++        if (info.installStatus() == InstallStatus.DOWNLOADED) {
++            flexibleDownloadedVersionCode = info.availableVersionCode()
++        }
++        pendingInfo = info
++        if (startWhenReady) {
++            startWhenReady = false
++            startPlayUpdate()
++            return
++        }
++        // Minimized while checking: drop this prompt. The next fresh
++        // entry checks again; a return from minimize never prompts.
++        if (!activityResumed) {
++            pendingInfo = null
++            return
++        }
++        _playUpdateVersionCode.value = info.availableVersionCode()
++    }
++
++    override fun startPlayUpdate() {
++        val activity = currentActivity?.get()
++        if (activity == null || !activityResumed) return
++
++        val downloaded = flexibleDownloadedVersionCode
++        if (downloaded != null && downloaded == _playUpdateVersionCode.value) {
++            _playUpdateVersionCode.value = null
++            flexibleDownloadedVersionCode = null
++            runCatching { manager.completeUpdate() }
++                .onFailure { SafeLog.w(TAG, "Play completeUpdate failed", it) }
++            return
++        }
++
++        val info = pendingInfo
++        if (info == null) {
++            // AppUpdateInfo is single-use; fetch a fresh one, then start.
++            startWhenReady = true
++            queryPlay()
++            return
++        }
++        pendingInfo = null
++        _playUpdateVersionCode.value = null
++
++        val type = when {
++            info.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE) -> AppUpdateType.IMMEDIATE
++            info.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE) -> AppUpdateType.FLEXIBLE
++            else -> null
++        }
++        if (type == null) {
++            openPlayStoreListing(activity)
++            return
++        }
++        if (type == AppUpdateType.FLEXIBLE) {
++            flexibleVersionCode = info.availableVersionCode()
++            runCatching { manager.registerListener(installListener) }
++        }
++        val started = runCatching {
++            @Suppress("DEPRECATION")
++            manager.startUpdateFlowForResult(
++                info,
++                activity,
++                AppUpdateOptions.newBuilder(type).build(),
++                REQUEST_CODE
++            )
++        }.getOrDefault(false)
++        if (!started) openPlayStoreListing(activity)
++    }
++
++    /** Play flow could not start: the store listing is the way out. */
++    private fun openPlayStoreListing(activity: Activity) {
++        val market = Intent(
++            Intent.ACTION_VIEW,
++            Uri.parse("market://details?id=${appContext.packageName}")
++        ).setPackage("com.android.vending")
++        val opened = runCatching { activity.startActivity(market) }.isSuccess
++        if (!opened) {
++            runCatching {
++                activity.startActivity(
++                    Intent(
++                        Intent.ACTION_VIEW,
++                        Uri.parse(
++                            "https://play.google.com/store/apps/details" +
++                                "?id=${appContext.packageName}"
++                        )
++                    )
++                )
++            }.onFailure { SafeLog.w(TAG, "No Play Store to open", it) }
++        }
++    }
++
++    private companion object {
++        const val TAG = "PlayUpdater"
++        const val REQUEST_CODE = 4711
++
++        // Opening logo animation is 2550 ms; prompt right after it.
++        const val SPLASH_WAIT_MS = 2_650L
++    }
++}
+diff --git a/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateModule.kt b/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateModule.kt
+index 1b6df9a..20b7eb9 100644
+--- a/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateModule.kt
++++ b/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateModule.kt
+@@ -7,25 +7,15 @@ import org.koin.dsl.module
+ import com.drdisagree.teledrive.core.push.GochaoCheckWorker
+ import org.koin.android.ext.koin.androidContext
+ import com.drdisagree.teledrive.presentation.update.AppUpdater
+-import com.drdisagree.teledrive.presentation.update.UpdaterState
+-import kotlinx.coroutines.flow.MutableStateFlow
+-import kotlinx.coroutines.flow.StateFlow
+-
+-/** Play Store build: no self-updater at all; state stays Idle forever. */
+-private class NoOpAppUpdater : AppUpdater {
+-    override val supported: Boolean = false
+-    override val state: StateFlow<UpdaterState> = MutableStateFlow(UpdaterState.Idle)
+-    override fun check(manual: Boolean) = Unit
+-    override fun download() = Unit
+-    override fun install() = Unit
+-    override fun dismiss() = Unit
+-}
+ 
+ val updateModule = module {
+     single { UpdateChecker(BuildConfig.VERSION_NAME) }
+     workerOf(::UpdateCheckWorker)
+     workerOf(::GochaoCheckWorker)
+     single<AppUpdater> {
+-        if (BuildConfig.PLAY_BUILD) NoOpAppUpdater() else GochaoUpdater(androidContext())
++        // Play build: Google Play in-app updates, prompted on fresh
++        // entry only. Website build: the self-updater, unchanged.
++        if (BuildConfig.PLAY_BUILD) PlayUpdater(androidContext())
++        else GochaoUpdater(androidContext())
+     }
+ }
+diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PhoneFileViewer.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PhoneFileViewer.kt
+index 22f083d..c5a1141 100644
+--- a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PhoneFileViewer.kt
++++ b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PhoneFileViewer.kt
+@@ -167,7 +167,7 @@ fun PhoneFileViewer(file: PhoneFile, onDismiss: () -> Unit, allowShare: Boolean
+         // Same on-phone favorites set the phone gallery viewer uses.
+         favorite = runCatching {
+             dataStore.data.first()[
+-                androidx.datastore.preferences.core.stringSetPreferencesKey("gochao_phone_favorites")
++                com.drdisagree.teledrive.data.local.preferences.PreferenceKeys.PHONE_FAVORITES
+             ]?.contains(current.path) == true
+         }.getOrDefault(false)
+     }
+@@ -485,8 +485,8 @@ fun PhoneFileViewer(file: PhoneFile, onDismiss: () -> Unit, allowShare: Boolean
+                                                 val target = current
+                                                 scope.launch {
+                                                     runCatching {
+-                                                        val key = androidx.datastore.preferences.core
+-                                                            .stringSetPreferencesKey("gochao_phone_favorites")
++                                                        val key = com.drdisagree.teledrive.data.local
++                                                            .preferences.PreferenceKeys.PHONE_FAVORITES
+                                                         dataStore.edit { prefs ->
+                                                             val set = prefs[key].orEmpty()
+                                                             prefs[key] =
+diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/files/LocalCleanup.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/files/LocalCleanup.kt
+index 20f614c..705f791 100644
+--- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/files/LocalCleanup.kt
++++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/files/LocalCleanup.kt
+@@ -3,5 +3,9 @@ package com.drdisagree.teledrive.core.files
+ data class LocalCleanup(
+     val deletedCount: Int,
+     val consentRequest: DeleteConsentRequest? = null,
+-    val keptOffline: Int = 0
++    val keptOffline: Int = 0,
++    // Backed-up files kept because the phone copy changed after the
++    // backup (or could not be proved unchanged): deleting them would
++    // lose the newer edit, which exists nowhere else.
++    val keptChanged: Int = 0
+ )
+diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/telegram/TelegramClient.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/telegram/TelegramClient.kt
+index 42b33fc..0dbf118 100644
+--- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/telegram/TelegramClient.kt
++++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/telegram/TelegramClient.kt
+@@ -185,7 +185,8 @@ interface TelegramClient {
+ 
+     /**
+      * Megh Drive share links: returns a public channel owned by the user (created with a random
+-     * username on first use) where shared copies are posted. [knownChatId] is reused if still valid.
++     * username) where a shared copy is posted. [knownChatId] is reused if still valid; pass null
++     * to always create a fresh channel (one per share, so a link holder cannot see other shares).
+      */
+     /** Sends a plain text message to the user's own "Saved Messages" chat. */
+     suspend fun sendToSavedMessages(text: String): Unit =
+diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/preferences/PreferenceKeys.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/preferences/PreferenceKeys.kt
+index 36caae2..1d8fae6 100644
+--- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/preferences/PreferenceKeys.kt
++++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/preferences/PreferenceKeys.kt
+@@ -90,4 +90,8 @@ object PreferenceKeys {
+     val TRANSFER_RETRY_COUNT = intPreferencesKey("transfer_retry_count")
+     val ALLOW_METERED_TRANSFERS = booleanPreferencesKey("allow_metered_transfers")
+     val DEBUG_LOGGING = booleanPreferencesKey("debug_logging")
++
++    // Phone-only favorites (absolute paths). One key shared by the phone
++    // gallery/viewer, Favorites page and the upload/backup handover.
++    val PHONE_FAVORITES = stringSetPreferencesKey("gochao_phone_favorites")
+ }
+diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/repository/SettingsRepositoryImpl.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/repository/SettingsRepositoryImpl.kt
+index 502d212..f98187c 100644
+--- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/repository/SettingsRepositoryImpl.kt
++++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/repository/SettingsRepositoryImpl.kt
+@@ -68,6 +68,18 @@ class SettingsRepositoryImpl(
+         }
+     }
+ 
++    override suspend fun phoneFavoritePaths(): Set<String> =
++        dataStore.data.first()[PreferenceKeys.PHONE_FAVORITES].orEmpty()
++
++    override suspend fun removePhoneFavoritePaths(paths: Collection<String>) {
++        if (paths.isEmpty()) return
++        dataStore.edit { prefs ->
++            val set = prefs[PreferenceKeys.PHONE_FAVORITES].orEmpty()
++            val kept = set - paths.toSet()
++            if (kept.size != set.size) prefs[PreferenceKeys.PHONE_FAVORITES] = kept
++        }
++    }
++
+     private fun Preferences.toUserPreferences(): UserPreferences {
+         val defaults = UserPreferences()
+         return UserPreferences(
+diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/repository/SettingsRepository.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/repository/SettingsRepository.kt
+index 66b8cfa..9c75546 100644
+--- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/repository/SettingsRepository.kt
++++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/repository/SettingsRepository.kt
+@@ -19,4 +19,15 @@ interface SettingsRepository {
+     suspend fun hasStoredTelegramCredentials(): Boolean
+ 
+     suspend fun clearTelegramCredentials()
++
++    /**
++     * Phone files favorited on this phone only (absolute paths, kept in
++     * DataStore by the phone gallery/viewer). Upload and backup hand the
++     * favorite over to the cloud copy, then remove the phone entry, so a
++     * file never loses its favorite when its cloud twin takes over.
++     */
++    suspend fun phoneFavoritePaths(): Set<String> = emptySet()
++
++    /** Drops phone-favorite entries whose favorite now lives on the cloud copy. */
++    suspend fun removePhoneFavoritePaths(paths: Collection<String>) = Unit
+ }
+diff --git a/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/data/repository/BackupScanTest.kt b/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/data/repository/BackupScanTest.kt
+index cb07fbf..ae3e4c0 100644
+--- a/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/data/repository/BackupScanTest.kt
++++ b/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/data/repository/BackupScanTest.kt
+@@ -124,6 +124,32 @@ class BackupScanTest {
+         assertEquals(old.id, database.fileDao().byLocalPath(path.absolutePath, TEST_CHAT)!!.id)
+     }
+ 
++    @Test
++    fun `a phone favorite backs up as a cloud favorite`() = runBlocking {
++        val photo = File(media, "fav.jpg").apply { writeText("a") }
++        harness.settings.phoneFavorites += photo.absolutePath
++
++        backups(exclude = null).startBackup(BackupTrigger.MANUAL)
++
++        val entity = database.fileDao().byLocalPath(photo.absolutePath, TEST_CHAT)!!
++        assertTrue(entity.isFavorite)
++    }
++
++    @Test
++    fun `an already backed up phone favorite hands over to the cloud copy`() =
++        runBlocking {
++            val photo = File(media, "fav.jpg").apply { writeText("a") }
++            backups(exclude = null).startBackup(BackupTrigger.MANUAL)
++            val old = database.fileDao().byLocalPath(photo.absolutePath, TEST_CHAT)!!
++            markBackedUp(old.id, photo)
++            harness.settings.phoneFavorites += photo.absolutePath
++
++            backups(exclude = null).startBackup(BackupTrigger.MANUAL)
++
++            assertTrue(database.fileDao().byId(old.id)!!.isFavorite)
++            assertTrue(harness.settings.phoneFavorites.isEmpty())
++        }
++
+     private suspend fun markBackedUp(fileId: String, source: File) {
+         database.backupDao().activeSession()?.let {
+             database.backupDao().setSessionStatus(it.id, BackupSessionStatus.COMPLETED, 1)
+@@ -205,6 +231,10 @@ class BackupScanTest {
+                 localPath: String,
+                 folderId: suspend () -> String?
+             ) = null
++
++            override suspend fun setFilesFavorite(ids: List<String>, favorite: Boolean) {
++                database.fileDao().setFavorite(ids, favorite)
++            }
+         },
+         channelRepository = object : ChannelRepository by unused() {
+             override suspend fun activeBackupFolders(chatId: Long) = setOf(media.absolutePath)
+diff --git a/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/data/repository/FakeSettings.kt b/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/data/repository/FakeSettings.kt
+index 318231e..346b279 100644
+--- a/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/data/repository/FakeSettings.kt
++++ b/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/data/repository/FakeSettings.kt
+@@ -13,4 +13,12 @@ internal class FakeSettings(initial: UserPreferences) : SettingsRepository by un
+     override suspend fun update(transform: (UserPreferences) -> UserPreferences) {
+         state.value = transform(state.value)
+     }
++
++    val phoneFavorites = mutableSetOf<String>()
++
++    override suspend fun phoneFavoritePaths(): Set<String> = phoneFavorites.toSet()
++
++    override suspend fun removePhoneFavoritePaths(paths: Collection<String>) {
++        phoneFavorites.removeAll(paths.toSet())
++    }
+ }
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/crypto/HiddenVaultCrypto.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/crypto/HiddenVaultCrypto.kt
+index 208f770..89f7bb1 100644
+--- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/crypto/HiddenVaultCrypto.kt
++++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/crypto/HiddenVaultCrypto.kt
+@@ -239,23 +239,37 @@ data class HiddenMergeResult(
+ )
+ 
+ /**
+- * Append-only merge: union of all documents, tombstone wins, duplicate
+- * entry ids keep the smallest document message id deterministically (two
+- * phones hiding the same file converge on the same copy). [locallyTombstoned]
+- * is the rollback guard: entries this phone already saw deleted stay
+- * deleted even if an old entry document reappears.
++ * Append-only merge: union of all documents, tombstone wins over the
++ * entry it deleted, duplicate entry ids keep the smallest document
++ * message id deterministically (two phones hiding the same file
++ * converge on the same copy). [locallyTombstoned] is the rollback
++ * guard: entries this phone already saw deleted stay deleted even if
++ * an old entry document reappears.
++ *
++ * One exception, for unhide -> re-hide: an entry created AFTER its
++ * tombstone is a new hide of the same file, not the deleted copy.
++ * Treating it as dead made cleanup delete its ciphertext and the
++ * re-hidden file was lost. New hides also avoid tombstoned ids
++ * entirely; this rescues entries already written under one.
+  */
+ fun mergeHiddenDocs(
+     docs: List<HiddenVaultDoc>,
+     locallyTombstoned: Set<String> = emptySet()
+ ): HiddenMergeResult {
+     val tombstoned = locallyTombstoned.toMutableSet()
++    val tombstoneAt = mutableMapOf<String, Long>()
+     val entryDocs = mutableListOf<HiddenVaultDoc.EntryDoc>()
+     val orphanDocs = mutableListOf<HiddenVaultDoc.OrphanDoc>()
+     for (doc in docs) {
+         when (doc) {
+             is HiddenVaultDoc.EntryDoc -> entryDocs += doc
+-            is HiddenVaultDoc.TombstoneDoc -> tombstoned += doc.record.entryId
++            is HiddenVaultDoc.TombstoneDoc -> {
++                tombstoned += doc.record.entryId
++                val previous = tombstoneAt[doc.record.entryId]
++                if (previous == null || doc.record.deletedAt > previous) {
++                    tombstoneAt[doc.record.entryId] = doc.record.deletedAt
++                }
++            }
+             is HiddenVaultDoc.OrphanDoc -> orphanDocs += doc
+         }
+     }
+@@ -265,11 +279,25 @@ fun mergeHiddenDocs(
+     val dead = mutableListOf<HiddenVaultDoc.EntryDoc>()
+     for ((id, group) in byId) {
+         val sorted = group.sortedBy { it.docMessageId }
+-        if (id in tombstoned) {
+-            dead += sorted
+-        } else {
++        if (id !in tombstoned) {
+             live += sorted.first().record
+             duplicates += sorted.drop(1)
++        } else {
++            // Re-hide after the tombstone (newer entry) stays live;
++            // the copy the tombstone deleted stays dead. With no
++            // tombstone document (local rollback guard only) there
++            // is no time proof, so every copy stays dead.
++            val deletedAt = tombstoneAt[id]
++            val (rehidden, killed) = if (deletedAt == null) {
++                emptyList<HiddenVaultDoc.EntryDoc>() to sorted
++            } else {
++                sorted.partition { it.record.createdAt > deletedAt }
++            }
++            dead += killed
++            if (rehidden.isNotEmpty()) {
++                live += rehidden.first().record
++                duplicates += rehidden.drop(1)
++            }
+         }
+     }
+     return HiddenMergeResult(
