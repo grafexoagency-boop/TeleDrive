@@ -95352,3 +95352,29 @@ index d51131d..b3e7101 100644
          )
      }.onEach { lastState = it }
          .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), lastState ?: TransfersUiState())
+diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/BackupLiveState.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/BackupLiveState.kt
+index 95aa21a..40d67a4 100644
+--- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/BackupLiveState.kt
++++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/BackupLiveState.kt
+@@ -58,7 +58,7 @@ data class BackupLiveState(
+             phase == BackupPhase.SCANNING ||
+                 (phase == BackupPhase.PAUSED && scanTotal > 0 && scanChecked < scanTotal) ->
+                 if (scanTotal > 0) (scanChecked * 100 / scanTotal).coerceIn(0, 100) else 0
+-            BackupPhase.DONE -> 100
++            phase == BackupPhase.DONE -> 100
+             else ->
+                 if (totalFiles > 0) (completedFiles * 100 / totalFiles).coerceIn(0, 100) else 0
+         }
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
+index 6b180ba..6138b3b 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/SettingsSectionScreen.kt
+@@ -1337,7 +1337,7 @@ private fun RestoreSection(
+                             Spacer(Modifier.height(2.dp))
+                             // File titles are never translated.
+                             GText(
+-                                restore.currentFile, 12.5.sp,
++                                restore.currentFile ?: "", 12.5.sp,
+                                 color = G.cardMuted, maxLines = 1
+                             )
+                         }
