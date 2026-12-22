@@ -739,7 +739,7 @@ class HttpRecoveryBackend(
      * mismatch that could not be repaired here (warning set), null =
      * cannot check now (locked / offline / old worker).
      */
-    suspend fun checkEscrowHealthAndRepair(
+    private suspend fun checkEscrowHealthAndRepair(
         force: Boolean = false,
         proofChallenge: ChallengeSession? = null,
         proofEnrollmentId: String? = null,

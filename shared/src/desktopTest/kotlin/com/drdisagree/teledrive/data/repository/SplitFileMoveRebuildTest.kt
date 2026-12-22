@@ -107,7 +107,8 @@ class SplitFileMoveRebuildTest {
         filePartDao = database.filePartDao(),
         activeChannel = harness.activeChannel,
         transferRepository = unused<TransferRepository>(),
-        tombstoneDao = database.folderTombstoneDao()
+        tombstoneDao = database.folderTombstoneDao(),
+        settingsRepository = FakeSettings(com.drdisagree.teledrive.domain.model.UserPreferences())
     )
 
     private suspend fun uploadedUnderOldSub(withFolderId: Boolean = false) {
