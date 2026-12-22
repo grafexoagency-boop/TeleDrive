@@ -69869,3 +69869,1923 @@ index 28aabca..25b99ce 100644
      }
  }
  
+diff --git a/android/src/main/java/com/drdisagree/teledrive/core/telegram/TdLibTelegramClient.kt b/android/src/main/java/com/drdisagree/teledrive/core/telegram/TdLibTelegramClient.kt
+index 844ccc2..76d3308 100644
+--- a/android/src/main/java/com/drdisagree/teledrive/core/telegram/TdLibTelegramClient.kt
++++ b/android/src/main/java/com/drdisagree/teledrive/core/telegram/TdLibTelegramClient.kt
+@@ -1558,15 +1558,42 @@ class TdLibTelegramClient(
+         )
+     }
+ 
+-    private suspend fun searchMessages(
++    override suspend fun fetchDocumentsByQuery(
+         chatId: Long,
++        query: String,
+         fromMessageId: Long,
+         limit: Int
++    ): RemoteDocumentPage {
++        if (fromMessageId == 0L) {
++            runCatching { send<TdApi.Ok>(TdApi.OpenChat(chatId)) }
++        }
++        var found = searchMessages(chatId, fromMessageId, limit, query)
++        var attempts = 0
++        while (fromMessageId == 0L && found.messages.isEmpty() &&
++            attempts++ < HISTORY_RETRIES
++        ) {
++            delay(HISTORY_RETRY_MS.milliseconds)
++            found = searchMessages(chatId, fromMessageId, limit, query)
++        }
++        val documents = found.messages.mapNotNull { it.toRemoteDocument() }
++            .filter { it.caption.contains(query) }
++        val oldest = found.messages.lastOrNull()?.id ?: 0L
++        return RemoteDocumentPage(
++            documents = documents,
++            nextFromMessageId = if (found.messages.isEmpty()) 0L else oldest
++        )
++    }
++
++    private suspend fun searchMessages(
++        chatId: Long,
++        fromMessageId: Long,
++        limit: Int,
++        query: String = ""
+     ): TdApi.FoundChatMessages = send(
+         TdApi.SearchChatMessages(
+             chatId,
+             null,
+-            "",
++            query,
+             null,
+             fromMessageId,
+             0,
+diff --git a/android/src/main/java/com/drdisagree/teledrive/data/repository/AndroidLocalDataWiper.kt b/android/src/main/java/com/drdisagree/teledrive/data/repository/AndroidLocalDataWiper.kt
+index 87af1c1..a49e39b 100644
+--- a/android/src/main/java/com/drdisagree/teledrive/data/repository/AndroidLocalDataWiper.kt
++++ b/android/src/main/java/com/drdisagree/teledrive/data/repository/AndroidLocalDataWiper.kt
+@@ -13,13 +13,21 @@ import java.io.File
+ class AndroidLocalDataWiper(
+     private val context: Context,
+     private val database: TeleDriveDatabase,
+-    private val cacheRepository: CacheRepository
++    private val cacheRepository: CacheRepository,
++    private val imageLoader: coil3.ImageLoader
+ ) : LocalDataWiper {
+ 
+     override suspend fun wipe() {
+         runCatching { cacheRepository.clearAll() }
+             .onFailure { SafeLog.w(TAG, "Cache clear failed during wipe", it) }
+ 
++        // Coil keeps its own memory + disk image cache (image_cache):
++        // without this the previous account's previews/thumbnails
++        // stayed on the phone (and in memory for the next sign-in in
++        // the same process) after logout.
++        runCatching { imageLoader.memoryCache?.clear() }
++        runCatching { imageLoader.diskCache?.clear() }
++
+         runCatching { database.clearAllTables() }
+             .onFailure { SafeLog.w(TAG, "Database clear failed during wipe", it) }
+ 
+@@ -29,6 +37,10 @@ class AndroidLocalDataWiper(
+         for (name in CACHE_ENTRIES) {
+             runCatching { File(context.cacheDir, name).deleteRecursively() }
+         }
++        // Anything a player/library cached externally goes too.
++        runCatching {
++            context.externalCacheDir?.listFiles()?.forEach { it.deleteRecursively() }
++        }
+         SafeLog.d(TAG, "Local drive data cleared")
+     }
+ 
+@@ -40,10 +52,24 @@ class AndroidLocalDataWiper(
+          * and debug logs; the key store is left alone (encrypted files of
+          * the same account must stay openable after signing back in).
+          */
+-        val APP_DIRECTORIES = listOf("imports", "previews", "notes", "gochao-avatar", "logs")
++        // imports/ also holds hidden-unhide plain staging;
++        // hidden-vault-doc-cache holds sealed vault index documents;
++        // hidden-unhide is the legacy plain staging location.
++        val APP_DIRECTORIES = listOf(
++            "imports", "previews", "notes", "gochao-avatar", "logs",
++            "hidden-unhide", "hidden-vault-doc-cache"
++        )
++        // previews/previews-enc are the real preview caches (they
++        // live in cacheDir, not filesDir — the old list missed them,
++        // so decrypted/plain previews survived logout); hidden-vault
++        // is decrypted Hidden temp; decrypt-* is plain decrypt
++        // scratch; image_cache is Coil's disk cache.
+         val CACHE_ENTRIES = listOf(
+             "drive-photos", "teledrive-log.txt", "thumbnails", "upload-thumbs",
+-            "staging", "parts", "assembly", "scans", "picked-images"
++            "staging", "parts", "assembly", "scans", "picked-images",
++            "previews", "previews-enc", "hidden-vault",
++            "decrypt-verify", "decrypt-old-files", "image_cache",
++            "megh-channel-logo.png"
+         )
+     }
+ }
+diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/MediaPlayer.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/MediaPlayer.kt
+index 767503b..2e8be4a 100644
+--- a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/MediaPlayer.kt
++++ b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/MediaPlayer.kt
+@@ -227,6 +227,11 @@ fun MediaPlayer(
+     val artistHolder = remember(holderKey) { mutableStateOf<String?>(null) }
+     val thumbnailStore = koinInject<ThumbnailStore>()
+     val failedDecoders = remember(holderKey) { mutableSetOf<String>() }
++    // Songs that errored in this queue session. Skipping must never
++    // land on one again (shuffle/repeat could cycle broken songs
++    // forever); cleared by a manual Next/Previous or once a song
++    // has genuinely played for a few seconds.
++    val failedQueueIds = remember(holderKey) { mutableSetOf<String>() }
+ 
+     LaunchedEffect(holder, isActivePage) {
+         if (!isActivePage || holder.value != null) return@LaunchedEffect
+@@ -600,6 +605,8 @@ fun MediaPlayer(
+     fun jumpQueue(direction: Int): Boolean {
+         val current = player ?: return false
+         if (!queueMode || current.mediaItemCount < 2) return false
++        // Manual jump: the user may be retrying a broken song.
++        failedQueueIds.clear()
+         val target = if (direction > 0) {
+             current.nextMediaItemIndex
+         } else {
+@@ -671,16 +678,23 @@ fun MediaPlayer(
+     var decoderFailed by remember(player) { mutableStateOf(false) }
+     var playbackFailed by remember(player) { mutableStateOf(false) }
+ 
+-    // Consecutive broken songs skipped in queue mode; reset whenever
+-    // a song actually plays, so a queue of broken files stops instead
+-    // of looping forever.
+-    val errorStreak = remember(holderKey) { mutableIntStateOf(0) }
++    // A song that has really played (past 3s) proves the queue is
++    // healthy again; a brief isPlaying flicker before a parse error
++    // must not reset the broken-song memory.
++    LaunchedEffect(player, playing) {
++        val current = player ?: return@LaunchedEffect
++        while (playing && failedQueueIds.isNotEmpty()) {
++            delay(1_000.milliseconds)
++            if (current.isPlaying && current.currentPosition > 3_000L) {
++                failedQueueIds.clear()
++            }
++        }
++    }
+     DisposableEffect(player) {
+         if (player == null) return@DisposableEffect onDispose { }
+         val listener = object : Player.Listener {
+             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                 playing = isPlaying
+-                if (isPlaying) errorStreak.intValue = 0
+             }
+ 
+             override fun onPlaybackStateChanged(playbackState: Int) {
+@@ -727,20 +741,33 @@ fun MediaPlayer(
+             override fun onPlayerError(error: PlaybackException) {
+                 SafeLog.w(TAG, "Playback error ${error.errorCodeName}", error)
+                 // A broken song must not stop the queue: skip to the
+-                // next one. The streak cap stops the skip loop when
+-                // every song in the queue is broken.
+-                if (queueModeRef.value && player.mediaItemCount > 1 &&
+-                    errorStreak.intValue < player.mediaItemCount - 1
+-                ) {
+-                    errorStreak.intValue++
+-                    val next = player.nextMediaItemIndex
+-                    if (next >= 0) {
+-                        player.seekTo(next, 0L)
+-                    } else {
+-                        player.seekTo(0, 0L)
++                // next song that has not already failed in this
++                // session. Remembering failed ids (instead of a
++                // streak reset by any isPlaying flicker) stops
++                // shuffle/repeat from cycling broken songs forever;
++                // when every song has failed, playback stops with
++                // the usual failure state instead of looping.
++                if (queueModeRef.value && player.mediaItemCount > 1) {
++                    player.currentMediaItem?.mediaId?.let { failedQueueIds.add(it) }
++                    val count = player.mediaItemCount
++                    val start = player.currentMediaItemIndex
++                    var target = -1
++                    for (step in 1 until count) {
++                        val candidate = (start + step) % count
++                        val id = player.getMediaItemAt(candidate).mediaId
++                        if (id !in failedQueueIds) {
++                            target = candidate
++                            break
++                        }
+                     }
+-                    player.prepare()
+-                    player.play()
++                    if (target >= 0) {
++                        player.seekTo(target, 0L)
++                        player.prepare()
++                        player.play()
++                        return
++                    }
++                    player.pause()
++                    playbackFailed = true
+                     return
+                 }
+                 when (error.errorCode) {
+diff --git a/android/src/test/java/com/drdisagree/teledrive/data/local/FileQueryBuilderTest.kt b/android/src/test/java/com/drdisagree/teledrive/data/local/FileQueryBuilderTest.kt
+index aa953d3..d440137 100644
+--- a/android/src/test/java/com/drdisagree/teledrive/data/local/FileQueryBuilderTest.kt
++++ b/android/src/test/java/com/drdisagree/teledrive/data/local/FileQueryBuilderTest.kt
+@@ -84,4 +84,16 @@ class FileQueryBuilderTest {
+         val notBacked = FileQueryBuilder.build(FileQuerySpec(notBackedUpOnly = true)).sql
+         assertTrue(notBacked.contains("backupState != 'BACKED_UP'"))
+     }
++
++    @Test
++    fun `limit is applied in SQL only when set`() {
++        assertTrue(
++            FileQueryBuilder.build(FileQuerySpec(limit = 500)).sql
++                .endsWith("LIMIT ?")
++        )
++        assertFalse(FileQueryBuilder.build(FileQuerySpec()).sql.contains("LIMIT"))
++        assertFalse(
++            FileQueryBuilder.build(FileQuerySpec(limit = 0)).sql.contains("LIMIT")
++        )
++    }
+ }
+diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/telegram/TelegramClient.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/telegram/TelegramClient.kt
+index f2de48d..66a77d5 100644
+--- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/telegram/TelegramClient.kt
++++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/telegram/TelegramClient.kt
+@@ -166,6 +166,34 @@ interface TelegramClient {
+ 
+     suspend fun fetchDocuments(chatId: Long, fromMessageId: Long, limit: Int): RemoteDocumentPage
+ 
++    /**
++     * Documents whose caption contains [query], newest first, same
++     * paging as [fetchDocuments]. The Hidden vault scan uses this so
++     * opening Hidden does not page through the WHOLE storage chat
++     * (every cloud file) on a big account. Default: filter
++     * [fetchDocuments] pages client-side (correct, just slower).
++     */
++    suspend fun fetchDocumentsByQuery(
++        chatId: Long,
++        query: String,
++        fromMessageId: Long,
++        limit: Int
++    ): RemoteDocumentPage {
++        val matched = mutableListOf<RemoteDocument>()
++        var cursor = fromMessageId
++        while (matched.size < limit) {
++            val page = fetchDocuments(chatId, cursor, limit)
++            matched += page.documents.filter { it.caption.contains(query) }
++            if (page.nextFromMessageId == 0L ||
++                page.nextFromMessageId == cursor
++            ) {
++                return RemoteDocumentPage(matched.take(limit), 0L)
++            }
++            cursor = page.nextFromMessageId
++        }
++        return RemoteDocumentPage(matched.take(limit), cursor)
++    }
++
+     suspend fun getDocument(chatId: Long, messageId: Long): RemoteDocument?
+ 
+     suspend fun editCaption(chatId: Long, messageId: Long, caption: String)
+diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/FileQueryBuilder.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/FileQueryBuilder.kt
+index 0766107..dc51eb0 100644
+--- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/FileQueryBuilder.kt
++++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/FileQueryBuilder.kt
+@@ -78,9 +78,11 @@ object FileQueryBuilder {
+         } else {
+             "WITH RECURSIVE ${filters.trees.joinToString(", ")} "
+         }
++        val limit = spec.limit?.takeIf { it > 0 }
+         val sql = prefix + "SELECT $projection FROM files WHERE ${filters.where} " +
+-                "ORDER BY $orderColumn ${directionOf(spec)}, id ASC"
+-        return raw(sql, filters.args)
++                "ORDER BY $orderColumn ${directionOf(spec)}, id ASC" +
++                if (limit != null) " LIMIT ?" else ""
++        return raw(sql, if (limit != null) filters.args + limit else filters.args)
+     }
+ 
+     private fun directionOf(spec: FileQuerySpec): String = when (spec.sortDirection) {
+diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/FileQuerySpec.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/FileQuerySpec.kt
+index 6eaca2d..ebecaf2 100644
+--- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/FileQuerySpec.kt
++++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/FileQuerySpec.kt
+@@ -20,5 +20,7 @@ data class FileQuerySpec(
+     val showHidden: Boolean = false,
+     val showArchived: Boolean = false,
+     val sortField: FileSortField = FileSortField.NAME,
+-    val sortDirection: SortDirection = SortDirection.ASCENDING
++    val sortDirection: SortDirection = SortDirection.ASCENDING,
++    /** SQL LIMIT for list queries (search); null = no limit (paging). */
++    val limit: Int? = null
+ )
+diff --git a/shared/src/desktopMain/kotlin/com/drdisagree/teledrive/core/telegram/DesktopTelegramClient.kt b/shared/src/desktopMain/kotlin/com/drdisagree/teledrive/core/telegram/DesktopTelegramClient.kt
+index 3a8bed3..77140d1 100644
+--- a/shared/src/desktopMain/kotlin/com/drdisagree/teledrive/core/telegram/DesktopTelegramClient.kt
++++ b/shared/src/desktopMain/kotlin/com/drdisagree/teledrive/core/telegram/DesktopTelegramClient.kt
+@@ -1186,15 +1186,42 @@ class DesktopTelegramClient(
+         )
+     }
+ 
+-    private suspend fun searchMessages(
++    override suspend fun fetchDocumentsByQuery(
+         chatId: Long,
++        query: String,
+         fromMessageId: Long,
+         limit: Int
++    ): RemoteDocumentPage {
++        if (fromMessageId == 0L) {
++            runCatching { send<TdApi.Ok>(TdApi.OpenChat(chatId)) }
++        }
++        var found = searchMessages(chatId, fromMessageId, limit, query)
++        var attempts = 0
++        while (fromMessageId == 0L && found.messages.isEmpty() &&
++            attempts++ < HISTORY_RETRIES
++        ) {
++            delay(HISTORY_RETRY_MS.milliseconds)
++            found = searchMessages(chatId, fromMessageId, limit, query)
++        }
++        val documents = found.messages.mapNotNull { it.toRemoteDocument() }
++            .filter { it.caption.contains(query) }
++        val oldest = found.messages.lastOrNull()?.id ?: 0L
++        return RemoteDocumentPage(
++            documents = documents,
++            nextFromMessageId = if (found.messages.isEmpty()) 0L else oldest
++        )
++    }
++
++    private suspend fun searchMessages(
++        chatId: Long,
++        fromMessageId: Long,
++        limit: Int,
++        query: String = ""
+     ): TdApi.FoundChatMessages = send(
+         TdApi.SearchChatMessages(
+             chatId,
+             null,
+-            "",
++            query,
+             null,
+             fromMessageId,
+             0,
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FileRepositoryImpl.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FileRepositoryImpl.kt
+index 2e8d4e1..701d5bd 100644
+--- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FileRepositoryImpl.kt
++++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FileRepositoryImpl.kt
+@@ -103,7 +103,10 @@ class FileRepositoryImpl(
+                     pageSize = 60,
+                     prefetchDistance = 120,
+                     enablePlaceholders = true,
+-                    jumpThreshold = 240
++                    jumpThreshold = 240,
++                    // Bound retained pages: without maxSize every page
++                    // scrolled past stayed in memory for the session.
++                    maxSize = 600
+                 ),
+                 pagingSourceFactory = {
+                     OffsetRefreshPagingSource(
+@@ -120,7 +123,8 @@ class FileRepositoryImpl(
+                     pageSize = 90,
+                     prefetchDistance = 180,
+                     enablePlaceholders = true,
+-                    jumpThreshold = 360
++                    jumpThreshold = 360,
++                    maxSize = 720
+                 ),
+                 pagingSourceFactory = {
+                     OffsetRefreshPagingSource(
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/TransferRepositoryImpl.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/TransferRepositoryImpl.kt
+index 44d2f99..d5e3a69 100644
+--- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/TransferRepositoryImpl.kt
++++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/TransferRepositoryImpl.kt
+@@ -112,22 +112,25 @@ class TransferRepositoryImpl(
+         if (entity.remoteFileId == null) {
+             return AppResult.Failure(AppError.NoRemoteCopy)
+         }
+-        // Cumulative: downloads already queued will land too, so a
+-        // batch of offline files cannot each pass against the same
+-        // free space and fill the phone halfway through.
+-        val available = storageInspector.availableBytes()
+-        val alreadyComing = transferDao.pendingDownloadBytes()
+-        val needed = entity.sizeBytes + alreadyComing + STORAGE_MARGIN
+-        if (available < needed) {
+-            return AppResult.Failure(
+-                AppError.InsufficientStorage(needed, available)
+-            )
+-        }
+         return enqueueLock.withLock {
++            // Cumulative, and checked inside the lock: downloads
++            // already queued will land too, and two downloads asked
++            // for at the same moment must not both pass against the
++            // same free space before either is recorded.
++            val available = storageInspector.availableBytes()
++            val alreadyComing = transferDao.pendingDownloadBytes()
++            val needed = entity.sizeBytes + alreadyComing + STORAGE_MARGIN
++            val existing = transferDao
++                .unfinishedIdsForFilesOfTypes(listOf(fileId), DOWNLOAD_TYPES)
++                .firstOrNull()
++            if (existing == null && available < needed) {
++                return@withLock AppResult.Failure(
++                    AppError.InsufficientStorage(needed, available)
++                )
++            }
+             // Type-aware: a paused upload must not answer a download
+             // request with success, and vice versa below.
+-            transferDao.unfinishedIdsForFilesOfTypes(listOf(fileId), DOWNLOAD_TYPES)
+-                .firstOrNull()
++            existing
+                 ?.let { existingId ->
+                     // A paused download answered "success" but never ran, so
+                     // Restore looked broken. Asking again queues it again.
+@@ -170,10 +173,15 @@ class TransferRepositoryImpl(
+         // queue only what fits (minus margin and bytes already
+         // coming); the rest count as queue failures, which the
+         // restore state reports instead of filling the phone.
+-        var budget = storageInspector.availableBytes() - STORAGE_MARGIN -
+-            transferDao.pendingDownloadBytes()
+         var queued = 0
+         for (chunk in fileIds.distinct().chunked(SQL_BATCH)) enqueueLock.withLock {
++            // Budget recomputed inside the lock per chunk: a download
++            // or another restore queued at the same moment is already
++            // in pendingDownloadBytes, so the same free space cannot
++            // be promised twice. Earlier chunks of this batch are
++            // recorded too, so they count against later chunks.
++            var budget = storageInspector.availableBytes() - STORAGE_MARGIN -
++                transferDao.pendingDownloadBytes()
+             val already = transferDao.unfinishedFileIdsOfTypes(chunk, DOWNLOAD_TYPES).toSet()
+             queued += already.size
+             val now = System.currentTimeMillis()
+diff --git a/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/TransferCryptoSrpTest.kt b/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/TransferCryptoSrpTest.kt
+new file mode 100644
+index 0000000..2c1319b
+--- /dev/null
++++ b/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/TransferCryptoSrpTest.kt
+@@ -0,0 +1,59 @@
++package com.drdisagree.teledrive.presentation.gochao
++
++import java.io.ByteArrayInputStream
++import java.io.ByteArrayOutputStream
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertNotNull
++import org.junit.Assert.assertNull
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++/**
++ * SRP PIN handshake: the right PIN agrees on session keys both
++ * ways, a wrong PIN is rejected, and a fake receiver (wrong PIN)
++ * cannot produce a server proof the sender accepts.
++ */
++class TransferCryptoSrpTest {
++
++    @Test
++    fun correctPinAgreesAndFramesRoundTrip() {
++        val client = TransferCrypto.SrpClient("482916")
++        val server = TransferCrypto.SrpServer("482916")
++        val clientSession = client.session(server.saltB64, server.publicB64)
++        assertNotNull(clientSession)
++        val serverSession = server.session(client.publicB64, clientSession!!.proofB64)
++        assertNotNull(serverSession)
++        assertTrue(clientSession.verifyServerProof(serverSession!!.serverProofB64))
++
++        val wire = ByteArrayOutputStream()
++        clientSession.session.writeFrame(
++            wire, TransferCrypto.FRAME_META, "hello".toByteArray(Charsets.UTF_8)
++        )
++        val read = serverSession.session.readFrame(
++            ByteArrayInputStream(wire.toByteArray())
++        )
++        assertEquals(TransferCrypto.FRAME_META, read!!.first)
++        assertEquals("hello", String(read.second, Charsets.UTF_8))
++    }
++
++    @Test
++    fun wrongPinIsRejected() {
++        val client = TransferCrypto.SrpClient("000000")
++        val server = TransferCrypto.SrpServer("482916")
++        val clientSession = client.session(server.saltB64, server.publicB64)
++        assertNotNull(clientSession)
++        assertNull(server.session(client.publicB64, clientSession!!.proofB64))
++    }
++
++    @Test
++    fun fakeReceiverCannotForgeServerProof() {
++        // Attacker posing as the receiver does not know the PIN:
++        // whatever proof it sends, the sender must reject it.
++        val client = TransferCrypto.SrpClient("482916")
++        val fake = TransferCrypto.SrpServer("111111")
++        val clientSession = client.session(fake.saltB64, fake.publicB64)
++        assertNotNull(clientSession)
++        val fakeSession = fake.session(client.publicB64, clientSession!!.proofB64)
++        assertNull(fakeSession)
++    }
++}
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Tr.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Tr.kt
+index bb7f942..56e5305 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Tr.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Tr.kt
+@@ -543,6 +543,11 @@ private val BANGLA: Map<String, String> = mapOf(
+         "Never" to "কখনো নয়",
+         "%1\$s days" to "%1\$s দিন",
+         "Couldn't create the protected link. Check your internet and try again." to "সুরক্ষিত লিংক তৈরি করা যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।",
++        "Couldn't finish unhiding, so the file stays hidden safely. Try again." to "লুকানো থেকে বের করা শেষ করা যায়নি, তাই ফাইলটি নিরাপদে লুকানোই আছে। আবার চেষ্টা করুন।",
++        "The file is back in your gallery, but its Hidden copy couldn't be removed yet. Unhide it again to finish — do not delete either copy." to "ফাইলটি গ্যালারিতে ফিরেছে, কিন্তু এর লুকানো কপিটি এখনো সরানো যায়নি। শেষ করতে আবার লুকানো থেকে বের করুন — কোনো কপিই মুছবেন না।",
++        "The file is back in your cloud, but its Hidden copy couldn't be removed yet. Unhide it again to finish — do not delete either copy." to "ফাইলটি আপনার ক্লাউডে ফিরেছে, কিন্তু এর লুকানো কপিটি এখনো সরানো যায়নি। শেষ করতে আবার লুকানো থেকে বের করুন — কোনো কপিই মুছবেন না।",
++        "Hidden files on this phone don't match your Telegram vault. Open Hidden files first, then hide again. Nothing was hidden." to "এই ফোনের লুকানো ফাইল আপনার টেলিগ্রাম ভল্টের সঙ্গে মিলছে না। আগে লুকানো ফাইল খুলুন, তারপর আবার লুকান। কিছু লুকানো হয়নি।",
++        "Couldn't check your Telegram storage completely. Nothing was hidden. Try again on a better connection." to "আপনার টেলিগ্রাম স্টোরেজ পুরোপুরি যাচাই করা যায়নি। কিছু লুকানো হয়নি। ভালো ইন্টারনেটে আবার চেষ্টা করুন।",
+         "Preview only (download off)" to "শুধু ঝলক (ডাউনলোড বন্ধ)",
+         "They can watch or view, but cannot download or forward." to "তারা দেখতে পারবে, কিন্তু ডাউনলোড বা এগিয়ে পাঠাতে পারবে না।",
+         "Waiting" to "অপেক্ষা হচ্ছে",
+@@ -2277,6 +2282,11 @@ private val HINDI: Map<String, String> = mapOf(
+         "Never" to "कभी नहीं",
+         "%1\$s days" to "%1\$s दिन",
+         "Couldn't create the protected link. Check your internet and try again." to "सुरक्षित लिंक नहीं बन सका। इंटरनेट देखकर फिर कोशिश करें।",
++        "Couldn't finish unhiding, so the file stays hidden safely. Try again." to "छिपी फ़ाइल बाहर निकालना पूरा नहीं हो सका, इसलिए फ़ाइल सुरक्षित रूप से छिपी ही है। फिर कोशिश करें।",
++        "The file is back in your gallery, but its Hidden copy couldn't be removed yet. Unhide it again to finish — do not delete either copy." to "फ़ाइल गैलरी में वापस आ गई है, लेकिन उसकी छिपी कॉपी अभी नहीं हटाई जा सकी। पूरा करने के लिए फिर बाहर निकालें — कोई कॉपी न मिटाएँ।",
++        "The file is back in your cloud, but its Hidden copy couldn't be removed yet. Unhide it again to finish — do not delete either copy." to "फ़ाइल आपके क्लाउड में वापस आ गई है, लेकिन उसकी छिपी कॉपी अभी नहीं हटाई जा सकी। पूरा करने के लिए फिर बाहर निकालें — कोई कॉपी न मिटाएँ।",
++        "Hidden files on this phone don't match your Telegram vault. Open Hidden files first, then hide again. Nothing was hidden." to "इस फ़ोन की छिपी फ़ाइलें आपके टेलीग्राम वॉल्ट से मेल नहीं खातीं। पहले छिपी फ़ाइलें खोलें, फिर फिर से छिपाएँ। कुछ नहीं छिपाया गया।",
++        "Couldn't check your Telegram storage completely. Nothing was hidden. Try again on a better connection." to "आपका टेलीग्राम स्टोरेज पूरी तरह जाँचा नहीं जा सका। कुछ नहीं छिपाया गया। बेहतर इंटरनेट पर फिर कोशिश करें।",
+         "Preview only (download off)" to "सिर्फ़ झलक (डाउनलोड बंद)",
+         "They can watch or view, but cannot download or forward." to "वे देख सकेंगे, पर डाउनलोड या आगे नहीं भेज सकेंगे।",
+         "Waiting" to "इंतज़ार हो रहा है",
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryViewModel.kt
+index 96b7555..1c57da3 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryViewModel.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryViewModel.kt
+@@ -214,7 +214,7 @@ class GalleryViewModel(
+     }.onEach { state ->
+         synchronized(lastStates) {
+             lastStates[albumFolderId] = state.copy(selection = emptySet())
+-            while (lastStates.size > 24) {
++            while (lastStates.size > 6) {
+                 lastStates.remove(lastStates.keys.first())
+             }
+         }
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/PhoneTransferScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/PhoneTransferScreen.kt
+index a9faffa..2972399 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/PhoneTransferScreen.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/PhoneTransferScreen.kt
+@@ -587,7 +587,7 @@ private fun DoneCard(title: String, body: String, onAgain: () -> Unit) {
+ // ---------------------------------------------------------------------------
+ // Local socket protocol. Lines are tab-separated; names are Base64 so any
+ // file name survives. File bytes follow their header line exactly.
+-//   HELLO <pin> <deviceB64> <fileCount> <totalBytes>
++//   HELLO3 / PROOF / OK2  SRP PIN handshake (see TransferCrypto)
+ //   META  <nameB64> <bytes> <mimeB64>          (one per file)
+ //   READY
+ //   -> ACCEPT | DECLINE | ERR <reason>
+@@ -700,36 +700,36 @@ private fun startSending(
+                     if (bytes.size() > 8192) return null
+                 }
+             }
+-            // Encrypted handshake: ECDH + PIN proof both ways. The PIN
+-            // and the file list/bytes never cross the Wi-Fi in plain.
+-            val handshake = TransferCrypto.handshake()
++            // SRP handshake (v3): the PIN is proven with a
++            // password-authenticated key exchange, so neither a
++            // listener nor a fake receiver/sender on the Wi-Fi gets
++            // anything they can brute-force the 6-digit PIN against
++            // offline (the old HMAC proof under an ECDH key the
++            // attacker also knew was exactly such an oracle: one
++            // connection extracted the PIN). One online guess per
++            // connection; the receiver stops after 5.
++            val srp = TransferCrypto.SrpClient(pin)
+             socket.soTimeout = 30_000
+-            writeLine("HELLO2\t${handshake.publicKeyB64}\t${handshake.nonceB64}")
++            writeLine("HELLO3\t${srp.publicB64}")
+             val reply = readLine()?.split('\t')
+-            if (reply == null || reply.size < 4 || reply[0] != "HELLO2") {
++            if (reply == null || reply.size < 3 || reply[0] != "HELLO3") {
+                 throw TransferFailed(
+                     tr("Update Megh Drive on both phones, then try again.")
+                 )
+             }
+-            val session = handshake.session(reply[1], reply[2], sender = true)
++            val session = srp.session(reply[1], reply[2])
+                 ?: throw TransferFailed(
+                     tr("Could not connect. Make sure both phones are on the same Wi-Fi.")
+                 )
+-            if (!MessageDigest.isEqual(
+-                    reply[3].toByteArray(Charsets.UTF_8),
+-                    TransferCrypto.pinProof(session.authKey, "receiver", pin)
+-                        .toByteArray(Charsets.UTF_8)
+-                )
++            writeLine("PROOF\t${session.proofB64}")
++            val verdict = readLine()?.split('\t')
++            if (verdict == null || verdict.size < 2 || verdict[0] != "OK2" ||
++                !session.verifyServerProof(verdict[1])
+             ) {
+                 throw TransferFailed(
+                     tr("Wrong PIN. Check the PIN on the other phone and try again.")
+                 )
+             }
+-            session.writeFrame(
+-                out, TransferCrypto.FRAME_PROOF,
+-                TransferCrypto.pinProof(session.authKey, "sender", pin)
+-                    .toByteArray(Charsets.UTF_8)
+-            )
+             val metaText = buildString {
+                 append(b64(platform.deviceName())).append('\t')
+                 append(files.size).append('\t')
+@@ -741,13 +741,13 @@ private fun startSending(
+                     append(hashes[index])
+                 }
+             }
+-            session.writeFrame(
++            session.session.writeFrame(
+                 out, TransferCrypto.FRAME_META,
+                 metaText.toByteArray(Charsets.UTF_8)
+             )
+             state.currentFile = tr("Waiting for the other phone to accept…")
+             socket.soTimeout = 120_000
+-            when (session.readFrame(rawIn)?.first) {
++            when (session.session.readFrame(rawIn)?.first) {
+                 TransferCrypto.FRAME_ACCEPT -> Unit
+                 TransferCrypto.FRAME_DECLINE ->
+                     throw TransferFailed(tr("The other phone declined the transfer."))
+@@ -761,7 +761,7 @@ private fun startSending(
+             val buffer = ByteArray(64 * 1024)
+             files.forEachIndexed { index, file ->
+                 state.currentFile = file.name
+-                session.writeFrame(
++                session.session.writeFrame(
+                     out, TransferCrypto.FRAME_FILE_START,
+                     index.toString().toByteArray(Charsets.UTF_8)
+                 )
+@@ -775,7 +775,7 @@ private fun startSending(
+                             minOf(buffer.size.toLong(), remaining).toInt()
+                         )
+                         if (read < 0) break
+-                        session.writeFrame(
++                        session.session.writeFrame(
+                             out, TransferCrypto.FRAME_DATA,
+                             buffer.copyOf(read)
+                         )
+@@ -789,9 +789,9 @@ private fun startSending(
+                     }
+                 }
+             }
+-            session.writeFrame(out, TransferCrypto.FRAME_DONE, ByteArray(0))
++            session.session.writeFrame(out, TransferCrypto.FRAME_DONE, ByteArray(0))
+             state.currentFile = tr("Finishing…")
+-            if (session.readFrame(rawIn)?.first != TransferCrypto.FRAME_OK) {
++            if (session.session.readFrame(rawIn)?.first != TransferCrypto.FRAME_OK) {
+                 throw TransferFailed(
+                     tr("The other phone could not verify the files. Try again.")
+                 )
+@@ -826,7 +826,7 @@ private fun startReceiving(
+                 )
+             val server = ServerSocket(DEFAULT_PORT)
+             state.server = server
+-            val pin = (100000..999999).random().toString()
++            val pin = (100000 + java.security.SecureRandom().nextInt(900000)).toString()
+             state.myAddress = ip
+             state.myPin = pin
+             state.qrPayload = "meghdrive://transfer?v=1&ip=$ip&port=$DEFAULT_PORT&pin=$pin" +
+@@ -900,33 +900,26 @@ private suspend fun handleReceiverConnection(
+     }
+     socket.soTimeout = 30_000
+     val hello = readLine()?.split('\t') ?: return ReceiverResult.RETRY
+-    if (hello.size < 3 || hello[0] != "HELLO2") {
+-        // Old plain protocol: never accept unencrypted files or a
+-        // plain PIN again.
++    if (hello.size < 2 || hello[0] != "HELLO3") {
++        // Old protocols: never accept unencrypted files, a plain
++        // PIN, or the old offline-brute-forceable PIN proof again.
+         line("ERR\tupgrade")
+         return ReceiverResult.RETRY
+     }
+-    val handshake = TransferCrypto.handshake()
+-    val session = handshake.session(hello[1], hello[2], sender = false)
+-    if (session == null) {
+-        line("ERR\tbad")
+-        return ReceiverResult.RETRY
++    val srp = TransferCrypto.SrpServer(pin)
++    line("HELLO3\t${srp.saltB64}\t${srp.publicB64}")
++    val proof = readLine()?.split('\t')
++    val session = if (proof != null && proof.size >= 2 && proof[0] == "PROOF") {
++        srp.session(hello[1], proof[1])
++    } else {
++        null
+     }
+-    line(
+-        "HELLO2\t${handshake.publicKeyB64}\t${handshake.nonceB64}\t" +
+-            TransferCrypto.pinProof(session.authKey, "receiver", pin)
+-    )
+-    val proofFrame = session.readFrame(rawIn)
+-    if (proofFrame == null || proofFrame.first != TransferCrypto.FRAME_PROOF ||
+-        !MessageDigest.isEqual(
+-            proofFrame.second,
+-            TransferCrypto.pinProof(session.authKey, "sender", pin)
+-                .toByteArray(Charsets.UTF_8)
+-        )
+-    ) {
++    if (session == null) {
++        line("ERR\tpin")
+         return ReceiverResult.WRONG_PIN
+     }
+-    val metaFrame = session.readFrame(rawIn)
++    line("OK2\t${session.serverProofB64}")
++    val metaFrame = session.session.readFrame(rawIn)
+     if (metaFrame == null || metaFrame.first != TransferCrypto.FRAME_META) {
+         return ReceiverResult.RETRY
+     }
+@@ -970,18 +963,18 @@ private suspend fun handleReceiverConnection(
+     val accepted = withTimeoutOrNull(120_000) { decision.await() } ?: false
+     state.decision = null
+     if (!accepted) {
+-        session.writeFrame(out, TransferCrypto.FRAME_DECLINE, ByteArray(0))
++        session.session.writeFrame(out, TransferCrypto.FRAME_DECLINE, ByteArray(0))
+         state.message = tr("You declined the transfer. Still waiting if they try again.")
+         return ReceiverResult.RETRY
+     }
+-    session.writeFrame(out, TransferCrypto.FRAME_ACCEPT, ByteArray(0))
++    session.session.writeFrame(out, TransferCrypto.FRAME_ACCEPT, ByteArray(0))
+     socket.soTimeout = 60_000
+     state.phase = TransferPhase.TRANSFERRING
+     state.startedAt = System.currentTimeMillis()
+     val saved = mutableListOf<String>()
+     try {
+         metas.forEachIndexed { index, meta ->
+-            val header = session.readFrame(rawIn)
++            val header = session.session.readFrame(rawIn)
+             if (header == null || header.first != TransferCrypto.FRAME_FILE_START ||
+                 String(header.second, Charsets.UTF_8).toIntOrNull() != index
+             ) {
+@@ -992,7 +985,7 @@ private suspend fun handleReceiverConnection(
+                 val digest = MessageDigest.getInstance("SHA-256")
+                 var remaining = meta.bytes
+                 while (remaining > 0) {
+-                    val frame = session.readFrame(rawIn)
++                    val frame = session.session.readFrame(rawIn)
+                         ?: throw TransferFailed(
+                             tr("The connection was lost during transfer.")
+                         )
+@@ -1019,10 +1012,10 @@ private suspend fun handleReceiverConnection(
+             }
+             saved += where
+         }
+-        if (session.readFrame(rawIn)?.first != TransferCrypto.FRAME_DONE) {
++        if (session.session.readFrame(rawIn)?.first != TransferCrypto.FRAME_DONE) {
+             throw TransferFailed(tr("The connection was lost during transfer."))
+         }
+-        session.writeFrame(out, TransferCrypto.FRAME_OK, ByteArray(0))
++        session.session.writeFrame(out, TransferCrypto.FRAME_OK, ByteArray(0))
+         state.savedTo = saved
+         state.phase = TransferPhase.DONE
+     } catch (e: Exception) {
+@@ -1036,17 +1029,20 @@ private suspend fun handleReceiverConnection(
+ private class TransferFailed(message: String) : Exception(message)
+ 
+ /**
+- * Encrypted phone-to-phone protocol (v2). Ephemeral EC P-256 ECDH,
+- * session keys via HKDF, PIN proven by HMAC (the PIN itself never
+- * crosses the Wi-Fi), every message after the handshake an AES-GCM
+- * frame. A listener on the same Wi-Fi sees only ciphertext; a
+- * man-in-the-middle without the PIN cannot pass either proof.
++ * Encrypted phone-to-phone protocol (v3). The 6-digit PIN is proven
++ * with SRP-6a (RFC 5054, 2048-bit group), a password-authenticated
++ * key exchange: the transcript gives a listener — or a fake phone
++ * that connects once — nothing to brute-force the PIN against
++ * offline. (v2 proved the PIN with an HMAC under an ECDH key the
++ * connecting attacker also knew, so one connection extracted the
++ * PIN offline; v2 is refused.) Each connection allows exactly one
++ * PIN guess and the receiver stops after 5. Session keys via HKDF,
++ * every message after the handshake an AES-GCM frame.
+  */
+ internal object TransferCrypto {
+     class Session(
+         private val sendKey: ByteArray,
+-        private val receiveKey: ByteArray,
+-        val authKey: ByteArray
++        private val receiveKey: ByteArray
+     ) {
+         private var sendCounter = 0L
+         private var receiveCounter = 0L
+@@ -1113,56 +1109,161 @@ internal object TransferCrypto {
+         }
+     }
+ 
+-    class Handshake(val publicKeyB64: String, val nonceB64: String, private val privateKey: java.security.PrivateKey, private val nonce: ByteArray) {
+-        fun session(peerPublicKeyB64: String, peerNonceB64: String, sender: Boolean): Session? {
+-            val shared = runCatching {
+-                val keyFactory = java.security.KeyFactory.getInstance("EC")
+-                val peerKey = keyFactory.generatePublic(
+-                    java.security.spec.X509EncodedKeySpec(
+-                        Base64.getUrlDecoder().decode(peerPublicKeyB64)
+-                    )
+-                )
+-                val agreement = javax.crypto.KeyAgreement.getInstance("ECDH")
+-                agreement.init(privateKey)
+-                agreement.doPhase(peerKey, true)
+-                agreement.generateSecret()
+-            }.getOrNull() ?: return null
+-            val peerNonce = runCatching {
+-                Base64.getUrlDecoder().decode(peerNonceB64)
+-            }.getOrNull() ?: return null
+-            val salt = if (sender) nonce + peerNonce else peerNonce + nonce
+-            val authKey = hkdf(shared, salt, "megh-transfer-auth")
+-            val s2r = hkdf(shared, salt, "megh-transfer-s2r")
+-            val r2s = hkdf(shared, salt, "megh-transfer-r2s")
+-            return if (sender) Session(s2r, r2s, authKey)
+-            else Session(r2s, s2r, authKey)
++    // ---- SRP-6a (RFC 5054 2048-bit group, g = 2) ----
++    // Receiver = server (holds the PIN, builds a verifier per
++    // connection), sender = client (PIN typed/scanned there).
++    // Identity is fixed; both sides know the PIN, nobody sends it.
++
++    private val N = java.math.BigInteger(
++        "AC6BDB41324A9A9BF166DE5E1389582FAF72B6651987EE07FC3192943DB56050" +
++            "A37329CBB4A099ED8193E0757767A13DD52312AB4B03310DCD7F48A9DA04FD50" +
++            "E8083969EDB767B0CF6095179A163AB3661A05FBD5FAAAE82918A9962F0B93B8" +
++            "55F97993EC975EEAA80D740ADBF4FF747359D041D5C33EA71D281E446B14773B" +
++            "CA97B43A23FB801676BD207A436C6481F1D2B9078717461A5B9D32E688F87748" +
++            "544523B524B0D57D5EA77A2775D2ECFA032CFBDBF52FB3786160279004E57AE6" +
++            "AF874E7303CE53299CCC041C7BC308D82A5698F3A8D0C38271AE35F8E9DBFBB6" +
++            "94B5C803D89F7AE435DE236D525F54759B65E372FCD68EF20FA7111F9E4AFF73",
++        16
++    )
++    private val G = java.math.BigInteger.valueOf(2)
++    private val N_BYTES = 256
++
++    private fun pad(value: java.math.BigInteger): ByteArray {
++        val raw = value.toByteArray()
++        val unsigned = if (raw.size > 1 && raw[0] == 0.toByte()) {
++            raw.copyOfRange(1, raw.size)
++        } else {
++            raw
+         }
++        return if (unsigned.size >= N_BYTES) unsigned
++        else ByteArray(N_BYTES - unsigned.size) + unsigned
+     }
+ 
+-    fun handshake(): Handshake {
+-        val generator = java.security.KeyPairGenerator.getInstance("EC")
+-        generator.initialize(java.security.spec.ECGenParameterSpec("secp256r1"))
+-        val pair = generator.generateKeyPair()
+-        val nonce = ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }
+-        return Handshake(
+-            Base64.getUrlEncoder().withoutPadding()
+-                .encodeToString(pair.public.encoded),
+-            Base64.getUrlEncoder().withoutPadding().encodeToString(nonce),
+-            pair.private, nonce
++    private fun sha256(vararg parts: ByteArray): ByteArray {
++        val digest = MessageDigest.getInstance("SHA-256")
++        parts.forEach { digest.update(it) }
++        return digest.digest()
++    }
++
++    private fun bigInt(bytes: ByteArray): java.math.BigInteger =
++        java.math.BigInteger(1, bytes)
++
++    private fun multiplier(): java.math.BigInteger =
++        bigInt(sha256(pad(N), pad(G)))
++
++    private fun privateValue(): java.math.BigInteger =
++        java.math.BigInteger(256, java.security.SecureRandom())
++            .mod(N.subtract(java.math.BigInteger.ONE))
++            .add(java.math.BigInteger.ONE)
++
++    private fun xFor(salt: ByteArray, pin: String): java.math.BigInteger =
++        bigInt(
++            sha256(
++                salt,
++                sha256("megh-transfer:$pin".toByteArray(Charsets.UTF_8))
++            )
+         )
++
++    private fun sessionKeys(
++        shared: java.math.BigInteger,
++        sender: Boolean
++    ): Pair<ByteArray, ByteArray> {
++        val key = sha256(pad(shared))
++        val s2r = hkdf(key, ByteArray(0), "megh-transfer-s2r")
++        val r2s = hkdf(key, ByteArray(0), "megh-transfer-r2s")
++        return if (sender) s2r to r2s else r2s to s2r
+     }
+ 
+-    fun pinProof(authKey: ByteArray, role: String, pin: String): String {
+-        val mac = javax.crypto.Mac.getInstance("HmacSHA256")
+-        mac.init(javax.crypto.spec.SecretKeySpec(authKey, "HmacSHA256"))
+-        return Base64.getUrlEncoder().withoutPadding().encodeToString(
+-            mac.doFinal("$role:$pin".toByteArray(Charsets.UTF_8))
++    private fun b64(bytes: ByteArray): String =
++        Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
++
++    private fun unb64Bytes(text: String): ByteArray? =
++        runCatching { Base64.getUrlDecoder().decode(text) }.getOrNull()
++
++    /** Sender side: knows the PIN the user typed/scanned. */
++    class SrpClient(private val pin: String) {
++        private val a = privateValue()
++        private val publicA = G.modPow(a, N)
++        val publicB64: String = b64(pad(publicA))
++
++        class ClientSession(
++            val session: Session,
++            val proofB64: String,
++            private val expectedServerProof: ByteArray
++        ) {
++            fun verifyServerProof(proofB64: String): Boolean {
++                val proof = unb64Bytes(proofB64) ?: return false
++                return MessageDigest.isEqual(proof, expectedServerProof)
++            }
++        }
++
++        fun session(saltB64: String, publicBB64: String): ClientSession? {
++            val salt = unb64Bytes(saltB64)?.takeIf { it.size in 8..64 }
++                ?: return null
++            val publicB = unb64Bytes(publicBB64)?.let { bigInt(it) }
++                ?: return null
++            if (publicB.mod(N) == java.math.BigInteger.ZERO) return null
++            val u = bigInt(sha256(pad(publicA), pad(publicB)))
++            if (u == java.math.BigInteger.ZERO) return null
++            val x = xFor(salt, pin)
++            val base = publicB.subtract(
++                multiplier().multiply(G.modPow(x, N))
++            ).mod(N)
++            if (base == java.math.BigInteger.ZERO) return null
++            val shared = base.modPow(a.add(u.multiply(x)), N)
++            val key = sha256(pad(shared))
++            val proof = sha256(pad(publicA), pad(publicB), key)
++            val serverProof = sha256(pad(publicA), proof, key)
++            val (send, receive) = sessionKeys(shared, sender = true)
++            return ClientSession(Session(send, receive), b64(proof), serverProof)
++        }
++    }
++
++    /** Receiver side: holds the PIN it shows on screen. */
++    class SrpServer(pin: String) {
++        private val salt = ByteArray(16).also {
++            java.security.SecureRandom().nextBytes(it)
++        }
++        private val verifier = G.modPow(xFor(salt, pin), N)
++        private val b = privateValue()
++        private val publicB = multiplier().multiply(verifier)
++            .add(G.modPow(b, N)).mod(N)
++        val saltB64: String = b64(salt)
++        val publicB64: String = b64(pad(publicB))
++
++        class ServerSession(
++            val session: Session,
++            val serverProofB64: String
+         )
++
++        /** Null = wrong PIN (the one online guess this connection gets). */
++        fun session(publicAB64: String, proofB64: String): ServerSession? {
++            val publicA = unb64Bytes(publicAB64)?.let { bigInt(it) }
++                ?: return null
++            if (publicA.mod(N) == java.math.BigInteger.ZERO) return null
++            val u = bigInt(sha256(pad(publicA), pad(publicB)))
++            if (u == java.math.BigInteger.ZERO) return null
++            val shared = publicA.multiply(verifier.modPow(u, N))
++                .mod(N).modPow(b, N)
++            val key = sha256(pad(shared))
++            val expected = sha256(pad(publicA), pad(publicB), key)
++            val proof = unb64Bytes(proofB64) ?: return null
++            if (!MessageDigest.isEqual(proof, expected)) return null
++            val serverProof = sha256(pad(publicA), proof, key)
++            val (send, receive) = sessionKeys(shared, sender = false)
++            return ServerSession(Session(send, receive), b64(serverProof))
++        }
+     }
+ 
+     private fun hkdf(secret: ByteArray, salt: ByteArray, info: String): ByteArray {
+         val mac = javax.crypto.Mac.getInstance("HmacSHA256")
+-        mac.init(javax.crypto.spec.SecretKeySpec(salt, "HmacSHA256"))
++        // RFC 5869: an absent salt is HashLen zeros (an empty
++        // SecretKeySpec throws).
++        mac.init(
++            javax.crypto.spec.SecretKeySpec(
++                if (salt.isEmpty()) ByteArray(32) else salt, "HmacSHA256"
++            )
++        )
+         val prk = mac.doFinal(secret)
+         mac.init(javax.crypto.spec.SecretKeySpec(prk, "HmacSHA256"))
+         mac.update(info.toByteArray(Charsets.UTF_8))
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/hidden/HiddenVaultRepository.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/hidden/HiddenVaultRepository.kt
+index 6ad066f..bf60ee3 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/hidden/HiddenVaultRepository.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/hidden/HiddenVaultRepository.kt
+@@ -291,7 +291,12 @@ class HiddenVaultRepository(
+         ) return
+         // Newest header wins: an old/reset vault's stale header must
+         // not seed this phone with the wrong public key.
++        // Newest by Telegram message id, never by the header's
++        // createdAt: that is the creating phone's clock, so a phone
++        // with a wrong/backwards clock made the NEW header look
++        // older than a stale one and the stale key won.
+         val headers = scan.docs.filter { it.kind == DocKind.HEADER }
++            .sortedByDescending { it.remote.messageId }
+             .mapNotNull { doc ->
+                 val bytes = doc.bytes ?: downloadBytes(doc.remote)
+                 val body = bytes?.let { envelopeBody(it, DocKind.HEADER) }
+@@ -305,7 +310,7 @@ class HiddenVaultRepository(
+                 }
+             }
+             .filter { it.publicKey.isNotBlank() }
+-        val header = headers.maxByOrNull { it.createdAt } ?: return
++        val header = headers.firstOrNull() ?: return
+         dataStore.edit { it[publicKeyKey(userId)] = header.publicKey }
+     }
+ 
+@@ -793,8 +798,8 @@ class HiddenVaultRepository(
+             val found = mutableListOf<String>()
+             var fromMessageId = 0L
+             while (found.size < 40) {
+-                val page = telegramClient.fetchDocuments(
+-                    chatId, fromMessageId, PAGE_SIZE
++                val page = telegramClient.fetchDocumentsByQuery(
++                    chatId, "tde1", fromMessageId, PAGE_SIZE
+                 )
+                 found += page.documents.map { it.caption }
+                     .filter { it.startsWith(ENCRYPTED_MANIFEST_PREFIX) }
+@@ -936,11 +941,16 @@ class HiddenVaultRepository(
+                     tr("That recovery code doesn't match this vault.")
+                 }
+             )
++            val normalizedPin = OtpEntry.normalizeDigits(pin)
++            check(normalizedPin.length == 6 &&
++                normalizedPin.all { it in '0'..'9' }) {
++                tr("Hidden PIN must be 6 digits")
++            }
+             // Same guard as server recovery: never overwrite a
+             // correct local key with a mismatched one.
+             verifyRecoveredPayload(userId, key)
+-            storeLocalKey(userId, key, pin)
+-            gochaoLock.setHiddenPin(userId, pin)
++            storeLocalKey(userId, key, normalizedPin)
++            gochaoLock.setHiddenPin(userId, normalizedPin)
+             setCloudVaultKnown(userId, true)
+             startSession(userId, key)
+             Unit
+@@ -973,8 +983,15 @@ class HiddenVaultRepository(
+         runCatching {
+             val payload = requireSession()
+             check(sessionUserId == userId) { tr("Different Telegram account.") }
+-            storeLocalKey(userId, payload, newPin)
+-            gochaoLock.setHiddenPin(userId, newPin)
++            // Validate BEFORE rewrapping: storeLocalKey first and a
++            // bad PIN second left the private key wrapped under a
++            // PIN whose hash was never saved — unlock impossible.
++            val pin = OtpEntry.normalizeDigits(newPin)
++            check(pin.length == 6 && pin.all { it in '0'..'9' }) {
++                tr("Hidden PIN must be 6 digits")
++            }
++            storeLocalKey(userId, payload, pin)
++            gochaoLock.setHiddenPin(userId, pin)
+             Unit
+         }
+     }
+@@ -1385,13 +1402,57 @@ class HiddenVaultRepository(
+         }
+     }
+ 
++    /**
++     * The public key a new hide may seal to: the unlocked
++     * session's key, else the stored public key — but only when
++     * the newest HEADER document in Telegram (by message id, not
++     * phone clock) carries that same key. A stale key from an
++     * old/reset vault would encrypt the file to a key nobody can
++     * open, and the plain original is deleted right after — the
++     * file would be lost. (Opening Hidden with the real key heals
++     * a stale header, so a mismatch here means this phone's key
++     * is the stale one, or Telegram search has not caught up with
++     * a just-created vault yet; either way nothing is hidden.)
++     * A vault with no header at all (pre-header builds) keeps the
++     * old behaviour: its stored key came from local setup/restore.
++     */
++    private suspend fun verifiedHidePublicKey(userId: Long): ByteArray {
++        val stored = sessionPayload?.takeIf { sessionUserId == userId }
++            ?.let { HiddenVaultCrypto.unb64(it.publicKey) }
++            ?: publicKeyFor(userId)
++            ?: error(tr("Set up Hidden files first: More → Hidden files."))
++        val scan = scanVaultDocs()
++        check(!scan.truncated && !scan.incomplete) {
++            tr("Couldn't check your Telegram storage completely. Nothing was hidden. Try again on a better connection.")
++        }
++        val newestHeader = scan.docs
++            .filter { it.kind == DocKind.HEADER }
++            .maxByOrNull { it.remote.messageId }
++        if (newestHeader != null) {
++            val bytes = newestHeader.bytes ?: downloadBytes(newestHeader.remote)
++            val body = bytes?.let { envelopeBody(it, DocKind.HEADER) }
++            val header = body?.let {
++                runCatching {
++                    json.decodeFromString(
++                        HiddenHeaderRecord.serializer(),
++                        String(it, Charsets.UTF_8)
++                    )
++                }.getOrNull()
++            }
++            check(header != null &&
++                HiddenVaultCrypto.unb64(header.publicKey).contentEquals(stored)) {
++                tr("Hidden files on this phone don't match your Telegram vault. Open Hidden files first, then hide again. Nothing was hidden.")
++            }
++        }
++        return stored
++    }
++
+     suspend fun hide(
+         files: List<DriveFile>,
+         onProgress: (String) -> Unit = {}
+     ): List<OpResult> = mutex.withLock {
+         val userId = requireUserId()
+-        val publicKey = publicKeyFor(userId)
+-            ?: error(tr("Set up Hidden files first: More → Hidden files."))
++        val publicKey = verifiedHidePublicKey(userId)
+         val results = mutableListOf<OpResult>()
+         for (file in files) {
+             onProgress(file.name)
+@@ -1671,8 +1732,7 @@ class HiddenVaultRepository(
+         }
+         return mutex.withLock {
+             val userId = requireUserId()
+-            val publicKey = publicKeyFor(userId)
+-                ?: error(tr("Set up Hidden files first: More → Hidden files."))
++            val publicKey = verifiedHidePublicKey(userId)
+             files.map { file ->
+                 onProgress(file.name)
+                 runCatching {
+@@ -1914,7 +1974,26 @@ class HiddenVaultRepository(
+                     ?: error(
+                         tr("Couldn't put this file back in your phone gallery. It stays hidden safely.")
+                     )
+-                uploadTombstone(userId, payload, record.id)
++                try {
++                    uploadTombstone(userId, payload, record.id)
++                } catch (e: Exception) {
++                    if (e is CancellationException) throw e
++                    // Plain copy is back in the gallery but the vault
++                    // entry is still live: roll the plain copy back
++                    // so "stays hidden" is true, not a silent plain
++                    // copy next to the hidden one.
++                    val rolledBack = runCatching {
++                        File(restoredPath).delete() ||
++                            !File(restoredPath).exists()
++                    }.getOrDefault(false)
++                    error(
++                        if (rolledBack) tr(
++                            "Couldn't finish unhiding, so the file stays hidden safely. Try again."
++                        ) else tr(
++                            "The file is back in your gallery, but its Hidden copy couldn't be removed yet. Unhide it again to finish — do not delete either copy."
++                        )
++                    )
++                }
+                 if (runCatching { deleteDoc(record.messageId) }.isFailure) {
+                     queueOrphan(
+                         userId, HiddenVaultCrypto.unb64(payload.publicKey), record.messageId
+@@ -1940,7 +2019,26 @@ class HiddenVaultRepository(
+             verifyPlainUpload(imported.id, record)
+             // Verified: tombstone first (read-back checked), then ciphertext
+             // and entry documents, orphan-queued on failure.
+-            uploadTombstone(userId, payload, record.id)
++            try {
++                uploadTombstone(userId, payload, record.id)
++            } catch (e: Exception) {
++                if (e is CancellationException) throw e
++                // Plain copy is live in the cloud but the vault entry
++                // is too: roll the plain copy back so the file is
++                // not silently plain AND hidden.
++                val rolledBack = runCatching {
++                    trashRepository.deleteFilesPermanently(listOf(imported.id)) is
++                        AppResult.Success &&
++                        fileRepository.getFile(imported.id) == null
++                }.getOrDefault(false)
++                error(
++                    if (rolledBack) tr(
++                        "Couldn't finish unhiding, so the file stays hidden safely. Try again."
++                    ) else tr(
++                        "The file is back in your cloud, but its Hidden copy couldn't be removed yet. Unhide it again to finish — do not delete either copy."
++                    )
++                )
++            }
+             if (runCatching { deleteDoc(record.messageId) }.isFailure) {
+                 queueOrphan(userId, HiddenVaultCrypto.unb64(payload.publicKey), record.messageId)
+             }
+@@ -2065,7 +2163,12 @@ class HiddenVaultRepository(
+                         streamCrypto.decryptStream(fileKey, input, output)
+                     }
+                 }
+-                if (sha256(plainFile) != record.plainHash) null else plainFile.readBytes()
++                // Locked (or switched account) while decrypting:
++                // the plain bytes must not be handed out or put back
++                // into the thumb cache lock() just cleared.
++                if (sha256(plainFile) != record.plainHash ||
++                    sessionPayload !== payload
++                ) null else plainFile.readBytes()
+                     .also { bytes -> synchronized(thumbCache) { thumbCache[entry.id] = bytes } }
+             }
+         } catch (_: Exception) {
+@@ -2112,7 +2215,7 @@ class HiddenVaultRepository(
+                     cipherFile.delete()
+                 }
+                 val ok = withContext(Dispatchers.IO) { sha256(target) } == record.plainHash
+-                if (!ok || sessionPayload == null) {
++                if (!ok || sessionPayload !== payload) {
+                     target.parentFile?.deleteRecursively()
+                     return null
+                 }
+@@ -2341,7 +2444,12 @@ class HiddenVaultRepository(
+         // cut big vaults and hid entries beyond it. Only a cursor
+         // that stops advancing ends the scan as incomplete.
+         while (true) {
+-            val page = telegramClient.fetchDocuments(chatId, fromMessageId, PAGE_SIZE)
++            // Caption search, not a whole-chat page-through: on a
++            // big account the old scan fetched every cloud file's
++            // document record just to find the vault documents.
++            val page = telegramClient.fetchDocumentsByQuery(
++                chatId, MARKER, fromMessageId, PAGE_SIZE
++            )
+             candidates += page.documents.filter { it.caption.startsWith(MARKER) }
+             if (page.nextFromMessageId == 0L) break
+             if (page.nextFromMessageId == fromMessageId) {
+@@ -2358,13 +2466,14 @@ class HiddenVaultRepository(
+         val small = candidates.filter { it.sizeBytes <= MAX_INDEX_BYTES }
+         found += candidates.filter { it.sizeBytes > MAX_INDEX_BYTES }
+             .map { FoundDoc(DocKind.CIPHERTEXT, it) }
++        val cacheDir = docCacheDir()
+         val downloaded = coroutineScope {
+             small.chunked(8).flatMap { chunk ->
+                 chunk.map { doc ->
+                     async(Dispatchers.IO) {
+-                        doc to (cachedDocBytes(doc.messageId)
++                        doc to (cachedDocBytes(cacheDir, doc.messageId)
+                             ?: downloadBytes(doc)?.also {
+-                                cacheDocBytes(doc.messageId, it)
++                                cacheDocBytes(cacheDir, doc.messageId, it)
+                             })
+                     }
+                 }.map { it.await() }
+@@ -2399,16 +2508,16 @@ class HiddenVaultRepository(
+             .apply { mkdirs() }
+     }
+ 
+-    private suspend fun cachedDocBytes(messageId: Long): ByteArray? =
++    private fun cachedDocBytes(cacheDir: File, messageId: Long): ByteArray? =
+         runCatching {
+-            File(docCacheDir(), messageId.toString())
++            File(cacheDir, messageId.toString())
+                 .takeIf { it.exists() && it.length() in 1..MAX_INDEX_BYTES }
+                 ?.readBytes()
+         }.getOrNull()
+ 
+-    private suspend fun cacheDocBytes(messageId: Long, bytes: ByteArray) {
++    private fun cacheDocBytes(cacheDir: File, messageId: Long, bytes: ByteArray) {
+         if (bytes.size > MAX_INDEX_BYTES) return
+-        runCatching { File(docCacheDir(), messageId.toString()).writeBytes(bytes) }
++        runCatching { File(cacheDir, messageId.toString()).writeBytes(bytes) }
+     }
+ 
+     private fun classify(bytes: ByteArray): DocKind? {
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProBackend.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProBackend.kt
+index 546d7b9..111daa8 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProBackend.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProBackend.kt
+@@ -152,14 +152,19 @@ data class ReferralRow(
+     val refereeId: String,
+     val refereeName: String,
+     val code: String,
+-    val createdAt: Long?
++    val createdAt: Long?,
++    /** Friend-bonus days granted when the code was applied (snapshot).
++     *  Null on documents from before the snapshot existed. */
++    val friendDays: Int? = null
+ )
+ 
+ /** One claimed referral reward cycle (referralClaims/{referrerId}_{cycle}). */
+ data class ReferralClaim(
+     val cycle: Int,
+     val days: Int,
+-    val claimedAt: Long?
++    val claimedAt: Long?,
++    /** Friends-per-cycle in force when claimed (snapshot); null = legacy. */
++    val friendsNeeded: Int? = null
+ )
+ 
+ /** Saved referral discounts (discounts/{telegramId}); see [ProBackend.syncDiscounts]. */
+@@ -535,7 +540,8 @@ internal class ProBackend(private val dataStore: DataStore<Preferences>) {
+                 refereeId = referee,
+                 refereeName = doc.string("refereeName").orEmpty(),
+                 code = doc.string("code").orEmpty(),
+-                createdAt = doc.millis("createdAt")
++                createdAt = doc.millis("createdAt"),
++                friendDays = doc.number("friendDays")?.toInt()
+             )
+         }.sortedBy { it.createdAt ?: 0L }
+ 
+@@ -548,7 +554,8 @@ internal class ProBackend(private val dataStore: DataStore<Preferences>) {
+             refereeId = doc.string("refereeId").orEmpty(),
+             refereeName = doc.string("refereeName").orEmpty(),
+             code = doc.string("code").orEmpty(),
+-            createdAt = doc.millis("createdAt")
++            createdAt = doc.millis("createdAt"),
++            friendDays = doc.number("friendDays")?.toInt()
+         )
+     }
+ 
+@@ -563,7 +570,8 @@ internal class ProBackend(private val dataStore: DataStore<Preferences>) {
+         referrerName: String,
+         refereeId: Long,
+         refereeName: String,
+-        code: String
++        code: String,
++        friendDays: Int = 0
+     ) {
+         val token = token()
+         val body = buildJsonObject {
+@@ -577,6 +585,12 @@ internal class ProBackend(private val dataStore: DataStore<Preferences>) {
+                             text("refereeId", refereeId.toString())
+                             text("refereeName", refereeName.take(80))
+                             text("code", code.take(24))
++                            // Snapshot: later panel changes to the
++                            // friend-bonus days must not rewrite Pro
++                            // time already granted.
++                            putJsonObject("friendDays") {
++                                put("integerValue", friendDays.coerceIn(0, 365).toString())
++                            }
+                         }
+                     }
+                     putJsonArray("updateTransforms") {
+@@ -603,7 +617,8 @@ internal class ProBackend(private val dataStore: DataStore<Preferences>) {
+             ReferralClaim(
+                 cycle = cycle,
+                 days = (doc.number("days") ?: 0L).toInt(),
+-                claimedAt = doc.millis("claimedAt")
++                claimedAt = doc.millis("claimedAt"),
++                friendsNeeded = doc.number("friendsNeeded")?.toInt()
+             )
+         }.sortedBy { it.cycle }
+ 
+@@ -612,7 +627,7 @@ internal class ProBackend(private val dataStore: DataStore<Preferences>) {
+      * make it create-only, so the same cycle can never be claimed twice, even
+      * from another phone. Throws [DuplicateTrxException] if already claimed.
+      */
+-    suspend fun claimReferralReward(telegramId: Long, cycle: Int, days: Int) {
++    suspend fun claimReferralReward(telegramId: Long, cycle: Int, days: Int, friendsNeeded: Int = 0) {
+         val token = token()
+         val body = buildJsonObject {
+             putJsonArray("writes") {
+@@ -622,7 +637,13 @@ internal class ProBackend(private val dataStore: DataStore<Preferences>) {
+                         putJsonObject("fields") {
+                             text("referrerId", telegramId.toString())
+                             putJsonObject("cycle") { put("integerValue", cycle.toString()) }
+-                            putJsonObject("days") { put("integerValue", days.toString()) }
++                            putJsonObject("days") { put("integerValue", days.coerceIn(0, 365).toString()) }
++                            // Snapshot of friends-per-cycle, so raising
++                            // it in the panel cannot un-earn a cycle
++                            // already claimed under the old value.
++                            putJsonObject("friendsNeeded") {
++                                put("integerValue", friendsNeeded.coerceIn(0, 100).toString())
++                            }
+                         }
+                     }
+                     putJsonArray("updateTransforms") {
+@@ -930,14 +951,17 @@ internal class ProBackend(private val dataStore: DataStore<Preferences>) {
+         }
+     }
+ 
+-    /** Best-effort: revoking already deletes the Telegram copy, which is
+-     *  what actually kills the link; removing the code doc is cleanup. */
+-    suspend fun deleteShareLink(code: String) {
+-        if (!BrandConfig.hasFirebase) return
+-        runCatching {
++    /** True when the code doc is gone. For ordinary links revoking
++     *  already deletes the Telegram copy, which is what actually
++     *  kills the link; for protected (byte-only) links this doc +
++     *  the byte copy ARE the link, so the caller must know. */
++    suspend fun deleteShareLink(code: String): Boolean {
++        if (!BrandConfig.hasFirebase) return false
++        return runCatching {
+             val token = token()
+-            request("DELETE", "$docsUrl/shareLinks/$code", null, token)
+-        }
++            val (codeHttp, _) = request("DELETE", "$docsUrl/shareLinks/$code", null, token)
++            codeHttp in 200..299 || codeHttp == 404
++        }.getOrDefault(false)
+     }
+ 
+     /**
+@@ -955,7 +979,12 @@ internal class ProBackend(private val dataStore: DataStore<Preferences>) {
+         name: String,
+         mimeType: String,
+         previewOnly: Boolean = false,
+-        onProgress: ((Int) -> Unit)? = null
++        onProgress: ((Int) -> Unit)? = null,
++        // Password/expiry share: the byte store refuses every direct
++        // read of this copy; only the website worker, presenting its
++        // secret after the password check, may stream it. There is
++        // no public Telegram copy for such a link at all.
++        protected: Boolean = false
+     ): String? {
+         if (!BrandConfig.hasFirebase) return null
+         val file = java.io.File(path)
+@@ -970,9 +999,9 @@ internal class ProBackend(private val dataStore: DataStore<Preferences>) {
+             val auth = token()
+             withContext(Dispatchers.IO) {
+                 if (length <= SHARE_FILE_MAX_BYTES) {
+-                    uploadShareFileSingle(file, length, name, mimeType, previewOnly, auth, onProgress)
++                    uploadShareFileSingle(file, length, name, mimeType, previewOnly, auth, onProgress, protected)
+                 } else {
+-                    uploadShareFileChunked(file, length, name, mimeType, previewOnly, auth, onProgress)
++                    uploadShareFileChunked(file, length, name, mimeType, previewOnly, auth, onProgress, protected)
+                 }
+             }
+         } catch (e: CancellationException) {
+@@ -984,7 +1013,8 @@ internal class ProBackend(private val dataStore: DataStore<Preferences>) {
+ 
+     private fun uploadShareFileSingle(
+         file: java.io.File, length: Long, name: String, mimeType: String,
+-        previewOnly: Boolean, auth: String, onProgress: ((Int) -> Unit)?
++        previewOnly: Boolean, auth: String, onProgress: ((Int) -> Unit)?,
++        protected: Boolean = false
+     ): String? {
+         val connection = URL(SHARE_FILE_ENDPOINT).openConnection() as HttpURLConnection
+         try {
+@@ -1004,6 +1034,7 @@ internal class ProBackend(private val dataStore: DataStore<Preferences>) {
+             // Byte store refuses direct reads of preview-only copies;
+             // only the website worker (shared secret) may stream them.
+             if (previewOnly) connection.setRequestProperty("X-Preview-Only", "1")
++            if (protected) connection.setRequestProperty("X-Protected", "1")
+             file.inputStream().use { input ->
+                 connection.outputStream.use { output ->
+                     val buffer = ByteArray(64 * 1024)
+@@ -1066,13 +1097,15 @@ internal class ProBackend(private val dataStore: DataStore<Preferences>) {
+      */
+     private fun uploadShareFileChunked(
+         file: java.io.File, length: Long, name: String, mimeType: String,
+-        previewOnly: Boolean, auth: String, onProgress: ((Int) -> Unit)?
++        previewOnly: Boolean, auth: String, onProgress: ((Int) -> Unit)?,
++        protected: Boolean = false
+     ): String? {
+         val initBody = buildJsonObject {
+             put("name", name.take(300))
+             put("mime", mimeType.takeIf { it.contains('/') } ?: "application/octet-stream")
+             put("size", length)
+             put("previewOnly", previewOnly)
++            put("protected", protected)
+         }.toString().toByteArray(Charsets.UTF_8)
+         val (initCode, initText) = shareHttp(
+             "POST", "$SHARE_FILE_ENDPOINT/init", auth, initBody, "application/json"
+@@ -1130,14 +1163,16 @@ internal class ProBackend(private val dataStore: DataStore<Preferences>) {
+         }
+     }
+ 
+-    /** Best-effort removal of the uploaded byte copy on revoke. */
+-    suspend fun deleteShareFile(fileUrl: String) {
+-        if (!BrandConfig.hasFirebase) return
+-        if (!fileUrl.startsWith("$SHARE_FILE_ENDPOINT/")) return
+-        runCatching {
++    /** Removal of the uploaded byte copy on revoke; true when gone.
++     *  Protected links live only here, so their revoke checks this. */
++    suspend fun deleteShareFile(fileUrl: String): Boolean {
++        if (!BrandConfig.hasFirebase) return false
++        if (!fileUrl.startsWith("$SHARE_FILE_ENDPOINT/")) return false
++        return runCatching {
+             val auth = token()
+-            request("DELETE", fileUrl, null, auth)
+-        }
++            val (codeHttp, _) = request("DELETE", fileUrl, null, auth)
++            codeHttp in 200..299 || codeHttp == 404
++        }.getOrDefault(false)
+     }
+ 
+     private suspend fun queryEquals(
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProRepository.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProRepository.kt
+index 1875eb8..0df2056 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProRepository.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProRepository.kt
+@@ -936,15 +936,43 @@ class ProRepository(
+                     dataStore.edit { it.remove(TRASH_PRO_DAYS) }
+                 }
+             } else if (status.isPro) {
+-                // Auto-clear uses the same days the Recycle Bin shows:
+-                // Pro days left, capped at 30 (5 left -> clear after 5).
++                // Pro days left cap the retention (5 left -> at most 5),
++                // but a shorter choice the user picked themselves
++                // (1/7 days) is theirs and must not be overridden back
++                // up to the cap on every refresh. Only a value we wrote
++                // (the marker) or one above the cap is adjusted; the
++                // user's longer choice is remembered and returns when
++                // Pro time extends past it.
+                 val proDays = status.recycleRetentionDays
+-                if (days != proDays) {
+-                    if (saved == null) dataStore.edit { it[TRASH_BEFORE_LIMIT] = days }
+-                    settingsRepository.update { it.copy(trashAutoClearDays = proDays) }
++                val userChoice = when {
++                    days == proMarker -> saved ?: days
++                    else -> days
+                 }
+-                if (proMarker != proDays) {
+-                    dataStore.edit { it[TRASH_PRO_DAYS] = proDays }
++                val effective = when {
++                    userChoice == 0 -> proDays
++                    userChoice > proDays -> proDays
++                    else -> userChoice
++                }
++                if (effective != userChoice) {
++                    if (saved != userChoice) {
++                        dataStore.edit { it[TRASH_BEFORE_LIMIT] = userChoice }
++                    }
++                } else if (saved != null && days == proMarker) {
++                    dataStore.edit { it.remove(TRASH_BEFORE_LIMIT) }
++                }
++                if (days != effective) {
++                    settingsRepository.update { it.copy(trashAutoClearDays = effective) }
++                }
++                val marker = if (effective == proDays && effective != userChoice) {
++                    proDays
++                } else {
++                    null
++                }
++                if (proMarker != marker) {
++                    dataStore.edit {
++                        if (marker == null) it.remove(TRASH_PRO_DAYS)
++                        else it[TRASH_PRO_DAYS] = marker
++                    }
+                 }
+             } else if (saved != null) {
+                 dataStore.edit {
+@@ -1017,21 +1045,33 @@ class ProRepository(
+                 trialUntil?.takeIf { it > appliedAt } ?: 0L,
+                 paidUntil?.takeIf { it > appliedAt } ?: 0L
+             )
+-            from + config.referralFriendDays * DAY_MS
++            // Snapshot days from when the code was applied; the panel's
++            // current value only fills legacy documents without one, so
++            // changing referral days never rewrites granted Pro time.
++            from + (mine?.friendDays?.coerceIn(0, 365)
++                ?: config.referralFriendDays) * DAY_MS
+         }
+         // Only claims this account has actually earned are honoured.
+         // Claim documents are written from a phone (anonymous sign-in
+         // cannot prove the Telegram id), so a forged claim must buy
+         // nothing: honoured cycles are capped at the cycles earned from
+-        // real referral documents, and each honoured cycle is worth the
+-        // panel's current reward days — the "days" stored in the claim
+-        // document is never trusted (same as the friend bonus above,
+-        // which also uses the current panel value). A forged claim for a
+-        // cycle that was genuinely earned still just grants that earned
+-        // reward; extra/forged cycles grant no days and no discount.
+-        val earnedCycles = friends.size / config.referralFriendsNeeded.coerceAtLeast(1)
++        // real referral documents. Each honoured cycle is worth the
++        // days snapshotted in its claim document (bounded 0..365 by
++        // the rules), not the panel's current reward days, so changing
++        // referral days later never shrinks or grows Pro time already
++        // claimed; legacy claims without a snapshot (days <= 0 stored
++        // only when the panel said 0) fall back to the current value
++        // only when no snapshot was recorded. A cycle counts as earned
++        // under the friends-per-cycle snapshotted at claim time (or the
++        // current panel value for legacy claims), so raising the
++        // requirement cannot un-earn a claimed cycle. Extra/forged
++        // cycles beyond what the real referrals earn grant nothing.
+         val honouredClaims = claims
+-            .filter { it.cycle in 1..earnedCycles }
++            .filter { claim ->
++                val needed = claim.friendsNeeded?.takeIf { it > 0 }
++                    ?: config.referralFriendsNeeded
++                claim.cycle in 1..(friends.size / needed.coerceAtLeast(1))
++            }
+             .distinctBy { it.cycle }
+             .sortedBy { it.cycle }
+         // Claimed rewards stack the same way: after trial, paid plan,
+@@ -1046,7 +1086,15 @@ class ProRepository(
+                 paidUntil?.takeIf { it > at } ?: 0L,
+                 friendUntil?.takeIf { it > at } ?: 0L
+             )
+-            claimedUntil = from + config.referralRewardDays.coerceAtLeast(0) * DAY_MS
++            val grantedDays = if (claim.friendsNeeded != null) {
++                claim.days.coerceIn(0, 365)
++            } else {
++                // Legacy claim: its stored days were written from the
++                // panel value at claim time, so honour them when set.
++                claim.days.takeIf { it > 0 }?.coerceIn(0, 365)
++                    ?: config.referralRewardDays.coerceAtLeast(0)
++            }
++            claimedUntil = from + grantedDays * DAY_MS
+         }
+         // Saved discounts: grant anything earned but not yet stored (code
+         // applied / reward cycles claimed). Failure (offline, rules not
+@@ -1122,7 +1170,7 @@ class ProRepository(
+         val name = listOf(user.firstName, user.lastName)
+             .filter(String::isNotBlank).joinToString(" ")
+         return try {
+-            backend.createReferral(referrerId, "", user.id, name, code)
++            backend.createReferral(referrerId, "", user.id, name, code, _status.value.referralFriendDays)
+             refresh(force = true)
+             runCatching {
+                 com.drdisagree.teledrive.presentation.gochao.recordNotif(
+@@ -1167,7 +1215,7 @@ class ProRepository(
+             ?: return ReferralResult.Failed(tr("Connect Telegram first."))
+         val cycle = status.referralClaimedCycles + 1
+         return try {
+-            backend.claimReferralReward(user.id, cycle, status.referralRewardDays)
++            backend.claimReferralReward(user.id, cycle, status.referralRewardDays, status.referralFriendsNeeded)
+             refresh(force = true)
+             runCatching {
+                 com.drdisagree.teledrive.presentation.gochao.recordNotif(
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ShareLinks.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ShareLinks.kt
+index e984493..5a59486 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ShareLinks.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ShareLinks.kt
+@@ -80,7 +80,15 @@ class ShareLinks(
+         // re-sharing must revoke and recreate instead of reusing.
+         val contentHash: String? = null,
+         val sizeBytes: Long = 0,
+-        val modifiedAt: Long = 0) {
++        val modifiedAt: Long = 0,
++        // Password/expiry link with NO public Telegram copy: the
++        // bytes live only in the byte store, which refuses direct
++        // reads; the website worker streams them only after the
++        // password/expiry check. Older protected links (false) put
++        // a plain copy in a public channel, so anyone who found
++        // that channel/t.me link bypassed the password — those are
++        // never reused, re-sharing recreates them byte-only.
++        val byteOnly: Boolean = false) {
+         val hasPassword: Boolean get() = passwordHash != null
+     }
+ 
+@@ -237,10 +245,15 @@ class ShareLinks(
+             // channel. Untouched old links keep working as before.
+             // Reuse also needs the same file version (stamp), the
+             // same password and the same expiry choice, unexpired.
+-            if (existing.ownChannel && existing.previewOnly == previewOnly &&
++            if (existing.previewOnly == previewOnly &&
++                (existing.ownChannel || existing.byteOnly) &&
+                 reusable(existing, file.name, file.mimeType) &&
+                 sameVersion(existing, file.contentHash, file.sizeBytes, file.modifiedAt) &&
+-                sameProtection(existing, password, expiryDays)) {
++                sameProtection(existing, password, expiryDays) &&
++                // A protected link made the old way (public copy)
++                // is never handed out again.
++                ((password.isNullOrBlank() && expiryDays == null) ||
++                    existing.byteOnly)) {
+                 return Result.Ok(upgradedUrl(existing, file.name, file.mimeType, file.sizeBytes))
+             }
+             // Download-off changed, or the old copy is a document whose
+@@ -250,6 +263,24 @@ class ShareLinks(
+             val revoked = revokeLocked(file.id)
+             if (revoked is Result.Error) return revoked
+         }
++        val protection = protectionOf(password, expiryDays)
++        if (protection != null) {
++            return createProtected(
++                file.id, file.name, file.mimeType, file.sizeBytes,
++                previewOnly, protection, expiryDays,
++                localPath = file.localPath?.takeIf { java.io.File(it).isFile },
++                remoteFileId = file.remoteFileId ?: file.chatId?.let { chat ->
++                    file.messageId?.let { msg ->
++                        runCatching {
++                            telegramClient.getDocument(chat, msg)?.remoteFileId
++                        }.getOrNull()
++                    }
++                },
++                contentHash = file.contentHash,
++                modifiedAt = file.modifiedAt,
++                onProgress = onProgress
++            )
++        }
+         var chatId: Long? = null
+         var keepChannel = false
+         return try {
+@@ -279,16 +310,15 @@ class ShareLinks(
+             // an unsaved copy is a live link nobody can revoke.
+             val url = try {
+                 val link = telegramClient.publicMessageLink(id, copy.messageId)
+-                val protection = protectionOf(password, expiryDays)
+-                val (megh, code) = brandedUrl(link, file.name, file.mimeType, file.sizeBytes, previewOnly, fileUrl, protection)
++                val (megh, code) = brandedUrl(link, file.name, file.mimeType, file.sizeBytes, previewOnly, fileUrl, null)
+                 val owner = currentOwnerId()
+                 save { list -> list.filterNot {
+                         it.fileId == file.id &&
+                             (it.ownerId == null || it.ownerId == owner)
+                     } +
+                     Link(file.id, id, copy.messageId, megh, System.currentTimeMillis(), previewOnly, code, mediaVersion = 2, fileUrl = fileUrl, ownChannel = true, ownerId = owner,
+-                        passwordHash = protection?.hash, passwordSalt = protection?.salt,
+-                        expiresAt = protection?.expiresAt, expiryDays = expiryDays,
++                        passwordHash = null, passwordSalt = null,
++                        expiresAt = null, expiryDays = null,
+                         contentHash = file.contentHash, sizeBytes = file.sizeBytes,
+                         modifiedAt = file.modifiedAt) }
+                 megh
+@@ -478,17 +508,31 @@ class ShareLinks(
+             com.drdisagree.teledrive.core.files.Hashing.sha256(localFile)
+         }
+         findLink(key)?.let { existing ->
+-            if (existing.ownChannel && existing.previewOnly == previewOnly &&
++            if (existing.previewOnly == previewOnly &&
++                (existing.ownChannel || existing.byteOnly) &&
+                 reusable(existing, name, mimeType) &&
+                 sameVersion(
+                     existing, localHash, localFile.length(), localFile.lastModified()
+                 ) &&
+-                sameProtection(existing, password, expiryDays)) {
++                sameProtection(existing, password, expiryDays) &&
++                ((password.isNullOrBlank() && expiryDays == null) ||
++                    existing.byteOnly)) {
+                 return Result.Ok(upgradedUrl(existing, name, mimeType, 0L))
+             }
+             val revoked = revokeLocked(key)
+             if (revoked is Result.Error) return revoked
+         }
++        val protection = protectionOf(password, expiryDays)
++        if (protection != null) {
++            return createProtected(
++                key, name, mimeType, localFile.length(),
++                previewOnly, protection, expiryDays,
++                localPath = path, remoteFileId = null,
++                contentHash = localHash,
++                modifiedAt = localFile.lastModified(),
++                onProgress = onProgress
++            )
++        }
+         var chatId: Long? = null
+         var keepChannel = false
+         return try {
+@@ -510,15 +554,14 @@ class ShareLinks(
+             val url = try {
+                 val link = telegramClient.publicMessageLink(id, doc.messageId)
+                 val size = java.io.File(path).length()
+-                val protection = protectionOf(password, expiryDays)
+-                val (megh, code) = brandedUrl(link, name, mimeType, size, previewOnly, fileUrl, protection)
++                val (megh, code) = brandedUrl(link, name, mimeType, size, previewOnly, fileUrl, null)
+                 val owner = currentOwnerId()
+                 save { list -> list.filterNot {
+                         it.fileId == key &&
+                             (it.ownerId == null || it.ownerId == owner)
+                     } + Link(key, id, doc.messageId, megh, System.currentTimeMillis(), previewOnly, code, mediaVersion = 2, fileUrl = fileUrl, ownChannel = true, ownerId = owner,
+-                        passwordHash = protection?.hash, passwordSalt = protection?.salt,
+-                        expiresAt = protection?.expiresAt, expiryDays = expiryDays,
++                        passwordHash = null, passwordSalt = null,
++                        expiresAt = null, expiryDays = null,
+                         contentHash = localHash, sizeBytes = size,
+                         modifiedAt = localFile.lastModified()) }
+                 megh
+@@ -543,11 +586,110 @@ class ShareLinks(
+         }
+     }
+ 
++    /**
++     * Password/expiry share with real protection: NO public
++     * Telegram copy is made (anyone finding that channel or t.me
++     * link could open the file with no password, and after expiry).
++     * The bytes go only to the byte store flagged protected — it
++     * refuses every direct read — and the website worker streams
++     * them only after its password/expiry check, presenting its
++     * secret. The Firestore doc carries a placeholder channel;
++     * the worker never falls back to a Telegram embed for a
++     * protected doc.
++     */
++    private suspend fun createProtected(
++        key: String,
++        name: String,
++        mimeType: String,
++        sizeBytes: Long,
++        previewOnly: Boolean,
++        protection: Protection,
++        expiryDays: Int?,
++        localPath: String?,
++        remoteFileId: String?,
++        contentHash: String?,
++        modifiedAt: Long,
++        onProgress: ((Int) -> Unit)?
++    ): Result {
++        val path = localPath
++            ?: remoteFileId?.let { downloadCloudCopy(it, onProgress) }
++            ?: return Result.Error(
++                tr("This file isn't on this phone or in your cloud anymore, so a link can't be made.")
++            )
++        val fileUrl = backend.uploadShareFile(
++            path, name, mimeType, previewOnly, onProgress, protected = true
++        ) ?: return Result.Error(
++            tr("Couldn't create the protected link. Check your internet and try again.")
++        )
++        val code = registerCode(
++            PROTECTED_CHANNEL, 0L, name, mimeType,
++            java.io.File(path).length().takeIf { it > 0 } ?: sizeBytes,
++            previewOnly, fileUrl, protection
++        )
++        if (code == null) {
++            withContext(NonCancellable) { backend.deleteShareFile(fileUrl) }
++            return Result.Error(
++                tr("Couldn't create the protected link. Check your internet and try again.")
++            )
++        }
++        val url = "https://megh-drive.pages.dev/s/$code"
++        val owner = currentOwnerId()
++        try {
++            save { list -> list.filterNot {
++                    it.fileId == key &&
++                        (it.ownerId == null || it.ownerId == owner)
++                } + Link(
++                    key, 0L, 0L, url, System.currentTimeMillis(),
++                    previewOnly, code, mediaVersion = 2,
++                    fileUrl = fileUrl, ownChannel = false,
++                    ownerId = owner,
++                    passwordHash = protection.hash,
++                    passwordSalt = protection.salt,
++                    expiresAt = protection.expiresAt,
++                    expiryDays = expiryDays,
++                    contentHash = contentHash, sizeBytes = sizeBytes,
++                    modifiedAt = modifiedAt, byteOnly = true
++                ) }
++        } catch (e: Exception) {
++            withContext(NonCancellable) {
++                backend.deleteShareLink(code)
++                backend.deleteShareFile(fileUrl)
++            }
++            if (e is CancellationException) throw e
++            return Result.Error(
++                tr("Couldn't create the protected link. Check your internet and try again.")
++            )
++        }
++        recordShareCreated(key, name)
++        return Result.Ok(url)
++    }
++
+     suspend fun revoke(fileId: String): Result = mutex.withLock { revokeLocked(fileId) }
+ 
+     private suspend fun revokeLocked(fileId: String): Result {
+         val link = findLink(fileId) ?: return Result.Ok("")
+         return try {
++            if (link.byteOnly) {
++                // No Telegram copy: the code doc + byte copy ARE
++                // the link. Both must really go, or the record
++                // stays so the user can revoke again — silently
++                // dropping it would leave a live protected link
++                // nobody can remove.
++                val codeGone = link.code?.let { backend.deleteShareLink(it) }
++                    ?: true
++                val fileGone = link.fileUrl?.let { backend.deleteShareFile(it) }
++                    ?: true
++                if (!codeGone || !fileGone) {
++                    return Result.Error(
++                        tr("Couldn't remove the link. Try again.")
++                    )
++                }
++                save { list -> list.filterNot {
++                    it.fileId == fileId && it.chatId == link.chatId &&
++                        it.messageId == link.messageId
++                } }
++                return Result.Ok("")
++            }
+             telegramClient.deleteMessages(link.chatId, listOf(link.messageId))
+             // The copy is gone, so the link is dead either way; removing
+             // the short-code doc is best-effort cleanup.
+@@ -720,6 +862,11 @@ class ShareLinks(
+         existing: Link, name: String, mimeType: String, sizeBytes: Long
+     ): String {
+         if (existing.code != null) return displayUrl(existing, name, mimeType, sizeBytes)
++        // A protected link is never upgraded by registering its
++        // public copy without the password fields.
++        if (existing.hasPassword || existing.expiresAt != null) {
++            return displayUrl(existing, name, mimeType, sizeBytes)
++        }
+         val (channel, messageId) = channelMessageOf(existing.url)
+             ?: return displayUrl(existing, name, mimeType, sizeBytes)
+         val code = registerCode(
+@@ -891,5 +1038,8 @@ class ShareLinks(
+         const val DIRECT_FILE_LIMIT = SINGLE_MESSAGE_LIMIT
+         // Must match the website worker's PBKDF2 iteration count.
+         const val PBKDF2_ITERATIONS = 200_000
++        // Placeholder channel in a protected link's Firestore doc:
++        // there is no Telegram copy behind it.
++        const val PROTECTED_CHANNEL = "meghprotected"
+     }
+ }
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/search/SearchViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/search/SearchViewModel.kt
+index ba439e4..7df2c6f 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/search/SearchViewModel.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/search/SearchViewModel.kt
+@@ -85,11 +85,15 @@ class SearchViewModel(
+                         minSizeBytes = filterValues.minSizeMb?.let { it.toLong() * 1024 * 1024 },
+                         showArchived = true,
+                         sortField = filterValues.sortField,
+-                        sortDirection = filterValues.sortDirection
++                        sortDirection = filterValues.sortDirection,
++                        // Limit in SQL: loading every match and
++                        // taking 500 in memory spiked RAM on big
++                        // libraries for a one-letter query.
++                        limit = 500
+                     )
+                 ).map { list ->
+                     searching.update { false }
+-                    list.take(500)
++                    list
+                 }
+             }
+         }
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/HttpRecoveryBackend.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/HttpRecoveryBackend.kt
+index 3737db7..edcc67d 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/HttpRecoveryBackend.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/HttpRecoveryBackend.kt
+@@ -823,7 +823,12 @@ class HttpRecoveryBackend(
+             encryptContentKey = contentKey ?: ByteArray(32),
+             aadId = userId.toString(),
+         )
+-        val timestamp = System.currentTimeMillis()
++        // Sign with the SERVER's clock (health returns serverNow):
++        // the worker only accepts a signature timestamp within
++        // 10 minutes of its own time, so a phone with a wrong
++        // clock could never repair its escrow.
++        val timestamp = health?.long("serverNow")
++            ?.takeIf { it > 0 } ?: System.currentTimeMillis()
+         val signature = hiddenVault.signEscrowRepair(userId, timestamp)
+         return try {
+             verifyServerPin()
