@@ -1,12 +1,75 @@
 package com.drdisagree.teledrive.presentation.home
 
+import com.drdisagree.teledrive.presentation.common.trf
+
+import com.drdisagree.teledrive.presentation.common.tr
+import com.drdisagree.teledrive.presentation.gochao.GRoundIcon
+
+import com.drdisagree.teledrive.presentation.gochao.gClickable
+import com.drdisagree.teledrive.presentation.gochao.meghRise
+
+import com.drdisagree.teledrive.core.update.AppLinks
+import com.drdisagree.teledrive.presentation.pro.compactPlanLabel
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.drdisagree.teledrive.presentation.gochao.tr
+import com.drdisagree.teledrive.presentation.gochao.gAgo
+import com.drdisagree.teledrive.presentation.gochao.gCount
+import com.drdisagree.teledrive.presentation.gochao.gInitials
+import com.drdisagree.teledrive.presentation.gochao.gGreeting
+import com.drdisagree.teledrive.presentation.gochao.GSectionTitle
+import com.drdisagree.teledrive.presentation.gochao.GQuickAction
+import com.drdisagree.teledrive.presentation.gochao.GQuickRow
+import com.drdisagree.teledrive.presentation.gochao.GCloudMiniCard
+import com.drdisagree.teledrive.presentation.gochao.GIcons
+import com.drdisagree.teledrive.presentation.gochao.GRoundButton
+import com.drdisagree.teledrive.presentation.gochao.GProChip
+import com.drdisagree.teledrive.presentation.gochao.GAvatar
+import com.drdisagree.teledrive.presentation.gochao.GHeader
+import com.drdisagree.teledrive.presentation.gochao.G
+import com.drdisagree.teledrive.presentation.gochao.GText
+import com.drdisagree.teledrive.presentation.gochao.GCategoryGrid
+import com.drdisagree.teledrive.presentation.gochao.GCategory
+import com.drdisagree.teledrive.presentation.gochao.GBackupStatusCard
+import com.drdisagree.teledrive.domain.model.BackupPhase
+import com.drdisagree.teledrive.presentation.phone.BackupHomeButtons
+import com.drdisagree.teledrive.presentation.phone.BackupLiveCard
+import com.drdisagree.teledrive.presentation.phone.PhoneBackupUiState
+import com.drdisagree.teledrive.resources.home_gallery_subtitle
+import com.drdisagree.teledrive.resources.nav_gallery
+import com.drdisagree.teledrive.presentation.update.LocalAppUpdater
+import com.drdisagree.teledrive.presentation.update.UpdateCard
+import com.drdisagree.teledrive.presentation.update.UpdaterState
+import com.drdisagree.teledrive.presentation.pro.PlanChip
+import com.drdisagree.teledrive.presentation.pro.ProFeature
+import com.drdisagree.teledrive.presentation.pro.ProRepository
+import org.koin.compose.koinInject
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +99,8 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -61,6 +126,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,6 +143,8 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -186,10 +254,38 @@ fun HomeScreen(
     onOpenCategory: (FileCategory) -> Unit,
     onOpenBackupSettings: () -> Unit,
     onOpenSecuritySettings: () -> Unit,
+    onOpenPro: () -> Unit = {},
+    onOpenNotifications: () -> Unit = {},
+    onOpenDuplicates: () -> Unit = {},
+    onOpenStorageSettings: () -> Unit = {},
+    onOpenTransfer: () -> Unit = {},
+    onOpenGallery: () -> Unit = {},
+    onOpenPeople: () -> Unit = {},
+    onOpenPhoneFiles: () -> Unit = {},
+    onOpenSearch: () -> Unit = onOpenAllFiles,
+    onUpload: () -> Unit = onOpenAllFiles,
+    onScan: () -> Unit = onOpenAllFiles,
+    /** Guest (no Telegram yet): same interface; cloud actions prompt login. */
+    cloudConnected: Boolean = true,
+    onRequireLogin: () -> Unit = {},
     viewModel: HomeViewModel = koinViewModel()
 ) {
+    val proRepository = koinInject<ProRepository>()
+    val proStatus by proRepository.status.collectAsStateWithLifecycle()
+    var showDailyPromo by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(proStatus.subscriptionOn, proStatus.isPro) {
+        if (proRepository.shouldShowDailyPromo()) {
+            showDailyPromo = true
+            proRepository.markDailyPromoShown()
+        }
+    }
+    val appUpdater = LocalAppUpdater.current
+    val updaterState by appUpdater.state.collectAsStateWithLifecycle()
+    val showUpdateCard = updaterState is UpdaterState.Available ||
+        updaterState is UpdaterState.Downloading || updaterState is UpdaterState.Ready ||
+        updaterState is UpdaterState.NeedsPermission ||
+        (updaterState as? UpdaterState.Failed)?.version != null
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val sections by viewModel.sections.collectAsStateWithLifecycle()
     var lastConnectionStatus by remember { mutableStateOf<ConnectionStatus?>(null) }
     val scanning by viewModel.scanning.collectAsStateWithLifecycle()
     val pendingSync by viewModel.pendingSync.collectAsStateWithLifecycle()
@@ -198,6 +294,7 @@ fun HomeScreen(
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val lifecycleOwner = LocalLifecycleOwner.current
     val permissionRequester = LocalPermissionRequester.current
+    val systemScreens = com.drdisagree.teledrive.presentation.platform.LocalSystemScreens.current
     val capabilities = LocalPlatformCapabilities.current
 
     val lockedFiles by viewModel.lockedFilesPrompt.collectAsStateWithLifecycle()
@@ -227,6 +324,39 @@ fun HomeScreen(
         )
     }
 
+    // Junk cleaning is automatic for everyone now (no Cleanup
+    // shortcut): start the once-a-minute lightweight check.
+    val spaceCleanupScheduler =
+        koinInject<com.drdisagree.teledrive.core.files.SpaceCleanupScheduler>()
+    LaunchedEffect(spaceCleanupScheduler) {
+        spaceCleanupScheduler.startAutoJunkCleanup()
+    }
+    // Warm Hidden's first-screen state in the background so tapping
+    // Hidden files opens instantly (no loading, correct first screen).
+    val hiddenVault =
+        koinInject<com.drdisagree.teledrive.presentation.hidden.HiddenVaultRepository>()
+    val recoveryBackend =
+        koinInject<com.drdisagree.teledrive.presentation.security.HttpRecoveryBackend>()
+    LaunchedEffect(hiddenVault, recoveryBackend) {
+        // Persisted recovery state first (disk, instant) so Security
+        // renders Ready + Gmail at once; server refresh follows.
+        runCatching { recoveryBackend.persistedSetupStatus() }
+        runCatching { hiddenVault.status() }
+        runCatching { recoveryBackend.setupStatus() }
+        runCatching { hiddenVault.refreshCloudVault() }
+    }
+    var showMusic by remember { mutableStateOf(false) }
+    if (showMusic) {
+        Dialog(
+            onDismissRequest = { showMusic = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            com.drdisagree.teledrive.presentation.gochao.GMusicPage(
+                onBack = { showMusic = false }
+            )
+        }
+    }
+
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) viewModel.refreshPermissions()
@@ -244,127 +374,201 @@ fun HomeScreen(
     )
     CollectSnackbarMessages(viewModel.messages, snackbarHostState)
 
+    val userName by viewModel.userName.collectAsStateWithLifecycle()
     GlassScaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         snackbarHost = { BottomBarSnackbarHost(snackbarHostState) },
-        topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text(stringResource(Res.string.app_name)) },
-                subtitle = {
-                    AnimatedVisibility(
-                        visible = status != null,
-                        enter = fadeIn() + expandVertically(),
-                        exit = fadeOut() + shrinkVertically()
-                    ) {
-                        val shown = status ?: lastConnectionStatus
-                        if (shown != null) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                ConnectionDot(status = shown.indicator)
-                                Spacer(Modifier.width(4.dp))
-                                Text(stringResource(shown.labelRes))
-                            }
-                        }
-                    }
-                    lastConnectionStatus = status ?: lastConnectionStatus
-                },
-                actions = {
-                    if (state.appLockEnabled) {
-                        GlassToolbarItem {
-                            IconButton(onClick = viewModel::lockNow) {
-                                Icon(
-                                    Icons.Filled.Lock,
-                                    contentDescription = stringResource(Res.string.home_lock_app)
-                                )
-                            }
-                        }
-                    }
-                    state.activeChannel?.let { channel ->
-                        val driveCount by viewModel.driveCount.collectAsStateWithLifecycle()
-                        IconButton(
-                            onClick = onOpenChannels,
-                            modifier = Modifier.padding(end = 8.dp)
-                        ) {
-                            DriveAvatarSwitcher(
-                                channel = channel,
-                                canCycle = driveCount > 1,
-                                onCycle = viewModel::cycleDrive,
-                                size = AVATAR_SIZE,
-                                contentDescription = stringResource(
-                                    Res.string.home_open_drives
-                                )
-                            )
-                        }
-                    }
-                },
-                colors = glassAwareTopAppBarColors(),
-                scrollBehavior = scrollBehavior
-            )
-        }
     ) { padding ->
-        if (state.loading) {
-            HomeSkeleton(
-                sections = sections,
-                showBackupCard = capabilities.supportsAutoBackup,
-                contentPadding = padding.add(
-                    horizontal = 16.dp,
-                    top = 8.dp,
-                    bottom = 24.dp + LocalBottomBarInset.current
-                )
-            )
-            return@GlassScaffold
-        }
+        // No Home skeleton: real interface straight away, values fill from cache.
         Box {
             val homeListState = rememberLazyListState()
+            // No overscroll stretch and no animateItem fade/placement springs on
+            // this list: both kept moving after a fast scroll stopped (shake).
             LazyColumn(
                 state = homeListState,
+                overscrollEffect = null,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = padding.add(
                     horizontal = 16.dp,
                     top = 8.dp,
-                    bottom = 24.dp + LocalBottomBarInset.current
+                    bottom = 16.dp + LocalBottomBarInset.current
                 ),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                item(key = "g-header") {
+                  Box(Modifier.meghRise(0)) {
+                    val shown = status
+                    val tgProfile = com.drdisagree.teledrive.presentation.gochao.rememberTelegramProfile(connected = true)
+                    GHeader(
+                        greeting = if (shown != null) stringResource(shown.labelRes) else gGreeting(),
+                        title = userName ?: tr(AppLinks.APP_NAME),
+                        leading = {
+                            Box(Modifier.clip(CircleShape).gClickable(role = Role.Button, onClick = onOpenChannels)) {
+                                // Guest (not connected): person-silhouette placeholder;
+                                // the real Telegram photo replaces it after connect.
+                                com.drdisagree.teledrive.presentation.gochao.GPhotoAvatar(
+                                    tgProfile.photo,
+                                    userName?.let { gInitials(it) } ?: "",
+                                    50.dp,
+                                    // Home ring: black in light, white in dark.
+                                    if (com.drdisagree.teledrive.presentation.gochao.G.isDark)
+                                        androidx.compose.ui.graphics.Color.White
+                                    else androidx.compose.ui.graphics.Color.Black
+                                )
+                            }
+                        },
+                        trailing = {
+                            com.drdisagree.teledrive.presentation.gochao.GNotifBell(onClick = onOpenNotifications)
+                        }
+                    )
+                  }
+                }
+                item(key = "search") {
+                    Column(Modifier.meghRise(1).animateItem(fadeInSpec = null, placementSpec = null, fadeOutSpec = null)) {
+                        com.drdisagree.teledrive.presentation.gochao.GSearchPill(onClick = onOpenSearch)
+                    }
+                }
                 if (state.missingPermissions.isNotEmpty()) {
                     item(key = "permissions") {
-                        Column(Modifier.animateItem()) {
+                        Column(Modifier.animateItem(fadeInSpec = null, placementSpec = null, fadeOutSpec = null)) {
                             PermissionWarningCard(
                                 missing = state.missingPermissions,
                                 onGrant = {
-                                    permissionRequester.request(state.missingPermissions) {
+                                    // All-files access is not a runtime
+                                    // permission: requesting it through the
+                                    // runtime requester silently did
+                                    // nothing, so the banner button looked
+                                    // dead when it was the only missing
+                                    // item. Ask the runtime ones together
+                                    // first, then open its settings screen.
+                                    val missing = state.missingPermissions
+                                    val runtime = missing.filter {
+                                        it != com.drdisagree.teledrive.core.permissions.AppPermission.ALL_FILES &&
+                                            it != com.drdisagree.teledrive.core.permissions.AppPermission.UNRESTRICTED_BATTERY
+                                    }
+                                    val needsAllFiles = com.drdisagree.teledrive.core.permissions.AppPermission.ALL_FILES in missing
+                                    permissionRequester.request(runtime) {
                                         viewModel.refreshPermissions()
+                                        if (needsAllFiles) systemScreens.openAllFilesAccess()
                                     }
                                 }
                             )
                         }
                     }
                 }
-                if (capabilities.supportsAutoBackup) {
-                    item(key = "backup") {
-                        Column(Modifier.animateItem()) {
-                            BackupCard(
-                                state = state,
-                                scanning = scanning,
-                                onChooseFolders = onOpenBackupSettings,
-                                onScanNow = viewModel::scanNow,
-                                onBackUpPending = viewModel::backUpPending,
-                                onPause = viewModel::pauseBackup,
-                                onResume = viewModel::resumeBackup,
-                                onCancel = { confirmCancelBackup = it }
+                if (showUpdateCard) {
+                    item(key = "app-update") {
+                        Column(Modifier.animateItem(fadeInSpec = null, placementSpec = null, fadeOutSpec = null)) {
+                            UpdateCard(state = updaterState, updater = appUpdater)
+                        }
+                    }
+                }
+                if (proStatus.showNotice) {
+                    item(key = "owner-notice") {
+                        Column(Modifier.animateItem(fadeInSpec = null, placementSpec = null, fadeOutSpec = null)) {
+                            OwnerNoticeCard(text = proStatus.notice, onClose = { proRepository.dismissNotice() })
+                        }
+                    }
+                }
+                if (showDailyPromo && !proStatus.checking && proStatus.subscriptionOn && !proStatus.isPro) {
+                    item(key = "daily-promo") {
+                        Column(Modifier.animateItem(fadeInSpec = null, placementSpec = null, fadeOutSpec = null)) {
+                            DailyProPromo(
+                                status = proStatus,
+                                onOpen = {
+                                    showDailyPromo = false
+                                    onOpenPro()
+                                },
+                                onDismiss = { showDailyPromo = false }
                             )
+                        }
+                    }
+                }
+                item(key = "hero") {
+                    Column(Modifier.meghRise(2).animateItem(fadeInSpec = null, placementSpec = null, fadeOutSpec = null)) {
+                        val backupOn = capabilities.supportsAutoBackup && state.autoBackupEnabled && !proStatus.locked(ProFeature.AUTO_BACKUP)
+                        Row(
+                            Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min),
+                            // Tighter gap so both storage boxes sit slightly wider.
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            GCloudMiniCard(
+                                modifier = Modifier.weight(1f),
+                                size = Formatters.bytes(state.remoteBytes),
+                                filesLine = tr("${gCount(state.totalFiles)}টি ফাইল", "${gCount(state.totalFiles)} files"),
+                                backupLine = if (!capabilities.supportsAutoBackup) null else when {
+                                    state.backupLive.phase == BackupPhase.SCANNING ->
+                                        tr("স্ক্যান হচ্ছে…", "Scanning…")
+                                    state.backupLive.phase == BackupPhase.PAUSED ->
+                                        tr("ব্যাকআপ থামানো", "Backup paused")
+                                    state.backupLive.isActive -> tr("ব্যাকআপ চলছে…", "Backing up…")
+                                    backupOn -> tr("ব্যাকআপ চালু", "Backup on") + (state.lastBackupAt?.let { " · " + gAgo(it) } ?: "")
+                                    else -> tr("অটো ব্যাকআপ বন্ধ", "Auto backup off")
+                                },
+                                backupOn = backupOn || state.backupLive.isActive,
+                                onClick = onOpenAllFiles,
+                                planBadge = when {
+                                    proStatus.isPro || proStatus.freeForever -> {
+                                        {
+                                            GProChip(
+                                                label = if (proStatus.freeForever) compactPlanLabel(proStatus) else "PRO",
+                                                onClick = onOpenPro, small = true
+                                            )
+                                        }
+                                    }
+                                    proStatus.subscriptionOn && !proStatus.checking -> {
+                                        { PlanChip(status = proStatus, compact = true, onClick = onOpenPro) }
+                                    }
+                                    else -> null
+                                }
+                            )
+                            com.drdisagree.teledrive.presentation.phone.PhoneStorageMiniHalf(
+                                modifier = Modifier.weight(1f),
+                                onOpen = onOpenPhoneFiles
+                            )
+                        }
+                    }
+                }
+                item(key = "quick") {
+                    Column(Modifier.meghRise(3).animateItem(fadeInSpec = null, placementSpec = null, fadeOutSpec = null)) {
+                        GQuickRow {
+                            GQuickAction(GIcons.Upload, tr("আপলোড", "Upload"), G.TgBlue, Modifier.weight(1f), onClick = onUpload)
+                            GQuickAction(GIcons.Sync, tr("ব্যাকআপ", "Backup"), G.Green, Modifier.weight(1f),
+                                onClick = if (!cloudConnected) onRequireLogin
+                                else if (proStatus.locked(ProFeature.AUTO_BACKUP)) onOpenPro else onOpenBackupSettings)
+                            GQuickAction(GIcons.Scan, tr("স্ক্যান", "Scan"), G.Amber, Modifier.weight(1f), onClick = onScan)
+                            GQuickAction(Icons.Filled.SwapVert, tr("Transfers"), G.Pink, Modifier.weight(1f),
+                                onClick = onOpenTransfers)
+                        }
+                    }
+                }
+                item(key = "shortcuts") {
+                    Column(Modifier.meghRise(4).animateItem(fadeInSpec = null, placementSpec = null, fadeOutSpec = null)) {
+                        com.drdisagree.teledrive.presentation.gochao.GShortcutsCard(
+                            onOpenStarred = { onOpenCollection(CollectionType.FAVORITES) },
+                            onOpenTrash = onOpenTrash
+                        )
+                    }
+                }
+                // Not while the plan is still being checked: the feature
+                // is locked until verified, but the upsell must not flash
+                // at a Pro user whose server answer has not landed yet.
+                if (capabilities.supportsAutoBackup && proStatus.subscriptionOn && !proStatus.checking && proStatus.locked(ProFeature.AUTO_BACKUP)) {
+                    item(key = "pro-teaser") {
+                        Column(Modifier.animateItem(fadeInSpec = null, placementSpec = null, fadeOutSpec = null)) {
+                            ProTeaserCard(onClick = onOpenPro)
                         }
                     }
                 }
                 if (pendingSync.visible) {
                     item(key = "pending-sync") {
-                        Column(Modifier.animateItem()) {
-                            PendingSyncCard(pending = shownSync, onSyncNow = viewModel::syncNow)
+                        Column(Modifier.animateItem(fadeInSpec = null, placementSpec = null, fadeOutSpec = null)) {
+                            PendingSyncCard(pending = shownSync, onSyncNow = if (cloudConnected) viewModel::syncNow else onRequireLogin)
                         }
                     }
                 }
                 if (state.favoriteFolders.isNotEmpty()) {
                     item(key = "favorites") {
-                        Column(Modifier.animateItem()) {
+                        Column(Modifier.animateItem(fadeInSpec = null, placementSpec = null, fadeOutSpec = null)) {
                             SectionHeader(stringResource(Res.string.home_section_favorites))
                             Spacer(Modifier.height(8.dp))
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -373,14 +577,13 @@ fun HomeScreen(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clip(MaterialTheme.shapes.medium)
-                                            .clickable(role = Role.Button) { onOpenFolder(folder.id) }
+                                            .gClickable(role = Role.Button) { onOpenFolder(folder.id) }
                                             .padding(vertical = 8.dp, horizontal = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Icon(
-                                            Icons.Filled.Folder,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary
+                                        GRoundIcon(
+                                            Icons.Filled.Folder, size = 42.dp, iconSize = 22.dp,
+                                            tint = com.drdisagree.teledrive.presentation.gochao.G.FolderBlue
                                         )
                                         Spacer(Modifier.width(12.dp))
                                         Text(
@@ -395,91 +598,35 @@ fun HomeScreen(
                         }
                     }
                 }
-                if (state.showRecentSection && state.recentFiles.isNotEmpty()) {
-                    item(key = "recent") {
-                        Column(Modifier.animateItem()) {
-                            SectionHeader(stringResource(Res.string.home_section_recent))
-                            Spacer(Modifier.height(8.dp))
-                            val recentState = rememberLazyListState()
-                            val recentKeyboard = rememberKeyboardCollection(recentState, horizontal = true)
-                            Column {
-                                LazyRow(
-                                    state = recentState,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    modifier = Modifier.keyboardCollection(
-                                        recentKeyboard,
-                                        state.recentFiles.size,
-                                        label = stringResource(Res.string.home_section_recent)
-                                    )
-                                ) {
-                                    itemsIndexed(state.recentFiles, key = { _, it -> it.id }) { index, file ->
-                                        Column(
-                                            modifier = Modifier
-                                                .keyboardCollectionItem(recentKeyboard, index)
-                                                .width(112.dp)
-                                                .clip(MaterialTheme.shapes.large)
-                                                .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                                                .clickable(role = Role.Button) {
-                                                    onOpenFile(
-                                                        file.id,
-                                                        PreviewSequence(
-                                                            sortField = FileSortField.DATE_ADDED,
-                                                            sortDirection = SortDirection.DESCENDING
-                                                        )
-                                                    )
-                                                }
-                                                .padding(6.dp)
-                                        ) {
-                                            FileThumbnail(
-                                                file = file,
-                                                contentDescription = null,
-                                                modifier = Modifier
-                                                    .size(100.dp)
-                                                    .clip(MaterialTheme.shapes.medium)
-                                            )
-                                            Spacer(Modifier.height(6.dp))
-                                            Text(
-                                                text = file.name,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.padding(horizontal = 2.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                                HorizontalScrollbar(recentState, Modifier.padding(top = 6.dp))
-                            }
-                        }
-                    }
-                }
-                if (state.storage.isNotEmpty()) {
-                    item(key = "storage") {
-                        Column(Modifier.animateItem()) {
-                            SectionHeader(stringResource(Res.string.home_section_storage))
-                            Spacer(Modifier.height(8.dp))
-                            StorageCard(
-                                slices = state.storage,
-                                onOpenAllFiles = onOpenAllFiles,
-                                onOpenCategory = onOpenCategory,
-                                modifier = Modifier.focusable(
-                                    enabled = LocalPlatformCapabilities.current.usesRemoteControl
-                                )
-                            )
-                        }
-                    }
-                }
                 item(key = "collections") {
-                    Column(Modifier.animateItem()) {
+                    Column(Modifier.meghRise(5).animateItem(fadeInSpec = null, placementSpec = null, fadeOutSpec = null)) {
                         CollectionLinks(
-                            showArchived = state.showArchivedSection,
                             showHidden = state.showHiddenSection,
-                            activeTransferCount = state.activeTransferCount,
                             offlineBytes = state.offlineBytes,
                             onOpenCollection = onOpenCollection,
-                            onOpenTransfers = onOpenTransfers,
-                            onOpenTrash = onOpenTrash
+                            onOpenMusic = { showMusic = true },
+                            onOpenTransfer = onOpenTransfer,
+                            showTransfer = proStatus.phoneTransferEnabled
                         )
+                    }
+                }
+                // Backup card is permanent on Home; only its text/buttons
+                // change with state (running, paused, done, not set up).
+                if (capabilities.supportsAutoBackup) {
+                    item(key = "backup") {
+                        Column(Modifier.meghRise(6).animateItem(fadeInSpec = null, placementSpec = null, fadeOutSpec = null)) {
+                            BackupCard(
+                                state = state,
+                                scanning = scanning,
+                                onChooseFolders = onOpenBackupSettings,
+                                onScanNow = if (cloudConnected) viewModel::scanNow else onRequireLogin,
+                                onBackUpPending = if (cloudConnected) viewModel::backUpPending else onRequireLogin,
+                                onPause = if (cloudConnected) viewModel::pauseBackup else ({ _: String -> onRequireLogin() }),
+                                onResume = if (cloudConnected) viewModel::resumeBackup else ({ _: String -> onRequireLogin() }),
+                                onCancel = if (cloudConnected) ({ confirmCancelBackup = it }) else ({ _: String -> onRequireLogin() }),
+                                onOpenBackup = onOpenBackupSettings
+                            )
+                        }
                     }
                 }
             }
@@ -490,59 +637,53 @@ fun HomeScreen(
 
 @Composable
 private fun CollectionLinks(
-    showArchived: Boolean,
     showHidden: Boolean,
-    activeTransferCount: Int,
     offlineBytes: Long,
     onOpenCollection: (CollectionType) -> Unit,
-    onOpenTransfers: () -> Unit,
-    onOpenTrash: () -> Unit
+    onOpenMusic: () -> Unit,
+    onOpenTransfer: () -> Unit = {},
+    showTransfer: Boolean = true
 ) {
-    GroupedList(horizontalPadding = 0.dp) {
-        CollectionType.entries.forEach { collection ->
-            val visible = when (collection) {
-                CollectionType.ARCHIVED -> showArchived
-                CollectionType.HIDDEN -> showHidden
-                else -> true
-            }
-            add(visible = visible) {
-                CollectionRow(
-                    icon = collection.icon,
-                    title = stringResource(collection.titleRes),
-                    subtitle = if (
-                        collection == CollectionType.AVAILABLE_OFFLINE && offlineBytes > 0
-                    ) {
-                        stringResource(
-                            Res.string.collection_offline_on_device,
-                            Formatters.bytes(offlineBytes)
-                        )
-                    } else {
-                        stringResource(collection.subtitleRes)
-                    },
-                    onClick = { onOpenCollection(collection) }
-                )
-            }
-        }
-        add {
-            CollectionRow(
-                icon = Icons.Filled.SwapVert,
-                title = stringResource(Res.string.home_transfer_history),
-                subtitle = if (activeTransferCount > 0) {
-                    stringResource(Res.string.home_active_transfers, activeTransferCount)
-                } else {
-                    stringResource(Res.string.home_transfer_history_subtitle)
-                },
-                onClick = onOpenTransfers
+    // Final Home cards: Music | Share it, Hidden files | Offline files.
+    val items = buildList {
+        add(
+            GCategory(
+                GIcons.Music, G.Rose,
+                tr("Music"),
+                tr("All songs on this phone"),
+                onOpenMusic
             )
-        }
-        add {
-            CollectionRow(
-                icon = Icons.Filled.Delete,
-                title = stringResource(Res.string.trash),
-                subtitle = stringResource(Res.string.home_deleted_files_kept_removal),
-                onClick = onOpenTrash
+        )
+        if (showTransfer) add(
+            GCategory(
+                GIcons.Swap, G.Pink,
+                tr("Share it"),
+                tr("Send files to another phone"),
+                onOpenTransfer
             )
-        }
+        )
+        if (showHidden) add(
+            GCategory(
+                CollectionType.HIDDEN.icon, G.Violet,
+                stringResource(CollectionType.HIDDEN.titleRes),
+                stringResource(CollectionType.HIDDEN.subtitleRes)
+            ) {
+                onOpenCollection(CollectionType.HIDDEN)
+            }
+        )
+        add(
+            GCategory(
+                Icons.Filled.CloudDone, G.Green,
+                tr("Offline files"),
+                if (offlineBytes > 0) trf("%1\$s on this phone", Formatters.bytes(offlineBytes))
+                else tr("Files saved on this phone"),
+            ) {
+                onOpenCollection(CollectionType.AVAILABLE_OFFLINE)
+            }
+        )
+    }
+    Column {
+        GCategoryGrid(items)
     }
 }
 
@@ -556,9 +697,8 @@ private fun PendingSyncCard(pending: PendingSync, onSyncNow: () -> Unit) {
                     .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = Icons.Filled.CloudSync,
-                    contentDescription = null,
+                GRoundIcon(
+                    Icons.Filled.CloudSync, size = 42.dp, iconSize = 22.dp,
                     tint = MaterialTheme.colorScheme.primary
                 )
                 Spacer(Modifier.width(16.dp))
@@ -599,7 +739,7 @@ private fun CollectionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onClick)
+            .gClickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -630,7 +770,6 @@ private fun SectionHeader(title: String) {
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun BackupCard(
     state: HomeUiState,
@@ -640,214 +779,152 @@ private fun BackupCard(
     onBackUpPending: () -> Unit,
     onPause: (String) -> Unit,
     onResume: (String) -> Unit,
-    onCancel: (String) -> Unit
+    onCancel: (String) -> Unit,
+    onOpenBackup: () -> Unit = {}
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer
-        ),
-        shape = MaterialTheme.shapes.extraLarge
-    ) {
-        val statusIcon = when {
-            state.rebuilding -> Icons.Filled.CloudSync
-            state.failedCount > 0 -> Icons.Outlined.ErrorOutline
-            state.activeBackup?.status == BackupSessionStatus.PAUSED -> Icons.Filled.CloudSync
-            state.pendingCount > 0 -> Icons.Filled.CloudUpload
-            state.offline -> Icons.Filled.CloudOff
-            else -> Icons.Filled.CloudDone
-        }
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    Brush.linearGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.primaryContainer,
-                            MaterialTheme.colorScheme.secondaryContainer
-                        )
-                    )
+    // Running/paused/scanning: the approved card, same state and numbers
+    // as the Backup page, big Pause/Resume + Open (mockup).
+    if (state.backupLive.isActive) {
+        val phoneState = PhoneBackupUiState(
+            connected = true,
+            live = state.backupLive,
+            lastBackupAt = state.lastBackupAt,
+            filesLeft = null,
+            counting = false
+        )
+        BackupLiveCard(
+            state = phoneState,
+            buttons = {
+                BackupHomeButtons(
+                    state = phoneState,
+                    onPause = { onPause(state.backupLive.sessionId ?: "") },
+                    onResume = { onResume(state.backupLive.sessionId ?: "") },
+                    onOpen = onOpenBackup
                 )
-                .padding(20.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(MaterialShapes.Cookie9Sided.toShape())
-                        .background(
-                            MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.12f)
-                        )
-                ) {
-                    Icon(
-                        imageVector = statusIcon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                }
-                Spacer(Modifier.width(16.dp))
-                Column {
-                    Text(
-                        text = when {
-                            state.activeBackup?.status == BackupSessionStatus.RUNNING ->
-                                stringResource(
-                                    when (state.backupHold) {
-                                        BackupHold.CHARGER -> Res.string.home_backup_waiting_charger
-                                        BackupHold.WIFI -> Res.string.home_backup_waiting_wifi
-                                        null -> Res.string.home_backing_up
-                                    }
-                                )
-
-                            state.activeBackup?.status == BackupSessionStatus.PAUSED ->
-                                stringResource(Res.string.home_backup_paused)
-
-                            state.rebuilding -> stringResource(Res.string.home_status_rebuilding)
-                            state.totalFiles == 0 ->
-                                stringResource(Res.string.home_backup_nothing_to_back_up)
-
-                            state.failedCount > 0 ->
-                                stringResource(Res.string.home_failed_count, state.failedCount)
-
-                            state.pendingCount > 0 ->
-                                stringResource(Res.string.home_waiting_count, state.pendingCount)
-
-                            state.backedUpCount < state.totalFiles -> stringResource(
-                                Res.string.home_not_backed_up_count,
-                                state.totalFiles - state.backedUpCount
-                            )
-
-                            else -> stringResource(Res.string.app_backed_up)
-                        },
-                        style = MaterialTheme.typography.titleLargeEmphasized,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    Text(
-                        text = backupFreshnessLabel(
-                            autoBackupEnabled = state.autoBackupEnabled,
-                            lastBackupAt = state.lastBackupAt,
-                            totalFiles = state.totalFiles,
-                            backedUpCount = state.backedUpCount
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                    )
-                }
             }
-            var lastSession by remember { mutableStateOf(state.activeBackup) }
-            state.activeBackup?.let { lastSession = it }
-            AnimatedVisibility(
-                visible = state.activeBackup != null,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically()
-            ) {
-                lastSession?.let { session ->
-                    Column {
-                        Spacer(Modifier.height(12.dp))
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            val sessionButtonColors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                contentColor = MaterialTheme.colorScheme.primaryContainer
-                            )
-                            if (session.status == BackupSessionStatus.PAUSED) {
-                                Button(
-                                    onClick = { onResume(session.id) },
-                                    shapes = ButtonDefaults.shapes(),
-                                    colors = sessionButtonColors
-                                ) { Text(stringResource(Res.string.common_resume)) }
-                            } else {
-                                Button(
-                                    onClick = { onPause(session.id) },
-                                    shapes = ButtonDefaults.shapes(),
-                                    colors = sessionButtonColors
-                                ) { Text(stringResource(Res.string.common_pause)) }
-                            }
-                            OutlinedButton(
-                                onClick = { onCancel(session.id) },
-                                shapes = ButtonDefaults.shapes(),
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                ),
-                                border = BorderStroke(
-                                    width = 1.dp,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                        .copy(alpha = 0.5f)
-                                )
-                            ) { Text(stringResource(Res.string.common_cancel)) }
-                        }
-                        Spacer(Modifier.height(12.dp))
-                        LinearWavyProgressIndicator(
-                            progress = { session.progress },
-                            amplitude = {
-                                if (session.status == BackupSessionStatus.RUNNING) 1f else 0f
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = stringResource(
-                                Res.string.home_session_progress,
-                                session.completedFiles,
-                                session.totalFiles
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                        )
-                    }
-                }
+        )
+        return
+    }
+    val session = state.activeBackup
+    var optimisticPaused by remember(session?.id) { mutableStateOf<Boolean?>(null) }
+    val paused = optimisticPaused ?: (session?.status == BackupSessionStatus.PAUSED)
+    val autoOffPaused = paused && !state.autoBackupEnabled &&
+        session?.trigger != com.drdisagree.teledrive.domain.model.BackupTrigger.MANUAL
+    val title = when {
+        scanning && session == null -> stringResource(Res.string.home_scanning)
+        autoOffPaused -> stringResource(Res.string.home_backup_auto_off)
+        session?.status == BackupSessionStatus.RUNNING -> stringResource(
+            when (state.backupHold) {
+                BackupHold.CHARGER -> Res.string.home_backup_waiting_charger
+                BackupHold.WIFI -> Res.string.home_backup_waiting_wifi
+                null -> Res.string.home_backing_up
             }
-            AnimatedVisibility(
-                visible = state.rebuilding && state.activeBackup == null,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically()
-            ) {
-                Column {
-                    Spacer(Modifier.height(12.dp))
-                    LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
-                }
+        )
+        paused -> stringResource(Res.string.home_backup_paused)
+        state.rebuilding -> stringResource(Res.string.home_status_rebuilding)
+        // The shared live state + recounted files-left are the truth:
+        // a failed finish, or phone files still left, never reads as
+        // backed up just because the cloud counts look complete.
+        state.backupLive.phase == BackupPhase.FAILED -> stringResource(
+            Res.string.home_failed_count,
+            maxOf(state.backupLive.failedFiles, state.failedCount, 1)
+        )
+        (state.backupFilesLeft ?: 0) > 0 -> stringResource(
+            Res.string.home_not_backed_up_count, state.backupFilesLeft ?: 0
+        )
+        state.backupLive.phase == BackupPhase.DONE &&
+            state.backupFilesLeft == null -> tr("Checking files…")
+        state.totalFiles == 0 && state.backupFilesLeft == null ->
+            stringResource(Res.string.home_backup_nothing_to_back_up)
+        state.failedCount > 0 -> stringResource(Res.string.home_failed_count, state.failedCount)
+        state.pendingCount > 0 -> stringResource(Res.string.home_waiting_count, state.pendingCount)
+        state.backupFilesLeft == null && state.backedUpCount < state.totalFiles ->
+            stringResource(
+                Res.string.home_not_backed_up_count, state.totalFiles - state.backedUpCount
+            )
+        else -> stringResource(Res.string.app_backed_up)
+    }
+    // Never "No backup yet" while a session is running/paused with files done.
+    val subtitle = when {
+        session != null && state.lastBackupAt == null ->
+            tr("প্রথম ব্যাকআপ চলছে", "First backup in progress")
+        session != null -> backupFreshnessLabel(
+            autoBackupEnabled = state.autoBackupEnabled,
+            lastBackupAt = state.lastBackupAt,
+            totalFiles = state.totalFiles,
+            backedUpCount = state.backedUpCount
+        )
+        else -> backupFreshnessLabel(
+            autoBackupEnabled = state.autoBackupEnabled,
+            lastBackupAt = state.lastBackupAt,
+            totalFiles = state.totalFiles,
+            backedUpCount = state.backedUpCount
+        )
+    }
+    val iconColor = when {
+        state.backupLive.phase == BackupPhase.FAILED -> G.Danger
+        state.failedCount > 0 && session == null -> G.Danger
+        paused -> G.Ochre
+        state.offline && session == null -> G.NavIdle
+        else -> G.Green
+    }
+    val icon = when {
+        state.rebuilding -> Icons.Filled.CloudSync
+        state.backupLive.phase == BackupPhase.FAILED -> Icons.Outlined.ErrorOutline
+        state.failedCount > 0 && session == null -> Icons.Outlined.ErrorOutline
+        paused -> Icons.Filled.CloudSync
+        session != null -> Icons.Filled.CloudUpload
+        state.pendingCount > 0 -> Icons.Filled.CloudUpload
+        state.offline -> Icons.Filled.CloudOff
+        else -> Icons.Filled.CloudDone
+    }
+    if (session != null) {
+        GBackupStatusCard(
+            title = title,
+            subtitle = subtitle,
+            icon = icon,
+            iconColor = iconColor,
+            progress = session.progress,
+            progressLine = stringResource(
+                Res.string.home_session_progress, session.completedFiles, session.totalFiles
+            ),
+            primaryLabel = if (paused) tr("Resume") else tr("Pause"),
+            onPrimary = {
+                optimisticPaused = !paused
+                if (paused) onResume(session.id) else onPause(session.id)
+            },
+            cancelLabel = stringResource(Res.string.common_cancel),
+            onCancel = { onCancel(session.id) }
+        )
+    } else {
+        val foldersSelected = state.backupFoldersSelected
+        val pending = state.localOnlyCount
+        GBackupStatusCard(
+            title = title,
+            subtitle = subtitle,
+            icon = icon,
+            iconColor = iconColor,
+            // No fake progress: scanning/rebuilding show no bar until
+            // real counts exist; done/failed show the real fraction.
+            progress = when (state.backupLive.phase) {
+                BackupPhase.DONE ->
+                    if (state.backupFilesLeft == 0) 1f else null
+                BackupPhase.FAILED -> state.backupLive.progress
+                else -> null
+            },
+            primaryLabel = when {
+                scanning -> stringResource(Res.string.home_scanning)
+                pending > 0 -> pluralStringResource(Res.plurals.home_back_up_pending, pending, pending)
+                foldersSelected -> stringResource(Res.string.home_scan_now)
+                else -> stringResource(Res.string.home_choose_folders)
+            },
+            primaryEnabled = !scanning,
+            onPrimary = when {
+                pending > 0 -> onBackUpPending
+                foldersSelected -> onScanNow
+                else -> onChooseFolders
             }
-            AnimatedVisibility(
-                visible = state.activeBackup == null,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically()
-            ) {
-                Column {
-                    Spacer(Modifier.height(16.dp))
-                    val foldersSelected = state.backupFoldersSelected
-                    val pending = state.localOnlyCount
-                    Button(
-                        onClick = when {
-                            pending > 0 -> onBackUpPending
-                            foldersSelected -> onScanNow
-                            else -> onChooseFolders
-                        },
-                        shapes = ButtonDefaults.shapes(),
-                        enabled = !scanning,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            contentColor = MaterialTheme.colorScheme.primaryContainer
-                        )
-                    ) {
-                        Text(
-                            when {
-                                scanning -> stringResource(Res.string.home_scanning)
-                                pending > 0 -> pluralStringResource(
-                                    Res.plurals.home_back_up_pending,
-                                    pending,
-                                    pending
-                                )
-
-                                foldersSelected -> stringResource(Res.string.home_scan_now)
-                                else -> stringResource(Res.string.home_choose_folders)
-                            }
-                        )
-                    }
-                }
-            }
-        }
+        )
     }
 }
 
@@ -922,7 +999,7 @@ private fun StorageCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(role = Role.Button, onClick = onOpenAllFiles)
+                    .gClickable(role = Role.Button, onClick = onOpenAllFiles)
                     .semantics(mergeDescendants = true) {}
                     .padding(horizontal = 20.dp, vertical = 12.dp)
             ) {
@@ -1002,7 +1079,7 @@ private fun StorageLegend(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(role = Role.Button) { onOpenCategory(slice.category) }
+                    .gClickable(role = Role.Button) { onOpenCategory(slice.category) }
                     .semantics(mergeDescendants = true) {}
                     .padding(horizontal = 20.dp, vertical = LEGEND_ROW_GAP),
                 verticalAlignment = Alignment.CenterVertically

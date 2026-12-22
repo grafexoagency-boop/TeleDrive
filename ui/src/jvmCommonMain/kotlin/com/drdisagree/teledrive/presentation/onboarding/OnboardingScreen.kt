@@ -1,14 +1,53 @@
 package com.drdisagree.teledrive.presentation.onboarding
 
+import com.drdisagree.teledrive.presentation.common.trf
+import com.drdisagree.teledrive.core.common.normalizedDigits
+
+import com.drdisagree.teledrive.presentation.common.tr
+
+import com.drdisagree.teledrive.presentation.gochao.progressColor
+import com.drdisagree.teledrive.presentation.gochao.progressTrack
+
+import com.drdisagree.teledrive.presentation.gochao.gTextFieldColors
+
+import com.drdisagree.teledrive.presentation.gochao.gSwitchColors
+
+import com.drdisagree.teledrive.presentation.gochao.gClickable
+
+import com.drdisagree.teledrive.presentation.gochao.tr
+import com.drdisagree.teledrive.presentation.gochao.GText
+import com.drdisagree.teledrive.presentation.gochao.GIcons
+import com.drdisagree.teledrive.presentation.gochao.GSearchBarHeight
+import com.drdisagree.teledrive.presentation.gochao.GSearchBarShape
+import com.drdisagree.teledrive.presentation.gochao.GButton
+import com.drdisagree.teledrive.presentation.gochao.G
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
+import com.drdisagree.teledrive.presentation.gochao.MeghConnectHero
+import com.drdisagree.teledrive.presentation.gochao.meghFloat
+import com.drdisagree.teledrive.presentation.gochao.meghRise
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -88,6 +127,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
@@ -230,9 +271,33 @@ fun OnboardingScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     if (state.step == OnboardingStep.DONE) {
-        onFinished()
+        // Side effect in an effect, not during composition (which can
+        // recompose and call it repeatedly).
+        LaunchedEffect(Unit) { onFinished() }
         return
     }
+
+    var advancedPhone by rememberSaveable { mutableStateOf(false) }
+    // System back walks the onboarding steps instead of leaving the app
+    // mid-sign-in (which lost the entered phone/code state).
+    com.drdisagree.teledrive.presentation.common.AppBackHandler(
+        // Plain phone entry is the first real step: Back there leaves the
+        // app normally instead of being swallowed with nowhere to go.
+        enabled = state.step != OnboardingStep.WELCOME &&
+            state.step != OnboardingStep.DONE && !state.finishing &&
+            !(state.step == OnboardingStep.PHONE && !advancedPhone && !state.qrMode)
+    ) {
+        if (state.step == OnboardingStep.PHONE && advancedPhone && !state.qrMode) {
+            advancedPhone = false
+        } else {
+            viewModel.onBack()
+        }
+    }
+    // With built-in keys there is nothing to explain first: the Cloud tab already did.
+    LaunchedEffect(state.step) {
+        if (state.step == OnboardingStep.WELCOME && BrandConfig.hasKeys) viewModel.start()
+    }
+    val signInStep = state.step in SIGN_IN_STEPS
 
     Scaffold { padding ->
         Column(
@@ -242,10 +307,6 @@ fun OnboardingScreen(
                 .imePadding()
         ) {
             Spacer(Modifier.height(20.dp))
-            StepHeader(
-                step = state.step,
-                modifier = Modifier.padding(horizontal = PAGE_PADDING)
-            )
             BoxWithConstraints(modifier = Modifier.weight(1f)) {
                 val availableHeight = maxHeight
                 Box {
@@ -261,24 +322,63 @@ fun OnboardingScreen(
                             contentAlignment = Alignment.Center,
                             targetState = state.step,
                             transitionSpec = {
+                                // Entry into the phone-number screen: the
+                                // connecting steps (WELCOME, API_CREDENTIALS)
+                                // can finish within a frame or two of each
+                                // other, so sliding each one made the phone
+                                // screen shake as slides overlapped. Fade
+                                // instead, and animate the size change —
+                                // snapping it re-centred the column in one
+                                // frame, which read as a vertical jump.
+                                val entry = initialState == OnboardingStep.WELCOME ||
+                                    initialState == OnboardingStep.API_CREDENTIALS
+                                if (entry) {
+                                    (fadeIn(tween(280, easing = EmphasizedEasing)) togetherWith
+                                        fadeOut(tween(180, easing = EmphasizedEasing)))
+                                        .using(
+                                            SizeTransform(clip = true) { _, _ ->
+                                                tween(320, easing = EmphasizedEasing)
+                                            }
+                                        )
+                                } else {
+                                // Original premium step motion: fade, settle
+                                // from 97% scale, drift only 5% of width.
                                 val forward = targetState.ordinal >= initialState.ordinal
                                 val spec = tween<IntOffset>(
                                     durationMillis = STEP_SLIDE_MS,
                                     easing = EmphasizedEasing
                                 )
-                                slideInHorizontally(spec) { width ->
-                                    if (forward) width else -width
-                                }.togetherWith(
-                                    slideOutHorizontally(spec) { width ->
-                                        if (forward) -width else width
+                                val fadeSpec = tween<Float>(
+                                    durationMillis = STEP_SLIDE_MS,
+                                    easing = EmphasizedEasing
+                                )
+                                (fadeIn(fadeSpec) +
+                                    scaleIn(fadeSpec, initialScale = 0.97f) +
+                                    slideInHorizontally(spec) { width ->
+                                        val offset = (width * 0.05f).toInt()
+                                        if (forward) offset else -offset
+                                    }).togetherWith(
+                                    fadeOut(fadeSpec) +
+                                        scaleOut(fadeSpec, targetScale = 0.985f) +
+                                        slideOutHorizontally(spec) { width ->
+                                            val offset = (width * 0.035f).toInt()
+                                            if (forward) -offset else offset
+                                        }
+                                ).using(
+                                    SizeTransform(clip = true) { _, _ ->
+                                        tween(STEP_SLIDE_MS, easing = EmphasizedEasing)
                                     }
-                                ).using(SizeTransform(clip = true) { _, _ -> snap() })
+                                )
+                                }
                             },
                             label = stringResource(Res.string.onboarding_step)
                         ) { step ->
                             when (step) {
-                                OnboardingStep.WELCOME -> WelcomeStep(onContinue = viewModel::start)
-                                OnboardingStep.API_CREDENTIALS -> CredentialsStep(
+                                OnboardingStep.WELCOME -> if (BrandConfig.hasKeys) ConnectingStep(null) {}
+                                else WelcomeStep(onContinue = viewModel::start)
+                                OnboardingStep.API_CREDENTIALS -> if (BrandConfig.hasKeys) ConnectingStep(state.error) {
+                                    viewModel.submitCredentials(BrandConfig.apiId, BrandConfig.apiHash)
+                                } else CredentialsStep(
                                     working = state.working,
                                     error = state.error,
                                     onSubmit = viewModel::submitCredentials
@@ -305,7 +405,15 @@ fun OnboardingScreen(
                                         link = state.qrLink,
                                         onCancel = viewModel::cancelQrLogin
                                     )
-                                } else PhoneStep(
+                                } else if (!advancedPhone) SimplePhoneStep(
+                                    working = state.working,
+                                    error = state.error,
+                                    registrationRequired = state.registrationRequired,
+                                    onUseQrCode = viewModel::startQrLogin,
+                                    onOtherCountry = { advancedPhone = true },
+                                    onOpenProxy = onOpenProxy,
+                                    onSubmit = viewModel::submitPhone
+                                ) else PhoneStep(
                                     countries = state.countries,
                                     selectedCountry = state.selectedCountry,
                                     countryLoadState = state.countryLoadState,
@@ -376,9 +484,8 @@ fun OnboardingScreen(
 }
 
 /** Shown only when the account holds more than one drive, before anything is indexed. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ChannelSelectStep(
+internal fun ChannelSelectStep(
     channels: List<DriveChannel>,
     selectedChatId: Long?,
     justCreated: Boolean,
@@ -388,94 +495,16 @@ private fun ChannelSelectStep(
     onRetry: () -> Unit,
     onContinue: () -> Unit
 ) {
-    OnboardingPage(
-        icon = Icons.Filled.CloudQueue,
-        title = when {
-            channels.isEmpty() && error != null ->
-                stringResource(Res.string.onboarding_no_drive_yet)
-
-            justCreated -> stringResource(Res.string.onboarding_drive_ready)
-            else -> stringResource(Res.string.onboarding_choose_drive)
-        },
-        description = when {
-            channels.isEmpty() && error != null -> error.resolve()
-
-            justCreated -> stringResource(Res.string.onboarding_drive_created_desc)
-
-            channels.size > 1 -> stringResource(Res.string.onboarding_pick_drive_desc)
-
-            else -> stringResource(Res.string.onboarding_single_drive_desc)
-        }
-    ) {
-        channels.forEach { channel ->
-            val selected = channel.chatId == selectedChatId
-            val single = channels.size == 1
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 8.dp)
-                    .clip(MaterialTheme.shapes.extraLarge)
-                    .background(
-                        if (selected) {
-                            MaterialTheme.colorScheme.secondaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerLow
-                        }
-                    )
-                    .selectable(
-                        selected = selected,
-                        enabled = !single,
-                        role = Role.RadioButton,
-                        onClick = { onSelect(channel.chatId) }
-                    )
-                    .padding(horizontal = 16.dp, vertical = 14.dp)
-            ) {
-                if (single) {
-                    ChannelAvatar(channel = channel, size = 40.dp)
-                } else {
-                    RadioButton(selected = selected, onClick = null)
-                }
-                Column(modifier = Modifier.padding(start = 12.dp)) {
-                    Text(
-                        text = channel.displayName,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = stringResource(
-                            Res.string.onboarding_channel_files_in_channel,
-                            channel.remoteFileCount
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(16.dp))
-        if (channels.isEmpty()) {
-            BigButton(
-                label = stringResource(
-                    if (working) Res.string.onboarding_looking_for_drives
-                    else Res.string.common_try_again
-                ),
-                onClick = onRetry,
-                enabled = !working
-            )
-            return@OnboardingPage
-        }
-        BigButton(
-            label = stringResource(
-                if (working) Res.string.onboarding_opening else Res.string.onboarding_continue
-            ),
-            onClick = onContinue,
-            enabled = selectedChatId != null && !working,
-            loading = working
-        )
-    }
+    com.drdisagree.teledrive.presentation.gochao.GSetupDriveContent(
+        channels = channels,
+        selectedChatId = selectedChatId,
+        justCreated = justCreated,
+        working = working,
+        errorText = error?.resolve(),
+        onSelect = onSelect,
+        onRetry = onRetry,
+        onContinue = onContinue
+    )
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -501,7 +530,7 @@ private fun StepHeader(step: OnboardingStep, modifier: Modifier = Modifier) {
             )
         }
         Spacer(Modifier.height(14.dp))
-        LinearWavyProgressIndicator(
+        LinearWavyProgressIndicator(color = G.progressColor, trackColor = G.progressTrack,
             progress = { stepNumber.toFloat() / totalSteps },
             modifier = Modifier.fillMaxWidth()
         )
@@ -534,6 +563,8 @@ private fun OnboardingPage(
 private fun HeroShape(icon: ImageVector?, iconPainter: Painter?) {
     Box(
         modifier = Modifier
+            .meghRise(0)
+            .meghFloat(distancePx = 8f)
             .size(96.dp)
             .clip(MaterialShapes.Cookie9Sided.toShape())
             .background(
@@ -546,7 +577,7 @@ private fun HeroShape(icon: ImageVector?, iconPainter: Painter?) {
             iconPainter != null -> Icon(
                 painter = iconPainter,
                 contentDescription = null,
-                modifier = Modifier.size(128.dp),
+                modifier = Modifier.size(76.dp),
                 tint = MaterialTheme.colorScheme.onPrimaryContainer
             )
 
@@ -565,6 +596,7 @@ private fun HeroShape(icon: ImageVector?, iconPainter: Painter?) {
 private fun StepTitle(title: String, description: String) {
     Column(
         modifier = Modifier
+            .meghRise(1)
             .semantics(mergeDescendants = true) { heading() }
             .focusable(enabled = !LocalPlatformCapabilities.current.usesRemoteControl)
     ) {
@@ -662,7 +694,7 @@ private fun BlockedNetworkCard(onOpenProxy: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .clickable(role = Role.Button, onClick = onOpenProxy)
+            .gClickable(role = Role.Button, onClick = onOpenProxy)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
@@ -835,7 +867,7 @@ private fun QrStep(
             ) {
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(QR_PADDING)) {
                     if (link == null) {
-                        CircularProgressIndicator(modifier = Modifier.padding(QR_PADDING))
+                        CircularProgressIndicator(color = G.progressColor, modifier = Modifier.padding(QR_PADDING))
                     } else {
                         QrCode(
                             content = link,
@@ -882,7 +914,7 @@ private fun QrStep(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.align(Alignment.CenterHorizontally)
             ) {
-                CircularProgressIndicator(
+                CircularProgressIndicator(color = G.progressColor,
                     modifier = Modifier.size(SPINNER_SIZE),
                     strokeWidth = SPINNER_STROKE
                 )
@@ -989,7 +1021,7 @@ private fun PhoneStep(
             value = national,
             onChange = { entry ->
                 if (countryLoadState == CountryLoadState.LOADING) typedBeforeCountries = true
-                national = entry.filter { it.isDigit() }
+                national = entry.normalizedDigits().filter { it.isDigit() }
             },
             label = stringResource(Res.string.onboarding_phone_number),
             supportingText = if (manual) {
@@ -1045,10 +1077,10 @@ private fun CountryField(
     onClick: () -> Unit
 ) {
     val fieldLabel = stringResource(Res.string.onboarding_country)
-    val fieldDescription = country?.name?.let { "$fieldLabel, $it" } ?: fieldLabel
+    val fieldDescription = country?.let { "$fieldLabel, ${countryDisplayName(it.isoCode, it.name)}" } ?: fieldLabel
     Box {
-        OutlinedTextField(
-            value = country?.name.orEmpty(),
+        OutlinedTextField(colors = gTextFieldColors(),
+            value = country?.let { countryDisplayName(it.isoCode, it.name) }.orEmpty(),
             onValueChange = {},
             readOnly = true,
             enabled = enabled,
@@ -1073,7 +1105,7 @@ private fun CountryField(
             modifier = Modifier
                 .matchParentSize()
                 .clip(OutlinedTextFieldDefaults.shape)
-                .clickable(enabled = enabled, role = Role.DropdownList, onClick = onClick)
+                .gClickable(enabled = enabled, role = Role.DropdownList, onClick = onClick)
                 .semantics { contentDescription = fieldDescription }
         )
     }
@@ -1093,7 +1125,7 @@ private fun CountryPickerSheet(
             countries
         } else {
             countries.filter { country ->
-                country.name.contains(trimmed, ignoreCase = true) ||
+                country.name.contains(trimmed, ignoreCase = true) || countryDisplayName(country.isoCode, country.name).contains(trimmed, ignoreCase = true) ||
                         country.callingCode.contains(trimmed) ||
                         country.isoCode.equals(trimmed, ignoreCase = true)
             }
@@ -1130,14 +1162,14 @@ private fun CountryPickerSheet(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(MaterialTheme.shapes.large)
-                                    .clickable(role = Role.Button) { onSelect(country) }
+                                    .gClickable(role = Role.Button) { onSelect(country) }
                                     .padding(horizontal = 8.dp, vertical = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(text = country.flag, style = MaterialTheme.typography.titleMedium)
                                 Spacer(Modifier.width(14.dp))
                                 Text(
-                                    text = country.name,
+                                    text = countryDisplayName(country.isoCode, country.name),
                                     style = MaterialTheme.typography.bodyLarge,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -1236,7 +1268,7 @@ private fun EmailCodeStep(
         OnboardingField(
             value = code,
             onChange = { input ->
-                code = input.filter(Char::isDigit).let {
+                code = input.normalizedDigits().filter(Char::isDigit).let {
                     if (codeLength != null) it.take(codeLength) else it
                 }
             },
@@ -1265,34 +1297,254 @@ private fun CodeStep(
     onResend: () -> Unit
 ) {
     var code by rememberSaveable { mutableStateOf("") }
-    OnboardingPage(
-        icon = Icons.Filled.Sms,
-        title = stringResource(Res.string.onboarding_enter_code),
-        description = codeDeliveryText(channel, phoneNumber)
+    val systemScreens = LocalSystemScreens.current
+    var hasAccess by remember { mutableStateOf(systemScreens.hasNotificationAccess()) }
+    // Manual entry appears after a short wait, or at once if the user
+    // declines notification access. Autofill runs the whole time.
+    var showManual by rememberSaveable { mutableStateOf(false) }
+
+    // Autofill only: a notification/clipboard code can be stale or meant for
+    // another sign-in, so it is never submitted by itself. The user checks
+    // the filled code and taps Verify.
+    fun accept(candidate: String) {
+        val digits = candidate.normalizedDigits().filter(Char::isDigit)
+        if (working) return
+        if (digits.length !in 5..6) return
+        if (codeLength != null && digits.length != codeLength) return
+        if (code.isNotBlank() && code != digits) return
+        code = digits
+        showManual = true
+    }
+
+    // Code read from the Telegram notification.
+    LaunchedEffect(Unit) {
+        systemScreens.loginCodes.collect { accept(it) }
+    }
+    // Clipboard fallback: user copies the code in Telegram, we pick it up.
+    // Only a clip that changed after this screen opened counts, so a stale
+    // code from before is never submitted.
+    LaunchedEffect(Unit) {
+        val initial = systemScreens.clipboardText()
+        while (true) {
+            kotlinx.coroutines.delay(1500)
+            val clip = systemScreens.clipboardText()
+            if (clip != null && clip != initial) {
+                Regex("""(?:code|login)[^0-9]{0,20}(\d{5,6})""", RegexOption.IGNORE_CASE)
+                    .find(clip)?.groupValues?.get(1)?.let { accept(it) }
+                    ?: clip.trim().takeIf { it.all(Char::isDigit) }?.let { accept(it) }
+            }
+        }
+    }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(10_000)
+        showManual = true
+    }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                hasAccess = systemScreens.hasNotificationAccess()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    // A wrong/expired code comes back with an error: show the field so the
+    // user can correct it instead of waiting for another autofill.
+    LaunchedEffect(error) { if (error != null) showManual = true }
+
+    // Approved code pages (2026-12-18): the existing Telegram connect
+    // animation (TelegramBadge / MeghConnectHero) keeps playing at the
+    // top of BOTH the waiting page and the enter-code page.
+    // Autofill, manual entry, resend and Open Telegram are unchanged.
+    Column(
+        // animateContentSize: "Other ways" expanding or an error appearing
+        // grows the column smoothly instead of jumping the centred layout.
+        Modifier.fillMaxWidth().animateContentSize()
+            .padding(horizontal = PAGE_PADDING, vertical = PAGE_VERTICAL_PADDING),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        OnboardingField(
-            value = code,
-            onChange = { input ->
-                code = input.filter(Char::isDigit).let {
-                    if (codeLength != null) it.take(codeLength) else it
+        TelegramBadge()
+        Spacer(Modifier.height(20.dp))
+        if (!showManual) {
+            GText(
+                tr("Waiting for your code"), 28.sp, FontWeight.Bold,
+                align = TextAlign.Center
+            )
+            Spacer(Modifier.height(10.dp))
+            GText(
+                if (channel == CodeDeliveryChannel.TELEGRAM_APP) {
+                    tr("Telegram sent a code to your other devices. It will fill in by itself.")
+                } else {
+                    codeDeliveryText(channel, phoneNumber)
+                },
+                15.sp, color = G.muted, align = TextAlign.Center
+            )
+            Spacer(Modifier.height(26.dp))
+            // Three waiting dots, centre one lit in turn.
+            val dotTransition = rememberInfiniteTransition(label = "codeDots")
+            val dotPhase by dotTransition.animateFloat(
+                initialValue = 0f, targetValue = 3f,
+                animationSpec = infiniteRepeatable(tween(1200, easing = LinearEasing)),
+                label = "codeDotPhase"
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                repeat(3) { i ->
+                    Box(
+                        Modifier.size(16.dp).clip(CircleShape).background(
+                            if (dotPhase.toInt() % 3 == i) G.text else G.muted.copy(alpha = 0.55f)
+                        )
+                    )
                 }
-            },
-            label = stringResource(Res.string.onboarding_code),
-            keyboardType = KeyboardType.NumberPassword,
-            enabled = !working
-        )
-        ErrorAndAction(
-            working = working,
-            error = error,
-            actionLabel = stringResource(Res.string.onboarding_verify),
-            enabled = code.isNotBlank(),
-            onAction = { onSubmit(code) }
-        )
-        TextButton(
-            onClick = onResend,
-            enabled = !working,
-            modifier = Modifier.align(Alignment.CenterHorizontally)
-        ) { Text(stringResource(Res.string.onboarding_resend_code)) }
+            }
+            if (!hasAccess) {
+                Spacer(Modifier.height(22.dp))
+                GText(
+                    tr("Megh Drive can read the login-code notification from Telegram ") +
+                        tr("and fill the code for you. It only looks for that one code, only while you log in. Nothing is saved or sent anywhere."),
+                    14.sp, color = G.muted, align = TextAlign.Center
+                )
+                Spacer(Modifier.height(12.dp))
+                Button(
+                    onClick = { systemScreens.openNotificationAccessSettings() },
+                    enabled = !working,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(tr("Allow notification access")) }
+                TextButton(
+                    onClick = { showManual = true },
+                    enabled = !working
+                ) { Text(tr("Enter the code myself")) }
+            }
+            Spacer(Modifier.height(30.dp))
+            // Open Telegram: white card button in light, charcoal in dark.
+            Box(
+                Modifier.fillMaxWidth().height(64.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(
+                        if (G.isDark) Color(0xFF1E1E24) else Color.White
+                    )
+                    .border(1.dp, G.border, RoundedCornerShape(20.dp))
+                    .gClickable(role = Role.Button, enabled = !working) {
+                        systemScreens.openTelegramApp()
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                GText(tr("Open Telegram"), 18.sp, FontWeight.Bold, color = G.text, maxLines = 1)
+            }
+            Spacer(Modifier.height(14.dp))
+            TextButton(onClick = onResend, enabled = !working) {
+                Text(tr("Resend code"), color = G.muted, fontWeight = FontWeight.SemiBold)
+            }
+        } else {
+            GText(
+                tr("Enter the code"), 28.sp, FontWeight.Bold,
+                align = TextAlign.Center
+            )
+            Spacer(Modifier.height(10.dp))
+            GText(
+                if (channel == CodeDeliveryChannel.TELEGRAM_APP) {
+                    tr("Telegram sent a code to your other devices.")
+                } else {
+                    codeDeliveryText(channel, phoneNumber)
+                },
+                15.sp, color = G.muted, align = TextAlign.Center
+            )
+            Spacer(Modifier.height(28.dp))
+            // Digit boxes over one real text field: typing, paste and
+            // autofill all land in the same code state as before.
+            val boxes = (codeLength ?: 5).coerceIn(4, 6)
+            BasicTextField(
+                value = code,
+                onValueChange = { input ->
+                    code = input.normalizedDigits().filter(Char::isDigit).take(boxes)
+                },
+                enabled = !working,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                textStyle = TextStyle(color = Color.Transparent, fontSize = 1.sp),
+                cursorBrush = SolidColor(Color.Transparent),
+                modifier = Modifier.fillMaxWidth(),
+                decorationBox = {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)
+                    ) {
+                        repeat(boxes) { i ->
+                            val active = i == code.length.coerceAtMost(boxes - 1)
+                            Box(
+                                Modifier.size(width = 52.dp, height = 64.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(
+                                        if (G.isDark) Color(0xFF1E1E24) else Color.White
+                                    )
+                                    .border(
+                                        if (active) 2.dp else 1.dp,
+                                        if (active) G.text else G.border,
+                                        RoundedCornerShape(16.dp)
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                GText(
+                                    code.getOrNull(i)?.toString().orEmpty(),
+                                    26.sp, FontWeight.Bold, color = G.text, maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+            )
+            if (error != null) {
+                Spacer(Modifier.height(14.dp))
+                GText(
+                    error.resolve(), 14.sp,
+                    color = MaterialTheme.colorScheme.error, align = TextAlign.Center
+                )
+            }
+            Spacer(Modifier.height(26.dp))
+            // Verify: inverse button (black in light, white in dark).
+            Box(
+                Modifier.fillMaxWidth().height(64.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(
+                        if (code.isNotBlank() && !working) G.inverseBox
+                        else G.inverseBox.copy(alpha = 0.45f)
+                    )
+                    .gClickable(
+                        role = Role.Button,
+                        enabled = code.isNotBlank() && !working
+                    ) { onSubmit(code) },
+                contentAlignment = Alignment.Center
+            ) {
+                if (working) {
+                    CircularProgressIndicator(
+                        color = G.inverseOnBox, strokeWidth = 3.dp,
+                        modifier = Modifier.size(26.dp)
+                    )
+                } else {
+                    GText(
+                        tr("Verify"), 18.sp, FontWeight.Bold,
+                        color = G.inverseOnBox, maxLines = 1
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            TextButton(
+                onClick = { systemScreens.openTelegramApp() },
+                enabled = !working
+            ) {
+                Text(tr("Open Telegram"), color = G.text, fontWeight = FontWeight.Bold)
+            }
+            TextButton(onClick = onResend, enabled = !working) {
+                Text(tr("Resend code"), color = G.muted)
+            }
+        }
+        if (error != null && !showManual) {
+            Spacer(Modifier.height(8.dp))
+            GText(
+                error.resolve(), 14.sp,
+                color = MaterialTheme.colorScheme.error, align = TextAlign.Center
+            )
+        }
     }
 }
 
@@ -1307,8 +1559,9 @@ private fun PasswordStep(
     OnboardingPage(
         icon = Icons.Filled.Lock,
         title = stringResource(Res.string.onboarding_two_step_verification),
-        description = hint?.let { "Enter your Telegram password. Hint: $it" }
-            ?: stringResource(Res.string.onboarding_enter_password)
+        description = hint?.takeIf { it.isNotBlank() }?.let {
+            trf("Enter your Telegram password. Hint: %1\$s", it)
+        } ?: tr("এই অ্যাকাউন্টে ২-ধাপের পাসওয়ার্ড চালু আছে। টেলিগ্রাম-এর পাসওয়ার্ডটি দিন।", "This account has a two-step password. Enter your Telegram password.")
     ) {
         OnboardingField(
             value = password,
@@ -1330,11 +1583,12 @@ private fun PasswordStep(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun PermissionsStep(working: Boolean, onResolved: () -> Unit) {
+internal fun PermissionsStep(working: Boolean, onResolved: () -> Unit) {
     var mediaRequested by rememberSaveable { mutableStateOf(false) }
     val mediaPermissions = listOf(
         AppPermission.MEDIA_IMAGES,
         AppPermission.MEDIA_VIDEO,
+        AppPermission.MEDIA_AUDIO,
         AppPermission.NOTIFICATIONS
     )
     val permissionChecker = koinInject<PermissionChecker>()
@@ -1357,50 +1611,28 @@ private fun PermissionsStep(working: Boolean, onResolved: () -> Unit) {
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    OnboardingPage(
-        icon = Icons.Filled.Photo,
-        title = stringResource(Res.string.onboarding_storage_access),
-        description = stringResource(Res.string.onboarding_teledrive_needs_media_files)
-    ) {
-        val askForMedia = !mediaGranted && !mediaRequested
-        BigButton(
-            label = when {
-                working -> stringResource(Res.string.onboarding_looking_for_drives)
-                askForMedia -> stringResource(Res.string.onboarding_allow_media)
-                !allFilesGranted -> stringResource(Res.string.onboarding_allow_all_files)
-                else -> stringResource(Res.string.onboarding_continue)
-            },
-            enabled = !working,
-            loading = working,
-            onClick = {
-                when {
-                    askForMedia -> permissionRequester.request(mediaPermissions) { mediaRequested = true }
-                    !allFilesGranted -> systemScreens.openAllFilesAccess()
-                    else -> onResolved()
-                }
+    val askForMedia = !mediaGranted && !mediaRequested
+    com.drdisagree.teledrive.presentation.gochao.GSetupPermissionsContent(
+        working = working,
+        primaryLabel = when {
+            askForMedia -> stringResource(Res.string.onboarding_allow_media)
+            !allFilesGranted -> stringResource(Res.string.onboarding_allow_all_files)
+            else -> stringResource(Res.string.onboarding_continue)
+        },
+        showContinueWithout = (mediaRequested || mediaGranted) && !allFilesGranted,
+        onPrimary = {
+            when {
+                askForMedia -> permissionRequester.request(mediaPermissions) { mediaRequested = true }
+                !allFilesGranted -> systemScreens.openAllFilesAccess()
+                else -> onResolved()
             }
-        )
-        if ((mediaRequested || mediaGranted) && !allFilesGranted) {
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = stringResource(Res.string.onboarding_files_access_covers_documents),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(Modifier.height(4.dp))
-            OutlinedButton(
-                onClick = onResolved,
-                shapes = ButtonDefaults.shapes(),
-                enabled = !working,
-                modifier = Modifier.fillMaxWidth()
-            ) { Text(stringResource(Res.string.onboarding_continue_without)) }
-        }
-    }
+        },
+        onContinueWithout = onResolved
+    )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun BackupSetupStep(
+internal fun BackupSetupStep(
     state: OnboardingUiState,
     onDcim: (Boolean) -> Unit,
     onPictures: (Boolean) -> Unit,
@@ -1410,43 +1642,22 @@ private fun BackupSetupStep(
     onFinish: () -> Unit,
     finishing: Boolean
 ) {
-    OnboardingPage(
-        icon = Icons.Filled.CloudDone,
-        title = stringResource(Res.string.backup),
-        description = stringResource(Res.string.onboarding_choose_what_back_change)
-    ) {
-        SectionLabel(stringResource(Res.string.onboarding_section_folders))
-        if (state.cameraFolderAvailable) {
-            ToggleCard(stringResource(Res.string.onboarding_toggle_camera), state.backupDcim, onDcim)
-        }
-        ToggleCard(
-            stringResource(Res.string.onboarding_toggle_pictures),
-            state.backupPictures,
-            onPictures
-        )
-        ToggleCard(stringResource(Res.string.onboarding_toggle_movies), state.backupMovies, onMovies)
-        Spacer(Modifier.height(16.dp))
-        SectionLabel(stringResource(Res.string.onboarding_section_behavior))
-        ToggleCard(
-            stringResource(Res.string.onboarding_toggle_auto_backup),
-            state.autoBackupEnabled,
-            onAutoBackup
-        )
-        if (state.backupConditionsAvailable) {
-            ToggleCard(
-                stringResource(Res.string.onboarding_toggle_wifi_only),
-                state.wifiOnly,
-                onWifiOnly
-            )
-        }
-        Spacer(Modifier.height(32.dp))
-        BigButton(
-            label = if (finishing) "Syncing your drive…" else "Finish setup",
-            onClick = onFinish,
-            enabled = !finishing,
-            loading = finishing
-        )
-    }
+    com.drdisagree.teledrive.presentation.gochao.GSetupBackupContent(
+        cameraAvailable = state.cameraFolderAvailable,
+        backupDcim = state.backupDcim,
+        backupPictures = state.backupPictures,
+        backupMovies = state.backupMovies,
+        autoBackup = state.autoBackupEnabled,
+        wifiOnly = state.wifiOnly,
+        conditionsAvailable = state.backupConditionsAvailable,
+        finishing = finishing,
+        onDcim = onDcim,
+        onPictures = onPictures,
+        onMovies = onMovies,
+        onAutoBackup = onAutoBackup,
+        onWifiOnly = onWifiOnly,
+        onFinish = onFinish
+    )
 }
 
 @Composable
@@ -1487,7 +1698,7 @@ private fun ToggleCard(label: String, checked: Boolean, onChange: (Boolean) -> U
                     .clearAndSetSemantics {}
             )
             Spacer(Modifier.width(16.dp))
-            Switch(
+            Switch(colors = gSwitchColors(),
                 checked = checked,
                 onCheckedChange = onChange,
                 modifier = Modifier.semantics { contentDescription = label }
@@ -1507,7 +1718,7 @@ private fun OnboardingField(
     enabled: Boolean = true,
     prefix: String? = null
 ) {
-    OutlinedTextField(
+    OutlinedTextField(colors = gTextFieldColors(),
         value = value,
         onValueChange = onChange,
         enabled = enabled,
@@ -1590,7 +1801,7 @@ private fun ErrorAndAction(
 }
 
 private val EmphasizedEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
-private const val STEP_SLIDE_MS = 420
+private const val STEP_SLIDE_MS = 380
 
 private val PAGE_PADDING = 28.dp
 private val PAGE_VERTICAL_PADDING = 24.dp
@@ -1606,3 +1817,274 @@ private val QR_PADDING = 16.dp
 private val QR_STEP_BADGE = 28.dp
 private val QR_BUTTON_ICON = 18.dp
 private const val TELEGRAM_PROBE_URI = "tg://login"
+
+private val SIGN_IN_STEPS = setOf(
+    OnboardingStep.WELCOME,
+    OnboardingStep.API_CREDENTIALS,
+    OnboardingStep.PHONE,
+    OnboardingStep.EMAIL_ADDRESS,
+    OnboardingStep.EMAIL_CODE,
+    OnboardingStep.CODE,
+    OnboardingStep.PASSWORD
+)
+
+
+/** Country name in the chosen app language/script (ICU locale data). */
+internal fun countryDisplayName(iso: String, fallback: String): String {
+    val lang = com.drdisagree.teledrive.domain.model.AppLanguageState.current
+    if (lang == com.drdisagree.teledrive.domain.model.AppLanguage.ENGLISH) return fallback
+    val name = runCatching {
+        java.util.Locale("", iso).getDisplayCountry(java.util.Locale(lang.code))
+    }.getOrNull()
+    return if (!name.isNullOrBlank() && name != iso) name else tr(fallback)
+}
+
+/** A selectable country for login, like Telegram: flag, name, dial code. */
+internal data class LoginCountry(val name: String, val iso: String, val dial: String) {
+    val flag: String get() = iso.uppercase().map { c ->
+        String(Character.toChars(0x1F1E6 + (c - 'A')))
+    }.joinToString("")
+}
+
+internal val LOGIN_COUNTRIES = listOf(
+    LoginCountry("Bangladesh", "BD", "880"), LoginCountry("India", "IN", "91"),
+    LoginCountry("Pakistan", "PK", "92"), LoginCountry("Nepal", "NP", "977"),
+    LoginCountry("Sri Lanka", "LK", "94"), LoginCountry("Myanmar", "MM", "95"),
+    LoginCountry("Bhutan", "BT", "975"), LoginCountry("Maldives", "MV", "960"),
+    LoginCountry("Afghanistan", "AF", "93"), LoginCountry("Saudi Arabia", "SA", "966"),
+    LoginCountry("United Arab Emirates", "AE", "971"), LoginCountry("Qatar", "QA", "974"),
+    LoginCountry("Kuwait", "KW", "965"), LoginCountry("Oman", "OM", "968"),
+    LoginCountry("Bahrain", "BH", "973"), LoginCountry("Malaysia", "MY", "60"),
+    LoginCountry("Singapore", "SG", "65"), LoginCountry("Indonesia", "ID", "62"),
+    LoginCountry("Thailand", "TH", "66"), LoginCountry("Vietnam", "VN", "84"),
+    LoginCountry("Philippines", "PH", "63"), LoginCountry("China", "CN", "86"),
+    LoginCountry("Japan", "JP", "81"), LoginCountry("South Korea", "KR", "82"),
+    LoginCountry("United Kingdom", "GB", "44"), LoginCountry("United States", "US", "1"),
+    LoginCountry("Canada", "CA", "1"), LoginCountry("Australia", "AU", "61"),
+    LoginCountry("New Zealand", "NZ", "64"), LoginCountry("Germany", "DE", "49"),
+    LoginCountry("France", "FR", "33"), LoginCountry("Italy", "IT", "39"),
+    LoginCountry("Spain", "ES", "34"), LoginCountry("Portugal", "PT", "351"),
+    LoginCountry("Netherlands", "NL", "31"), LoginCountry("Belgium", "BE", "32"),
+    LoginCountry("Switzerland", "CH", "41"), LoginCountry("Austria", "AT", "43"),
+    LoginCountry("Sweden", "SE", "46"), LoginCountry("Norway", "NO", "47"),
+    LoginCountry("Denmark", "DK", "45"), LoginCountry("Finland", "FI", "358"),
+    LoginCountry("Ireland", "IE", "353"), LoginCountry("Poland", "PL", "48"),
+    LoginCountry("Czechia", "CZ", "420"), LoginCountry("Hungary", "HU", "36"),
+    LoginCountry("Greece", "GR", "30"), LoginCountry("Turkey", "TR", "90"),
+    LoginCountry("Russia", "RU", "7"), LoginCountry("Ukraine", "UA", "380"),
+    LoginCountry("Egypt", "EG", "20"), LoginCountry("Nigeria", "NG", "234"),
+    LoginCountry("Kenya", "KE", "254"), LoginCountry("South Africa", "ZA", "27"),
+    LoginCountry("Brazil", "BR", "55"), LoginCountry("Mexico", "MX", "52"),
+    LoginCountry("Argentina", "AR", "54"), LoginCountry("Chile", "CL", "56"),
+    LoginCountry("Colombia", "CO", "57"), LoginCountry("Peru", "PE", "51"),
+    LoginCountry("Iran", "IR", "98"), LoginCountry("Iraq", "IQ", "964"),
+    LoginCountry("Israel", "IL", "972"), LoginCountry("Jordan", "JO", "962"),
+    LoginCountry("Lebanon", "LB", "961"), LoginCountry("Yemen", "YE", "967"),
+    LoginCountry("Uzbekistan", "UZ", "998"), LoginCountry("Kazakhstan", "KZ", "7"),
+    LoginCountry("Kyrgyzstan", "KG", "996"), LoginCountry("Tajikistan", "TJ", "992"),
+    LoginCountry("Turkmenistan", "TM", "993"), LoginCountry("Azerbaijan", "AZ", "994"),
+    LoginCountry("Georgia", "GE", "995"), LoginCountry("Armenia", "AM", "374"),
+    LoginCountry("Mongolia", "MN", "976"), LoginCountry("Cambodia", "KH", "855"),
+    LoginCountry("Laos", "LA", "856"), LoginCountry("Brunei", "BN", "673"),
+    LoginCountry("Hong Kong", "HK", "852"), LoginCountry("Taiwan", "TW", "886")
+)
+
+/** +880 by default: 01XXXXXXXXX, 1XXXXXXXXX, 8801…, or a full +number for another country. */
+internal fun normalizeBdPhone(input: String, dial: String = "880"): String {
+    val trimmed = input.trim()
+    val digits = trimmed.normalizedDigits().filter(Char::isDigit)
+    return when {
+        trimmed.startsWith("+") -> "+$digits"
+        digits.startsWith("00") -> "+${digits.drop(2)}"
+        digits.startsWith(dial) && digits.length > dial.length + 6 -> "+$digits"
+        digits.startsWith("0") -> "+$dial${digits.drop(1)}"
+        else -> "+$dial$digits"
+    }
+}
+
+/** Shown while the built-in keys start Telegram; only an error needs the user. */
+@Composable
+private fun ConnectingStep(error: UiText?, onRetry: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = PAGE_PADDING, vertical = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        TelegramBadge()
+        Spacer(Modifier.height(20.dp))
+        if (error == null) {
+            CircularProgressIndicator(color = G.TgBlue, strokeWidth = 3.dp, modifier = Modifier.size(28.dp))
+            Spacer(Modifier.height(14.dp))
+            GText(tr("টেলিগ্রাম-এর সাথে যুক্ত হচ্ছে…", "Connecting to Telegram…"), 16.sp, color = G.muted)
+        } else {
+            GText(error.resolve(), 15.sp, color = MaterialTheme.colorScheme.error, align = TextAlign.Center)
+            Spacer(Modifier.height(18.dp))
+            GButton(tr("আবার চেষ্টা করুন", "Try again"), onClick = onRetry)
+        }
+    }
+}
+
+@Composable
+private fun TelegramBadge() {
+    // Animated connect hero: expanding rings + orbiting file chips.
+    MeghConnectHero(size = 176.dp)
+}
+
+/** One field, Bangladesh by default. Everything else waits behind "অন্য উপায়". */
+@Composable
+private fun SimplePhoneStep(
+    working: Boolean,
+    error: UiText?,
+    registrationRequired: Boolean,
+    onUseQrCode: () -> Unit,
+    onOtherCountry: () -> Unit,
+    onOpenProxy: () -> Unit,
+    onSubmit: (String) -> Unit
+) {
+    var number by rememberSaveable { mutableStateOf("") }
+    var more by rememberSaveable { mutableStateOf(false) }
+    val simCountry = com.drdisagree.teledrive.presentation.platform.LocalSimCountry.current
+    var countryIso by rememberSaveable {
+        mutableStateOf(
+            com.drdisagree.teledrive.presentation.platform.detectCountryIso(simCountry)
+                ?.takeIf { iso -> LOGIN_COUNTRIES.any { it.iso == iso } } ?: "BD"
+        )
+    }
+    var pickingCountry by rememberSaveable { mutableStateOf(false) }
+    val country = LOGIN_COUNTRIES.firstOrNull { it.iso == countryIso } ?: LOGIN_COUNTRIES.first()
+    val digits = number.filter(Char::isDigit)
+    val ready = digits.length >= 7 && !registrationRequired
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = PAGE_PADDING, vertical = PAGE_VERTICAL_PADDING),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        TelegramBadge()
+        Spacer(Modifier.height(20.dp))
+        GText(tr("আপনার ফোন নম্বর", "Your phone number"), 26.sp, FontWeight.Bold, align = TextAlign.Center, modifier = Modifier.meghRise(1))
+        Spacer(Modifier.height(8.dp))
+        GText(
+            tr("যে নম্বরে টেলিগ্রাম খোলা আছে সেটা দিন। টেলিগ্রাম-এ একটি কোড আসবে।",
+                "Enter the number your Telegram uses. A code will arrive in Telegram."),
+            15.sp, color = G.muted, align = TextAlign.Center,
+            modifier = Modifier.meghRise(2)
+        )
+        Spacer(Modifier.height(24.dp))
+        OutlinedTextField(colors = gTextFieldColors(),
+            value = number,
+            onValueChange = { v -> number = v.filter { it.isDigit() || it == '+' || it == ' ' }.take(18) },
+            enabled = !working,
+            singleLine = true,
+            placeholder = { Text(if (country.iso == "BD") "01XXXXXXXXX" else tr("Phone number")) },
+            prefix = {
+                Row(
+                    Modifier.clip(RoundedCornerShape(10.dp))
+                        .clickable(enabled = !working) { pickingCountry = true }
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(country.flag, fontSize = 18.sp)
+                    Spacer(Modifier.width(5.dp))
+                    Text("+${country.dial}", fontWeight = FontWeight.SemiBold)
+                    Text("  ▾", color = G.muted)
+                    Spacer(Modifier.width(4.dp))
+                }
+            },
+            textStyle = MaterialTheme.typography.titleMedium,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth().meghRise(3).dpadExit()
+        )
+        error?.let {
+            Spacer(Modifier.height(12.dp))
+            GText(it.resolve(), 14.sp, color = MaterialTheme.colorScheme.error, align = TextAlign.Center)
+        }
+        Spacer(Modifier.height(20.dp))
+        // Fixed 50dp slot (the button's height): swapping button <-> spinner
+        // must not change the column height and shift everything up/down.
+        Box(
+            Modifier.fillMaxWidth().height(50.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            if (working) {
+                CircularProgressIndicator(color = G.TgBlue, strokeWidth = 3.dp, modifier = Modifier.size(28.dp))
+            } else {
+                Box(Modifier.fillMaxWidth().meghRise(4)) { GButton(tr("কোড পাঠান", "Send code"), enabled = ready, onClick = { onSubmit(normalizeBdPhone(number, country.dial)) }) }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        TextButton(onClick = { more = !more }, enabled = !working) {
+            Text(tr("অন্য উপায়", "Other ways"), color = G.muted)
+        }
+        if (more) {
+            TextButton(onClick = onOtherCountry) { Text(tr("অন্য দেশের নম্বর", "Number from another country")) }
+            TextButton(onClick = onUseQrCode) {
+                Icon(Icons.Filled.QrCode2, null, modifier = Modifier.size(QR_BUTTON_ICON))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(Res.string.onboarding_qr_sign_in))
+            }
+            Spacer(Modifier.height(8.dp))
+            BlockedNetworkCard(onOpenProxy = onOpenProxy)
+        }
+    }
+    if (pickingCountry) {
+        CountryPickerDialog(
+            selected = country,
+            onDismiss = { pickingCountry = false },
+            onPick = { countryIso = it.iso; pickingCountry = false }
+        )
+    }
+}
+
+/** Telegram-style country list: search by name or dial code, flag + name + code. */
+@Composable
+private fun CountryPickerDialog(
+    selected: LoginCountry,
+    onDismiss: () -> Unit,
+    onPick: (LoginCountry) -> Unit
+) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val shown = LOGIN_COUNTRIES.filter {
+        query.isBlank() || it.name.contains(query, ignoreCase = true) || countryDisplayName(it.iso, it.name).contains(query, ignoreCase = true) ||
+            it.dial.startsWith(query.filter(Char::isDigit).ifBlank { " " })
+    }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(tr("Choose country")) },
+        text = {
+            Column {
+                OutlinedTextField(colors = gTextFieldColors(),
+                    value = query,
+                    onValueChange = { query = it },
+                    singleLine = true,
+                    placeholder = { Text(tr("Search country or code")) },
+                    leadingIcon = {
+                        Icon(GIcons.Search, null, tint = G.muted, modifier = Modifier.size(20.dp))
+                    },
+                    shape = GSearchBarShape,
+                    modifier = Modifier.fillMaxWidth().height(GSearchBarHeight)
+                )
+                Spacer(Modifier.height(10.dp))
+                androidx.compose.foundation.lazy.LazyColumn(Modifier.height(380.dp)) {
+                    items(shown.size) { i ->
+                        val c = shown[i]
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                                .clickable { onPick(c) }
+                                .padding(horizontal = 10.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(c.flag, fontSize = 22.sp)
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                countryDisplayName(c.iso, c.name), Modifier.weight(1f),
+                                fontWeight = if (c.iso == selected.iso) FontWeight.Bold else FontWeight.Normal
+                            )
+                            Text("+${c.dial}", color = G.muted)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } }
+    )
+}

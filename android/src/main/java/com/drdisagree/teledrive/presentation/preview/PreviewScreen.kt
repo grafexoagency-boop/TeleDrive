@@ -1,5 +1,14 @@
 package com.drdisagree.teledrive.presentation.preview
 
+import com.drdisagree.teledrive.presentation.common.trf
+
+import com.drdisagree.teledrive.presentation.common.tr
+
+import com.drdisagree.teledrive.presentation.pro.LocalProGate
+import com.drdisagree.teledrive.presentation.components.glassAwareTopAppBarColors
+import com.drdisagree.teledrive.presentation.pro.ProFeature
+import com.drdisagree.teledrive.domain.repository.SettingsRepository
+import kotlinx.coroutines.flow.map
 import com.drdisagree.teledrive.presentation.components.glass.rememberGlassBackdrop
 import com.drdisagree.teledrive.presentation.components.glass.glassSource
 import com.drdisagree.teledrive.presentation.components.glass.LocalLiquidGlass
@@ -44,27 +53,39 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.OfflinePin
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderOpen
@@ -111,10 +132,12 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import androidx.core.view.WindowInsetsCompat
@@ -152,7 +175,9 @@ import com.drdisagree.teledrive.resources.common_collapse
 import com.drdisagree.teledrive.resources.common_download
 import com.drdisagree.teledrive.resources.common_expand
 import com.drdisagree.teledrive.resources.common_free_space
+import com.drdisagree.teledrive.resources.common_make_available_offline
 import com.drdisagree.teledrive.resources.common_move_trash
+import com.drdisagree.teledrive.resources.common_remove_from_offline
 import com.drdisagree.teledrive.resources.common_rename
 import com.drdisagree.teledrive.resources.common_rename_file
 import com.drdisagree.teledrive.resources.common_upload
@@ -161,6 +186,8 @@ import com.drdisagree.teledrive.resources.files_hide
 import com.drdisagree.teledrive.resources.files_unhide
 import com.drdisagree.teledrive.resources.folder_count
 import com.drdisagree.teledrive.resources.item_count
+import com.drdisagree.teledrive.resources.message_available_offline
+import com.drdisagree.teledrive.resources.message_removed_from_offline
 import com.drdisagree.teledrive.resources.note_edit_action
 import com.drdisagree.teledrive.resources.preview_add_favorites
 import com.drdisagree.teledrive.resources.preview_archive
@@ -206,6 +233,12 @@ fun PreviewScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val infoTarget by viewModel.infoTarget.collectAsStateWithLifecycle()
     val backgroundPlayback by viewModel.backgroundPlayback.collectAsStateWithLifecycle()
+    val proGate = LocalProGate.current
+    val settingsRepository = koinInject<SettingsRepository>()
+    val autoPlayNextFlow = remember(settingsRepository) {
+        settingsRepository.preferences.map { it.autoPlayNext }
+    }
+    val autoPlayNext by autoPlayNextFlow.collectAsStateWithLifecycle(false)
     val preferredAudioLanguage by viewModel.preferredAudioLanguage.collectAsStateWithLifecycle()
     val preferredSubtitleLanguage by
     viewModel.preferredSubtitleLanguage.collectAsStateWithLifecycle()
@@ -221,6 +254,19 @@ fun PreviewScreen(
     var renameTarget by remember { mutableStateOf<DriveFile?>(null) }
     var deleteTarget by remember { mutableStateOf<DriveFile?>(null) }
     var showOverflow by remember { mutableStateOf(false) }
+    // Cloud photo viewer state: same chrome and panel as Phone Gallery.
+    var viewerMessage by remember { mutableStateOf<String?>(null) }
+    var viewerMore by remember { mutableStateOf(false) }
+    var viewerDownloadOff by remember { mutableStateOf(false) } // Download ON by default; user turns Download off in the viewer menu
+    var viewerLinkBusy by remember { mutableStateOf(false) }
+    var viewerLinkCopyTick by remember { mutableStateOf(0) }
+    // Recycle Bin viewer: permanent-delete warning + busy guard so a
+    // double tap can never restore/delete twice.
+    var confirmPermanentDelete by remember { mutableStateOf(false) }
+    var trashActionBusy by remember { mutableStateOf(false) }
+    val shareLinks = koinInject<com.drdisagree.teledrive.presentation.pro.ShareLinks>()
+    val textCopier = com.drdisagree.teledrive.presentation.platform.LocalTextCopier.current
+    val textSharer = com.drdisagree.teledrive.presentation.platform.LocalTextSharer.current
 
     val deleteConsentLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult()
@@ -258,12 +304,38 @@ fun PreviewScreen(
         .collectAsStateWithLifecycle(initialValue = pagedFile)
     val currentFile = liveFile ?: pagedFile
 
+    val isPhoto = currentFile.category == FileCategory.IMAGE || currentFile.category == FileCategory.VIDEO
+    val isImage = currentFile.category == FileCategory.IMAGE
+    val currentMime = MimeTypes.effective(currentFile.mimeType, currentFile.name)
+    val isAudio = currentFile.category == FileCategory.AUDIO || MimeTypes.isAudio(currentMime)
+    val isPdf = MimeTypes.isPdf(currentMime)
+    // Song player / document & PDF viewer / app file get the approved
+    // 3-item ⋮ menu (Copy share link, Share file, Favorite; no Download).
+    val shareMenuType = isAudio || currentFile.category == FileCategory.DOCUMENT ||
+        MimeTypes.isApk(currentMime, currentFile.name)
+    var pdfPages by remember(currentFile.id) { mutableStateOf<Int?>(null) }
+    var chromeVisible by remember { mutableStateOf(true) }
+    LaunchedEffect(currentFile.id) {
+        viewerMessage = null
+        viewerMore = false
+        viewerLinkBusy = false
+        viewerLinkCopyTick = 0
+        confirmPermanentDelete = false
+        trashActionBusy = false
+        chromeVisible = true
+    }
+    // Opened from the Recycle Bin: view only. Bottom = Restore only,
+    // permanent delete = top menu only (with warning). No Copy link,
+    // Share, Favorite, Delete or More anywhere in this state.
+    val inTrash = currentFile.isTrashed
     val immersive = currentFile.category == FileCategory.IMAGE ||
             currentFile.category == FileCategory.VIDEO
-    var chromeVisible by remember { mutableStateOf(true) }
     val playerSession = remember { PlayerSession() }
     val inPipMode by koinInject<PipController>().inPipMode.collectAsStateWithLifecycle()
     val chromeShown = (chromeVisible || !immersive) && !inPipMode
+    LaunchedEffect(isPhoto) {
+        if (isPhoto) chromeVisible = true
+    }
 
     val view = LocalView.current
     val activity = LocalActivity.current
@@ -298,6 +370,51 @@ fun PreviewScreen(
     val backFocus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val pageScope = rememberCoroutineScope()
+    // Music queue = the audio files of whatever list opened this preview
+    // (cloud folder, favorites, offline, recycle, hidden, search, gallery):
+    // next/previous jump to the neighbouring song in that list, wrapping at
+    // the ends, and never seek inside the current song.
+    fun isAudioFile(index: Int): Boolean {
+        val candidate = state.files[index]
+        return candidate.category == FileCategory.AUDIO ||
+            MimeTypes.isAudio(MimeTypes.effective(candidate.mimeType, candidate.name))
+    }
+    // The player holds the cloud queue itself (like phone songs), so
+    // Next/auto-next survive Back. Encrypted and parted (>2 GB)
+    // songs cannot stream from a plain queue source and stay on the
+    // old pager-callback path.
+    val cloudAudioQueue = remember(state.files) {
+        state.files.mapIndexedNotNull { index, candidate ->
+            if (!isAudioFile(index) || candidate.isEncrypted) {
+                null
+            } else if (candidate.localPath == null &&
+                candidate.remoteFileId == null
+            ) {
+                null
+            } else {
+                CloudAudioTrack(
+                    fileId = candidate.id,
+                    name = candidate.name,
+                    remoteFileId = candidate.remoteFileId,
+                    localPath = candidate.localPath
+                )
+            }
+        }
+    }
+    fun jumpToTrack(fromPage: Int, direction: Int, wrap: Boolean = true) {
+        if (pagerState.currentPage != fromPage) return
+        val count = state.files.size
+        for (step in 1 until count) {
+            val raw = fromPage + direction * step
+            if (!wrap && raw !in 0 until count) return
+            val target = Math.floorMod(raw, count)
+            if (isAudioFile(target)) {
+                pageScope.launch { pagerState.scrollToPage(target) }
+                return
+            }
+        }
+        // Only one song in this list: stay put (never seek).
+    }
     var stageFocused by remember { mutableStateOf(false) }
     var focusTopBarOnShow by remember { mutableStateOf(false) }
     LaunchedEffect(tv) {
@@ -311,18 +428,86 @@ fun PreviewScreen(
     }
 
     val previewBackdrop = if (LocalLiquidGlass.current) rememberGlassBackdrop() else null
+    // Stable stage insets: hiding the chrome also hides the system bars,
+    // so live window insets drop to 0 and the photo used to resize/jump.
+    // Remember the largest seen insets and always reserve the same space.
+    var stableStatusTop by remember { mutableStateOf(0.dp) }
+    var stableNavBottom by remember { mutableStateOf(0.dp) }
+    val statusTopNow = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val navBottomNow = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    if (statusTopNow > stableStatusTop) stableStatusTop = statusTopNow
+    if (navBottomNow > stableNavBottom) stableNavBottom = navBottomNow
+    // Copy share link for the ⋮ menu (music/PDF/app): cloud files copy
+    // directly inside Telegram, phone-only files upload automatically
+    // first; the percentage bar + "Link copied" fade confirms it.
+    fun copyShareLink() {
+        if (viewerLinkBusy) return
+        viewerLinkBusy = true
+        val target = currentFile
+        Toast.makeText(context, tr("Creating link…"), Toast.LENGTH_SHORT).show()
+        playScope.launch {
+            when (val r = shareLinks.create(target) { percent ->
+                if (percent in 1..99 && percent % 25 == 0) {
+                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                        Toast.makeText(
+                            context, trf("Uploading for link… %1\$s%%", percent),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            }) {
+                is com.drdisagree.teledrive.presentation.pro.ShareLinks.Result.Ok -> {
+                    textCopier.copy(r.url)
+                    viewerLinkCopyTick++
+                }
+                is com.drdisagree.teledrive.presentation.pro.ShareLinks.Result.Error ->
+                    Toast.makeText(context, r.message, Toast.LENGTH_LONG).show()
+            }
+            viewerLinkBusy = false
+        }
+    }
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { _ ->
-        Box(modifier = Modifier.fillMaxSize()) {
+        // Photo/video stage is black edge to edge like Phone Gallery: the
+        // pager is padded between the bars, so without this the status-bar
+        // strip and side margins showed the light scaffold background as a
+        // gap above/around the black viewer.
+        Box(
+            modifier = Modifier.fillMaxSize()
+                .then(if (isPhoto) Modifier.background(androidx.compose.ui.graphics.Color.Black) else Modifier)
+        ) {
             HorizontalPager(
                 state = pagerState,
                 beyondViewportPageCount = 1,
                 modifier = Modifier
                     .fillMaxSize()
+                    .then(
+                        // Photo sits between the top bar and bottom panel,
+                        // exactly like Phone Gallery (not behind the bars).
+                        // Reserved ALWAYS (chrome shown or hidden) with the
+                        // panel's real height, so toggling chrome or the
+                        // message toast never resizes/moves the photo.
+                        if (isImage) Modifier
+                            .padding(
+                                start = 8.dp, end = 8.dp,
+                                top = stableStatusTop + 72.dp,
+                                bottom = stableNavBottom + 116.dp
+                            )
+                        else if (isPhoto) Modifier // video always fullscreen, chrome overlays
+                        else Modifier
+                    )
                     .glassSource(previewBackdrop)
-                    .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                    // Photos open on the same black stage as Phone Gallery.
+                    .background(
+                        when {
+                            isPhoto -> androidx.compose.ui.graphics.Color.Black
+                            // Audio/PDF premium stage: light grey / black.
+                            isAudio || isPdf -> MaterialTheme.colorScheme.background
+                            else -> MaterialTheme.colorScheme.surfaceContainerLowest
+                        }
+                    )
                     .focusRequester(stageFocus)
                     .onFocusChanged { stageFocused = it.isFocused }
                     .onKeyEvent { event ->
@@ -372,20 +557,78 @@ fun PreviewScreen(
                     dataSourceFactory = dataSourceFactory,
                     onDownload = { viewModel.download(file) },
                     chromeVisible = chromeVisible,
-                    chromeHeld = showOverflow,
+                    chromeHeld = showOverflow || viewerMore,
                     allowBackgroundPlayback = backgroundPlayback,
                     preferredAudioLanguage = preferredAudioLanguage,
                     preferredSubtitleLanguage = preferredSubtitleLanguage,
                     onPreferredAudioLanguage = viewModel::setPreferredAudioLanguage,
                     onPreferredSubtitleLanguage = viewModel::setPreferredSubtitleLanguage,
+                    audioFavorite = if (file.isTrashed) null else if (file.id == currentFile.id) {
+                        currentFile.isFavorite
+                    } else {
+                        file.isFavorite
+                    },
+                    onAudioFavorite = if (file.isTrashed) null else ({
+                        val target = if (file.id == currentFile.id) currentFile else file
+                        viewModel.setFavorite(target, !target.isFavorite)
+                    }),
+                    onAudioShare = if (file.isTrashed) null else ({
+                        if (file.hasLocalCopy) {
+                            shareFile(context, file, shareChooserTitle)
+                        } else {
+                            viewModel.download(file)
+                            Toast.makeText(
+                                context,
+                                tr("Downloading first — tap Share again when it's ready."),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }),
+                    onAudioDownload = { viewModel.download(file) },
+                    audioDownloadEnabled = !file.isTrashed && file.hasRemoteCopy && !file.hasLocalCopy,
+                    onPdfPageCount = { count ->
+                        if (file.id == currentFile.id) pdfPages = count
+                    },
                     onToggleChrome = { chromeVisible = !chromeVisible },
                     onChromeRequested = { visible -> chromeVisible = visible },
-                    playerSession = playerSession
+                    playerSession = playerSession,
+                    onMediaEnded = {
+                        // Pro playlist: a finished song advances to the next
+                        // song in this list (no wrap, no jump into a video);
+                        // a finished video keeps the old next-playable rule.
+                        if (autoPlayNext && !proGate.locked(ProFeature.MUSIC) && pagerState.currentPage == page) {
+                            if (isAudioFile(page)) {
+                                jumpToTrack(page, direction = 1, wrap = false)
+                            } else {
+                                val next = (page + 1 until state.files.size).firstOrNull { index ->
+                                    state.files[index].category == FileCategory.AUDIO ||
+                                        state.files[index].category == FileCategory.VIDEO
+                                }
+                                if (next != null) pageScope.launch { pagerState.scrollToPage(next) }
+                            }
+                        }
+                    },
+                    onNextMedia = {
+                        // Next button / notification Next always changes
+                        // track, even when Play next automatically is off.
+                        jumpToTrack(page, direction = 1)
+                    },
+                    onPreviousMedia = { jumpToTrack(page, direction = -1) },
+                    cloudAudioQueue = cloudAudioQueue,
+                    autoAdvanceQueue = autoPlayNext &&
+                        !proGate.locked(ProFeature.MUSIC),
+                    onQueueTrackChanged = { fileId ->
+                        val target = state.files.indexOfFirst { it.id == fileId }
+                        if (target >= 0 && target != pagerState.currentPage) {
+                            pageScope.launch { pagerState.scrollToPage(target) }
+                        }
+                    }
                 )
             }
 
             AnimatedVisibility(
-                visible = chromeShown,
+                // Photos use the Phone Gallery viewer chrome below instead.
+                visible = chromeShown && !isPhoto,
                 enter = slideInVertically { height -> -height } + fadeIn(),
                 exit = slideOutVertically { height -> -height } + fadeOut(),
                 modifier = Modifier
@@ -406,13 +649,44 @@ fun PreviewScreen(
                 ) {
                     TopAppBar(
                         title = {
-                            GlassToolbarTitle {
+                            if (isAudio) {
+                                // Mockup header inside the existing chrome:
+                                // back circle, NOW PLAYING, overflow circle.
                                 Text(
-                                    currentFile.name,
+                                    tr("Now playing").uppercase(),
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.titleMedium
+                                    fontSize = 12.sp,
+                                    letterSpacing = 1.2.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth()
                                 )
+                            } else {
+                                GlassToolbarTitle {
+                                    Column {
+                                        Text(
+                                            currentFile.name,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            style = MaterialTheme.typography.titleMedium
+                                        )
+                                        if (isPdf) {
+                                            Text(
+                                                pdfPages?.let { pages ->
+                                                    trf(
+                                                        "%1\$s pages \u2022 %2\$s",
+                                                        pages,
+                                                        Formatters.bytes(currentFile.sizeBytes)
+                                                    )
+                                                } ?: Formatters.bytes(currentFile.sizeBytes),
+                                                maxLines = 1,
+                                                fontSize = 11.5.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         },
                         navigationIcon = {
@@ -431,7 +705,7 @@ fun PreviewScreen(
                         actions = {
                             GlassToolbarItem {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (MimeTypes.isText(currentFile.mimeType)) {
+                                    if (!inTrash && MimeTypes.isText(currentFile.mimeType)) {
                                         IconButton(
                                             onClick = {
                                                 onEditNote(
@@ -446,11 +720,23 @@ fun PreviewScreen(
                                             )
                                         }
                                     }
-                                    IconButton(onClick = { viewModel.showInfo(currentFile) }) {
-                                        Icon(
-                                            Icons.Filled.Info,
-                                            contentDescription = stringResource(Res.string.preview_file_info)
-                                        )
+                                    if (!inTrash && isPdf && currentFile.hasLocalCopy) {
+                                        IconButton(onClick = {
+                                            shareFile(context, currentFile, shareChooserTitle)
+                                        }) {
+                                            Icon(
+                                                Icons.Filled.Share,
+                                                contentDescription = tr("Share")
+                                            )
+                                        }
+                                    }
+                                    if (!isAudio) {
+                                        IconButton(onClick = { viewModel.showInfo(currentFile) }) {
+                                            Icon(
+                                                Icons.Filled.Info,
+                                                contentDescription = stringResource(Res.string.preview_file_info)
+                                            )
+                                        }
                                     }
                                     Box {
                                         IconButton(onClick = { showOverflow = true }) {
@@ -464,6 +750,83 @@ fun PreviewScreen(
                                             onDismissRequest = { showOverflow = false }
                                         ) {
                                             FocusRingHost {
+                                                if (inTrash) {
+                                                    // View only in the Bin: Restore +
+                                                    // permanent delete, nothing else.
+                                                    DropdownMenuItem(
+                                                        text = { Text(tr("Restore")) },
+                                                        enabled = !trashActionBusy,
+                                                        onClick = {
+                                                            showOverflow = false
+                                                            trashActionBusy = true
+                                                            viewModel.restoreFromTrash(currentFile)
+                                                        }
+                                                    )
+                                                    DropdownMenuItem(
+                                                        text = {
+                                                            Text(
+                                                                tr("Delete permanently"),
+                                                                color = MaterialTheme.colorScheme.error
+                                                            )
+                                                        },
+                                                        enabled = !trashActionBusy,
+                                                        onClick = {
+                                                            showOverflow = false
+                                                            confirmPermanentDelete = true
+                                                        }
+                                                    )
+                                                } else if (shareMenuType) {
+                                                    ShareLinkMenuItems(
+                                                        favorite = currentFile.isFavorite,
+                                                        linkBusy = viewerLinkBusy,
+                                                        onCopyLink = {
+                                                            showOverflow = false
+                                                            copyShareLink()
+                                                        },
+                                                        onShareFile = {
+                                                            showOverflow = false
+                                                            if (currentFile.hasLocalCopy) {
+                                                                shareFile(context, currentFile, shareChooserTitle)
+                                                            } else {
+                                                                viewModel.download(currentFile)
+                                                                Toast.makeText(
+                                                                    context,
+                                                                    tr("Downloading first — tap Share again when it's ready."),
+                                                                    Toast.LENGTH_SHORT
+                                                                ).show()
+                                                            }
+                                                        },
+                                                        onFavorite = {
+                                                            showOverflow = false
+                                                            viewModel.setFavorite(
+                                                                currentFile, !currentFile.isFavorite
+                                                            )
+                                                        },
+                                                        offlineLabel = if (currentFile.isAvailableOffline) {
+                                                            stringResource(Res.string.common_remove_from_offline)
+                                                        } else {
+                                                            stringResource(Res.string.common_make_available_offline)
+                                                        },
+                                                        onOffline = {
+                                                            showOverflow = false
+                                                            viewModel.setAvailableOffline(
+                                                                currentFile,
+                                                                !currentFile.isAvailableOffline
+                                                            )
+                                                        }
+                                                    )
+                                                } else {
+                                                if (isAudio) {
+                                                    DropdownMenuItem(
+                                                        text = {
+                                                            Text(stringResource(Res.string.preview_file_info))
+                                                        },
+                                                        onClick = {
+                                                            showOverflow = false
+                                                            viewModel.showInfo(currentFile)
+                                                        }
+                                                    )
+                                                }
                                                 DropdownMenuItem(
                                                     text = {
                                                         Text(
@@ -476,6 +839,21 @@ fun PreviewScreen(
                                                         viewModel.setFavorite(
                                                             currentFile,
                                                             !currentFile.isFavorite
+                                                        )
+                                                    }
+                                                )
+                                                DropdownMenuItem(
+                                                    text = {
+                                                        Text(
+                                                            if (currentFile.isAvailableOffline) stringResource(Res.string.common_remove_from_offline)
+                                                            else stringResource(Res.string.common_make_available_offline)
+                                                        )
+                                                    },
+                                                    onClick = {
+                                                        showOverflow = false
+                                                        viewModel.setAvailableOffline(
+                                                            currentFile,
+                                                            !currentFile.isAvailableOffline
                                                         )
                                                     }
                                                 )
@@ -585,19 +963,158 @@ fun PreviewScreen(
                                                         deleteTarget = currentFile
                                                     }
                                                 )
+                                                }
                                             }
                                         }
                                     }
                                 }
                             }
                         },
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = if (previewBackdrop != null) {
-                                Color.Transparent
-                            } else {
-                                MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
+                        colors = glassAwareTopAppBarColors()
+                    )
+                }
+            }
+
+            // Cloud photo: exactly the Phone Gallery viewer — same top bar,
+            // same bottom panel — wired to the real cloud actions.
+            if (isPhoto && chromeShown) {
+                Column(
+                    Modifier.fillMaxSize()
+                        .windowInsetsPadding(WindowInsets.statusBars)
+                        .windowInsetsPadding(WindowInsets.navigationBars)
+                        .padding(horizontal = 8.dp, vertical = 12.dp)
+                ) {
+                    com.drdisagree.teledrive.presentation.gallery.GPhotoViewerTopBar(
+                        title = currentFile.name,
+                        onBack = onBack,
+                        onInfo = {
+                            viewerMessage = currentFile.name + " \u00b7 " +
+                                Formatters.bytes(currentFile.sizeBytes) + " \u00b7 " +
+                                Formatters.date(currentFile.addedAt)
+                        },
+                        // Recycle Bin: permanent delete lives ONLY in
+                        // this top menu, behind a warning dialog.
+                        onOverflow = if (inTrash) ({ showOverflow = true }) else null
+                    )
+                    if (inTrash) {
+                        Box(Modifier.align(Alignment.End)) {
+                            GlassDropdownMenu(
+                                expanded = showOverflow,
+                                onDismissRequest = { showOverflow = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            tr("Delete permanently"),
+                                            color = MaterialTheme.colorScheme.error
+                                        )
+                                    },
+                                    enabled = !trashActionBusy,
+                                    onClick = {
+                                        showOverflow = false
+                                        confirmPermanentDelete = true
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    // Copy link and Share both make the Megh link directly:
+                    // cloud files copy inside Telegram, phone-only files
+                    // upload automatically with progress. Never an
+                    // "upload/download first" dead end.
+                    fun makeViewerLink(share: Boolean) {
+                        if (viewerLinkBusy) return
+                        viewerLinkBusy = true
+                        viewerMessage = tr("Creating link…")
+                        val target = currentFile
+                        val previewOnly = viewerDownloadOff
+                        playScope.launch {
+                            when (val r = shareLinks.create(target, previewOnly) { percent ->
+                                viewerMessage = trf("Uploading for link… %1\$s%%", percent)
+                            }) {
+                                is com.drdisagree.teledrive.presentation.pro.ShareLinks.Result.Ok -> {
+                                    textCopier.copy(r.url)
+                                    if (share) textSharer?.shareText(r.url)
+                                    viewerMessage = null; viewerLinkCopyTick++
+                                }
+                                is com.drdisagree.teledrive.presentation.pro.ShareLinks.Result.Error ->
+                                    viewerMessage = r.message
+                            }
+                            viewerLinkBusy = false
+                        }
+                    }
+                    val offlineOnMessage =
+                        stringResource(Res.string.message_available_offline)
+                    val offlineOffMessage =
+                        stringResource(Res.string.message_removed_from_offline)
+                    if (inTrash) {
+                        // View only: bottom is ONLY the Restore button.
+                        com.drdisagree.teledrive.presentation.gallery.GPhotoViewerRestorePanel(
+                            message = viewerMessage,
+                            busy = trashActionBusy,
+                            onRestore = {
+                                trashActionBusy = true
+                                viewModel.restoreFromTrash(currentFile)
                             }
                         )
+                    } else com.drdisagree.teledrive.presentation.gallery.GPhotoViewerBottomPanel(
+                        message = viewerMessage,
+                        linkCopyTick = viewerLinkCopyTick,
+                        showMore = viewerMore,
+                        onToggleMore = { viewerMore = !viewerMore },
+                        moreContent = {
+                            com.drdisagree.teledrive.presentation.gallery.GViewerSwitchRow(
+                                tr("Download off"), viewerDownloadOff
+                            ) { viewerDownloadOff = it }
+                            if (currentFile.hasRemoteCopy && !currentFile.hasLocalCopy) {
+                                com.drdisagree.teledrive.presentation.gallery.GViewerMoreRow(tr("Download")) {
+                                    viewModel.download(currentFile)
+                                    viewerMessage = tr("Downloading…")
+                                }
+                            }
+                            if (!currentFile.hasRemoteCopy) {
+                                com.drdisagree.teledrive.presentation.gallery.GViewerMoreRow(tr("Upload")) {
+                                    viewModel.upload(currentFile)
+                                    viewerMessage = tr("Uploading…")
+                                }
+                            }
+                            if (currentFile.hasRemoteCopy && currentFile.hasLocalCopy) {
+                                com.drdisagree.teledrive.presentation.gallery.GViewerMoreRow(tr("Free up space")) {
+                                    viewModel.freeUpSpace(currentFile)
+                                }
+                            }
+                            com.drdisagree.teledrive.presentation.gallery.GViewerMoreRow(
+                                if (currentFile.isAvailableOffline) {
+                                    stringResource(Res.string.common_remove_from_offline)
+                                } else {
+                                    stringResource(Res.string.common_make_available_offline)
+                                }
+                            ) {
+                                val next = !currentFile.isAvailableOffline
+                                viewModel.setAvailableOffline(currentFile, next)
+                                viewerMessage =
+                                    if (next) offlineOnMessage else offlineOffMessage
+                            }
+                            com.drdisagree.teledrive.presentation.gallery.GViewerMoreRow(
+                                if (currentFile.isHidden) tr("Unhide") else tr("Hide")
+                            ) { viewModel.setHidden(currentFile, !currentFile.isHidden) }
+                            com.drdisagree.teledrive.presentation.gallery.GViewerMoreRow(tr("Rename")) {
+                                renameTarget = currentFile
+                            }
+                        },
+                        onCopyLink = { makeViewerLink(share = false) },
+                        onShare = { makeViewerLink(share = true) },
+                        favorite = currentFile.isFavorite,
+                        onFavorite = {
+                            viewModel.setFavorite(currentFile, !currentFile.isFavorite)
+                            viewerMessage = if (currentFile.isFavorite) {
+                                tr("Removed from favorites")
+                            } else {
+                                tr("Added to favorites")
+                            }
+                        },
+                        onDelete = { deleteTarget = currentFile }
                     )
                 }
             }
@@ -629,6 +1146,56 @@ fun PreviewScreen(
             onDismiss = { deleteTarget = null }
         )
     }
+    if (confirmPermanentDelete) {
+        ConfirmDialog(
+            title = tr("Delete permanently?"),
+            message = trf(
+                "\"%1\$s\" will be deleted forever. This cannot be undone.",
+                currentFile.name
+            ),
+            confirmLabel = tr("Delete permanently"),
+            destructive = true,
+            onConfirm = {
+                confirmPermanentDelete = false
+                if (!trashActionBusy) {
+                    trashActionBusy = true
+                    val target = currentFile
+                    playScope.launch {
+                        // Public share copies must die with the file;
+                        // if a link cannot be revoked, nothing deletes.
+                        when (val revoked = shareLinks.revokeAll(listOf(target.id))) {
+                            is com.drdisagree.teledrive.presentation.pro.ShareLinks.Result.Ok ->
+                                viewModel.deletePermanently(target)
+                            is com.drdisagree.teledrive.presentation.pro.ShareLinks.Result.Error -> {
+                                trashActionBusy = false
+                                val msg = trf(
+                                    "Share link could not be removed, so nothing was deleted. %1\$s",
+                                    revoked.message
+                                )
+                                viewerMessage = msg
+                                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                }
+            },
+            onDismiss = { confirmPermanentDelete = false }
+        )
+    }
+    // Music/PDF/app viewer: same floating percentage bar after a
+    // link copy (photo/video shows it above its bottom panel instead).
+    if (shareMenuType && !inTrash) {
+        Box(Modifier.fillMaxSize()) {
+            com.drdisagree.teledrive.presentation.gochao.GLinkCopiedBar(
+                viewerLinkCopyTick,
+                Modifier.align(Alignment.BottomCenter)
+                    .padding(horizontal = 24.dp)
+                    .padding(bottom = 88.dp),
+                boxed = true
+            )
+        }
+    }
+
     infoTarget?.let { file ->
         FileInfoSheet(file = file, onDismiss = viewModel::dismissInfo)
     }
@@ -653,9 +1220,21 @@ private fun PreviewPage(
     onToggleChrome: () -> Unit,
     onChromeRequested: (Boolean) -> Unit,
     loadLinkMetadata: suspend (String) -> LinkMetadata?,
+    audioFavorite: Boolean? = null,
+    onAudioFavorite: (() -> Unit)? = null,
+    onAudioShare: (() -> Unit)? = null,
+    onAudioDownload: (() -> Unit)? = null,
+    audioDownloadEnabled: Boolean = false,
+    onPdfPageCount: (Int) -> Unit = {},
     playerSession: PlayerSession,
     storedTextScale: Float,
-    onTextScaleChange: (Float) -> Unit
+    onTextScaleChange: (Float) -> Unit,
+    onMediaEnded: () -> Unit = {},
+    onNextMedia: () -> Unit = {},
+    onPreviousMedia: () -> Unit = {},
+    cloudAudioQueue: List<CloudAudioTrack> = emptyList(),
+    autoAdvanceQueue: Boolean = false,
+    onQueueTrackChanged: (String) -> Unit = {}
 ) {
     // One state for the screen's life: re-creating it on save would leave the gesture writing to a
     // state nothing renders.
@@ -685,7 +1264,25 @@ private fun PreviewPage(
         }
     }
     when (content) {
-        is PreviewContent.Loading -> LoadingState()
+        is PreviewContent.Loading -> {
+            // Thumbnail first, spinner over it: opening a photo/video
+            // never sits on a blank stage while content resolves.
+            if (file.category == FileCategory.IMAGE ||
+                file.category == FileCategory.VIDEO
+            ) {
+                Box(Modifier.fillMaxSize()) {
+                    coil3.compose.AsyncImage(
+                        model = com.drdisagree.teledrive.core.media.ThumbnailModel(file.id),
+                        contentDescription = null,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    LoadingState()
+                }
+            } else {
+                LoadingState()
+            }
+        }
         is PreviewContent.DownloadProgress -> Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -728,6 +1325,7 @@ private fun PreviewPage(
         is PreviewContent.Image -> ZoomableImage(
             model = content.model,
             contentDescription = file.name,
+            thumbnailFileId = file.id,
             onTap = onToggleChrome
         )
 
@@ -747,17 +1345,28 @@ private fun PreviewPage(
                 onPreferredAudioLanguage = onPreferredAudioLanguage,
                 onPreferredSubtitleLanguage = onPreferredSubtitleLanguage,
                 onControlsVisibilityChanged = onChromeRequested,
-                session = playerSession
+                audioFavorite = audioFavorite,
+                onAudioFavorite = onAudioFavorite,
+                onAudioShare = onAudioShare,
+                onAudioDownload = onAudioDownload,
+                audioDownloadEnabled = audioDownloadEnabled,
+                session = playerSession,
+                onEnded = onMediaEnded,
+                onNext = onNextMedia,
+                onPrevious = onPreviousMedia,
+                cloudAudioQueue = cloudAudioQueue,
+                autoAdvanceQueue = autoAdvanceQueue,
+                onQueueTrackChanged = onQueueTrackChanged
             )
 
-        is PreviewContent.Pdf -> PdfPreview(path = content.path)
+        is PreviewContent.Pdf -> PdfPreview(path = content.path, onPageCount = onPdfPageCount)
         is PreviewContent.PlainText -> if (soleUrlOf(content.text) != null) {
             val url = normalizeUrl(soleUrlOf(content.text).orEmpty())
             val linkContext = LocalContext.current
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(rememberScrollState(), overscrollEffect = null)
                     .then(pinchToScale)
                     .padding(previewContentPadding())
             ) {
@@ -771,7 +1380,7 @@ private fun PreviewPage(
         } else Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberScrollState(), overscrollEffect = null)
                 .then(pinchToScale)
                 .padding(previewContentPadding())
         ) {
@@ -943,14 +1552,7 @@ private fun ArchiveList(archive: PreviewContent.Archive) {
                         expanded + row.node.path
                     }
                 },
-                modifier = Modifier.animateItem(
-                    fadeInSpec = tween(ROW_FADE_MS),
-                    fadeOutSpec = tween(ROW_FADE_MS),
-                    placementSpec = spring(
-                        stiffness = Spring.StiffnessMediumLow,
-                        visibilityThreshold = IntOffset.VisibilityThreshold
-                    )
-                )
+modifier = Modifier.animateItem(fadeInSpec = null, placementSpec = null, fadeOutSpec = null)
             )
         }
         item {
@@ -1189,3 +1791,96 @@ private fun openUrl(context: Context, url: String) {
 private const val TEXT_SCALE_MIN = 0.7f
 private const val TEXT_SCALE_MAX = 3f
 private const val TEXT_SCALE_SAVE_DELAY_MS = 400L
+
+/**
+ * Top-right ⋮ menu for the song player, document/PDF viewer and app
+ * file (approved mockup): Copy share link (first, inverse highlighted —
+ * black on light, white on dark), Share file, Favorite, and — when the
+ * caller passes [offlineLabel]/[onOffline] — Make/Remove offline last.
+ * No Download and no other options in this menu.
+ */
+@Composable
+internal fun ShareLinkMenuItems(
+    favorite: Boolean,
+    linkBusy: Boolean,
+    onCopyLink: () -> Unit,
+    onShareFile: () -> Unit,
+    onFavorite: () -> Unit,
+    offlineLabel: String? = null,
+    onOffline: (() -> Unit)? = null
+) {
+    Column(Modifier.width(248.dp).padding(8.dp)) {
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                .background(MaterialTheme.colorScheme.inverseSurface)
+                .clickable(enabled = !linkBusy, role = Role.Button, onClick = onCopyLink)
+                .padding(horizontal = 14.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Filled.Link, contentDescription = null,
+                tint = MaterialTheme.colorScheme.inverseOnSurface,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                tr("Copy share link"), fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.inverseOnSurface, maxLines = 1
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                .clickable(role = Role.Button, onClick = onShareFile)
+                .padding(horizontal = 14.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Filled.Share, contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp)
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                tr("Share file"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface, maxLines = 1
+            )
+        }
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                .clickable(role = Role.Button, onClick = onFavorite)
+                .padding(horizontal = 14.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                if (favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                contentDescription = null,
+                tint = if (favorite) Color(0xFFE5484D) else MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                tr("Favorite"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface, maxLines = 1
+            )
+        }
+        if (offlineLabel != null && onOffline != null) {
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                    .clickable(role = Role.Button, onClick = onOffline)
+                    .padding(horizontal = 14.dp, vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Filled.OfflinePin, contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    offlineLabel, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface, maxLines = 1
+                )
+            }
+        }
+    }
+}
