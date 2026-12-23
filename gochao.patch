@@ -72446,21 +72446,100 @@ index 2e8be4a..8d44f86 100644
                      }
  
 diff --git a/desktop/src/main/kotlin/com/drdisagree/teledrive/desktop/ui/DesktopPlatformProviders.kt b/desktop/src/main/kotlin/com/drdisagree/teledrive/desktop/ui/DesktopPlatformProviders.kt
-index afea43f..49d1153 100644
+index 8d61bd6..49d1153 100644
 --- a/desktop/src/main/kotlin/com/drdisagree/teledrive/desktop/ui/DesktopPlatformProviders.kt
 +++ b/desktop/src/main/kotlin/com/drdisagree/teledrive/desktop/ui/DesktopPlatformProviders.kt
-@@ -217,6 +217,11 @@ fun ProvideDesktopPlatformActions(content: @Composable () -> Unit) {
-                 return "Downloads/Megh Drive/${target.name}"
-             }
+@@ -33,7 +33,10 @@ import com.drdisagree.teledrive.presentation.platform.LocalStandardFolders
+ import com.drdisagree.teledrive.presentation.platform.LocalSystemScreens
+ import com.drdisagree.teledrive.presentation.platform.LocalTelegramLinkOpener
+ import com.drdisagree.teledrive.presentation.platform.LocalUrlOpener
++import com.drdisagree.teledrive.presentation.platform.LocalPhoneTransferPlatform
+ import com.drdisagree.teledrive.presentation.platform.MultiFilePicker
++import com.drdisagree.teledrive.presentation.platform.PhoneTransferPlatform
++import com.drdisagree.teledrive.presentation.platform.TransferFileInfo
+ import com.drdisagree.teledrive.presentation.platform.PermissionRequester
+ import com.drdisagree.teledrive.presentation.platform.PickResult
+ import com.drdisagree.teledrive.presentation.platform.PlatformCapabilities
+@@ -172,6 +175,71 @@ fun ProvideDesktopPlatformActions(content: @Composable () -> Unit) {
+         )
+     }
  
++    val phoneTransfer = remember {
++        object : PhoneTransferPlatform {
++            override suspend fun describe(refs: List<String>): List<TransferFileInfo> =
++                refs.mapNotNull { ref ->
++                    val file = File(ref)
++                    if (!file.isFile) null else TransferFileInfo(
++                        ref = ref,
++                        name = file.name,
++                        bytes = file.length(),
++                        mimeType = java.nio.file.Files.probeContentType(file.toPath())
++                            ?: "application/octet-stream"
++                    )
++                }
++
++            override fun openInput(ref: String) =
++                runCatching { File(ref).inputStream() }.getOrNull()
++
++            override suspend fun saveReceived(
++                name: String,
++                mimeType: String,
++                write: (java.io.OutputStream) -> Unit
++            ): String {
++                val dir = File(System.getProperty("user.home"), "Downloads/Megh Drive")
++                    .apply { mkdirs() }
++                val safe = name.substringAfterLast('/').substringAfterLast('\\').ifBlank { "file" }
++                var target = File(dir, safe)
++                var n = 1
++                while (target.exists()) {
++                    val dot = safe.lastIndexOf('.')
++                    target = if (dot > 0) File(dir, safe.take(dot) + " ($n)" + safe.drop(dot))
++                    else File(dir, "$safe ($n)")
++                    n++
++                }
++                try {
++                    target.outputStream().use(write)
++                } catch (e: Exception) {
++                    runCatching { target.delete() }
++                    throw e
++                }
++                return "Downloads/Megh Drive/${target.name}"
++            }
++
 +            override fun freeBytes(): Long? = runCatching {
 +                File(System.getProperty("user.home")).usableSpace
 +                    .takeIf { it > 0 }
 +            }.getOrNull()
 +
-             override fun deviceName(): String =
-                 runCatching { java.net.InetAddress.getLocalHost().hostName }.getOrNull()
-                     ?.takeIf { it.isNotBlank() } ?: "Computer"
++            override fun deviceName(): String =
++                runCatching { java.net.InetAddress.getLocalHost().hostName }.getOrNull()
++                    ?.takeIf { it.isNotBlank() } ?: "Computer"
++
++            override fun localIp(): String? = runCatching {
++                java.net.NetworkInterface.getNetworkInterfaces().toList()
++                    .filter { it.isUp && !it.isLoopback }
++                    .firstNotNullOfOrNull { iface ->
++                        iface.inetAddresses.toList().firstNotNullOfOrNull { address ->
++                            address.hostAddress?.substringBefore('%')?.takeIf {
++                                address is java.net.Inet4Address && address.isSiteLocalAddress
++                            }
++                        }
++                    }
++            }.getOrNull()
++        }
++    }
++
+     CompositionLocalProvider(
+         LocalAppIcon provides appIcon,
+         LocalStandardFolders provides standardFolders,
+@@ -181,6 +249,7 @@ fun ProvideDesktopPlatformActions(content: @Composable () -> Unit) {
+         LocalFilePicker provides filePicker,
+         LocalImagePicker provides imagePicker,
+         LocalMultiFilePicker provides multiFilePicker,
++        LocalPhoneTransferPlatform provides phoneTransfer,
+         LocalFileSharer provides fileSharer,
+         LocalDeleteConsentLauncher provides deleteConsentLauncher,
+         LocalPermissionRequester provides permissionRequester,
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/FileDao.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/FileDao.kt
 index 958c161..9d6228e 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/FileDao.kt
@@ -75996,3 +76075,219 @@ index 3d985c4..15b2d75 100644
                      androidx.compose.material3.TextButton(onClick = onLater) {
                          Text(stringResource(Res.string.gupd_later))
                      }
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt
+index 753d712..bbaaed5 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoScreens.kt
+@@ -675,22 +675,22 @@ fun GBackupStatusCard(
+     cancelLabel: String? = null,
+     onCancel: (() -> Unit)? = null
+ ) {
+-    GCard(Modifier.fillMaxWidth(), padding = PaddingValues(12.dp), shape = RoundedCornerShape(22.dp)) {
++    GCard(Modifier.fillMaxWidth(), padding = PaddingValues(10.dp), shape = RoundedCornerShape(20.dp)) {
+         Row(verticalAlignment = Alignment.CenterVertically) {
+-            GIconTile(icon, iconColor, size = 38.dp, shape = RoundedCornerShape(14.dp), iconSize = 22.dp)
+-            Spacer(Modifier.width(13.dp))
++            GIconTile(icon, iconColor, size = 34.dp, shape = RoundedCornerShape(12.dp), iconSize = 20.dp)
++            Spacer(Modifier.width(11.dp))
+             Column(Modifier.weight(1f)) {
+-                GText(title, 16.sp, FontWeight.Bold, maxLines = 1)
++                GText(title, 15.sp, FontWeight.Bold, maxLines = 1)
+                 Spacer(Modifier.height(2.dp))
+-                GText(subtitle, 13.sp, color = G.muted, maxLines = 2, lineHeight = 17.sp)
++                GText(subtitle, 12.sp, color = G.muted, maxLines = 2, lineHeight = 16.sp)
+             }
+             if (progress != null) {
+                 GChip("${(progress.coerceIn(0f, 1f) * 100).toInt()}%", G.inverseBox, G.inverseOnBox, 12.sp)
+             }
+         }
+         if (progress != null) {
+-            Spacer(Modifier.height(9.dp))
+-            Box(Modifier.fillMaxWidth().height(7.dp).clip(CircleShape).background(G.chip)) {
++            Spacer(Modifier.height(8.dp))
++            Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(G.chip)) {
+                 Box(
+                     Modifier.fillMaxHeight().fillMaxWidth(progress.coerceIn(0.02f, 1f))
+                         .clip(CircleShape).background(Brush.horizontalGradient(listOf(Color(0xFFE53935), Color(0xFFB92450))))
+@@ -702,10 +702,10 @@ fun GBackupStatusCard(
+             }
+         }
+         if (primaryLabel != null && onPrimary != null) {
+-            Spacer(Modifier.height(10.dp))
+-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
++            Spacer(Modifier.height(8.dp))
++            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                 Box(
+-                    Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(14.dp))
++                    Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(12.dp))
+                         .background(if (primaryEnabled) G.brandGradient else Brush.linearGradient(listOf(G.chip, G.chip)))
+                         .gClickable(role = Role.Button, onClick = { if (primaryEnabled) onPrimary() }),
+                     contentAlignment = Alignment.Center
+@@ -714,9 +714,9 @@ fun GBackupStatusCard(
+                 }
+                 if (cancelLabel != null && onCancel != null) {
+                     Box(
+-                        Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(14.dp))
++                        Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(12.dp))
+                             .background(G.card)
+-                            .border(1.dp, G.inverseBox, RoundedCornerShape(14.dp))
++                            .border(1.dp, G.inverseBox, RoundedCornerShape(12.dp))
+                             .gClickable(role = Role.Button, onClick = onCancel),
+                         contentAlignment = Alignment.Center
+                     ) {
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
+index 926bb33..d4c7497 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeScreen.kt
+@@ -794,6 +794,7 @@ private fun BackupCard(
+         )
+         BackupLiveCard(
+             state = phoneState,
++            compact = true,
+             buttons = {
+                 BackupHomeButtons(
+                     state = phoneState,
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneBackupCard.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneBackupCard.kt
+index 8e946ab..745739c 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneBackupCard.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneBackupCard.kt
+@@ -534,6 +534,8 @@ fun backupStatusLine(state: PhoneBackupUiState): String {
+ fun BackupLiveCard(
+     state: PhoneBackupUiState,
+     showProBadge: Boolean = false,
++    // 78: Home card same design, only smaller. Backup page unchanged.
++    compact: Boolean = false,
+     buttons: (@Composable () -> Unit)? = null
+ ) {
+     val live = state.live
+@@ -620,19 +622,19 @@ fun BackupLiveCard(
+         Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+             .background(G.card)
+             .border(1.dp, G.border, RoundedCornerShape(24.dp))
+-            .padding(16.dp)
++            .padding(if (compact) 12.dp else 16.dp)
+     ) {
+         Row(verticalAlignment = Alignment.CenterVertically) {
+             Box(
+-                Modifier.size(52.dp).clip(CircleShape)
++                Modifier.size(if (compact) 42.dp else 52.dp).clip(CircleShape)
+                     .background(G.TgBlue.copy(alpha = if (G.isDark) 0.18f else 0.10f)),
+                 contentAlignment = Alignment.Center
+-            ) { MeghMark(width = 32.dp) }
++            ) { MeghMark(width = if (compact) 26.dp else 32.dp) }
+             Spacer(Modifier.width(12.dp))
+             Column(Modifier.weight(1f)) {
+                 Row(verticalAlignment = Alignment.CenterVertically) {
+                     GText(
+-                        title, 19.sp, FontWeight.Bold,
++                        title, if (compact) 16.5.sp else 19.sp, FontWeight.Bold,
+                         color = G.cardText, maxLines = 1,
+                         modifier = Modifier.weight(1f, fill = false)
+                     )
+@@ -650,14 +652,14 @@ fun BackupLiveCard(
+                     }
+                 }
+                 Spacer(Modifier.height(2.dp))
+-                GText(subtitle, 13.sp, color = G.cardMuted, maxLines = 1)
++                GText(subtitle, if (compact) 12.sp else 13.sp, color = G.cardMuted, maxLines = 1)
+             }
+             if (pillText != null) {
+                 Spacer(Modifier.width(8.dp))
+                 Box(
+                     Modifier.clip(CircleShape)
+                         .background(pillColor.copy(alpha = 0.14f))
+-                        .padding(horizontal = 11.dp, vertical = 5.dp)
++                        .padding(horizontal = if (compact) 9.dp else 11.dp, vertical = if (compact) 4.dp else 5.dp)
+                 ) {
+                     GText(
+                         pillText, 11.5.sp, FontWeight.Bold,
+@@ -667,26 +669,26 @@ fun BackupLiveCard(
+             }
+         }
+         if (showProgress) {
+-            Spacer(Modifier.height(14.dp))
++            Spacer(Modifier.height(if (compact) 10.dp else 14.dp))
+             Box(
+-                Modifier.fillMaxWidth().height(7.dp).clip(CircleShape)
++                Modifier.fillMaxWidth().height(if (compact) 6.dp else 7.dp).clip(CircleShape)
+                     .background(G.chip)
+             ) {
+                 Box(
+                     Modifier.fillMaxWidth(live.progress.coerceIn(0f, 1f))
+-                        .height(7.dp).clip(CircleShape)
++                        .height(if (compact) 6.dp else 7.dp).clip(CircleShape)
+                         .background(if (failed) G.Danger else G.TgBlue)
+                 )
+             }
+-            Spacer(Modifier.height(12.dp))
++            Spacer(Modifier.height(if (compact) 9.dp else 12.dp))
+             Row(
+-                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
++                Modifier.fillMaxWidth().clip(RoundedCornerShape(if (compact) 14.dp else 16.dp))
+                     .background(G.TgBlue.copy(alpha = if (G.isDark) 0.14f else 0.07f))
+-                    .padding(horizontal = 14.dp, vertical = 12.dp),
++                    .padding(horizontal = if (compact) 11.dp else 14.dp, vertical = if (compact) 9.dp else 12.dp),
+                 verticalAlignment = Alignment.CenterVertically
+             ) {
+                 Column(Modifier.weight(1f)) {
+-                    GText(panelLeft, 13.5.sp, color = G.cardMuted, maxLines = 1)
++                    GText(panelLeft, if (compact) 12.5.sp else 13.5.sp, color = G.cardMuted, maxLines = 1)
+                     if (done) {
+                         Spacer(Modifier.height(3.dp))
+                         Row(verticalAlignment = Alignment.CenterVertically) {
+@@ -703,7 +705,7 @@ fun BackupLiveCard(
+                             }
+                             Spacer(Modifier.width(6.dp))
+                             GText(
+-                                tr("All files are protected"), 13.5.sp,
++                                tr("All files are protected"), if (compact) 12.5.sp else 13.5.sp,
+                                 FontWeight.Bold, color = G.Green, maxLines = 1
+                             )
+                         }
+@@ -721,7 +723,7 @@ fun BackupLiveCard(
+                         )
+                         Spacer(Modifier.width(5.dp))
+                         GText(
+-                            backupEtaText(eta), 15.sp, FontWeight.Bold,
++                            backupEtaText(eta), if (compact) 14.sp else 15.sp, FontWeight.Bold,
+                             color = G.TgBlue, maxLines = 1
+                         )
+                         Spacer(Modifier.width(7.dp))
+@@ -729,14 +731,14 @@ fun BackupLiveCard(
+                         Spacer(Modifier.width(7.dp))
+                     }
+                     GText(
+-                        "${live.percent}%", 16.sp, FontWeight.Bold,
++                        "${live.percent}%", if (compact) 15.sp else 16.sp, FontWeight.Bold,
+                         color = G.cardText, maxLines = 1
+                     )
+                 }
+             }
+         }
+         if (buttons != null) {
+-            Spacer(Modifier.height(14.dp))
++            Spacer(Modifier.height(if (compact) 10.dp else 14.dp))
+             buttons()
+         }
+     }
+@@ -753,7 +755,7 @@ fun BackupHomeButtons(
+     val paused = state.live.phase == BackupPhase.PAUSED
+     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+         Row(
+-            Modifier.weight(1.6f).height(50.dp).clip(RoundedCornerShape(16.dp))
++            Modifier.weight(1.6f).height(42.dp).clip(RoundedCornerShape(14.dp))
+                 .background(G.inverseBox)
+                 .gClickable(role = Role.Button) { if (paused) onResume() else onPause() },
+             verticalAlignment = Alignment.CenterVertically,
+@@ -771,9 +773,9 @@ fun BackupHomeButtons(
+             )
+         }
+         Row(
+-            Modifier.weight(1f).height(50.dp).clip(RoundedCornerShape(16.dp))
++            Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(14.dp))
+                 .background(G.card)
+-                .border(1.dp, G.border, RoundedCornerShape(16.dp))
++                .border(1.dp, G.border, RoundedCornerShape(14.dp))
+                 .gClickable(role = Role.Button, onClick = onOpen),
+             verticalAlignment = Alignment.CenterVertically,
+             horizontalArrangement = Arrangement.Center
