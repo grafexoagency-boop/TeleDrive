@@ -9,6 +9,7 @@ internal class FakeFileRepository(
     private val tree: Map<String, List<String>>
 ) : FileRepository by unused() {
     val offlineFiles = mutableListOf<String>()
+    private val staleCleared = mutableSetOf<String>()
     val onlineOnlyFiles = mutableListOf<String>()
     val offlineFolders = mutableListOf<String>()
 
@@ -23,4 +24,12 @@ internal class FakeFileRepository(
     override suspend fun fileIdsInTree(folderId: String) = tree[folderId].orEmpty()
 
     override suspend fun filesByIds(ids: List<String>) = all.filter { it.id in ids }
+        .map { if (it.id in staleCleared) it.copy(localPath = null) else it }
+
+    override suspend fun reconcileLocalCopies(ids: List<String>) {
+        // A path under /stale/ simulates a copy deleted outside the app.
+        staleCleared += all.filter {
+            it.id in ids && it.localPath?.startsWith("/stale/") == true
+        }.map { it.id }
+    }
 }

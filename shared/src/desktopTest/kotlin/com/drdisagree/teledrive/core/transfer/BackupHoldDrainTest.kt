@@ -6,11 +6,14 @@ import com.drdisagree.teledrive.core.crypto.StreamCrypto
 import com.drdisagree.teledrive.core.dispatchers.DispatcherProvider
 import com.drdisagree.teledrive.core.network.NetworkStatus
 import com.drdisagree.teledrive.data.local.database.TeleDriveDatabase
+import com.drdisagree.teledrive.data.local.entity.BackupSessionEntity
 import com.drdisagree.teledrive.data.local.entity.TransferEntity
 import com.drdisagree.teledrive.data.remote.telegram.ManifestCodec
 import com.drdisagree.teledrive.data.repository.ActiveChannel
 import com.drdisagree.teledrive.data.repository.FakeSettings
 import com.drdisagree.teledrive.data.repository.FolderPathResolver
+import com.drdisagree.teledrive.domain.model.BackupSessionStatus
+import com.drdisagree.teledrive.domain.model.BackupTrigger
 import com.drdisagree.teledrive.domain.model.TransferState
 import com.drdisagree.teledrive.domain.model.TransferType
 import com.drdisagree.teledrive.domain.model.UserPreferences
@@ -105,9 +108,76 @@ class BackupHoldDrainTest {
         assertEquals(TransferState.QUEUED, transfers.byId("backup")!!.state)
     }
 
-    private suspend fun queue(id: String, type: TransferType) {
+    @Test
+    fun `auto backup off holds automatic backups but a manual session still runs`() = runBlocking {
+        database.backupDao().upsertSession(
+            BackupSessionEntity(
+                id = "auto", trigger = BackupTrigger.AUTOMATIC,
+                status = BackupSessionStatus.RUNNING, startedAt = 1
+            )
+        )
+        database.backupDao().upsertSession(
+            BackupSessionEntity(
+                id = "manual", trigger = BackupTrigger.MANUAL,
+                status = BackupSessionStatus.RUNNING, startedAt = 1
+            )
+        )
+        queue("auto-backup", TransferType.BACKUP, sessionId = "auto")
+        queue("manual-backup", TransferType.BACKUP, sessionId = "manual")
+        queue("orphan-backup", TransferType.BACKUP)
+        val drainer = drainer(UserPreferences(), charging = true, autoBackup = false)
+
+        drainer.drain(isStopped = { false }, onTerminalFailure = {})
+
+        assertEquals(TransferState.QUEUED, transfers.byId("auto-backup")!!.state)
+        assertEquals(TransferState.QUEUED, transfers.byId("orphan-backup")!!.state)
+        // Claimed and attempted (fails: no Telegram in this test).
+        assertEquals(TransferState.FAILED, transfers.byId("manual-backup")!!.state)
+        assertTrue(resume.requests.isEmpty())
+    }
+
+    @Test
+    fun `a near rate-limit delay is waited out and the row then runs`() = runBlocking {
+        queue(
+            "delayed", TransferType.UPLOAD,
+            retryNotBeforeAt = System.currentTimeMillis() + 2_000
+        )
+        val drainer = drainer(UserPreferences(), charging = true)
+
+        val result = withTimeout(20.seconds) {
+            drainer.drain(isStopped = { false }, onTerminalFailure = {})
+        }
+
+        // Claimed after the wait and attempted (fails: no Telegram).
+        assertEquals(TransferState.FAILED, transfers.byId("delayed")!!.state)
+        assertEquals(TransferDrainResult.COMPLETED, result)
+    }
+
+    @Test
+    fun `a long rate-limit delay reports waiting instead of completed`() = runBlocking {
+        queue(
+            "delayed", TransferType.UPLOAD,
+            retryNotBeforeAt = System.currentTimeMillis() + 3_600_000
+        )
+        val drainer = drainer(UserPreferences(), charging = true)
+
+        val result = withTimeout(20.seconds) {
+            drainer.drain(isStopped = { false }, onTerminalFailure = {})
+        }
+
+        assertEquals(TransferState.QUEUED, transfers.byId("delayed")!!.state)
+        assertEquals(TransferDrainResult.WAITING_RETRY, result)
+    }
+
+    private suspend fun queue(
+        id: String,
+        type: TransferType,
+        sessionId: String? = null,
+        retryNotBeforeAt: Long? = null
+    ) {
         transfers.upsert(
             TransferEntity(
+                backupSessionId = sessionId,
                 id = id,
                 type = type,
                 fileId = null,
@@ -119,7 +189,8 @@ class BackupHoldDrainTest {
                 sizeBytes = 1,
                 state = TransferState.QUEUED,
                 createdAt = 1,
-                updatedAt = 1
+                updatedAt = 1,
+                retryNotBeforeAt = retryNotBeforeAt
             )
         )
     }
@@ -127,9 +198,12 @@ class BackupHoldDrainTest {
     private fun drainer(
         prefs: UserPreferences,
         charging: Boolean,
-        network: NetworkStatus = NetworkStatus.UNMETERED
+        network: NetworkStatus = NetworkStatus.UNMETERED,
+        autoBackup: Boolean = true
     ): TransferQueueDrainer {
-        val settings = FakeSettings(prefs.copy(transferRetryCount = 0))
+        val settings = FakeSettings(
+            prefs.copy(transferRetryCount = 0, autoBackupEnabled = autoBackup)
+        )
         val codec = ManifestCodec(StreamCrypto(), unused())
         val executor = TransferExecutor(
             messages = namedErrorMessages(),
