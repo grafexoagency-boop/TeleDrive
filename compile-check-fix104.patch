@@ -5567,7 +5567,7 @@ index 466edff..edba517 100644
          private const val PAGE_SIZE = 100
          private const val MAX_PAGES = 200
 +        private const val MAX_CAPTIONS = 40
-+        private const val ENCRYPTED_MANIFEST_PREFIX = "tde1:
++        private const val ENCRYPTED_MANIFEST_PREFIX = "tde1:"
      }
  }
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/TransferRepositoryImpl.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/TransferRepositoryImpl.kt
