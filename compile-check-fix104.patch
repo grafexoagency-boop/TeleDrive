@@ -351,10 +351,25 @@ index dfb35a2..286b2b3 100644
      }
  }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/media/AudioPlaybackService.kt b/android/src/main/java/com/drdisagree/teledrive/core/media/AudioPlaybackService.kt
-index ba0dedd..4b74609 100644
+index ba0dedd..6a517c6 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/media/AudioPlaybackService.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/media/AudioPlaybackService.kt
-@@ -16,12 +16,14 @@ import androidx.media3.common.util.UnstableApi
+@@ -1,5 +1,6 @@
+ package com.drdisagree.teledrive.core.media
+ 
++import android.app.Notification
+ import android.app.NotificationChannel
+ import android.app.NotificationManager
+ import android.app.PendingIntent
+@@ -8,6 +9,7 @@ import android.content.Intent
+ import android.content.pm.ServiceInfo
+ import android.graphics.BitmapFactory
+ import android.os.Build
++import android.os.Bundle
+ import androidx.core.app.NotificationCompat
+ import androidx.core.app.NotificationManagerCompat
+ import androidx.core.content.ContextCompat
+@@ -16,13 +18,16 @@ import androidx.media3.common.util.UnstableApi
  import androidx.media3.session.CommandButton
  import androidx.media3.session.DefaultMediaNotificationProvider
  import androidx.media3.session.MediaSession
@@ -367,9 +382,11 @@ index ba0dedd..4b74609 100644
  import com.drdisagree.teledrive.core.common.SafeLog
 +import com.drdisagree.teledrive.core.common.AppNotifications
  import com.drdisagree.teledrive.core.common.appString
++import com.google.common.collect.ImmutableList
  import com.google.common.util.concurrent.Futures
  import com.google.common.util.concurrent.ListenableFuture
-@@ -66,18 +68,29 @@ class AudioPlaybackService : MediaSessionService() {
+ 
+@@ -66,18 +71,29 @@ class AudioPlaybackService : MediaSessionService() {
  
      private var session: MediaSession? = null
      private var placeholderPosted = false
@@ -405,7 +422,7 @@ index ba0dedd..4b74609 100644
          )
          bindSession()
          // Satisfy the startForegroundService deadline immediately.
-@@ -191,12 +204,12 @@ class AudioPlaybackService : MediaSessionService() {
+@@ -191,12 +207,12 @@ class AudioPlaybackService : MediaSessionService() {
                  listOf(
                      CommandButton.Builder(CommandButton.ICON_PREVIOUS)
                          .setSessionCommand(previousCommand)
@@ -420,7 +437,7 @@ index ba0dedd..4b74609 100644
                          .setSlots(CommandButton.SLOT_FORWARD)
                          .build()
                  )
-@@ -205,7 +218,8 @@ class AudioPlaybackService : MediaSessionService() {
+@@ -205,7 +221,8 @@ class AudioPlaybackService : MediaSessionService() {
                  launchIntent()?.let { setSessionActivity(it) }
              }
              .build()
@@ -430,7 +447,7 @@ index ba0dedd..4b74609 100644
              override fun onPlaybackStateChanged(playbackState: Int) {
                  if (playbackState == Player.STATE_ENDED &&
                      adoptedPlayer === player
-@@ -214,7 +228,10 @@ class AudioPlaybackService : MediaSessionService() {
+@@ -214,7 +231,10 @@ class AudioPlaybackService : MediaSessionService() {
                      stopSelf()
                  }
              }
@@ -442,7 +459,7 @@ index ba0dedd..4b74609 100644
          val old = session
          session = built
          // Add the new session BEFORE removing the old one: removing the
-@@ -264,10 +281,10 @@ class AudioPlaybackService : MediaSessionService() {
+@@ -264,10 +284,10 @@ class AudioPlaybackService : MediaSessionService() {
              .setShowWhen(false)
              .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
              .setPriority(NotificationCompat.PRIORITY_DEFAULT)
@@ -455,7 +472,7 @@ index ba0dedd..4b74609 100644
                  serviceIntent(ACTION_PREVIOUS, REQUEST_PREVIOUS)
              )
              .addAction(
-@@ -276,19 +293,19 @@ class AudioPlaybackService : MediaSessionService() {
+@@ -276,19 +296,19 @@ class AudioPlaybackService : MediaSessionService() {
                  } else {
                      android.R.drawable.ic_media_play
                  },
@@ -480,7 +497,7 @@ index ba0dedd..4b74609 100644
          }
          session?.let { current ->
              builder.setStyle(
-@@ -325,35 +342,7 @@ class AudioPlaybackService : MediaSessionService() {
+@@ -325,35 +345,7 @@ class AudioPlaybackService : MediaSessionService() {
          }
      }
  
@@ -517,7 +534,7 @@ index ba0dedd..4b74609 100644
  
      private fun serviceIntent(action: String, requestCode: Int): PendingIntent =
          PendingIntent.getService(
-@@ -397,7 +386,15 @@ class AudioPlaybackService : MediaSessionService() {
+@@ -397,7 +389,15 @@ class AudioPlaybackService : MediaSessionService() {
          super.onTaskRemoved(rootIntent)
      }
  
@@ -533,7 +550,7 @@ index ba0dedd..4b74609 100644
          // Notification swiped away while paused / service stopped:
          // an adopted (Back-kept) player must not outlive its controls.
          releaseAdopted()
-@@ -431,11 +428,49 @@ class AudioPlaybackService : MediaSessionService() {
+@@ -431,11 +431,49 @@ class AudioPlaybackService : MediaSessionService() {
          private const val REQUEST_NEXT = 10083
          private const val REQUEST_STOP = 10084
          // Our MediaStyle notification and Media3's share this one slot.
@@ -585,7 +602,7 @@ index ba0dedd..4b74609 100644
          private var sessionCounter = 0
          private var instance: AudioPlaybackService? = null
          private var pendingPlayer: Player? = null
-@@ -561,3 +596,16 @@ private fun cleanAudioTitle(name: String): String {
+@@ -561,3 +599,57 @@ private fun cleanAudioTitle(name: String): String {
      }
      return cleaned.ifBlank { name }
  }
@@ -602,6 +619,47 @@ index ba0dedd..4b74609 100644
 +        BitmapFactory.Options().apply { inSampleSize = sample }
 +    )
 +}.getOrNull()
++
++/**
++ * Item 86: delegates to the default provider but flips every
++ * notification it posts (including async artwork updates through
++ * the callback) to VISIBILITY_PRIVATE, so the song title never
++ * shows on the lock screen.
++ */
++@UnstableApi
++private class PrivateVisibilityProvider(
++    private val delegate: MediaNotification.Provider
++) : MediaNotification.Provider {
++
++    override fun createNotification(
++        mediaSession: MediaSession,
++        customLayout: ImmutableList<CommandButton>,
++        actionFactory: MediaNotification.ActionFactory,
++        onNotificationChangedCallback: MediaNotification.Provider.Callback
++    ): MediaNotification {
++        val wrapped = MediaNotification.Provider.Callback { notification ->
++            onNotificationChangedCallback.onNotificationChanged(notification.private())
++        }
++        return delegate.createNotification(
++            mediaSession, customLayout, actionFactory, wrapped
++        ).private()
++    }
++
++    override fun handleCustomCommand(
++        session: MediaSession,
++        action: String,
++        extras: Bundle
++    ): Boolean = delegate.handleCustomCommand(session, action, extras)
++
++    override fun getNotificationChannelInfo():
++        MediaNotification.Provider.NotificationChannelInfo =
++        delegate.notificationChannelInfo
++
++    private fun MediaNotification.private(): MediaNotification {
++        notification.visibility = Notification.VISIBILITY_PRIVATE
++        return this
++    }
++}
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/permissions/AndroidPermissionChecker.kt b/android/src/main/java/com/drdisagree/teledrive/core/permissions/AndroidPermissionChecker.kt
 index cd95a3c..9c3b5b5 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/permissions/AndroidPermissionChecker.kt
@@ -1238,7 +1296,7 @@ index a2e4f16..60712c0 100644
          super.onDestroy()
      }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidPhoneStorage.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidPhoneStorage.kt
-index f0a298c..030d3ca 100644
+index f0a298c..670067a 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidPhoneStorage.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidPhoneStorage.kt
 @@ -17,6 +17,7 @@ import android.webkit.MimeTypeMap
@@ -1326,7 +1384,7 @@ index f0a298c..030d3ca 100644
      /**
       * One shared MediaStore snapshot for every caller (Gallery preload +
       * grid, Files, People, cleanup): a full scan walks every row on the
-@@ -73,15 +126,55 @@ class AndroidPhoneStorage(
+@@ -73,15 +126,54 @@ class AndroidPhoneStorage(
       * [SNAPSHOT_TTL_MS]; delete/restore drop it at once.
       */
      @Volatile private var snapshot: Pair<Long, List<PhoneFile>>? = null
@@ -1371,7 +1429,6 @@ index f0a298c..030d3ca 100644
 +        val accessNow = accessSignature()
 +        if (snapshotAccess != accessNow) {
 +            snapshot = null
-+            cachedSummary = null
 +            snapshotAccess = accessNow
 +        }
          snapshot?.let { (at, files) ->
@@ -1385,7 +1442,7 @@ index f0a298c..030d3ca 100644
              }
              // MediaStore returns newest first (scan sort order), and
              // duplicates are dropped while scanning: the old
-@@ -89,31 +182,55 @@ class AndroidPhoneStorage(
+@@ -89,31 +181,55 @@ class AndroidPhoneStorage(
              // copies of a phone-wide list on every snapshot, which is
              // exactly the memory spike item 33 is about. Duplicate
              // paths crashed LazyGrids keyed by path, so they still go.
@@ -1454,7 +1511,7 @@ index f0a298c..030d3ca 100644
      }
  
      private suspend fun readSummary(): PhoneSummary = withContext(Dispatchers.IO) {
-@@ -134,8 +251,8 @@ class AndroidPhoneStorage(
+@@ -134,8 +250,8 @@ class AndroidPhoneStorage(
          val free = (stat?.availableBytes ?: 0L).coerceIn(0L, total)
          val bytes = LongArray(PhoneCategory.entries.size)
          val counts = IntArray(PhoneCategory.entries.size)
@@ -1465,7 +1522,7 @@ index f0a298c..030d3ca 100644
                  val category = categorize(file)
                  bytes[category.ordinal] += file.bytes
                  counts[category.ordinal]++
-@@ -157,19 +274,20 @@ class AndroidPhoneStorage(
+@@ -157,19 +273,20 @@ class AndroidPhoneStorage(
  
      override suspend fun files(category: PhoneCategory, limit: Int): List<PhoneFile> =
          withContext(Dispatchers.IO) {
@@ -1489,7 +1546,7 @@ index f0a298c..030d3ca 100644
          // Bounded heap of the current top-[limit]: sorting a copy of
          // every file on the phone for a short list is the item 33
          // memory spike again.
-@@ -235,6 +353,7 @@ class AndroidPhoneStorage(
+@@ -235,6 +352,7 @@ class AndroidPhoneStorage(
      }
  
      override fun delete(file: PhoneFile): Boolean {
@@ -1497,7 +1554,7 @@ index f0a298c..030d3ca 100644
          invalidateSnapshot()
          val target = File(file.path)
          // MediaStore first so galleries drop it at once; with all-files
-@@ -248,7 +367,11 @@ class AndroidPhoneStorage(
+@@ -248,7 +366,11 @@ class AndroidPhoneStorage(
                  arrayOf(file.path)
              )
          }
@@ -1510,7 +1567,7 @@ index f0a298c..030d3ca 100644
          val removed = runCatching { target.delete() }.getOrDefault(false)
          if (removed) {
              runCatching {
-@@ -257,7 +380,29 @@ class AndroidPhoneStorage(
+@@ -257,7 +379,29 @@ class AndroidPhoneStorage(
                  )
              }
          }
@@ -1541,7 +1598,7 @@ index f0a298c..030d3ca 100644
      }
  
      override suspend fun restoreToPhone(
-@@ -266,6 +411,8 @@ class AndroidPhoneStorage(
+@@ -266,6 +410,8 @@ class AndroidPhoneStorage(
          mimeType: String,
          originalPath: String
      ): String? = withContext(Dispatchers.IO) {
@@ -1550,7 +1607,7 @@ index f0a298c..030d3ca 100644
          invalidateSnapshot()
          val source = File(sourcePath)
          if (!source.exists()) return@withContext null
-@@ -277,7 +424,17 @@ class AndroidPhoneStorage(
+@@ -277,7 +423,17 @@ class AndroidPhoneStorage(
          if (originalPath.isNotBlank() && parent != null && parent.isDirectory) {
              var target = original
              var n = 1
@@ -1569,7 +1626,7 @@ index f0a298c..030d3ca 100644
                  val base = name.substringBeforeLast('.', name)
                  val ext = name.substringAfterLast('.', "")
                  target = File(parent, if (ext.isEmpty()) "$base ($n)" else "$base ($n).$ext")
-@@ -301,7 +458,7 @@ class AndroidPhoneStorage(
+@@ -301,7 +457,7 @@ class AndroidPhoneStorage(
                      return@withContext target.absolutePath
                  }
                  runCatching { target.delete() }
@@ -1578,7 +1635,7 @@ index f0a298c..030d3ca 100644
                  return@withContext target.absolutePath
              }
          }
-@@ -336,7 +493,16 @@ class AndroidPhoneStorage(
+@@ -336,7 +492,16 @@ class AndroidPhoneStorage(
                  if (written) {
                      values.clear()
                      values.put(MediaStore.MediaColumns.IS_PENDING, 0)
@@ -1596,7 +1653,7 @@ index f0a298c..030d3ca 100644
                      // Best-effort real path for share-link creation.
                      var path: String? = null
                      runCatching {
-@@ -447,12 +613,23 @@ class AndroidPhoneStorage(
+@@ -447,12 +612,23 @@ class AndroidPhoneStorage(
          const val REQUEST_CODE = 4711
          /** Fresh enough that new photos appear on return, rare enough to stop scan storms. */
          const val SNAPSHOT_TTL_MS = 30_000L
@@ -2777,93 +2834,6 @@ index 1a90855..f48bb22 100644
                  Modifier.align(Alignment.BottomCenter)
                      .padding(horizontal = 24.dp)
                      .padding(bottom = 88.dp),
-diff --git a/android/src/main/res/values-bn/strings.xml b/android/src/main/res/values-bn/strings.xml
-index 6112705..c415a95 100644
---- a/android/src/main/res/values-bn/strings.xml
-+++ b/android/src/main/res/values-bn/strings.xml
-@@ -65,6 +65,10 @@
-     <string name="notification_channel_streaming_desc">অন্য অ্যাপে ভিডিও চললে দেখায়</string>
-     <string name="notification_channel_music">গান</string>
-     <string name="notification_channel_music_desc">চলমান গান দেখায়, আগের, চালু/থামানো ও পরের বোতামসহ</string>
-+    <string name="notification_action_previous">আগের</string>
-+    <string name="notification_action_next">পরের</string>
-+    <string name="notification_action_play">চালান</string>
-+    <string name="notification_action_pause">থামান</string>
-     <string name="notification_channel_megh">মেঘ ড্রাইভ</string>
-     <string name="notification_channel_megh_desc">পেমেন্ট, আপনার প্রো পরিকল্পনা, মেঘ ড্রাইভের বার্তা ও অ্যাপ হালনাগাদ</string>
-     <string name="notification_uploading_many">%2$dটির মধ্যে %1$dটি ফাইল আপলোড হচ্ছে</string>
-diff --git a/android/src/main/res/values-hi/strings.xml b/android/src/main/res/values-hi/strings.xml
-index 9030258..af0d7ee 100644
---- a/android/src/main/res/values-hi/strings.xml
-+++ b/android/src/main/res/values-hi/strings.xml
-@@ -65,6 +65,10 @@
-     <string name="notification_channel_streaming_desc">दूसरे ऐप में वीडियो चलने पर दिखाता है</string>
-     <string name="notification_channel_music">संगीत</string>
-     <string name="notification_channel_music_desc">चलता गाना दिखाता है, पिछला, चलाएँ/रोकें और अगला बटन के साथ</string>
-+    <string name="notification_action_previous">पिछला</string>
-+    <string name="notification_action_next">अगला</string>
-+    <string name="notification_action_play">चलाएँ</string>
-+    <string name="notification_action_pause">रोकें</string>
-     <string name="notification_channel_megh">मेघ ड्राइव</string>
-     <string name="notification_channel_megh_desc">भुगतान, आपकी प्रो योजना, मेघ ड्राइव के संदेश और ऐप अपडेट</string>
-     <string name="notification_uploading_many">%2$d में से %1$d फ़ाइलें अपलोड हो रही हैं</string>
-diff --git a/android/src/main/res/values-night-v31/themes.xml b/android/src/main/res/values-night-v31/themes.xml
-index 7978fd4..163332b 100644
---- a/android/src/main/res/values-night-v31/themes.xml
-+++ b/android/src/main/res/values-night-v31/themes.xml
-@@ -1,5 +1,15 @@
- <?xml version="1.0" encoding="utf-8"?>
- <resources>
-+    <!-- System splash colour (P45): AppNightModeSync persists the
-+         in-app theme as the per-app night mode
-+         (UiModeManager.setApplicationNightMode, API 31+), so the
-+         system resolves this light / values-night-v31 dark splash
-+         by the APP theme before the process starts, even when the
-+         phone's own setting is the opposite. Only the first launch
-+         after install/clear-data/update (nothing persisted yet)
-+         still follows the phone; MainActivity's mirror repaint
-+         covers that seam. Colours match the Compose page
-+         background exactly: #EAEFF2 light / #000000 dark. -->
-     <style name="Theme.TeleDrive" parent="android:Theme.DeviceDefault.NoActionBar">
-         <item name="android:windowBackground">@color/window_background</item>
-         <item name="android:windowSplashScreenBackground">#000000</item>
-diff --git a/android/src/main/res/values-night/themes.xml b/android/src/main/res/values-night/themes.xml
-index c6226c4..2cc9423 100644
---- a/android/src/main/res/values-night/themes.xml
-+++ b/android/src/main/res/values-night/themes.xml
-@@ -1,5 +1,12 @@
- <?xml version="1.0" encoding="utf-8"?>
- <resources>
-+    <!-- P45, API 26-30: no persisted per-app night mode exists, so
-+         this starting-window colour is picked by the PHONE's night
-+         mode before app code runs and can differ from the in-app
-+         theme until the first frame. API 31+ is fixed via
-+         AppNightModeSync (see values-v31). MainActivity repaints
-+         from the saved-theme mirror before the first Compose
-+         frame, so no wrong-colour app frame ever shows. -->
-     <style name="Theme.TeleDrive" parent="android:Theme.DeviceDefault.NoActionBar">
-         <item name="android:windowBackground">@color/window_background</item>
-         <item name="android:statusBarColor">@android:color/transparent</item>
-diff --git a/android/src/main/res/values-v31/themes.xml b/android/src/main/res/values-v31/themes.xml
-index 22103b0..72c2f6a 100644
---- a/android/src/main/res/values-v31/themes.xml
-+++ b/android/src/main/res/values-v31/themes.xml
-@@ -1,5 +1,15 @@
- <?xml version="1.0" encoding="utf-8"?>
- <resources>
-+    <!-- System splash colour (P45): AppNightModeSync persists the
-+         in-app theme as the per-app night mode
-+         (UiModeManager.setApplicationNightMode, API 31+), so the
-+         system resolves this light / values-night-v31 dark splash
-+         by the APP theme before the process starts, even when the
-+         phone's own setting is the opposite. Only the first launch
-+         after install/clear-data/update (nothing persisted yet)
-+         still follows the phone; MainActivity's mirror repaint
-+         covers that seam. Colours match the Compose page
-+         background exactly: #EAEFF2 light / #000000 dark. -->
-     <style name="Theme.TeleDrive" parent="android:Theme.DeviceDefault.Light.NoActionBar">
-         <item name="android:windowBackground">@color/window_background</item>
-         <item name="android:windowSplashScreenBackground">#EAEFF2</item>
 diff --git a/android/src/main/res/values/strings.xml b/android/src/main/res/values/strings.xml
 index 07a40d3..70ecd37 100644
 --- a/android/src/main/res/values/strings.xml
@@ -2896,6 +2866,93 @@ index 79a36ca..7ac37f4 100644
      <style name="Theme.TeleDrive" parent="android:Theme.DeviceDefault.Light.NoActionBar">
          <item name="android:windowBackground">@color/window_background</item>
          <item name="android:statusBarColor">@android:color/transparent</item>
+diff --git a/android/src/main/res/values-bn/strings.xml b/android/src/main/res/values-bn/strings.xml
+index 6112705..c415a95 100644
+--- a/android/src/main/res/values-bn/strings.xml
++++ b/android/src/main/res/values-bn/strings.xml
+@@ -65,6 +65,10 @@
+     <string name="notification_channel_streaming_desc">অন্য অ্যাপে ভিডিও চললে দেখায়</string>
+     <string name="notification_channel_music">গান</string>
+     <string name="notification_channel_music_desc">চলমান গান দেখায়, আগের, চালু/থামানো ও পরের বোতামসহ</string>
++    <string name="notification_action_previous">আগের</string>
++    <string name="notification_action_next">পরের</string>
++    <string name="notification_action_play">চালান</string>
++    <string name="notification_action_pause">থামান</string>
+     <string name="notification_channel_megh">মেঘ ড্রাইভ</string>
+     <string name="notification_channel_megh_desc">পেমেন্ট, আপনার প্রো পরিকল্পনা, মেঘ ড্রাইভের বার্তা ও অ্যাপ হালনাগাদ</string>
+     <string name="notification_uploading_many">%2$dটির মধ্যে %1$dটি ফাইল আপলোড হচ্ছে</string>
+diff --git a/android/src/main/res/values-hi/strings.xml b/android/src/main/res/values-hi/strings.xml
+index 9030258..af0d7ee 100644
+--- a/android/src/main/res/values-hi/strings.xml
++++ b/android/src/main/res/values-hi/strings.xml
+@@ -65,6 +65,10 @@
+     <string name="notification_channel_streaming_desc">दूसरे ऐप में वीडियो चलने पर दिखाता है</string>
+     <string name="notification_channel_music">संगीत</string>
+     <string name="notification_channel_music_desc">चलता गाना दिखाता है, पिछला, चलाएँ/रोकें और अगला बटन के साथ</string>
++    <string name="notification_action_previous">पिछला</string>
++    <string name="notification_action_next">अगला</string>
++    <string name="notification_action_play">चलाएँ</string>
++    <string name="notification_action_pause">रोकें</string>
+     <string name="notification_channel_megh">मेघ ड्राइव</string>
+     <string name="notification_channel_megh_desc">भुगतान, आपकी प्रो योजना, मेघ ड्राइव के संदेश और ऐप अपडेट</string>
+     <string name="notification_uploading_many">%2$d में से %1$d फ़ाइलें अपलोड हो रही हैं</string>
+diff --git a/android/src/main/res/values-night/themes.xml b/android/src/main/res/values-night/themes.xml
+index c6226c4..2cc9423 100644
+--- a/android/src/main/res/values-night/themes.xml
++++ b/android/src/main/res/values-night/themes.xml
+@@ -1,5 +1,12 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
++    <!-- P45, API 26-30: no persisted per-app night mode exists, so
++         this starting-window colour is picked by the PHONE's night
++         mode before app code runs and can differ from the in-app
++         theme until the first frame. API 31+ is fixed via
++         AppNightModeSync (see values-v31). MainActivity repaints
++         from the saved-theme mirror before the first Compose
++         frame, so no wrong-colour app frame ever shows. -->
+     <style name="Theme.TeleDrive" parent="android:Theme.DeviceDefault.NoActionBar">
+         <item name="android:windowBackground">@color/window_background</item>
+         <item name="android:statusBarColor">@android:color/transparent</item>
+diff --git a/android/src/main/res/values-night-v31/themes.xml b/android/src/main/res/values-night-v31/themes.xml
+index 7978fd4..163332b 100644
+--- a/android/src/main/res/values-night-v31/themes.xml
++++ b/android/src/main/res/values-night-v31/themes.xml
+@@ -1,5 +1,15 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
++    <!-- System splash colour (P45): AppNightModeSync persists the
++         in-app theme as the per-app night mode
++         (UiModeManager.setApplicationNightMode, API 31+), so the
++         system resolves this light / values-night-v31 dark splash
++         by the APP theme before the process starts, even when the
++         phone's own setting is the opposite. Only the first launch
++         after install/clear-data/update (nothing persisted yet)
++         still follows the phone; MainActivity's mirror repaint
++         covers that seam. Colours match the Compose page
++         background exactly: #EAEFF2 light / #000000 dark. -->
+     <style name="Theme.TeleDrive" parent="android:Theme.DeviceDefault.NoActionBar">
+         <item name="android:windowBackground">@color/window_background</item>
+         <item name="android:windowSplashScreenBackground">#000000</item>
+diff --git a/android/src/main/res/values-v31/themes.xml b/android/src/main/res/values-v31/themes.xml
+index 22103b0..72c2f6a 100644
+--- a/android/src/main/res/values-v31/themes.xml
++++ b/android/src/main/res/values-v31/themes.xml
+@@ -1,5 +1,15 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
++    <!-- System splash colour (P45): AppNightModeSync persists the
++         in-app theme as the per-app night mode
++         (UiModeManager.setApplicationNightMode, API 31+), so the
++         system resolves this light / values-night-v31 dark splash
++         by the APP theme before the process starts, even when the
++         phone's own setting is the opposite. Only the first launch
++         after install/clear-data/update (nothing persisted yet)
++         still follows the phone; MainActivity's mirror repaint
++         covers that seam. Colours match the Compose page
++         background exactly: #EAEFF2 light / #000000 dark. -->
+     <style name="Theme.TeleDrive" parent="android:Theme.DeviceDefault.Light.NoActionBar">
+         <item name="android:windowBackground">@color/window_background</item>
+         <item name="android:windowSplashScreenBackground">#EAEFF2</item>
 diff --git a/android/src/test/java/com/drdisagree/teledrive/core/common/AppNightModeSyncTest.kt b/android/src/test/java/com/drdisagree/teledrive/core/common/AppNightModeSyncTest.kt
 new file mode 100644
 index 0000000..99e94e7
@@ -12766,3 +12823,63 @@ index f8a8961..be80de2 100644
      Surface(
          modifier = modifier.fillMaxWidth(),
          shape = MaterialTheme.shapes.extraLarge,
+diff --git a/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateCheckWorker.kt b/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateCheckWorker.kt
+deleted file mode 100644
+index c4c605d..0000000
+--- a/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateCheckWorker.kt
++++ /dev/null
+@@ -1,54 +0,0 @@
+-package com.drdisagree.teledrive.core.update
+-
+-import com.drdisagree.teledrive.core.common.appString
+-
+-import android.content.Context
+-import androidx.work.CoroutineWorker
+-import androidx.work.WorkerParameters
+-import com.drdisagree.teledrive.R
+-import com.drdisagree.teledrive.core.common.AppNotifications
+-import com.drdisagree.teledrive.domain.repository.SettingsRepository
+-import kotlinx.coroutines.flow.first
+-
+-/**
+- * Only notifies; tapping opens the app, which checks again, so release notes never come from a
+- * stale copy.
+- */
+-class UpdateCheckWorker(
+-    appContext: Context,
+-    params: WorkerParameters,
+-    private val updateChecker: UpdateChecker,
+-    private val settingsRepository: SettingsRepository,
+-    private val appNotifications: AppNotifications
+-) : CoroutineWorker(appContext, params) {
+-
+-    override suspend fun doWork(): Result {
+-        // Megh Drive: update notifications come from GochaoCheckWorker / push (one source, no duplicates).
+-        if (true) return Result.success()
+-        val prefs = settingsRepository.preferences.first()
+-        if (!prefs.onboardingComplete || !prefs.updateCheckEnabled) return Result.success()
+-
+-        val release = updateChecker.newerRelease()
+-        settingsRepository.update { it.copy(lastUpdateCheckAt = System.currentTimeMillis()) }
+-        if (release == null) return Result.success()
+-        if (release.version == prefs.notifiedUpdateVersion) return Result.success()
+-        if (release.version == prefs.skippedUpdateVersion) return Result.success()
+-
+-        appNotifications.createChannels()
+-        appNotifications.notifyUpdate(
+-            title = applicationContext.appString(R.string.notification_update_title),
+-            message = applicationContext.appString(
+-                R.string.notification_update_message,
+-                applicationContext.appString(R.string.app_name),
+-                release.version
+-            ),
+-            version = release.version
+-        )
+-        settingsRepository.update { it.copy(notifiedUpdateVersion = release.version) }
+-        return Result.success()
+-    }
+-
+-    companion object {
+-        const val UNIQUE_NAME = "update-check"
+-    }
+-}
