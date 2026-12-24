@@ -1,0 +1,3819 @@
+diff --git a/android/src/main/AndroidManifest.xml b/android/src/main/AndroidManifest.xml
+index 7672b35..44b17dd 100644
+--- a/android/src/main/AndroidManifest.xml
++++ b/android/src/main/AndroidManifest.xml
+@@ -92,9 +92,13 @@
+             android:name="com.google.mlkit.vision.DEPENDENCIES"
+             android:value="face" />
+ 
++        <!-- uiMode/fontScale/density/locale/layoutDirection are handled
++             in place: a system theme or font change must not recreate
++             the activity mid-splash and kill the opening animation
++             (Compose re-reads the new configuration and re-themes). -->
+         <activity
+             android:name=".presentation.MainActivity"
+-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize"
++            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize|uiMode|fontScale|density|locale|layoutDirection"
+             android:exported="true"
+             android:launchMode="singleTask"
+             android:supportsPictureInPicture="true"
+diff --git a/android/src/main/java/com/drdisagree/teledrive/TeleDriveApplication.kt b/android/src/main/java/com/drdisagree/teledrive/TeleDriveApplication.kt
+index c7b6fad..32e391e 100644
+--- a/android/src/main/java/com/drdisagree/teledrive/TeleDriveApplication.kt
++++ b/android/src/main/java/com/drdisagree/teledrive/TeleDriveApplication.kt
+@@ -102,6 +102,14 @@ class TeleDriveApplication : Application(), SingletonImageLoader.Factory {
+                         lastCode = p.language.code
+                         com.drdisagree.teledrive.core.common.AppLanguageMirror
+                             .write(this@TeleDriveApplication, p.language.code)
++                        // Channel names follow the language now, not
++                        // one launch later: re-creating a channel
++                        // updates its name/description in place.
++                        runCatching { appNotifications.createChannels() }
++                        runCatching {
++                            com.drdisagree.teledrive.core.push.GochaoNotifier
++                                .ensureChannel(this@TeleDriveApplication)
++                        }
+                     }
+                     // Item 70: mirror the crash-report switch where the
+                     // crash handler can read it synchronously.
+diff --git a/android/src/main/java/com/drdisagree/teledrive/core/crash/GochaoCrash.kt b/android/src/main/java/com/drdisagree/teledrive/core/crash/GochaoCrash.kt
+index 16997a5..adc1007 100644
+--- a/android/src/main/java/com/drdisagree/teledrive/core/crash/GochaoCrash.kt
++++ b/android/src/main/java/com/drdisagree/teledrive/core/crash/GochaoCrash.kt
+@@ -54,7 +54,10 @@ object GochaoCrash {
+         val app = context.applicationContext
+         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+         if (prefs.getBoolean("enabled", true) == enabled) return
+-        prefs.edit().putBoolean("enabled", enabled).apply()
++        // commit(), not apply(): a running upload loop re-reads this
++        // flag before every report, and OFF must be visible to it at
++        // once, not whenever the async write lands.
++        prefs.edit().putBoolean("enabled", enabled).commit()
+         if (!enabled) {
+             prefs.edit().remove("user").apply()
+             runCatching { reportFiles(app).forEach { it.delete() } }
+@@ -272,20 +275,33 @@ object GochaoCrash {
+             return
+         }
+         thread(name = "gochao-crash", isDaemon = true) {
++            // The switch may be turned OFF while this thread runs:
++            // re-check before collecting and before every single
++            // report, so OFF stops the rest of the queue instead of
++            // only the next launch. (A request already sent cannot
++            // be recalled; nothing after it goes out.)
++            if (!enabled(app)) return@thread
+             runCatching { collectExitReasons(app) }
+             val files = runCatching { prune(reportFiles(app)) }.getOrDefault(emptyList())
+             if (files.isEmpty()) return@thread
+             val user = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("user", null)
+             for (file in files) {
++                if (!enabled(app)) {
++                    runCatching { reportFiles(app).forEach { it.delete() } }
++                    break
++                }
+                 // Offline: stop and retry everything next launch instead of
+                 // timing out once per report.
+-                if (!uploadOne(file, user)) break
++                if (!uploadOne(app, file, user)) break
+             }
+         }
+     }
+ 
+     /** True when the next report may be tried; false when the network is unreachable. */
+-    private fun uploadOne(file: File, user: String?): Boolean {
++    private fun uploadOne(context: Context, file: File, user: String?): Boolean {
++        // Last check before the network: OFF pressed while the
++        // previous report was in flight stops this one too.
++        if (!enabled(context)) return false
+         val json = try {
+             JSONObject(file.readText())
+         } catch (e: JSONException) {
+diff --git a/android/src/main/java/com/drdisagree/teledrive/core/files/AndroidFileImporter.kt b/android/src/main/java/com/drdisagree/teledrive/core/files/AndroidFileImporter.kt
+index c746cd4..3b495db 100644
+--- a/android/src/main/java/com/drdisagree/teledrive/core/files/AndroidFileImporter.kt
++++ b/android/src/main/java/com/drdisagree/teledrive/core/files/AndroidFileImporter.kt
+@@ -42,11 +42,10 @@ class AndroidFileImporter(
+         val displayName = FileNameUtils.sanitize(metadata.first)
+         val targetDir = File(context.filesDir, IMPORT_DIR).apply { mkdirs() }
+ 
+-        val staged = File(targetDir, displayName)
+-        if (staged.isFile && staged.length() == metadata.second && metadata.second > 0) {
+-            return ImportedFile(staged.absolutePath, displayName, staged.length())
+-        }
+-
++        // Never reuse an earlier staged copy on name+size alone: a
++        // different file with the same name and size would upload the
++        // old bytes. Always copy the picked document fresh; orphan
++        // sweeping removes staged copies nothing references.
+         val existingNames = targetDir.list()?.toSet().orEmpty()
+         val stagingName = FileNameUtils.uniqueName(displayName) { it in existingNames }
+         val target = File(targetDir, stagingName)
+diff --git a/android/src/main/java/com/drdisagree/teledrive/core/files/MediaStoreDownloadWriter.kt b/android/src/main/java/com/drdisagree/teledrive/core/files/MediaStoreDownloadWriter.kt
+index 5b7f1d7..3359ac5 100644
+--- a/android/src/main/java/com/drdisagree/teledrive/core/files/MediaStoreDownloadWriter.kt
++++ b/android/src/main/java/com/drdisagree/teledrive/core/files/MediaStoreDownloadWriter.kt
+@@ -138,13 +138,22 @@ class MediaStoreDownloadWriter(
+             return null
+         }
+ 
+-        runCatching {
++        // Publishing the entry is part of the save (item 35): if
++        // IS_PENDING cannot be cleared the file stays invisible to
++        // other apps, so claiming success would be a lie. Remove
++        // the pending entry and report failure instead.
++        val published = runCatching {
+             resolver.update(
+                 uri,
+                 ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) },
+                 null,
+                 null
+             )
++        }.getOrDefault(0)
++        if (published <= 0) {
++            SafeLog.w(TAG, "Could not publish the downloaded file")
++            runCatching { resolver.delete(uri, null, null) }
++            return null
+         }
+ 
+         return resolver.query(
+diff --git a/android/src/main/java/com/drdisagree/teledrive/core/telegram/TdLibTelegramClient.kt b/android/src/main/java/com/drdisagree/teledrive/core/telegram/TdLibTelegramClient.kt
+index 76d3308..de12381 100644
+--- a/android/src/main/java/com/drdisagree/teledrive/core/telegram/TdLibTelegramClient.kt
++++ b/android/src/main/java/com/drdisagree/teledrive/core/telegram/TdLibTelegramClient.kt
+@@ -424,6 +424,18 @@ class TdLibTelegramClient(
+         return null
+     }
+ 
++    override suspend fun hasProfilePhoto(): Boolean? {
++        val me = runCatching { send<TdApi.User>(TdApi.GetMe()) }.getOrNull()
++            ?: return null
++        if (me.profilePhoto != null) return true
++        // GetMe's photo is often still empty right after login, so a
++        // definite "no photo" needs the profile-photos list to agree.
++        val photos = runCatching {
++            send<TdApi.ChatPhotos>(TdApi.GetUserProfilePhotos(me.id, 0, 1))
++        }.getOrNull() ?: return null
++        return photos.totalCount > 0 || photos.photos.isNotEmpty()
++    }
++
+     private suspend fun downloadProfilePhoto(userId: Long, file: TdApi.File, big: Boolean): String? {
+         val local = file.local
+         val source = if (local.isDownloadingCompleted && local.path.isNotEmpty() && File(local.path).length() > 0) {
+@@ -723,6 +735,31 @@ class TdLibTelegramClient(
+         }
+     }
+ 
++    override suspend fun deleteSavedMessagesContaining(needle: String): Boolean {
++        if (needle.isBlank()) return false
++        awaitAuthorized()
++        val me = send<TdApi.User>(TdApi.GetMe())
++        val chat = send<TdApi.Chat>(TdApi.CreatePrivateChat(me.id, false))
++        // Search Saved Messages for the exact retired code, verify
++        // the text really contains it (search is fuzzy), then delete
++        // those messages for everyone. A few pages is plenty: the
++        // app sent this code at most a handful of times.
++        var fromMessageId = 0L
++        var pages = 0
++        while (pages++ < 5) {
++            val found = searchMessages(chat.id, fromMessageId, 50, needle)
++            if (found.messages.isEmpty()) break
++            val ids = found.messages.filter { message ->
++                val text = (message.content as? TdApi.MessageText)?.text?.text
++                text != null && text.contains(needle)
++            }.map { it.id }
++            if (ids.isNotEmpty()) deleteMessages(chat.id, ids)
++            fromMessageId = found.messages.last().id
++            if (found.messages.size < 50) break
++        }
++        return true
++    }
++
+     override suspend fun activeSessions(): List<com.drdisagree.teledrive.core.telegram.TelegramSessionInfo> {
+         awaitAuthorized()
+         return send<TdApi.Sessions>(TdApi.GetActiveSessions()).sessions.map { s ->
+diff --git a/android/src/main/java/com/drdisagree/teledrive/core/update/PlayUpdater.kt b/android/src/main/java/com/drdisagree/teledrive/core/update/PlayUpdater.kt
+index d304d24..b2aace1 100644
+--- a/android/src/main/java/com/drdisagree/teledrive/core/update/PlayUpdater.kt
++++ b/android/src/main/java/com/drdisagree/teledrive/core/update/PlayUpdater.kt
+@@ -60,17 +60,23 @@ class PlayUpdater(context: Context) : AppUpdater {
+     @Volatile
+     private var activityResumed = false
+ 
+-    private var checking = false
++    // Entry generation: bumped when the activity is destroyed for
++    // good (closed / swiped from recents, process surviving), so the
++    // next entry is fresh again and a check still in flight from the
++    // old entry can neither prompt nor block the new entry's check.
++    @Volatile
++    private var entryGeneration = 0
++    private var checkingGeneration = -1
++    private var checkedGeneration = -1
+ 
+     // True once the app is backgrounded during this fresh entry: a
+     // retry must not turn a return from minimize into a prompt.
+     @Volatile
+     private var pausedSinceCheck = false
+ 
+-    // One check per fresh entry (process). AppNavHost recomposes after
+-    // every App-lock unlock, which used to re-run the Play check each
+-    // time; unlocking is not a fresh entry.
+-    private var freshEntryChecked = false
++    // One check per fresh entry (see entryGeneration). AppNavHost
++    // recomposes after every App-lock unlock, which used to re-run
++    // the Play check each time; unlocking is not a fresh entry.
+ 
+     // "Later" for this entry: never re-offer the same version until
+     // the next fresh entry, whatever recomposes in between.
+@@ -122,6 +128,22 @@ class PlayUpdater(context: Context) : AppUpdater {
+                         currentActivity = null
+                         activityResumed = false
+                     }
++                    // Destroyed for good (not a configuration-change
++                    // recreate): this entry is over. The next entry
++                    // must ask Play again and may prompt again, even
++                    // if the process (and this object) survived being
++                    // swiped from recents.
++                    if (!activity.isChangingConfigurations &&
++                        activity.componentName.className ==
++                        "com.drdisagree.teledrive.presentation.MainActivity"
++                    ) {
++                        entryGeneration++
++                        laterVersionCode = null
++                        pendingInfo = null
++                        startWhenReady = false
++                        pausedSinceCheck = false
++                        _playUpdateVersionCode.value = null
++                    }
+                 }
+ 
+                 override fun onActivityCreated(activity: Activity, state: Bundle?) = Unit
+@@ -147,20 +169,21 @@ class PlayUpdater(context: Context) : AppUpdater {
+     }
+ 
+     override fun checkFreshEntry() {
+-        if (checking || freshEntryChecked) return
+-        freshEntryChecked = true
++        val generation = entryGeneration
++        if (checkingGeneration == generation || checkedGeneration == generation) return
++        checkedGeneration = generation
+         pausedSinceCheck = false
+-        checking = true
++        checkingGeneration = generation
+         scope.launch {
+             // Let the opening logo animation finish first: the prompt
+             // belongs over the home interface, never over the splash.
+             delay(SPLASH_WAIT_MS)
+-            queryPlay()
+-            checking = false
++            if (generation == entryGeneration) queryPlay(generation = generation)
++            if (checkingGeneration == generation) checkingGeneration = -1
+         }
+     }
+ 
+-    private fun queryPlay(attempt: Int = 0) {
++    private fun queryPlay(attempt: Int = 0, generation: Int = entryGeneration) {
+         // One transient Play/network failure must not lose the whole
+         // fresh entry: retry twice, a few seconds apart. Still fresh
+         // entry only — retries never run on a return from minimize,
+@@ -170,7 +193,11 @@ class PlayUpdater(context: Context) : AppUpdater {
+             if (attempt < MAX_QUERY_RETRIES && !startWhenReady) {
+                 scope.launch {
+                     delay(QUERY_RETRY_MS)
+-                    if (activityResumed && !pausedSinceCheck) queryPlay(attempt + 1)
++                    if (generation == entryGeneration && activityResumed &&
++                        !pausedSinceCheck
++                    ) {
++                        queryPlay(attempt + 1, generation)
++                    }
+                 }
+             } else {
+                 startWhenReady = false
+@@ -178,7 +205,9 @@ class PlayUpdater(context: Context) : AppUpdater {
+         }
+         runCatching {
+             manager.appUpdateInfo
+-                .addOnSuccessListener { info -> onPlayInfo(info) }
++                .addOnSuccessListener { info ->
++                    if (generation == entryGeneration) onPlayInfo(info)
++                }
+                 .addOnFailureListener { error -> failed(error) }
+         }.onFailure { error -> failed(error) }
+     }
+diff --git a/android/src/main/java/com/drdisagree/teledrive/data/repository/AndroidLocalDataWiper.kt b/android/src/main/java/com/drdisagree/teledrive/data/repository/AndroidLocalDataWiper.kt
+index a49e39b..58d222e 100644
+--- a/android/src/main/java/com/drdisagree/teledrive/data/repository/AndroidLocalDataWiper.kt
++++ b/android/src/main/java/com/drdisagree/teledrive/data/repository/AndroidLocalDataWiper.kt
+@@ -51,6 +51,9 @@ class AndroidLocalDataWiper(
+          * Import staging, previews, notes, the previous account's avatar
+          * and debug logs; the key store is left alone (encrypted files of
+          * the same account must stay openable after signing back in).
++         * The content key is account-slotted (bindAccount): a different
++         * account signing in gets its own slot and can neither use nor
++         * overwrite this account's key, so logout must not delete it.
+          */
+         // imports/ also holds hidden-unhide plain staging;
+         // hidden-vault-doc-cache holds sealed vault index documents;
+diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/MainActivity.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/MainActivity.kt
+index a4f7ef7..a2e4f16 100644
+--- a/android/src/main/java/com/drdisagree/teledrive/presentation/MainActivity.kt
++++ b/android/src/main/java/com/drdisagree/teledrive/presentation/MainActivity.kt
+@@ -153,9 +153,20 @@ class MainActivity : FragmentActivity() {
+ 
+     override fun onDestroy() {
+         // Session truly ended (closed/killed from recents, process may
+-        // survive): next entry must ask App lock again. A configuration
+-        // change recreates the activity mid-session, so it must not lock.
+-        if (!isChangingConfigurations) appLockManager.onSessionEnded()
++        // survive): next entry must ask App lock again, replay the
++        // opening animation and re-ask the update prompt — all three
++        // are per-entry, and a surviving process must not turn the
++        // next fresh entry into a warm return. A configuration change
++        // recreates the activity mid-session, so it does none of this.
++        if (!isChangingConfigurations) {
++            appLockManager.onSessionEnded()
++            com.drdisagree.teledrive.presentation.gochao.MeghSplashState
++                .shownThisProcess = false
++            com.drdisagree.teledrive.presentation.update.UpdatePromptLater
++                .websiteVersion.value = null
++            com.drdisagree.teledrive.presentation.update.UpdatePromptLater
++                .playVersionCode.value = null
++        }
+         super.onDestroy()
+     }
+ 
+@@ -265,7 +276,9 @@ class MainActivity : FragmentActivity() {
+     override fun onCreate(savedInstanceState: Bundle?) {
+         super.onCreate(savedInstanceState)
+         requestHighestRefreshRate()
+-        // Respect the system "Remove animations" setting for Megh Drive's own animations.
++        // Respect the system "Remove animations" setting for Megh Drive's
++        // own animations — except the opening logo animation, which the
++        // settled rule plays on every fresh entry regardless.
+         com.drdisagree.teledrive.presentation.gochao.GMotion.reduced = runCatching {
+             android.provider.Settings.Global.getFloat(
+                 contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f
+diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidPhoneTransfer.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidPhoneTransfer.kt
+index 8540193..49724ff 100644
+--- a/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidPhoneTransfer.kt
++++ b/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidPhoneTransfer.kt
+@@ -46,6 +46,17 @@ class AndroidPhoneTransfer(private val context: Context) : PhoneTransferPlatform
+                                 }
+                             }
+                         }
++                        if (bytes <= 0) {
++                            // Some providers report no SIZE (or -1):
++                            // the descriptor usually still knows. A
++                            // size of 0 here made the sender fail the
++                            // file as "changed while sending".
++                            bytes = runCatching {
++                                context.contentResolver
++                                    .openFileDescriptor(uri, "r")
++                                    ?.use { it.statSize }
++                            }.getOrNull()?.takeIf { it > 0 } ?: 0L
++                        }
+                     } else {
+                         val file = File(uri.path ?: ref)
+                         name = file.name
+diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidPlatformProviders.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidPlatformProviders.kt
+index 042652d..624beac 100644
+--- a/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidPlatformProviders.kt
++++ b/android/src/main/java/com/drdisagree/teledrive/presentation/platform/AndroidPlatformProviders.kt
+@@ -293,6 +293,13 @@ fun ProvidePlatformActions(content: @Composable () -> Unit) {
+     val documentScanner = remember(activity) {
+         val host = activity
+         if (host == null) null else DocumentScanner { onResult ->
++            // Arm before the async start-intent request (item 28):
++            // a double tap used to start two requests, and the loser
++            // then showed a false "scanner unavailable" toast and
++            // answered null, which sent the caller back Home while
++            // the real scanner was opening. The second tap is now
++            // simply ignored; the first scan answers as usual.
++            if (!scanCallback.arm(onResult)) return@DocumentScanner
+             runCatching {
+                 val options = GmsDocumentScannerOptions.Builder()
+                     .setGalleryImportAllowed(true)
+@@ -303,24 +310,19 @@ fun ProvidePlatformActions(content: @Composable () -> Unit) {
+                 GmsDocumentScanning.getClient(options).getStartScanIntent(host)
+                     .addOnSuccessListener { sender ->
+                         runCatching {
+-                            if (!scanCallback.arm(onResult)) {
+-                                scanFailed()
+-                                onResult(null)
+-                                return@addOnSuccessListener
+-                            }
+                             scanLauncher.launch(IntentSenderRequest.Builder(sender).build())
+                         }.onFailure {
+                             com.drdisagree.teledrive.core.common.SafeLog.w("GochaoScan", "Could not open the scanner", it)
+-                            scanFailed(); onResult(null)
++                            scanFailed(); scanCallback.fire(null)
+                         }
+                     }
+                     .addOnFailureListener {
+                         com.drdisagree.teledrive.core.common.SafeLog.w("GochaoScan", "Scanner unavailable", it)
+-                        scanFailed(); onResult(null)
++                        scanFailed(); scanCallback.fire(null)
+                     }
+             }.onFailure {
+                 com.drdisagree.teledrive.core.common.SafeLog.w("GochaoScan", "Scanner unavailable", it)
+-                scanFailed(); onResult(null)
++                scanFailed(); scanCallback.fire(null)
+             }
+         }
+     }
+diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/MediaPlayer.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/MediaPlayer.kt
+index 8ea5928..9f95e82 100644
+--- a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/MediaPlayer.kt
++++ b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/MediaPlayer.kt
+@@ -232,6 +232,12 @@ fun MediaPlayer(
+     // forever); cleared by a manual Next/Previous or once a song
+     // has genuinely played for a few seconds.
+     val failedQueueIds = remember(holderKey) { mutableSetOf<String>() }
++    // Per-track failure flags (item 7): one player serves the whole
++    // queue, so these must reset on every track change — otherwise a
++    // broken song's error overlay stayed over the next song and the
++    // audio controls (hidden while a flag is set) never came back.
++    var decoderFailed by remember(player) { mutableStateOf(false) }
++    var playbackFailed by remember(player) { mutableStateOf(false) }
+ 
+     LaunchedEffect(holder, isActivePage) {
+         if (!isActivePage || holder.value != null) return@LaunchedEffect
+@@ -521,6 +527,35 @@ fun MediaPlayer(
+     val queueModeRef = rememberUpdatedState(queueMode)
+     val autoAdvanceRef = rememberUpdatedState(autoAdvanceQueue)
+     val queueTrackCallback = rememberUpdatedState(onQueueTrackChanged)
++
++    // Skip a broken queue song to the next one that has not already
++    // failed in this session. Forward only, never wrap: wrapping to
++    // an earlier good song replayed it, hit the same broken songs
++    // again, and looped the queue forever. False = nowhere to skip
++    // (not a queue, Play-next off, repeat-one, or all remaining
++    // songs already failed), so the caller shows the failure.
++    fun skipBrokenQueueTrack(): Boolean {
++        val current = player ?: return false
++        if (!queueModeRef.value || current.mediaItemCount < 2 ||
++            !autoAdvanceRef.value ||
++            current.repeatMode == Player.REPEAT_MODE_ONE
++        ) {
++            return false
++        }
++        current.currentMediaItem?.mediaId?.let { failedQueueIds.add(it) }
++        for (candidate in current.currentMediaItemIndex + 1 until current.mediaItemCount) {
++            if (current.getMediaItemAt(candidate).mediaId !in failedQueueIds) {
++                decoderFailed = false
++                playbackFailed = false
++                current.seekTo(candidate, 0L)
++                current.prepare()
++                current.play()
++                return true
++            }
++        }
++        return false
++    }
++
+     var currentMediaId by remember(holderKey) { mutableStateOf<String?>(null) }
+ 
+     // The folder scan lands after the player is built: insert the rest
+@@ -607,6 +642,8 @@ fun MediaPlayer(
+         if (!queueMode || current.mediaItemCount < 2) return false
+         // Manual jump: the user may be retrying a broken song.
+         failedQueueIds.clear()
++        decoderFailed = false
++        playbackFailed = false
+         val target = if (direction > 0) {
+             current.nextMediaItemIndex
+         } else {
+@@ -675,8 +712,6 @@ fun MediaPlayer(
+     var videoRatio by remember(player) {
+         mutableStateOf(player?.videoSize?.toRational())
+     }
+-    var decoderFailed by remember(player) { mutableStateOf(false) }
+-    var playbackFailed by remember(player) { mutableStateOf(false) }
+ 
+     // Failed songs stay remembered for this queue session (only a
+     // manual Next/Previous clears them): clearing after a song
+@@ -703,6 +738,10 @@ fun MediaPlayer(
+                 mediaItem: MediaItem?,
+                 reason: Int
+             ) {
++                // New track, clean slate (item 7): the previous
++                // song's failure must not cover this one.
++                decoderFailed = false
++                playbackFailed = false
+                 currentMediaId = mediaItem?.mediaId
+                 if (queueModeRef.value) {
+                     mediaItem?.mediaId?.let { queueTrackCallback.value(it) }
+@@ -722,25 +761,24 @@ fun MediaPlayer(
+             }
+ 
+             override fun onTracksChanged(tracks: Tracks) {
+-                if (tracks.containsType(C.TRACK_TYPE_VIDEO) &&
++                val unsupportedVideo = tracks.containsType(C.TRACK_TYPE_VIDEO) &&
+                     !tracks.isTypeSupported(C.TRACK_TYPE_VIDEO, true)
+-                ) {
+-                    player.pause()
+-                    decoderFailed = true
+-                    // Broken video must not stop auto-next (item 42);
+-                    // the caller gates this on its auto-play setting.
+-                    if (activePage && !queueModeRef.value) endedCallback()
+-                } else if (audioOnlyRef.value &&
++                // A song whose only audio track no decoder can play
++                // is broken the same way (item 42). A video with an
++                // unsupported audio track still plays.
++                val unsupportedAudio = audioOnlyRef.value &&
+                     tracks.containsType(C.TRACK_TYPE_AUDIO) &&
+                     !tracks.isTypeSupported(C.TRACK_TYPE_AUDIO, true)
+-                ) {
+-                    // A song whose only audio track no decoder can
+-                    // play is broken the same way (item 42). A video
+-                    // with an unsupported audio track still plays.
+-                    player.pause()
+-                    decoderFailed = true
+-                    if (activePage && !queueModeRef.value) endedCallback()
+-                }
++                if (!unsupportedVideo && !unsupportedAudio) return
++                // In a queue this used to pause with the error overlay
++                // and never move on (item 7): skip like a player
++                // error does. Broken video must not stop auto-next
++                // (item 42); the caller gates endedCallback on its
++                // auto-play setting.
++                if (skipBrokenQueueTrack()) return
++                player.pause()
++                decoderFailed = true
++                if (activePage && !queueModeRef.value) endedCallback()
+             }
+ 
+             override fun onPlayerError(error: PlaybackException) {
+@@ -752,33 +790,16 @@ fun MediaPlayer(
+                 // shuffle/repeat from cycling broken songs forever;
+                 // when every song has failed, playback stops with
+                 // the usual failure state instead of looping.
++                // Auto-skip is auto-play: with Play-next off (or
++                // repeat-one on) a broken song stops here instead
++                // of jumping on by itself (item 69).
++                if (skipBrokenQueueTrack()) return
+                 if (queueModeRef.value && player.mediaItemCount > 1 &&
+                     autoAdvanceRef.value &&
+                     player.repeatMode != Player.REPEAT_MODE_ONE
+                 ) {
+-                    // Auto-skip is auto-play: with Play-next off (or
+-                    // repeat-one on) a broken song stops here instead
+-                    // of jumping on by itself (item 69).
+-                    player.currentMediaItem?.mediaId?.let { failedQueueIds.add(it) }
+-                    val count = player.mediaItemCount
+-                    val start = player.currentMediaItemIndex
+-                    var target = -1
+-                    // Forward only, never wrap: wrapping to an earlier
+-                    // good song replayed it, hit the same broken songs
+-                    // again, and looped the queue forever.
+-                    for (candidate in start + 1 until count) {
+-                        val id = player.getMediaItemAt(candidate).mediaId
+-                        if (id !in failedQueueIds) {
+-                            target = candidate
+-                            break
+-                        }
+-                    }
+-                    if (target >= 0) {
+-                        player.seekTo(target, 0L)
+-                        player.prepare()
+-                        player.play()
+-                        return
+-                    }
++                    // Every remaining song already failed: stop with
++                    // the usual failure state instead of looping.
+                     player.pause()
+                     playbackFailed = true
+                     return
+@@ -990,6 +1011,7 @@ fun MediaPlayer(
+                     Button(
+                         onClick = {
+                             playbackFailed = false
++                            decoderFailed = false
+                             player.prepare()
+                             player.play()
+                         },
+diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/crypto/WrappedKeyRepository.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/crypto/WrappedKeyRepository.kt
+index c914f13..6fb18a2 100644
+--- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/crypto/WrappedKeyRepository.kt
++++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/crypto/WrappedKeyRepository.kt
+@@ -12,4 +12,16 @@ interface WrappedKeyRepository {
+     fun exists(name: String): Boolean
+ 
+     fun store(name: String, key: ByteArray)
++
++    /**
++     * Binds account-owned keys (the content/encrypt key) to this
++     * Telegram account: each account gets its own key slot on this
++     * phone, so a second account signing in never encrypts with —
++     * or can open files with — the first account's key, and signing
++     * back into the first account finds its key untouched. The
++     * pre-binding legacy key is adopted by the first account that
++     * binds (never deleted), so existing encrypted files keep
++     * opening. Default: no account slots (test fakes).
++     */
++    fun bindAccount(telegramId: Long) {}
+ }
+diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/telegram/TelegramClient.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/telegram/TelegramClient.kt
+index 66a77d5..2613642 100644
+--- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/telegram/TelegramClient.kt
++++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/telegram/TelegramClient.kt
+@@ -76,6 +76,15 @@ interface TelegramClient {
+     /** Local path of the signed-in user's Telegram profile photo (downloaded if needed), or null. */
+     suspend fun getProfilePhotoPath(big: Boolean = false): String? = null
+ 
++    /**
++     * Whether the signed-in account has a Telegram profile photo at
++     * all: true/false only when Telegram answered definitively, null
++     * when it could not be told (offline, still starting). Lets the
++     * Buy-page profile card drop a removed photo without ever
++     * deleting a published one on a transient fetch failure.
++     */
++    suspend fun hasProfilePhoto(): Boolean? = null
++
+     suspend fun getLimits(): TelegramLimits
+ 
+     suspend fun applyProxy(proxy: TelegramProxy?)
+@@ -220,6 +229,14 @@ interface TelegramClient {
+     suspend fun sendToSavedMessages(text: String): Unit =
+         throw TelegramException(501, "Not supported on this device")
+ 
++    /**
++     * Deletes this account's Saved Messages whose text contains
++     * [needle] (a retired recovery code sitting there in plain
++     * text). True when the search ran; false when unsupported.
++     * Copies forwarded elsewhere cannot be recalled.
++     */
++    suspend fun deleteSavedMessagesContaining(needle: String): Boolean = false
++
+     suspend fun ensurePublicShareChat(knownChatId: Long?, protectedContent: Boolean = false): Long =
+         throw TelegramException(501, "Share links are not available on this device yet")
+ 
+diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/FileDao.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/FileDao.kt
+index 00f2b13..17ff018 100644
+--- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/FileDao.kt
++++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/FileDao.kt
+@@ -656,16 +656,23 @@ interface FileDao {
+     suspend fun unlinkedRemoteFiles(chatId: Long?): List<FileEntity>
+ 
+     @Query(
+-        """SELECT name, sizeBytes FROM files
++        """SELECT name, sizeBytes, contentHash FROM files
+            WHERE trashedAt IS NOT NULL AND chatId IS :chatId"""
+     )
+     suspend fun trashedNameSizes(chatId: Long?): List<NameSizeRef>
+ 
+-    /** Every cloud file that could come back to this phone (restore). */
++    /**
++     * Every cloud file that could come back to this phone (restore).
++     * Hidden/encrypted files are excluded: restore downloads into the
++     * original phone folder, so including them would land decrypted
++     * plaintext of a Hidden/encrypted file in a plain folder. They
++     * stay in the vault/cloud and open only through Hidden/Encrypt.
++     */
+     @Query(
+         """SELECT * FROM files
+            WHERE trashedAt IS NULL AND messageId IS NOT NULL
+-             AND remoteFileId IS NOT NULL AND chatId IS :chatId"""
++             AND remoteFileId IS NOT NULL AND chatId IS :chatId
++             AND isHidden = 0 AND isEncrypted = 0"""
+     )
+     suspend fun cloudFilesForRestore(chatId: Long?): List<FileEntity>
+ 
+diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/TransferDao.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/TransferDao.kt
+index 336aa20..c1078ae 100644
+--- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/TransferDao.kt
++++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/TransferDao.kt
+@@ -351,11 +351,16 @@ interface TransferDao {
+      * A file already downloading counts as part of the restore: adopt
+      * its row so the restore state tracks it to the end instead of
+      * settling Done while the download is still running (or fails).
++     * A paused download queues again: pressing Restore is asking for
++     * the file now, and an adopted-but-paused row left the restore
++     * stuck forever with nothing running.
+      */
+     @Query(
+-        """UPDATE transfers SET type = 'RESTORE'
++        """UPDATE transfers SET type = 'RESTORE',
++             state = CASE WHEN state = 'PAUSED' THEN 'QUEUED' ELSE state END,
++             updatedAt = :updatedAt
+            WHERE fileId IN (:fileIds) AND type = 'DOWNLOAD'
+              AND state IN ('QUEUED', 'RUNNING', 'PAUSED')"""
+     )
+-    suspend fun adoptDownloadsAsRestore(fileIds: List<String>)
++    suspend fun adoptDownloadsAsRestore(fileIds: List<String>, updatedAt: Long)
+ }
+diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/entity/LocalCopyRef.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/entity/LocalCopyRef.kt
+index f91353c..e641b39 100644
+--- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/entity/LocalCopyRef.kt
++++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/entity/LocalCopyRef.kt
+@@ -5,8 +5,9 @@ data class LocalCopyRef(
+     val localPath: String
+ )
+ 
+-/** Name+size key of a trashed file, for the bulk backup scan index. */
++/** Name+size+hash of a trashed file, for the bulk backup scan index. */
+ data class NameSizeRef(
+     val name: String,
+-    val sizeBytes: Long
++    val sizeBytes: Long,
++    val contentHash: String? = null
+ )
+diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/repository/FileRepository.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/repository/FileRepository.kt
+index 153ec4d..461a06c 100644
+--- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/repository/FileRepository.kt
++++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/repository/FileRepository.kt
+@@ -130,6 +130,10 @@ interface FileRepository {
+     /** Same stale-path check for every available-offline file. */
+     suspend fun reconcileAvailableOfflineLocalCopies() {}
+ 
++    /** Of [ids], those still kept offline (directly or through an
++     *  offline folder) right now. */
++    suspend fun keptOfflineIds(ids: List<String>): List<String> = emptyList()
++
+     /**
+      * Editing replaces the stored copy and its message, so the upload path keeps owning encryption
+      * and manifests.
+diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/repository/TransferRepository.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/repository/TransferRepository.kt
+index aaf75ae..8591235 100644
+--- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/repository/TransferRepository.kt
++++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/repository/TransferRepository.kt
+@@ -27,12 +27,15 @@ interface TransferRepository {
+      * Checks are answered once per run and rows written in batches, so a large scan avoids a round
+      * trip per file.
+      */
+-    /** [requeuePaused] = manual run: paused transfers for these files queue again. */
++    /**
++     * [requeuePaused] = manual run: paused transfers for these files queue again.
++     * Success = accepted file count to their total bytes (rejected files excluded).
++     */
+     suspend fun enqueueBackupBatch(
+         fileIds: List<String>,
+         sessionId: String,
+         requeuePaused: Boolean = false
+-    ): AppResult<Int>
++    ): AppResult<Pair<Int, Long>>
+ 
+     suspend fun enqueueDownload(fileId: String, priority: Int = 0): AppResult<String>
+ 
+@@ -45,6 +48,10 @@ interface TransferRepository {
+ 
+     suspend fun cancelForFiles(fileIds: List<String>)
+ 
++    /** Cancels only incoming transfers (download/restore) for these
++     *  files; an upload of the same file must keep running. */
++    suspend fun cancelDownloadsForFiles(fileIds: List<String>) {}
++
+     /** Null when queued; an error (e.g. free-plan size limit) when the transfer stays put. */
+     suspend fun retry(id: String): AppError?
+ 
+diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/usecase/DecideBackupActionUseCase.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/usecase/DecideBackupActionUseCase.kt
+index d5c815d..8fcbb20 100644
+--- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/usecase/DecideBackupActionUseCase.kt
++++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/usecase/DecideBackupActionUseCase.kt
+@@ -35,7 +35,10 @@ class DecideBackupActionUseCase(
+                 val stored = existingRecord.fingerprint
+                 if (stored == null) return BackupDecision.SKIP_UNCHANGED
+                 val current = fingerprintProvider()
+-                return if (current != null && current != stored) {
++                // No fingerprint could be read: unchanged is unproven,
++                // so back it up (the queue reports a real read failure)
++                // instead of claiming the file is protected.
++                return if (current == null || current != stored) {
+                     BackupDecision.BACKUP
+                 } else {
+                     BackupDecision.SKIP_UNCHANGED
+diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/usecase/MakeAvailableOfflineUseCase.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/usecase/MakeAvailableOfflineUseCase.kt
+index ffdc0de..73d8d09 100644
+--- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/usecase/MakeAvailableOfflineUseCase.kt
++++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/usecase/MakeAvailableOfflineUseCase.kt
+@@ -20,7 +20,25 @@ class MakeAvailableOfflineUseCase(
+     ): OfflineQueueResult {
+         if (fileIds.isNotEmpty()) fileRepository.setFilesAvailableOffline(fileIds, available)
+         folderIds.forEach { fileRepository.setFolderAvailableOffline(it, available) }
+-        if (!available) return OfflineQueueResult(0, 0)
++        if (!available) {
++            // Removing from offline must also stop the download it
++            // started and drop the local copy (item 33) — but only
++            // for files no longer kept offline through another
++            // folder or their own flag. deleteLocalCopy itself only
++            // removes verified, unchanged backed-up copies, so a
++            // local-only or edited file is never lost here.
++            val ids = (fileIds + folderIds.flatMap {
++                fileRepository.fileIdsInTree(it)
++            }).distinct()
++            if (ids.isNotEmpty()) {
++                val removable = ids - fileRepository.keptOfflineIds(ids).toSet()
++                if (removable.isNotEmpty()) {
++                    transferRepository.cancelDownloadsForFiles(removable)
++                    fileRepository.deleteLocalCopy(removable)
++                }
++            }
++            return OfflineQueueResult(0, 0)
++        }
+ 
+         val ids = (fileIds + folderIds.flatMap { fileRepository.fileIdsInTree(it) }).distinct()
+         if (ids.isEmpty()) return OfflineQueueResult(0, 0)
+@@ -45,9 +63,20 @@ class MakeAvailableOfflineUseCase(
+         return OfflineQueueResult(queued, failed)
+     }
+ 
+-    suspend fun downloadMissing(): Int {
++    /** Truthful result (item 34): failures are counted, not hidden,
++     *  so the caller can say how many could not be queued. */
++    suspend fun downloadMissing(): OfflineQueueResult {
+         fileRepository.reconcileAvailableOfflineLocalCopies()
+-        return fileRepository.observeAvailableOfflineMissingIds().first()
+-            .count { transferRepository.enqueueDownload(it) is AppResult.Success }
++        val missing = fileRepository.observeAvailableOfflineMissingIds().first()
++        var queued = 0
++        var failed = 0
++        missing.forEach {
++            if (transferRepository.enqueueDownload(it) is AppResult.Success) {
++                queued++
++            } else {
++                failed++
++            }
++        }
++        return OfflineQueueResult(queued, failed)
+     }
+ }
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/crypto/FileWrappedKeyRepository.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/crypto/FileWrappedKeyRepository.kt
+index 8c160e2..7de74b6 100644
+--- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/crypto/FileWrappedKeyRepository.kt
++++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/crypto/FileWrappedKeyRepository.kt
+@@ -14,6 +14,53 @@ class FileWrappedKeyRepository(
+     private val recreated = mutableSetOf<String>()
+     private val secureRandom = SecureRandom()
+ 
++    // Account the content key is currently bound to (see
++    // WrappedKeyRepository.bindAccount). Persisted so a restart of
++    // the same account uses its slot even before sign-in completes;
++    // a different account rebinds on sign-in, before encrypt setup.
++    @Volatile
++    private var boundAccount: Long? = runCatching {
++        File(File(storagePaths.filesDir, "keys"), BOUND_ACCOUNT_FILE)
++            .takeIf { it.exists() }?.readText()?.trim()?.toLongOrNull()
++    }.getOrNull()
++
++    @Synchronized
++    override fun bindAccount(telegramId: Long) {
++        if (boundAccount != telegramId) {
++            boundAccount = telegramId
++            // Cached copies belong to the previous account's slot.
++            cache.keys.removeAll { it.startsWith(CryptoKeys.CONTENT) }
++        }
++        // Adoption below runs even for the already-bound account:
++        // if the copy failed once, the slot is still missing and a
++        // later getOrCreate would mint a NEW key, stranding every
++        // file encrypted with the legacy one.
++        runCatching {
++            val dir = File(storagePaths.filesDir, "keys").apply { mkdirs() }
++            File(dir, BOUND_ACCOUNT_FILE).writeText(telegramId.toString())
++            // Adopt the legacy (pre-binding) content key into the
++            // first account that binds, by COPY: the legacy file is
++            // never deleted, and a claim marker stops a second
++            // account from adopting the same key as its own. An
++            // existing user therefore keeps opening every encrypted
++            // file; the second account mints its own key instead.
++            val legacy = File(dir, "${CryptoKeys.CONTENT}.bin")
++            val slot = File(dir, "${CryptoKeys.CONTENT}-$telegramId.bin")
++            val claim = File(dir, LEGACY_CLAIM_FILE)
++            val claimedBy = runCatching {
++                claim.takeIf { it.exists() }?.readText()?.trim()?.toLongOrNull()
++            }.getOrNull()
++            if (!slot.exists() && legacy.exists() &&
++                (claimedBy == null || claimedBy == telegramId)
++            ) {
++                legacy.copyTo(slot, overwrite = false)
++                if (claimedBy == null) claim.writeText(telegramId.toString())
++            }
++        }.onFailure {
++            SafeLog.w(TAG, "Content key account binding failed", it)
++        }
++    }
++
+     /**
+      * The Keystore cannot unwrap keys of a restored copy; disposable keys are minted again, the
+      * content key never is.
+@@ -25,7 +72,7 @@ class FileWrappedKeyRepository(
+         if (file.exists()) {
+             val stored = runCatching { cipher.decrypt(file.readBytes()) }.getOrNull()
+             if (stored != null) {
+-                cache[name] = stored
++                cache[file.name] = stored
+                 return stored
+             }
+             SafeLog.w(TAG, "Wrapped key $name cannot be unwrapped on this device")
+@@ -36,7 +83,7 @@ class FileWrappedKeyRepository(
+         val fresh = ByteArray(sizeBytes).also(secureRandom::nextBytes)
+         file.parentFile?.mkdirs()
+         file.writeBytes(cipher.encrypt(fresh))
+-        cache[name] = fresh
++        cache[file.name] = fresh
+         return fresh
+     }
+ 
+@@ -55,7 +102,7 @@ class FileWrappedKeyRepository(
+         return runCatching { cipher.decrypt(file.readBytes()) }
+             .onFailure { SafeLog.w(TAG, "Wrapped key $name cannot be unwrapped") }
+             .getOrNull()
+-            ?.also { cache[name] = it }
++            ?.also { cache[file.name] = it }
+     }
+ 
+     /**
+@@ -64,9 +111,12 @@ class FileWrappedKeyRepository(
+      * the new session database with a key that is no longer on disk.
+      */
+     private fun cachedOrNull(name: String): ByteArray? {
+-        val cached = cache[name] ?: return null
+-        if (keyFile(name).exists()) return cached
+-        cache.remove(name)
++        // Cache is keyed by slot file name: another account's cached
++        // content key must never be served after an account switch.
++        val file = keyFile(name)
++        val cached = cache[file.name] ?: return null
++        if (file.exists()) return cached
++        cache.remove(file.name)
+         return null
+     }
+ 
+@@ -78,14 +128,27 @@ class FileWrappedKeyRepository(
+         val file = keyFile(name)
+         file.parentFile?.mkdirs()
+         file.writeBytes(cipher.encrypt(key))
+-        cache[name] = key
++        cache[file.name] = key
+     }
+ 
+-    private fun keyFile(name: String): File =
+-        File(File(storagePaths.filesDir, "keys"), "$name.bin")
++    private fun keyFile(name: String): File {
++        val account = boundAccount
++        // Only the content (encrypt) key is account-owned. Device
++        // keys (TDLib database, thumbnail, cache, recovery wrap)
++        // stay single-slot: they guard this phone's local data, not
++        // one account's cloud files.
++        val fileName = if (name == CryptoKeys.CONTENT && account != null) {
++            "$name-$account.bin"
++        } else {
++            "$name.bin"
++        }
++        return File(File(storagePaths.filesDir, "keys"), fileName)
++    }
+ 
+     private companion object {
+         const val TAG = "WrappedKeyRepository"
++        const val BOUND_ACCOUNT_FILE = "bound-account.txt"
++        const val LEGACY_CLAIM_FILE = "content-legacy-claim.txt"
+         val RECREATABLE = setOf(
+             CryptoKeys.TDLIB_DATABASE,
+             CryptoKeys.THUMBNAIL,
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/files/DirectoryExpansion.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/files/DirectoryExpansion.kt
+index 0af678d..55912b4 100644
+--- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/files/DirectoryExpansion.kt
++++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/files/DirectoryExpansion.kt
+@@ -10,8 +10,12 @@ fun expandDirectory(reference: String): List<ImportSource>? {
+     val root = runCatching { File(reference) }.getOrNull() ?: return null
+     if (!root.isDirectory) return null
+     val base = root.parentFile ?: return null
++    // 0-byte files are included on purpose: dropping them here made
++    // them vanish silently. The import flow counts and reports them
++    // as failed (Telegram cannot store a 0-byte document), and an
++    // empty folder yields an empty list the caller reports too.
+     return root.walkTopDown()
+-        .filter { it.isFile && it.length() > 0 }
++        .filter { it.isFile }
+         .map { file ->
+             ImportSource(
+                 reference = file.absolutePath,
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/files/Hashing.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/files/Hashing.kt
+index 0dc883e..f3b788a 100644
+--- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/files/Hashing.kt
++++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/files/Hashing.kt
+@@ -23,11 +23,66 @@ object Hashing {
+     }.getOrNull()
+ 
+     /**
+-     * Cheap sampled fingerprint: size + head/middle/tail 64 KiB.
+-     * Catches a same-size, same-mtime edit (mtime granularity, restored
+-     * timestamps) reading at most 192 KiB, however big the file is.
++     * Sampled fingerprint v2: size + 16 KiB samples spread evenly over
++     * the whole file. The byte budget matches the old head/middle/tail
++     * scheme for typical files (192 KiB), grows to size/64 for large
++     * ones and is capped at 2 MiB, so a scan never reads a whole large
++     * file just to prove it unchanged — but an edit is now sampled
++     * wherever it sits, not only at three fixed spots. Files within
++     * the budget are covered end to end. A small edit in a huge file
++     * can still fall between samples; only a full hash proves that
++     * away, and that is what the content-hash path is for.
+      */
+     fun fingerprint(file: File): String? = runCatching {
++        val size = file.length()
++        val digest = MessageDigest.getInstance("SHA-256")
++        digest.update(size.toString().toByteArray(Charsets.UTF_8))
++        val chunk = 16 * 1024
++        val budget = minOf(
++            size,
++            maxOf(192L * 1024, minOf(size / 64, 2L * 1024 * 1024))
++        )
++        val samples = maxOf(1, ((budget + chunk - 1) / chunk).toInt())
++        RandomAccessFile(file, "r").use { raf ->
++            val buffer = ByteArray(chunk)
++            for (i in 0 until samples) {
++                val start = if (samples == 1 || size <= chunk) {
++                    0L
++                } else {
++                    i.toLong() * (size - chunk) / (samples - 1)
++                }
++                // Position is part of the digest: the same bytes at a
++                // different offset are a different file.
++                digest.update(start.toString().toByteArray(Charsets.UTF_8))
++                raf.seek(start)
++                var read = 0
++                while (read < chunk) {
++                    val n = raf.read(buffer, read, chunk - read)
++                    if (n < 0) break
++                    read += n
++                }
++                digest.update(buffer, 0, read)
++            }
++        }
++        "v2:" + digest.digest().joinToString("") { "%02x".format(it) }
++    }.getOrNull()
++
++    /**
++     * Fingerprint in the same scheme as [stored], for comparison: a
++     * record written before v2 still compares with the old
++     * head/middle/tail scheme for one scan (so nothing re-uploads
++     * just because the scheme changed), and the caller backfills the
++     * v2 value after a proven-unchanged skip.
++     */
++    fun fingerprintMatching(file: File, stored: String?): String? =
++        if (stored == null || stored.startsWith("v2:")) {
++            fingerprint(file)
++        } else {
++            fingerprintLegacy(file)
++        }
++
++    /** Pre-v2 scheme, kept only to compare against old records once. */
++    private fun fingerprintLegacy(file: File): String? = runCatching {
+         val size = file.length()
+         val digest = MessageDigest.getInstance("SHA-256")
+         digest.update(size.toString().toByteArray(Charsets.UTF_8))
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/BackupRepositoryImpl.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/BackupRepositoryImpl.kt
+index 9d205af..78c80f0 100644
+--- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/BackupRepositoryImpl.kt
++++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/BackupRepositoryImpl.kt
+@@ -572,7 +572,8 @@ class BackupRepositoryImpl(
+         val records: MutableMap<String, BackupRecordEntity>,
+         val linked: Map<String, FileEntity>,
+         val unlinked: Map<Pair<String, Long>, List<FileEntity>>,
+-        val trashedKeys: Set<Pair<String, Long>>
++        /** Trashed copies by name+size, with their content hashes. */
++        val trashedHashes: Map<Pair<String, Long>, Set<String>>
+     )
+ 
+     private suspend fun loadScanIndex(chatId: Long?): ScanIndex = ScanIndex(
+@@ -583,8 +584,9 @@ class BackupRepositoryImpl(
+             .toMap(),
+         unlinked = fileDao.unlinkedRemoteFiles(chatId)
+             .groupBy { it.name to it.sizeBytes },
+-        trashedKeys = fileDao.trashedNameSizes(chatId)
+-            .map { it.name to it.sizeBytes }.toSet()
++        trashedHashes = fileDao.trashedNameSizes(chatId)
++            .groupBy({ it.name to it.sizeBytes }, { it.contentHash })
++            .mapValues { (_, hashes) -> hashes.filterNotNull().toSet() }
+     )
+ 
+     private suspend fun runBackup(trigger: BackupTrigger): AppResult<String?> {
+@@ -738,17 +740,19 @@ class BackupRepositoryImpl(
+                     phoneFavorites
+                 )
+             }
+-            val batchBytes = batch.sumOf { it.length() }
+             batch.clear()
+             // Uploads start now, while the scan keeps checking: the
+             // session stays SCANNING so it cannot settle early.
+-            val accepted = transferRepository.enqueueBackupBatch(
++            // Only bytes the queue actually accepted count toward the
++            // session total: a rejected file (too large, unreadable,
++            // gone) inflated totalBytes and the progress denominator.
++            val (accepted, acceptedBytes) = transferRepository.enqueueBackupBatch(
+                 fileIds, current.id,
+                 requeuePaused = trigger == BackupTrigger.MANUAL &&
+                     scanState.value?.paused != true
+-            ).getOrNull() ?: 0
++            ).getOrNull() ?: (0 to 0L)
+             enqueuedFiles += accepted
+-            enqueuedBytes += batchBytes
++            enqueuedBytes += acceptedBytes
+             // A file the queue rejected (too large, unreadable, gone)
+             // must not vanish: the session settles with errors instead
+             // of claiming everything is protected.
+@@ -807,7 +811,9 @@ class BackupRepositoryImpl(
+                     exclusions = exclusions,
+                     maxFileSizeBytes = maxSizeBytes,
+                     contentHashProvider = { Hashing.sha256(candidate) },
+-                    fingerprintProvider = { Hashing.fingerprint(candidate) }
++                    fingerprintProvider = {
++                        Hashing.fingerprintMatching(candidate, record?.fingerprint)
++                    }
+                 )
+                 if (decision == BackupDecision.BACKUP) {
+                     batch.add(candidate)
+@@ -815,9 +821,12 @@ class BackupRepositoryImpl(
+                 } else {
+                     if (decision == BackupDecision.SKIP_UNCHANGED) alreadySafe++
+                     reasons[decision] = (reasons[decision] ?: 0) + 1
+-                    // Legacy record without a fingerprint: backfill
+-                    // it now so the next same-size edit is caught.
+-                    if (record != null && record.fingerprint == null &&
++                    // Legacy record without a fingerprint (or with a
++                    // pre-v2 one, just compared in the old scheme):
++                    // backfill the current fingerprint now so the next
++                    // same-size edit is caught by the wider sampling.
++                    if (record != null &&
++                        record.fingerprint?.startsWith("v2:") != true &&
+                         decision == BackupDecision.SKIP_UNCHANGED
+                     ) {
+                         Hashing.fingerprint(candidate)?.let { fp ->
+@@ -968,7 +977,8 @@ class BackupRepositoryImpl(
+             }
+             return false
+         }
+-        if ((candidate.name to candidate.length()) in index.trashedKeys) {
++        if ((candidate.name to candidate.length()) in index.trashedHashes) {
++            // reviveTrashedCopy itself only revives on a hash match.
+             val revived = fileRepository.reviveTrashedCopy(candidate.absolutePath) {
+                 backupFolderIdFor(candidate, chatId)
+             }
+@@ -1058,8 +1068,14 @@ class BackupRepositoryImpl(
+             if (phoneFavorite && !existing.isFavorite) {
+                 fileRepository.setFilesFavorite(listOf(existing.id), true)
+             }
++            // Same size and mtime can still be an edit (that is how
++            // this file reached the backup queue): a stored hash that
++            // no longer matches must not ride along on the re-upload,
++            // or later duplicate/adopt checks trust the old content.
+             val changed = existing.sizeBytes != source.length() ||
+-                    existing.modifiedAt != source.lastModified()
++                    existing.modifiedAt != source.lastModified() ||
++                    (existing.contentHash != null &&
++                        Hashing.sha256(source) != existing.contentHash)
+             if (changed) {
+                 val media = mediaMetadataExtractor.extract(
+                     source, MimeTypes.fromFileName(source.name)
+@@ -1200,8 +1216,16 @@ class BackupRepositoryImpl(
+                         )
+                 ) continue
+                 // A trashed copy would be revived, an identical unlinked
+-                // cloud file adopted: neither is left to upload.
+-                if ((candidate.name to candidate.length()) in index.trashedKeys) continue
++                // cloud file adopted: neither is left to upload. Name+size
++                // alone proves nothing — the trashed copy only counts
++                // when its content hash matches, exactly as the revive
++                // in a real run requires.
++                val trashedHashes =
++                    index.trashedHashes[candidate.name to candidate.length()]
++                if (!trashedHashes.isNullOrEmpty()) {
++                    val hash = Hashing.sha256(candidate)
++                    if (hash != null && hash in trashedHashes) continue
++                }
+                 val unlinked = index.unlinked[candidate.name to candidate.length()]
+                     .orEmpty().filter { it.contentHash != null }
+                 if (unlinked.isNotEmpty()) {
+@@ -1225,9 +1249,20 @@ class BackupRepositoryImpl(
+                 exclusions = exclusions,
+                 maxFileSizeBytes = maxSizeMb.toLong() * 1024 * 1024,
+                 contentHashProvider = { Hashing.sha256(candidate) },
+-                fingerprintProvider = { Hashing.fingerprint(candidate) }
++                fingerprintProvider = {
++                    Hashing.fingerprintMatching(candidate, record?.fingerprint)
++                }
+             )
+-            if (decision == BackupDecision.BACKUP) left++
++            if (decision == BackupDecision.BACKUP) {
++                left++
++            } else if (record != null &&
++                record.fingerprint?.startsWith("v2:") != true &&
++                decision == BackupDecision.SKIP_UNCHANGED
++            ) {
++                Hashing.fingerprint(candidate)?.let { fp ->
++                    backupDao.upsertRecord(record.copy(fingerprint = fp))
++                }
++            }
+         }
+         // Unreadable folders: the true count is unknown, and 0 would
+         // claim Protected. Null = unknown, never protected.
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FileRepositoryImpl.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FileRepositoryImpl.kt
+index 701d5bd..ee8d6d3 100644
+--- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FileRepositoryImpl.kt
++++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FileRepositoryImpl.kt
+@@ -731,6 +731,9 @@ class FileRepositoryImpl(
+         if (ids.isNotEmpty()) reconcileLocalCopies(ids)
+     }
+ 
++    override suspend fun keptOfflineIds(ids: List<String>): List<String> =
++        ids.chunked(SQL_BATCH).flatMap { fileDao.keptOfflineIds(it) }
++
+     override suspend fun saveNote(
+         fileId: String?,
+         folderId: String?,
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/KeyBackupRepositoryImpl.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/KeyBackupRepositoryImpl.kt
+index 1bb7975..466edff 100644
+--- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/KeyBackupRepositoryImpl.kt
++++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/KeyBackupRepositoryImpl.kt
+@@ -29,6 +29,9 @@ class KeyBackupRepositoryImpl(
+         passphrase: CharArray,
+         hint: String?
+     ): AppResult<Unit> = runTelegram {
++        // Seal THIS account's content-key slot, never a previous
++        // account's key left bound on this phone.
++        runCatching { wrappedKeyRepository.bindAccount(telegramClient.getCurrentUser().id) }
+         val chatId = storageChatId()
+         val previous = existingBackup(chatId)
+         if (previous != null && !wrappedKeyRepository.exists(CryptoKeys.CONTENT)) {
+@@ -82,6 +85,8 @@ class KeyBackupRepositoryImpl(
+     }
+ 
+     override suspend fun restore(passphrase: CharArray): AppResult<Boolean> = runTelegram {
++        // Restored key lands in this account's slot only.
++        runCatching { wrappedKeyRepository.bindAccount(telegramClient.getCurrentUser().id) }
+         val blob = downloadBackupBlob()
+             ?: return@runTelegram AppResult.Failure(AppError.NotFound)
+         val key = keyBackupCodec.decode(blob, passphrase)
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/TransferRepositoryImpl.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/TransferRepositoryImpl.kt
+index 778479d..b1bb69b 100644
+--- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/TransferRepositoryImpl.kt
++++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/TransferRepositoryImpl.kt
+@@ -182,14 +182,21 @@ class TransferRepositoryImpl(
+             // recorded too, so they count against later chunks.
+             var budget = storageInspector.availableBytes() - STORAGE_MARGIN -
+                 transferDao.pendingDownloadBytes()
++            // Hidden/encrypted files never restore into a plain phone
++            // folder (the restore query already excludes them; this
++            // guards any other caller and the adopt step below).
++            val safeChunk = chunk.filter { fileId ->
++                val entity = fileDao.byId(fileId)
++                entity != null && !entity.isHidden && !entity.isEncrypted
++            }
+             // Adopt in-flight downloads of these files into the
+             // restore, so its state follows them to the end.
+-            transferDao.adoptDownloadsAsRestore(chunk)
+-            val already = transferDao.unfinishedFileIdsOfTypes(chunk, DOWNLOAD_TYPES).toSet()
+-            queued += already.size
+             val now = System.currentTimeMillis()
++            transferDao.adoptDownloadsAsRestore(safeChunk, now)
++            val already = transferDao.unfinishedFileIdsOfTypes(safeChunk, DOWNLOAD_TYPES).toSet()
++            queued += already.size
+             val transfers = mutableListOf<TransferEntity>()
+-            for (fileId in chunk) {
++            for (fileId in safeChunk) {
+                 if (fileId in already) continue
+                 val entity = fileDao.byId(fileId) ?: continue
+                 if (entity.remoteFileId == null) continue
+@@ -234,17 +241,28 @@ class TransferRepositoryImpl(
+         kickWorker()
+     }
+ 
+-    /** Success value = files now in the session queue (new + adopted). */
++    /**
++     * Success value = files now in the session queue (new + adopted)
++     * and their total bytes. Rejected files contribute neither, so the
++     * session total never counts bytes that will not move.
++     */
+     override suspend fun enqueueBackupBatch(
+         fileIds: List<String>,
+         sessionId: String,
+         requeuePaused: Boolean
+-    ): AppResult<Int> {
++    ): AppResult<Pair<Int, Long>> {
+         val outcome = enqueueBatch(fileIds, TransferType.BACKUP, sessionId, requeuePaused)
+-        return AppResult.Success(outcome.queued + outcome.waiting)
++        return AppResult.Success(
++            (outcome.queued + outcome.waiting) to outcome.acceptedBytes
++        )
+     }
+ 
+-    private data class BatchOutcome(val queued: Int, val tooBig: Int, val waiting: Int = 0)
++    private data class BatchOutcome(
++        val queued: Int,
++        val tooBig: Int,
++        val waiting: Int = 0,
++        val acceptedBytes: Long = 0
++    )
+ 
+     private suspend fun enqueueBatch(
+         fileIds: List<String>,
+@@ -260,10 +278,15 @@ class TransferRepositoryImpl(
+         var queued = 0
+         var waiting = 0
+         var tooBig = 0
++        var acceptedBytes = 0L
+ 
+         for (chunk in fileIds.distinct().chunked(SQL_BATCH)) enqueueLock.withLock {
+             val alreadyQueued = transferDao.unfinishedFileIdsOfTypes(chunk, UPLOAD_TYPES).toSet()
+             waiting += alreadyQueued.size
++            if (alreadyQueued.isNotEmpty()) {
++                acceptedBytes += fileDao.byIds(alreadyQueued.toList())
++                    .sumOf { it.sizeBytes }
++            }
+             if (sessionId != null && alreadyQueued.isNotEmpty()) {
+                 transferDao.adoptIntoSession(alreadyQueued.toList(), sessionId)
+                 if (requeuePaused) {
+@@ -335,10 +358,11 @@ class TransferRepositoryImpl(
+             if (transfers.isNotEmpty()) {
+                 transferDao.upsertAll(transfers)
+                 queued += transfers.size
++                acceptedBytes += transfers.sumOf { it.sizeBytes }
+             }
+         }
+         if (queued > 0 || waiting > 0) kickWorker()
+-        return BatchOutcome(queued, tooBig, waiting)
++        return BatchOutcome(queued, tooBig, waiting, acceptedBytes)
+     }
+ 
+     private suspend fun enqueue(
+@@ -362,9 +386,7 @@ class TransferRepositoryImpl(
+                 AppError.FreePlanFileTooLarge(1, prefs.gochaoMaxUploadMb)
+             )
+         }
+-        transferDao.unfinishedIdsForFilesOfTypes(listOf(fileId), UPLOAD_TYPES)
+-            .firstOrNull()
+-            ?.let { return AppResult.Success(it) }
++        existingUpload(fileId)?.let { return AppResult.Success(it) }
+ 
+         val limits = currentLimits()
+         val scratch = if (prefs.encryptFiles) {
+@@ -381,9 +403,7 @@ class TransferRepositoryImpl(
+         )?.let { return AppResult.Failure(it) }
+ 
+         return enqueueLock.withLock {
+-            transferDao.unfinishedIdsForFilesOfTypes(listOf(fileId), UPLOAD_TYPES)
+-                .firstOrNull()
+-                ?.let { return@withLock AppResult.Success(it) }
++            existingUpload(fileId)?.let { return@withLock AppResult.Success(it) }
+             fileDao.setBackupStateIfLocalOnly(entity.id, BackupState.QUEUED)
+             insertTransfer(
+                 entity.id,
+@@ -398,6 +418,26 @@ class TransferRepositoryImpl(
+         }
+     }
+ 
++    /**
++     * An upload already on the queue answers a new Upload tap — but a
++     * paused one must queue again, or the tap reports success while
++     * nothing ever runs (same fix as paused downloads above). The
++     * free-plan size check in [enqueue] runs before this, so a held
++     * big file cannot slip through by being resumed this way.
++     */
++    private suspend fun existingUpload(fileId: String): String? {
++        val existingId = transferDao
++            .unfinishedIdsForFilesOfTypes(listOf(fileId), UPLOAD_TYPES)
++            .firstOrNull() ?: return null
++        if (transferDao.byId(existingId)?.state == TransferState.PAUSED) {
++            transferDao.setState(
++                existingId, TransferState.QUEUED, System.currentTimeMillis()
++            )
++            kickWorker()
++        }
++        return existingId
++    }
++
+     private suspend fun insertTransfer(
+         fileId: String,
+         name: String,
+@@ -471,6 +511,13 @@ class TransferRepositoryImpl(
+             .forEach { cancel(it) }
+     }
+ 
++    override suspend fun cancelDownloadsForFiles(fileIds: List<String>) {
++        if (fileIds.isEmpty()) return
++        fileIds.chunked(SQL_BATCH)
++            .flatMap { transferDao.unfinishedIdsForFilesOfTypes(it, DOWNLOAD_TYPES) }
++            .forEach { cancel(it) }
++    }
++
+     override suspend fun pauseAll() {
+         transferDao.pauseAll(System.currentTimeMillis())
+         backupSessionTracker.refreshActive()
+diff --git a/shared/src/jvmCommonTest/kotlin/com/drdisagree/teledrive/domain/usecase/FakeFileRepository.kt b/shared/src/jvmCommonTest/kotlin/com/drdisagree/teledrive/domain/usecase/FakeFileRepository.kt
+index f590c6e..3bf15ef 100644
+--- a/shared/src/jvmCommonTest/kotlin/com/drdisagree/teledrive/domain/usecase/FakeFileRepository.kt
++++ b/shared/src/jvmCommonTest/kotlin/com/drdisagree/teledrive/domain/usecase/FakeFileRepository.kt
+@@ -1,6 +1,10 @@
+ package com.drdisagree.teledrive.domain.usecase
+ 
++import com.drdisagree.teledrive.core.common.AppResult
++import com.drdisagree.teledrive.core.files.LocalCleanup
+ import com.drdisagree.teledrive.domain.model.DriveFile
++import kotlinx.coroutines.flow.Flow
++import kotlinx.coroutines.flow.flowOf
+ import com.drdisagree.teledrive.domain.repository.FileRepository
+ import com.drdisagree.teledrive.testing.unused
+ 
+@@ -12,6 +16,9 @@ internal class FakeFileRepository(
+     private val staleCleared = mutableSetOf<String>()
+     val onlineOnlyFiles = mutableListOf<String>()
+     val offlineFolders = mutableListOf<String>()
++    val deletedLocalCopies = mutableListOf<String>()
++    var keptOffline = emptyList<String>()
++    var missingOfflineIds = emptyList<String>()
+ 
+     override suspend fun setFilesAvailableOffline(ids: List<String>, available: Boolean) {
+         (if (available) offlineFiles else onlineOnlyFiles) += ids
+@@ -26,6 +33,19 @@ internal class FakeFileRepository(
+     override suspend fun filesByIds(ids: List<String>) = all.filter { it.id in ids }
+         .map { if (it.id in staleCleared) it.copy(localPath = null) else it }
+ 
++    override suspend fun keptOfflineIds(ids: List<String>) =
++        keptOffline.filter { it in ids }
++
++    override suspend fun deleteLocalCopy(ids: List<String>): AppResult<LocalCleanup> {
++        deletedLocalCopies += ids
++        return AppResult.Success(LocalCleanup(ids.size))
++    }
++
++    override fun observeAvailableOfflineMissingIds(): Flow<List<String>> =
++        flowOf(missingOfflineIds)
++
++    override suspend fun reconcileAvailableOfflineLocalCopies() = Unit
++
+     override suspend fun reconcileLocalCopies(ids: List<String>) {
+         // A path under /stale/ simulates a copy deleted outside the app.
+         staleCleared += all.filter {
+diff --git a/shared/src/jvmCommonTest/kotlin/com/drdisagree/teledrive/domain/usecase/FakeTransferRepository.kt b/shared/src/jvmCommonTest/kotlin/com/drdisagree/teledrive/domain/usecase/FakeTransferRepository.kt
+index eaf9fc2..a0bd2a6 100644
+--- a/shared/src/jvmCommonTest/kotlin/com/drdisagree/teledrive/domain/usecase/FakeTransferRepository.kt
++++ b/shared/src/jvmCommonTest/kotlin/com/drdisagree/teledrive/domain/usecase/FakeTransferRepository.kt
+@@ -8,6 +8,11 @@ import com.drdisagree.teledrive.testing.unused
+ internal class FakeTransferRepository : TransferRepository by unused() {
+     val downloads = mutableListOf<String>()
+     val failIds = mutableSetOf<String>()
++    val cancelledDownloads = mutableListOf<String>()
++
++    override suspend fun cancelDownloadsForFiles(fileIds: List<String>) {
++        cancelledDownloads += fileIds
++    }
+ 
+     override suspend fun enqueueDownload(fileId: String, priority: Int): AppResult<String> {
+         if (fileId in failIds) return AppResult.Failure(AppError.InsufficientStorage(1, 0))
+diff --git a/shared/src/jvmCommonTest/kotlin/com/drdisagree/teledrive/domain/usecase/MakeAvailableOfflineUseCaseTest.kt b/shared/src/jvmCommonTest/kotlin/com/drdisagree/teledrive/domain/usecase/MakeAvailableOfflineUseCaseTest.kt
+index e38b03e..7803eeb 100644
+--- a/shared/src/jvmCommonTest/kotlin/com/drdisagree/teledrive/domain/usecase/MakeAvailableOfflineUseCaseTest.kt
++++ b/shared/src/jvmCommonTest/kotlin/com/drdisagree/teledrive/domain/usecase/MakeAvailableOfflineUseCaseTest.kt
+@@ -56,6 +56,35 @@ class MakeAvailableOfflineUseCaseTest {
+         assertEquals(listOf("remote"), files.onlineOnlyFiles)
+     }
+ 
++    @Test
++    fun `removing from offline cancels the download and drops the local copy`() = runBlocking {
++        makeAvailableOffline(listOf("local"), listOf("folder"), available = false)
++
++        // "local" is in the folder tree too: cancelled/deleted once.
++        assertEquals(listOf("local", "nested"), transfers.cancelledDownloads)
++        assertEquals(listOf("local", "nested"), files.deletedLocalCopies)
++    }
++
++    @Test
++    fun `a file still kept offline through a folder is left alone`() = runBlocking {
++        files.keptOffline = listOf("local")
++
++        makeAvailableOffline(listOf("local"), available = false)
++
++        assertTrue(transfers.cancelledDownloads.isEmpty())
++        assertTrue(files.deletedLocalCopies.isEmpty())
++    }
++
++    @Test
++    fun `download missing reports failures, never hides them`() = runBlocking {
++        files.missingOfflineIds = listOf("remote", "nested")
++        transfers.failIds += "nested"
++
++        val result = makeAvailableOffline.downloadMissing()
++
++        assertEquals(OfflineQueueResult(queued = 1, failed = 1), result)
++    }
++
+     @Test
+     fun `a queue failure is reported as failed, never as queued`() = runBlocking {
+         transfers.failIds += "remote"
+diff --git a/ui/src/commonMain/composeResources/values-bn/strings.xml b/ui/src/commonMain/composeResources/values-bn/strings.xml
+index b16221a..c4fe462 100644
+--- a/ui/src/commonMain/composeResources/values-bn/strings.xml
++++ b/ui/src/commonMain/composeResources/values-bn/strings.xml
+@@ -144,7 +144,6 @@
+     <string name="settings_telegram_account">টেলিগ্রাম অ্যাকাউন্ট</string>
+     <string name="settings_language">ভাষা</string>
+     <string name="settings_theme">থিম</string>
+-    <string name="settings_theme_color">থিমের রং</string>
+     <string name="settings_automatic_backup">অটো ব্যাকআপ</string>
+     <string name="settings_backup_folders_title">ব্যাকআপ ফোল্ডার</string>
+     <string name="settings_wi_fi_only">শুধু ওয়াই-ফাই-তে ব্যাকআপ</string>
+@@ -1070,11 +1069,6 @@
+         <item>৩ মাস পর</item>
+         <item>এক বছর পর</item>
+     </string-array>
+-    <string-array name="theme_labels">
+-        <item>হালকা</item>
+-        <item>গাঢ়</item>
+-        <item>সিস্টেম অনুসরণ করুন</item>
+-    </string-array>
+     <string-array name="language_labels">
+         <item>English</item>
+         <item>বাংলা</item>
+@@ -1147,10 +1141,6 @@
+     <string name="settings_shows_archived_collection_home">হোম স্ক্রিনে আর্কাইভ সংগ্রহ দেখায়</string>
+     <string name="settings_shows_hidden_collection_home">হোম স্ক্রিনে লুকানো সংগ্রহ দেখায়</string>
+     <string name="settings_app_icon">অ্যাপের আইকন</string>
+-    <string name="settings_color_style">রঙের স্টাইল</string>
+-    <string name="settings_color_style_system">সিস্টেমের রং অনুসরণ করে</string>
+-    <string name="settings_pure_black">খাঁটি কালো</string>
+-    <string name="settings_pure_black_summary">অন্ধকার মোডে কালো পেছন ব্যবহার করুন।</string>
+     <string name="settings_app_icon_note_desktop">মেঘ ড্রাইভ চলার সময় জানালা ও টাস্কবারের আইকন বদলায়।</string>
+     <string name="language_system">সিস্টেমের মূল</string>
+     <string name="language_russian">রুশ</string>
+@@ -1197,28 +1187,4 @@
+         <item>সোনা</item>
+         <item>মোনেট</item>
+     </string-array>
+-    <string-array name="theme_color_labels">
+-        <item>সিস্টেম</item>
+-        <item>নীল</item>
+-        <item>টিল</item>
+-        <item>সবুজ</item>
+-        <item>হলুদ</item>
+-        <item>কমলা</item>
+-        <item>লাল</item>
+-        <item>গোলাপি</item>
+-        <item>বেগুনি</item>
+-        <item>নীলচে বেগুনি</item>
+-        <item>বাদামি</item>
+-    </string-array>
+-    <string-array name="theme_style_labels">
+-        <item>টোনাল স্পট</item>
+-        <item>প্রাণবন্ত</item>
+-        <item>প্রকাশময়</item>
+-        <item>নিরপেক্ষ</item>
+-        <item>একরঙা</item>
+-        <item>বিশ্বস্ততা</item>
+-        <item>বিষয়বস্তু</item>
+-        <item>রংধনু</item>
+-        <item>ফলের সালাদ</item>
+-    </string-array>
+ </resources>
+diff --git a/ui/src/commonMain/composeResources/values-es/strings.xml b/ui/src/commonMain/composeResources/values-es/strings.xml
+index 4aca311..d8afbae 100644
+--- a/ui/src/commonMain/composeResources/values-es/strings.xml
++++ b/ui/src/commonMain/composeResources/values-es/strings.xml
+@@ -763,11 +763,6 @@
+     <string name="settings_theme">Tema</string>
+     <string name="settings_language">Idioma</string>
+     <string name="settings_app_icon">Icono de la app</string>
+-    <string name="settings_theme_color">Color del tema</string>
+-    <string name="settings_color_style">Estilo de color</string>
+-    <string name="settings_color_style_system">Sigue los colores del sistema</string>
+-    <string name="settings_pure_black">Negro puro</string>
+-    <string name="settings_pure_black_summary">Usa un fondo negro en el modo oscuro.</string>
+     <string name="settings_app_icon_note_android">Algunos launchers eliminan el acceso directo de la pantalla de inicio al cambiar el icono.</string>
+     <string name="settings_app_icon_note_desktop">Cambia el icono de la ventana y de la barra de tareas mientras TeleDrive está en ejecución.</string>
+     <string name="language_system">Predeterminado del sistema</string>
+@@ -1013,11 +1008,6 @@
+         <item>Después de 3 meses</item>
+         <item>Después de un año</item>
+     </string-array>
+-    <string-array name="theme_labels">
+-        <item>Claro</item>
+-        <item>Oscuro</item>
+-        <item>Seguir el sistema</item>
+-    </string-array>
+     <string-array name="language_labels">
+         <item>Predeterminado del sistema</item>
+         <item>English</item>
+@@ -1043,28 +1033,4 @@
+         <item>Oro</item>
+         <item>Monet</item>
+     </string-array>
+-    <string-array name="theme_color_labels">
+-        <item>Sistema</item>
+-        <item>Azul</item>
+-        <item>Verde azulado</item>
+-        <item>Verde</item>
+-        <item>Amarillo</item>
+-        <item>Naranja</item>
+-        <item>Rojo</item>
+-        <item>Rosa</item>
+-        <item>Morado</item>
+-        <item>Índigo</item>
+-        <item>Marrón</item>
+-    </string-array>
+-    <string-array name="theme_style_labels">
+-        <item>Tonal</item>
+-        <item>Vibrante</item>
+-        <item>Expresivo</item>
+-        <item>Neutro</item>
+-        <item>Monocromo</item>
+-        <item>Fidelidad</item>
+-        <item>Contenido</item>
+-        <item>Arcoíris</item>
+-        <item>Macedonia</item>
+-    </string-array>
+ </resources>
+diff --git a/ui/src/commonMain/composeResources/values-hi/strings.xml b/ui/src/commonMain/composeResources/values-hi/strings.xml
+index 8a311bb..a94affb 100644
+--- a/ui/src/commonMain/composeResources/values-hi/strings.xml
++++ b/ui/src/commonMain/composeResources/values-hi/strings.xml
+@@ -835,11 +835,6 @@
+         <item>3 महीने बाद</item>
+         <item>एक साल बाद</item>
+     </string-array>
+-    <string-array name="theme_labels">
+-        <item>हल्का</item>
+-        <item>गहरा</item>
+-        <item>सिस्टम जैसा</item>
+-    </string-array>
+     <string-array name="language_labels">
+         <item>English</item>
+         <item>বাংলা</item>
+@@ -1088,11 +1083,6 @@
+     <string name="settings_shows_archived_collection_home">होम स्क्रीन पर आर्काइव संग्रह दिखाता है</string>
+     <string name="settings_shows_hidden_collection_home">होम स्क्रीन पर छिपा संग्रह दिखाता है</string>
+     <string name="settings_app_icon">ऐप का आइकन</string>
+-    <string name="settings_theme_color">थीम का रंग</string>
+-    <string name="settings_color_style">रंग की स्टाइल</string>
+-    <string name="settings_color_style_system">सिस्टम के रंगों का पालन करता है</string>
+-    <string name="settings_pure_black">शुद्ध काला</string>
+-    <string name="settings_pure_black_summary">अँधेरे मोड में काली पृष्ठभूमि इस्तेमाल करें।</string>
+     <string name="settings_app_icon_note_desktop">मेघ ड्राइव चलते समय विंडो और टास्कबार का आइकन बदलता है।</string>
+     <string name="language_system">सिस्टम का मूल</string>
+     <string name="language_russian">रूसी</string>
+@@ -1197,28 +1187,4 @@
+         <item>सोना</item>
+         <item>मोने</item>
+     </string-array>
+-    <string-array name="theme_color_labels">
+-        <item>सिस्टम</item>
+-        <item>नीला</item>
+-        <item>टील</item>
+-        <item>हरा</item>
+-        <item>पीला</item>
+-        <item>नारंगी</item>
+-        <item>लाल</item>
+-        <item>गुलाबी</item>
+-        <item>बैंगनी</item>
+-        <item>नील-बैंगनी</item>
+-        <item>भूरा</item>
+-    </string-array>
+-    <string-array name="theme_style_labels">
+-        <item>टोनल स्पॉट</item>
+-        <item>जीवंत</item>
+-        <item>अभिव्यंजक</item>
+-        <item>तटस्थ</item>
+-        <item>एक-रंगा</item>
+-        <item>विश्वसनीयता</item>
+-        <item>सामग्री</item>
+-        <item>इंद्रधनुष</item>
+-        <item>फलों का सलाद</item>
+-    </string-array>
+ </resources>
+diff --git a/ui/src/commonMain/composeResources/values-id/strings.xml b/ui/src/commonMain/composeResources/values-id/strings.xml
+index 86f0d85..81e8f05 100644
+--- a/ui/src/commonMain/composeResources/values-id/strings.xml
++++ b/ui/src/commonMain/composeResources/values-id/strings.xml
+@@ -758,11 +758,6 @@
+     <string name="settings_theme">Tema</string>
+     <string name="settings_language">Bahasa</string>
+     <string name="settings_app_icon">Ikon aplikasi</string>
+-    <string name="settings_theme_color">Warna tema</string>
+-    <string name="settings_color_style">Gaya warna</string>
+-    <string name="settings_color_style_system">Mengikuti warna sistem</string>
+-    <string name="settings_pure_black">Hitam pekat</string>
+-    <string name="settings_pure_black_summary">Gunakan latar hitam pada mode gelap.</string>
+     <string name="settings_app_icon_note_android">Beberapa launcher menghapus pintasan layar utama saat ikon diganti.</string>
+     <string name="settings_app_icon_note_desktop">Mengganti ikon jendela dan taskbar selama TeleDrive berjalan.</string>
+     <string name="language_system">Sistem Default</string>
+@@ -1008,11 +1003,6 @@
+         <item>Setelah 3 Bulan</item>
+         <item>Setelah 1 Tahun</item>
+     </string-array>
+-    <string-array name="theme_labels">
+-        <item>Terang</item>
+-        <item>Gelap</item>
+-        <item>Ikuti Sistem</item>
+-    </string-array>
+     <string-array name="language_labels">
+         <item>Sistem Default</item>
+         <item>English</item>
+@@ -1038,28 +1028,4 @@
+         <item>Emas</item>
+         <item>Monet</item>
+     </string-array>
+-    <string-array name="theme_color_labels">
+-        <item>Sistem</item>
+-        <item>Biru</item>
+-        <item>Hijau toska</item>
+-        <item>Hijau</item>
+-        <item>Kuning</item>
+-        <item>Oranye</item>
+-        <item>Merah</item>
+-        <item>Merah muda</item>
+-        <item>Ungu</item>
+-        <item>Nila</item>
+-        <item>Cokelat</item>
+-    </string-array>
+-    <string-array name="theme_style_labels">
+-        <item>Tonal</item>
+-        <item>Cerah</item>
+-        <item>Ekspresif</item>
+-        <item>Netral</item>
+-        <item>Monokrom</item>
+-        <item>Fidelitas</item>
+-        <item>Konten</item>
+-        <item>Pelangi</item>
+-        <item>Salad buah</item>
+-    </string-array>
+ </resources>
+diff --git a/ui/src/commonMain/composeResources/values-it/strings.xml b/ui/src/commonMain/composeResources/values-it/strings.xml
+index 18629bb..c42ef94 100644
+--- a/ui/src/commonMain/composeResources/values-it/strings.xml
++++ b/ui/src/commonMain/composeResources/values-it/strings.xml
+@@ -763,11 +763,6 @@
+     <string name="settings_theme">Tema</string>
+     <string name="settings_language">Lingua</string>
+     <string name="settings_app_icon">Icona dell'app</string>
+-    <string name="settings_theme_color">Colore del tema</string>
+-    <string name="settings_color_style">Stile colore</string>
+-    <string name="settings_color_style_system">Segue i colori di sistema</string>
+-    <string name="settings_pure_black">Nero puro</string>
+-    <string name="settings_pure_black_summary">Usa uno sfondo nero nel tema scuro.</string>
+     <string name="settings_app_icon_note_android">Alcuni launcher rimuovono la scorciatoia dalla schermata Home quando l'icona cambia.</string>
+     <string name="settings_app_icon_note_desktop">Cambia l'icona della finestra e della barra delle applicazioni mentre TeleDrive è in esecuzione.</string>
+     <string name="language_system">Predefinito di sistema</string>
+@@ -1013,11 +1008,6 @@
+         <item>Dopo 3 mesi</item>
+         <item>Dopo un anno</item>
+     </string-array>
+-    <string-array name="theme_labels">
+-        <item>Chiaro</item>
+-        <item>Scuro</item>
+-        <item>Segui il sistema</item>
+-    </string-array>
+     <string-array name="language_labels">
+         <item>Predefinito di sistema</item>
+         <item>English</item>
+@@ -1043,29 +1033,5 @@
+         <item>Oro</item>
+         <item>Monet</item>
+     </string-array>
+-    <string-array name="theme_color_labels">
+-        <item>Sistema</item>
+-        <item>Blu</item>
+-        <item>Verde acqua</item>
+-        <item>Verde</item>
+-        <item>Giallo</item>
+-        <item>Arancione</item>
+-        <item>Rosso</item>
+-        <item>Rosa</item>
+-        <item>Viola</item>
+-        <item>Indaco</item>
+-        <item>Marrone</item>
+-    </string-array>
+-    <string-array name="theme_style_labels">
+-        <item>Tonale</item>
+-        <item>Vivace</item>
+-        <item>Espressivo</item>
+-        <item>Neutro</item>
+-        <item>Monocromatico</item>
+-        <item>Fedele</item>
+-        <item>Contenuto</item>
+-        <item>Arcobaleno</item>
+-        <item>Macedonia</item>
+-    </string-array>
+ </resources>
+ 	
+diff --git a/ui/src/commonMain/composeResources/values-pt-rBR/strings.xml b/ui/src/commonMain/composeResources/values-pt-rBR/strings.xml
+index b0534ba..359bb52 100644
+--- a/ui/src/commonMain/composeResources/values-pt-rBR/strings.xml
++++ b/ui/src/commonMain/composeResources/values-pt-rBR/strings.xml
+@@ -763,11 +763,6 @@
+     <string name="settings_theme">Tema</string>
+     <string name="settings_language">Idioma</string>
+     <string name="settings_app_icon">Ícone do app</string>
+-    <string name="settings_theme_color">Cor do tema</string>
+-    <string name="settings_color_style">Estilo de cor</string>
+-    <string name="settings_color_style_system">Segue as cores do sistema</string>
+-    <string name="settings_pure_black">Preto puro</string>
+-    <string name="settings_pure_black_summary">Usa fundo preto no modo escuro.</string>
+     <string name="settings_app_icon_note_android">Alguns launchers removem o atalho da tela inicial quando o ícone muda.</string>
+     <string name="settings_app_icon_note_desktop">Muda o ícone da janela e da barra de tarefas enquanto o TeleDrive está em execução.</string>
+     <string name="language_system">Padrão do sistema</string>
+@@ -1010,11 +1005,6 @@
+         <item>Após 3 meses</item>
+         <item>Após 1 ano</item>
+     </string-array>
+-    <string-array name="theme_labels">
+-        <item>Claro</item>
+-        <item>Escuro</item>
+-        <item>Seguir o sistema</item>
+-    </string-array>
+     <string-array name="language_labels">
+         <item>Padrão do sistema</item>
+         <item>English</item>
+@@ -1040,28 +1030,4 @@
+         <item>Ouro</item>
+         <item>Monet</item>
+     </string-array>
+-    <string-array name="theme_color_labels">
+-        <item>Sistema</item>
+-        <item>Azul</item>
+-        <item>Verde-azulado</item>
+-        <item>Verde</item>
+-        <item>Amarelo</item>
+-        <item>Laranja</item>
+-        <item>Vermelho</item>
+-        <item>Rosa</item>
+-        <item>Roxo</item>
+-        <item>Índigo</item>
+-        <item>Marrom</item>
+-    </string-array>
+-    <string-array name="theme_style_labels">
+-        <item>Tonal</item>
+-        <item>Vibrante</item>
+-        <item>Expressivo</item>
+-        <item>Neutro</item>
+-        <item>Monocromático</item>
+-        <item>Fidelidade</item>
+-        <item>Conteúdo</item>
+-        <item>Arco-íris</item>
+-        <item>Salada de frutas</item>
+-    </string-array>
+ </resources>
+diff --git a/ui/src/commonMain/composeResources/values-ru/strings.xml b/ui/src/commonMain/composeResources/values-ru/strings.xml
+index 0f5ec35..36a0eef 100644
+--- a/ui/src/commonMain/composeResources/values-ru/strings.xml
++++ b/ui/src/commonMain/composeResources/values-ru/strings.xml
+@@ -791,11 +791,6 @@
+     <string name="settings_theme">Тема оформления</string>
+     <string name="settings_language">Язык приложения</string>
+     <string name="settings_app_icon">Значок приложения</string>
+-    <string name="settings_theme_color">Цвет темы</string>
+-    <string name="settings_color_style">Стиль цвета</string>
+-    <string name="settings_color_style_system">Следует системным цветам</string>
+-    <string name="settings_pure_black">Чисто чёрный</string>
+-    <string name="settings_pure_black_summary">Чёрный фон в тёмной теме.</string>
+     <string name="settings_app_icon_note_android">Некоторые лаунчеры удаляют ярлык с главного экрана при смене значка.</string>
+     <string name="settings_app_icon_note_desktop">Меняет значок окна и панели задач, пока TeleDrive запущен.</string>
+     <string name="language_system">Системный (по умолчанию)</string>
+@@ -1038,11 +1033,6 @@
+         <item>Через 3 месяца</item>
+         <item>Через год</item>
+     </string-array>
+-    <string-array name="theme_labels">
+-        <item>Светлая</item>
+-        <item>Тёмная</item>
+-        <item>Системная</item>
+-    </string-array>
+     <string-array name="language_labels">
+         <item>Системный (по умолчанию)</item>
+         <item>English</item>
+@@ -1068,28 +1058,4 @@
+         <item>Золото</item>
+         <item>Monet</item>
+     </string-array>
+-    <string-array name="theme_color_labels">
+-        <item>Системный</item>
+-        <item>Синий</item>
+-        <item>Бирюзовый</item>
+-        <item>Зелёный</item>
+-        <item>Жёлтый</item>
+-        <item>Оранжевый</item>
+-        <item>Красный</item>
+-        <item>Розовый</item>
+-        <item>Фиолетовый</item>
+-        <item>Индиго</item>
+-        <item>Коричневый</item>
+-    </string-array>
+-    <string-array name="theme_style_labels">
+-        <item>Тональный</item>
+-        <item>Яркий</item>
+-        <item>Выразительный</item>
+-        <item>Нейтральный</item>
+-        <item>Монохромный</item>
+-        <item>Точный</item>
+-        <item>Контентный</item>
+-        <item>Радужный</item>
+-        <item>Фруктовый</item>
+-    </string-array>
+ </resources>
+diff --git a/ui/src/commonMain/composeResources/values-zh-rCN/strings.xml b/ui/src/commonMain/composeResources/values-zh-rCN/strings.xml
+index 9e0380e..810632b 100644
+--- a/ui/src/commonMain/composeResources/values-zh-rCN/strings.xml
++++ b/ui/src/commonMain/composeResources/values-zh-rCN/strings.xml
+@@ -749,11 +749,6 @@
+     <string name="settings_theme">主题</string>
+     <string name="settings_language">语言</string>
+     <string name="settings_app_icon">应用图标</string>
+-    <string name="settings_theme_color">主题颜色</string>
+-    <string name="settings_color_style">配色风格</string>
+-    <string name="settings_color_style_system">跟随系统颜色</string>
+-    <string name="settings_pure_black">纯黑</string>
+-    <string name="settings_pure_black_summary">深色模式下使用纯黑背景。</string>
+     <string name="settings_app_icon_note_android">部分启动器会在图标更改时移除主屏幕快捷方式。</string>
+     <string name="settings_app_icon_note_desktop">在 TeleDrive 运行时更改窗口和任务栏图标。</string>
+     <string name="language_system">跟随系统</string>
+@@ -996,11 +991,6 @@
+         <item>3 个月后</item>
+         <item>1 年后</item>
+     </string-array>
+-    <string-array name="theme_labels">
+-        <item>浅色</item>
+-        <item>深色</item>
+-        <item>跟随系统</item>
+-    </string-array>
+     <string-array name="language_labels">
+         <item>跟随系统</item>
+         <item>English</item>
+@@ -1026,28 +1016,4 @@
+         <item>金色</item>
+         <item>Monet</item>
+     </string-array>
+-    <string-array name="theme_color_labels">
+-        <item>系统</item>
+-        <item>蓝色</item>
+-        <item>青色</item>
+-        <item>绿色</item>
+-        <item>黄色</item>
+-        <item>橙色</item>
+-        <item>红色</item>
+-        <item>粉色</item>
+-        <item>紫色</item>
+-        <item>靛蓝</item>
+-        <item>棕色</item>
+-    </string-array>
+-    <string-array name="theme_style_labels">
+-        <item>色调点缀</item>
+-        <item>鲜艳</item>
+-        <item>表现力</item>
+-        <item>中性</item>
+-        <item>单色</item>
+-        <item>保真</item>
+-        <item>内容</item>
+-        <item>彩虹</item>
+-        <item>水果沙拉</item>
+-    </string-array>
+ </resources>
+diff --git a/ui/src/commonMain/composeResources/values/strings.xml b/ui/src/commonMain/composeResources/values/strings.xml
+index e2e08eb..d0e0eec 100644
+--- a/ui/src/commonMain/composeResources/values/strings.xml
++++ b/ui/src/commonMain/composeResources/values/strings.xml
+@@ -763,11 +763,6 @@
+     <string name="settings_theme">Theme</string>
+     <string name="settings_language">Language</string>
+     <string name="settings_app_icon">App icon</string>
+-    <string name="settings_theme_color">Theme color</string>
+-    <string name="settings_color_style">Color style</string>
+-    <string name="settings_color_style_system">Follows system colors</string>
+-    <string name="settings_pure_black">Pure black</string>
+-    <string name="settings_pure_black_summary">Use a black background in dark mode.</string>
+     <string name="settings_app_icon_note_android">Some launchers remove the home screen shortcut when the icon changes.</string>
+     <string name="settings_app_icon_note_desktop">Changes the window and taskbar icon while Megh Drive is running.</string>
+     <string name="language_system">System default</string>
+@@ -1022,11 +1017,6 @@
+         <item>After 3 months</item>
+         <item>After a year</item>
+     </string-array>
+-    <string-array name="theme_labels">
+-        <item>Light</item>
+-        <item>Dark</item>
+-        <item>Follow system</item>
+-    </string-array>
+     <string-array name="language_labels">
+         <item>English</item>
+         <item>বাংলা</item>
+@@ -1047,30 +1037,6 @@
+         <item>Gold</item>
+         <item>Monet</item>
+     </string-array>
+-    <string-array name="theme_color_labels">
+-        <item>System</item>
+-        <item>Blue</item>
+-        <item>Teal</item>
+-        <item>Green</item>
+-        <item>Yellow</item>
+-        <item>Orange</item>
+-        <item>Red</item>
+-        <item>Pink</item>
+-        <item>Purple</item>
+-        <item>Indigo</item>
+-        <item>Brown</item>
+-    </string-array>
+-    <string-array name="theme_style_labels">
+-        <item>Tonal spot</item>
+-        <item>Vibrant</item>
+-        <item>Expressive</item>
+-        <item>Neutral</item>
+-        <item>Monochrome</item>
+-        <item>Fidelity</item>
+-        <item>Content</item>
+-        <item>Rainbow</item>
+-        <item>Fruit salad</item>
+-    </string-array>
+     <string name="language_bangla">বাংলা</string>
+     <string name="language_hindi">हिन्दी</string>
+     <string name="home_hero_title">Safely stored in Telegram</string>
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/AppViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/AppViewModel.kt
+index f1b7792..64e2938 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/AppViewModel.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/AppViewModel.kt
+@@ -3,6 +3,7 @@ package com.drdisagree.teledrive.presentation
+ import androidx.lifecycle.ViewModel
+ import androidx.lifecycle.viewModelScope
+ import com.drdisagree.teledrive.core.common.AppResult
++import com.drdisagree.teledrive.core.crypto.WrappedKeyRepository
+ import com.drdisagree.teledrive.core.publish.PublishScheduler
+ import com.drdisagree.teledrive.core.security.AppLockManager
+ import com.drdisagree.teledrive.core.telegram.TelegramAuthState
+@@ -49,7 +50,8 @@ class AppViewModel(
+     private val publishScheduler: PublishScheduler,
+     private val updateChecker: UpdateChecker,
+     private val damagedUploads: DamagedUploads,
+-    private val powerSaveMonitor: PowerSaveMonitor
++    private val powerSaveMonitor: PowerSaveMonitor,
++    private val wrappedKeyRepository: WrappedKeyRepository
+ ) : ViewModel() {
+ 
+     val damagedUploadNames: StateFlow<List<String>> = damagedUploads.pending
+@@ -106,6 +108,18 @@ class AppViewModel(
+             if (started is AppResult.Failure) _sessionBroken.value = true
+         }
+         checkForUpdate()
++        // Bind the encrypt (content) key to the signed-in account as
++        // soon as sign-in is Ready, before sync/backup can encrypt
++        // or decrypt with another account's key slot.
++        telegramAuthRepository.authState
++            .filter { it == TelegramAuthState.Ready }
++            .onEach {
++                val user = telegramAuthRepository.getCurrentUser()
++                if (user is AppResult.Success) {
++                    wrappedKeyRepository.bindAccount(user.value.id)
++                }
++            }
++            .launchIn(viewModelScope)
+         telegramAuthRepository.sessionRevoked
+             .onEach { if (uiState.value.onboardingComplete) _sessionRevoked.value = true }
+             .launchIn(viewModelScope)
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLock.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLock.kt
+index 26f95b9..ca31200 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLock.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLock.kt
+@@ -451,6 +451,15 @@ class GochaoLock(
+             registerRecoveryCheck(ok)
+             return@withLock ok
+         }
++        // Signed out / another account's slot: the code itself is
++        // never shown, but a yes/no check against every slot on this
++        // phone keeps PIN reset working for the phone's owner (the
++        // attempt cap above still applies). Without this, adopting
++        // the legacy slot would lock a signed-out owner out.
++        if (recoveryCodeMatchesAnySlot(normalized)) {
++            registerRecoveryCheck(true)
++            return@withLock true
++        }
+         // No local copy (new phone): a successful restore proves the code.
+         // This path is only for PIN reset; the key it installs is the same
+         // account key, so no file becomes unreadable.
+@@ -497,6 +506,84 @@ class GochaoLock(
+         data class Failed(val message: String) : Recovery
+     }
+ 
++    /**
++     * Recovery-code storage is per Telegram account: a second account
++     * signing in on this phone must neither see nor reuse the first
++     * account's code (it seals that account's content key). The
++     * pre-binding legacy slot is adopted by the first signed-in
++     * account that touches it — copied to its slot and removed — so
++     * an existing user's code keeps working exactly as before.
++     * Signed out (no account readable) the legacy slot is used, as
++     * before; a code is never shown for another account's slot.
++     */
++    private class RecoveryKeys(uid: Long?) {
++        // uid == null = the legacy (pre-binding) slot names.
++        val plain = stringPreferencesKey(
++            if (uid == null) "gochao_recovery_code"
++            else "gochao_recovery_code_$uid"
++        )
++        val wrapped = stringPreferencesKey(
++            if (uid == null) "gochao_recovery_code_wrapped"
++            else "gochao_recovery_code_wrapped_$uid"
++        )
++        val sent = booleanPreferencesKey(
++            if (uid == null) "gochao_recovery_sent"
++            else "gochao_recovery_sent_$uid"
++        )
++        val kind = stringPreferencesKey(
++            if (uid == null) "gochao_recovery_kind"
++            else "gochao_recovery_kind_$uid"
++        )
++        val confirmed = booleanPreferencesKey(
++            if (uid == null) "gochao_recovery_confirmed"
++            else "gochao_recovery_confirmed_$uid"
++        )
++    }
++
++    private suspend fun currentTelegramId(): Long? {
++        val uid = runCatching { telegramClient.getCurrentUser().id }.getOrNull()
++        // Keep the content-key slot bound to the same account.
++        if (uid != null) runCatching { wrappedKeyRepository.bindAccount(uid) }
++        return uid
++    }
++
++    private suspend fun recoveryKeys(): RecoveryKeys {
++        val uid = currentTelegramId()
++        val keys = RecoveryKeys(uid)
++        if (uid != null) {
++            runCatching {
++                dataStore.edit { p ->
++                    val slotEmpty = p[keys.wrapped] == null && p[keys.plain] == null &&
++                        p[keys.kind] == null
++                    val legacyPresent = p[RECOVERY_WRAPPED] != null ||
++                        p[RECOVERY] != null || p[RECOVERY_KIND] != null
++                    if (slotEmpty && legacyPresent) {
++                        p[RECOVERY_WRAPPED]?.let { p[keys.wrapped] = it }
++                        p[RECOVERY]?.let { p[keys.plain] = it }
++                        p[RECOVERY_SENT]?.let { p[keys.sent] = it }
++                        p[RECOVERY_KIND]?.let { p[keys.kind] = it }
++                        p[RECOVERY_CONFIRMED]?.let { p[keys.confirmed] = it }
++                        p.remove(RECOVERY_WRAPPED); p.remove(RECOVERY)
++                        p.remove(RECOVERY_SENT); p.remove(RECOVERY_KIND)
++                        p.remove(RECOVERY_CONFIRMED)
++                    }
++                }
++            }
++        }
++        return keys
++    }
++
++    /**
++     * Best-effort removal of a replaced/retired code from Saved
++     * Messages, where it sat in plain text. Copies the user
++     * forwarded or screenshotted cannot be recalled.
++     */
++    private fun deleteSavedCode(code: String) {
++        scope.launch {
++            runCatching { telegramClient.deleteSavedMessagesContaining(code) }
++        }
++    }
++
+     /**
+      * Returns the recovery code IMMEDIATELY (existing or freshly generated,
+      * stored wrapped on this phone) and starts sealing the key backup +
+@@ -504,23 +591,27 @@ class GochaoLock(
+      * Never blocks on the network, never fails the toggle.
+      */
+     suspend fun ensureRecoveryCode(replace: Boolean = false): Recovery {
++        val keys = recoveryKeys()
+         val prefs = settingsRepository.preferences.first()
+-        val existing = storedRecoveryCode()
++        val existing = storedRecoveryCode(keys)
+         if (!replace && existing != null) {
+-            val sent = dataStore.data.first()[RECOVERY_SENT] == true
++            val sent = dataStore.data.first()[keys.sent] == true
+             if (prefs.recoveryBackupPending) retryRecoveryDelivery()
+             return Recovery.Created(existing, sent, prefs.keyBackupCreated)
+         }
+         if (!replace && prefs.keyBackupCreated && existing == null &&
+-            dataStore.data.first()[RECOVERY_KIND] == KIND_PASSPHRASE
++            dataStore.data.first()[keys.kind] == KIND_PASSPHRASE
+         ) {
+             return Recovery.AlreadyExists
+         }
++        // Replacing: the old code's plain copy in Saved Messages is
++        // removed (best effort) so a dead code does not sit there.
++        if (replace && existing != null) deleteSavedCode(existing)
+         val code = newRecoveryCode()
+-        storeRecoveryCode(code)
++        storeRecoveryCode(code, keys)
+         dataStore.edit {
+-            it[RECOVERY_SENT] = false
+-            it[RECOVERY_KIND] = KIND_AUTO
++            it[keys.sent] = false
++            it[keys.kind] = KIND_AUTO
+         }
+         settingsRepository.update { it.copy(recoveryBackupPending = true) }
+         _recoveryStatus.value = RecoveryStatus.SENDING
+@@ -537,14 +628,16 @@ class GochaoLock(
+      * with retry; a failure never blocks or hides the code.
+      */
+     suspend fun prepareRecoveryCode(replace: Boolean = false): String {
+-        val existing = storedRecoveryCode()
++        val keys = recoveryKeys()
++        val existing = storedRecoveryCode(keys)
+         if (existing != null && !replace) return existing
++        if (replace && existing != null) deleteSavedCode(existing)
+         val code = newRecoveryCode()
+-        storeRecoveryCode(code)
++        storeRecoveryCode(code, keys)
+         dataStore.edit {
+-            it[RECOVERY_SENT] = false
+-            it[RECOVERY_KIND] = KIND_AUTO
+-            it.remove(RECOVERY_CONFIRMED)
++            it[keys.sent] = false
++            it[keys.kind] = KIND_AUTO
++            it.remove(keys.confirmed)
+         }
+         settingsRepository.update { it.copy(recoveryBackupPending = true) }
+         return code
+@@ -573,7 +666,10 @@ class GochaoLock(
+     }
+ 
+     /** User confirmed "I saved it" on the recovery-code screen. */
+-    suspend fun confirmRecoverySaved() = dataStore.edit { it[RECOVERY_CONFIRMED] = true }
++    suspend fun confirmRecoverySaved() {
++        val keys = recoveryKeys()
++        dataStore.edit { it[keys.confirmed] = true }
++    }
+ 
+     /**
+      * Background delivery: seal the key backup with the code (retrying),
+@@ -633,9 +729,10 @@ class GochaoLock(
+     suspend fun encryptionReadyWithoutCode(): Boolean {
+         val prefs = settingsRepository.preferences.first()
+         if (!prefs.keyBackupCreated || prefs.recoveryBackupPending) return false
++        val keys = recoveryKeys()
+         val p = dataStore.data.first()
+-        return p[RECOVERY_KIND] == KIND_PASSPHRASE || p[RECOVERY_SENT] == true ||
+-            p[RECOVERY_CONFIRMED] == true
++        return p[keys.kind] == KIND_PASSPHRASE || p[keys.sent] == true ||
++            p[keys.confirmed] == true
+     }
+ 
+     /**
+@@ -643,10 +740,16 @@ class GochaoLock(
+      * code stops being shown. (Before, it was forgotten before the backup
+      * succeeded, which could strand the old backup.)
+      */
+-    suspend fun markPassphraseBackup() = dataStore.edit {
+-        it.remove(RECOVERY); it.remove(RECOVERY_WRAPPED); it.remove(RECOVERY_SENT)
+-        it.remove(RECOVERY_CONFIRMED)
+-        it[RECOVERY_KIND] = KIND_PASSPHRASE
++    suspend fun markPassphraseBackup() {
++        val keys = recoveryKeys()
++        val old = storedRecoveryCode(keys)
++        dataStore.edit {
++            it.remove(keys.plain); it.remove(keys.wrapped); it.remove(keys.sent)
++            it.remove(keys.confirmed)
++            it[keys.kind] = KIND_PASSPHRASE
++        }
++        // The retired auto code's plain Saved Messages copy goes too.
++        if (old != null) deleteSavedCode(old)
+     }
+ 
+     suspend fun forgetRecoveryCode() = markPassphraseBackup()
+@@ -659,7 +762,10 @@ class GochaoLock(
+             )
+             true
+         } catch (e: Exception) { false }
+-        if (sent) dataStore.edit { it[RECOVERY_SENT] = true }
++        if (sent) {
++            val keys = recoveryKeys()
++            dataStore.edit { it[keys.sent] = true }
++        }
+         return sent
+     }
+ 
+@@ -670,20 +776,23 @@ class GochaoLock(
+ 
+     // Recovery code at rest: wrapped with a Keystore-backed local key,
+     // never plain text in DataStore. Old plain copies are migrated on read.
+-    private suspend fun storeRecoveryCode(code: String) {
++    private suspend fun storeRecoveryCode(code: String, keys: RecoveryKeys) {
+         val wrapKey = withContext(Dispatchers.IO) {
+             wrappedKeyRepository.getOrCreate(RECOVERY_WRAP_KEY)
+         }
+         val sealed = streamCrypto.encryptBytes(wrapKey, code.toByteArray(Charsets.UTF_8))
+         dataStore.edit {
+-            it[RECOVERY_WRAPPED] = b64(sealed)
+-            it.remove(RECOVERY)
++            it[keys.wrapped] = b64(sealed)
++            it.remove(keys.plain)
+         }
+     }
+ 
+-    private suspend fun storedRecoveryCode(): String? {
++    private suspend fun storedRecoveryCode(
++        keys: RecoveryKeys? = null
++    ): String? {
++        val slot = keys ?: recoveryKeys()
+         val p = dataStore.data.first()
+-        p[RECOVERY_WRAPPED]?.let { wrapped ->
++        p[slot.wrapped]?.let { wrapped ->
+             val wrapKey = withContext(Dispatchers.IO) {
+                 runCatching { wrappedKeyRepository.get(RECOVERY_WRAP_KEY) }.getOrNull()
+             } ?: return null
+@@ -692,14 +801,40 @@ class GochaoLock(
+             }.getOrNull()
+         }
+         // Legacy plain copy: migrate to wrapped, then forget the plain text.
+-        val plain = p[RECOVERY] ?: return null
+-        runCatching { storeRecoveryCode(plain) }
+-        if (dataStore.data.first()[RECOVERY_KIND] == null) {
+-            dataStore.edit { it[RECOVERY_KIND] = KIND_AUTO }
++        val plain = p[slot.plain] ?: return null
++        runCatching { storeRecoveryCode(plain, slot) }
++        if (dataStore.data.first()[slot.kind] == null) {
++            dataStore.edit { it[slot.kind] = KIND_AUTO }
+         }
+         return plain
+     }
+ 
++    /** Boolean-only check against every account slot stored here. */
++    private suspend fun recoveryCodeMatchesAnySlot(normalized: String): Boolean {
++        val p = dataStore.data.first()
++        val wrapKey = withContext(Dispatchers.IO) {
++            runCatching { wrappedKeyRepository.get(RECOVERY_WRAP_KEY) }.getOrNull()
++        }
++        for ((key, value) in p.asMap()) {
++            val code = when {
++                key.name.startsWith("gochao_recovery_code_wrapped") &&
++                    value is String && wrapKey != null ->
++                    runCatching {
++                        String(
++                            streamCrypto.decryptBytes(wrapKey, unb64(value)),
++                            Charsets.UTF_8
++                        )
++                    }.getOrNull()
++                key.name.startsWith("gochao_recovery_code") &&
++                    !key.name.startsWith("gochao_recovery_code_wrapped") &&
++                    value is String -> value
++                else -> null
++            }
++            if (code != null && normalizeRecovery(code) == normalized) return true
++        }
++        return false
++    }
++
+     private fun normalizeRecovery(code: String): String {
+         val raw = code.uppercase().filter { it.isLetterOrDigit() }
+         return if (raw.length == 20 && raw.all { it in ALPHABET }) {
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLockUi.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLockUi.kt
+index 04d4446..ba444e5 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLockUi.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLockUi.kt
+@@ -130,6 +130,7 @@ fun GochaoLockScreen(
+     var error by remember { mutableStateOf<String?>(null) }
+     var checking by remember { mutableStateOf(false) }
+     var forgot by remember { mutableStateOf(false) }
++    var upgradePin by remember { mutableStateOf(false) }
+     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+     val bioOn = allowBiometric && s.biometric && biometric.available() &&
+         AuthBoundKeyStore.available()
+@@ -206,12 +207,39 @@ fun GochaoLockScreen(
+         return
+     }
+ 
++    // Old 4-digit PIN, just proven correct: offer the existing setup
++    // flow to replace it with a 6-digit PIN (new PINs are always 6).
++    // Cancelling unlocks as before and asks again next time — the
++    // user is never locked out, and no setting (fingerprint,
++    // recovery) is touched by this path.
++    if (upgradePin) {
++        GLockSetupFlow(
++            title = tr("Use a 6-digit PIN."),
++            offerRecovery = false,
++            keepBiometric = true,
++            onFinished = { upgradePin = false; onUnlocked() },
++            onCancel = { upgradePin = false; onUnlocked() }
++        )
++        return
++    }
++
+     fun submit(value: String) {
+         if (checking || lockedOut) return
+         checking = true
+         scope.launch {
+             when (val r = lock.verify(value)) {
+-                GochaoLock.Check.Ok -> { error = null; onUnlocked() }
++                GochaoLock.Check.Ok -> {
++                    error = null
++                    // Only on the real unlock screen, not Settings
++                    // verify flows (change/off already handle the PIN).
++                    if (allowForgot && s.kind == GochaoLock.Kind.PIN &&
++                        s.pinLength < 6
++                    ) {
++                        upgradePin = true
++                    } else {
++                        onUnlocked()
++                    }
++                }
+                 is GochaoLock.Check.Wrong -> {
+                     error = trf("Wrong %1\$s · %2\$s tries left", tr(if (s.kind == GochaoLock.Kind.PIN) tr("PIN") else tr("password")), r.attemptsLeft)
+                     entry = ""
+@@ -1010,6 +1038,9 @@ enum class SetupStep { ENTER, CONFIRM, BIOMETRIC, RECOVERY }
+ fun GLockSetupFlow(
+     title: String = tr("Set up app lock"),
+     offerRecovery: Boolean = true,
++    // True for the 4-to-6-digit PIN upgrade: the fingerprint switch
++    // is left exactly as it is (no biometric step, no re-setting).
++    keepBiometric: Boolean = false,
+     onFinished: () -> Unit,
+     onCancel: () -> Unit
+ ) {
+@@ -1029,6 +1060,7 @@ fun GLockSetupFlow(
+     var resending by remember { mutableStateOf(false) }
+ 
+     fun afterSaved() {
++        if (keepBiometric) { onFinished(); return }
+         if (biometric.available()) step = SetupStep.BIOMETRIC else finishBio(lock, scope, false, offerRecovery,
+             onRecovery = { step = SetupStep.RECOVERY; busy = true }, onRecoveryResult = { recovery = it; busy = false }, onFinished = onFinished)
+     }
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionViewModel.kt
+index c5ad70a..b2b7b41 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionViewModel.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionViewModel.kt
+@@ -21,6 +21,7 @@ import com.drdisagree.teledrive.presentation.common.UserNotices
+ import com.drdisagree.teledrive.presentation.navigation.Route
+ import com.drdisagree.teledrive.presentation.preview.PreviewSequence
+ import com.drdisagree.teledrive.resources.Res
++import com.drdisagree.teledrive.resources.error_unknown
+ import com.drdisagree.teledrive.resources.files_queued_for_download
+ import com.drdisagree.teledrive.resources.files_queued_partial
+ import com.drdisagree.teledrive.resources.message_available_offline
+@@ -167,7 +168,30 @@ class CollectionViewModel(
+         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+ 
+     fun downloadMissing() {
+-        viewModelScope.launch { makeAvailableOffline.downloadMissing() }
++        viewModelScope.launch {
++            // Never silent (item 34): queue failures and errors say
++            // so with the same messages every other screen uses.
++            try {
++                val result = makeAvailableOffline.downloadMissing()
++                when {
++                    result.failed > 0 -> notices.post(
++                        UiText.Resource(
++                            Res.string.files_queued_partial,
++                            result.queued, result.failed
++                        )
++                    )
++                    result.queued > 0 -> notices.post(
++                        UiText.Resource(
++                            Res.string.files_queued_for_download, result.queued
++                        )
++                    )
++                }
++            } catch (e: kotlinx.coroutines.CancellationException) {
++                throw e
++            } catch (e: Exception) {
++                notices.post(UiText.Resource(Res.string.error_unknown))
++            }
++        }
+     }
+ 
+     fun toggleSelection(id: String) {
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/AppErrorText.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/AppErrorText.kt
+index 887acdf..79dc9c5 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/AppErrorText.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/AppErrorText.kt
+@@ -31,16 +31,47 @@ import com.drdisagree.teledrive.resources.error_timed_out
+ import com.drdisagree.teledrive.resources.error_transfer_incomplete
+ import com.drdisagree.teledrive.resources.error_unknown
+ import com.drdisagree.teledrive.resources.gpro_too_big
++import org.jetbrains.compose.resources.StringResource
++
++/**
++ * A raw reason from a lower layer (Telegram, IO, Firebase) is shown
++ * only when it is already in the chosen language: a known message
++ * [tr] translates, an already-translated one, or English UI. Raw
++ * English must never leak onto a Bangla/Hindi screen — the caller
++ * passes its translated fallback resource instead.
++ */
++private fun reasonOrFallback(reason: String?, fallback: StringResource): UiText {
++    val raw = reason?.trim().orEmpty()
++    if (raw.isEmpty()) return UiText.Resource(fallback)
++    val translated = tr(raw)
++    val inChosenScript = raw.any {
++        it in '\u0980'..'\u09FF' || it in '\u0900'..'\u097F'
++    }
++    return if (translated != raw || inChosenScript ||
++        com.drdisagree.teledrive.domain.model.AppLanguageState.current ==
++        com.drdisagree.teledrive.domain.model.AppLanguage.ENGLISH
++    ) {
++        UiText.Plain(translated)
++    } else {
++        UiText.Resource(fallback)
++    }
++}
+ 
+ fun AppError.toUiText(): UiText = when (this) {
+     is AppError.NetworkUnavailable -> UiText.Resource(Res.string.error_no_internet)
+     is AppError.Timeout -> UiText.Resource(Res.string.error_timed_out)
+     is AppError.AuthenticationRequired -> UiText.Resource(Res.string.error_sign_in_required)
+     is AppError.AuthenticationFailed ->
+-        reason?.let { UiText.Plain(tr(it)) } ?: UiText.Resource(Res.string.error_authentication_failed)
++        reasonOrFallback(reason, Res.string.error_authentication_failed)
+ 
+     is AppError.RateLimited -> UiText.Resource(Res.string.error_rate_limited, retryAfterSeconds)
+-    is AppError.TelegramError -> UiText.Resource(Res.string.error_telegram, tr(message))
++    is AppError.TelegramError -> when (val detail =
++        reasonOrFallback(message, Res.string.error_unknown)) {
++        // "Telegram error: <detail>" only with a detail in the chosen
++        // language; otherwise the plain translated fallback alone.
++        is UiText.Plain -> UiText.Resource(Res.string.error_telegram, detail.value)
++        else -> detail
++    }
+     is AppError.KeyUnreadable -> UiText.Resource(Res.string.error_key_unreadable)
+     is AppError.FileTooLarge -> UiText.Resource(
+         Res.string.error_file_too_large,
+@@ -75,11 +106,11 @@ fun AppError.toUiText(): UiText = when (this) {
+     is AppError.IncorrectCode -> UiText.Resource(Res.string.error_incorrect_code)
+     is AppError.IncorrectPassword -> UiText.Resource(Res.string.error_incorrect_password)
+     is AppError.UnsupportedOperation ->
+-        reason?.let { UiText.Plain(tr(it)) } ?: UiText.Resource(Res.string.error_not_supported)
++        reasonOrFallback(reason, Res.string.error_not_supported)
+ 
+     is AppError.EncryptionFailure -> UiText.Resource(Res.string.error_encryption_failed)
+     is AppError.TransferFailed ->
+-        reason?.let { UiText.Plain(tr(it)) } ?: UiText.Resource(Res.string.error_transfer_incomplete)
++        reasonOrFallback(reason, Res.string.error_transfer_incomplete)
+ 
+-    is AppError.Unknown -> message?.let { UiText.Plain(tr(it)) } ?: UiText.Resource(Res.string.error_unknown)
++    is AppError.Unknown -> reasonOrFallback(message, Res.string.error_unknown)
+ }
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Tr.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Tr.kt
+index ce5ffc9..4c95f3c 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Tr.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Tr.kt
+@@ -134,6 +134,8 @@ private val BANGLA: Map<String, String> = mapOf(
+         "Zoom out" to "ছোট করুন",
+         "Play again" to "আবার চালান",
+         "No email app found. The email address is copied — paste it in your email app." to "ইমেইল অ্যাপ পাওয়া যায়নি। ইমেইল ঠিকানা কপি করা হয়েছে — আপনার ইমেইল অ্যাপে বসান।",
++        "Couldn't open the link. It is copied — paste it in your browser." to "লিংক খোলা যায়নি। লিংক কপি করা হয়েছে — ব্রাউজারে বসান।",
++        "This link is not available yet." to "এই লিংক এখনো দেওয়া হয়নি।",
+         "If you lose your Gmail, Telegram and Authenticator, recovery will not be possible." to "জিমেইল, টেলিগ্রাম আর Authenticator হারালে ফিরিয়ে আনা সম্ভব হবে না।",
+         "The recovered key doesn't match your current Hidden vault. Unlock Hidden files with your PIN or fingerprint first, then set the new PIN again here. The 24-hour wait will not start again." to "ফিরিয়ে আনা চাবি আপনার বর্তমান লুকানো ভল্টের সঙ্গে মিলছে না। আগে PIN বা আঙুলের ছাপ দিয়ে লুকানো ফাইল খুলুন, তারপর এখানে আবার নতুন PIN বসান। ২৪ ঘণ্টার অপেক্ষা আবার শুরু হবে না।",
+         "Your encrypted files key is not on this phone. Restore it first, then finish recovery setup." to "আপনার এনক্রিপ্ট করা ফাইলের চাবি এই ফোনে নেই। আগে তা ফিরিয়ে আনুন, তারপর ফিরিয়ে আনার ব্যবস্থা শেষ করুন।",
+@@ -1887,6 +1889,8 @@ private val HINDI: Map<String, String> = mapOf(
+         "Zoom out" to "छोटा करें",
+         "Play again" to "फिर चलाएँ",
+         "No email app found. The email address is copied — paste it in your email app." to "ईमेल ऐप नहीं मिला। ईमेल पता कॉपी हो गया है — अपने ईमेल ऐप में चिपकाएँ।",
++        "Couldn't open the link. It is copied — paste it in your browser." to "लिंक नहीं खुल सका। लिंक कॉपी हो गया है — ब्राउज़र में चिपकाएँ।",
++        "This link is not available yet." to "यह लिंक अभी उपलब्ध नहीं है।",
+         "If you lose your Gmail, Telegram and Authenticator, recovery will not be possible." to "अगर आप Gmail, Telegram और Authenticator खो दें, तो रिकवरी संभव नहीं होगी।",
+         "The recovered key doesn't match your current Hidden vault. Unlock Hidden files with your PIN or fingerprint first, then set the new PIN again here. The 24-hour wait will not start again." to "वापस लाई गई कुंजी आपके वर्तमान Hidden वॉल्ट से मेल नहीं खाती। पहले PIN या उँगली के निशान से Hidden files खोलें, फिर यहाँ दोबारा नया PIN रखें। 24 घंटे की प्रतीक्षा दोबारा शुरू नहीं होगी।",
+         "Your encrypted files key is not on this phone. Restore it first, then finish recovery setup." to "आपकी एन्क्रिप्ट की गई फ़ाइलों की कुंजी इस फ़ोन पर नहीं है। पहले उसे वापस लाएँ, फिर रिकवरी सेटअप पूरा करें।",
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/duplicates/DuplicatesViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/duplicates/DuplicatesViewModel.kt
+index 26c24f4..a7f2054 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/duplicates/DuplicatesViewModel.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/duplicates/DuplicatesViewModel.kt
+@@ -12,6 +12,9 @@ import com.drdisagree.teledrive.presentation.common.UserNotices
+ import com.drdisagree.teledrive.presentation.common.toUiText
+ import com.drdisagree.teledrive.presentation.common.tr
+ import com.drdisagree.teledrive.presentation.common.trf
++import com.drdisagree.teledrive.resources.Res
++import com.drdisagree.teledrive.resources.error_unknown
++import com.drdisagree.teledrive.resources.files_queued_partial
+ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.flow.MutableStateFlow
+ import kotlinx.coroutines.flow.SharingStarted
+@@ -27,7 +30,13 @@ import kotlinx.coroutines.withContext
+ /** Files that look the same: same content hash, or same name and size when no hash is known. */
+ data class DuplicateGroup(
+     val key: String,
+-    val files: List<DriveFile>
++    val files: List<DriveFile>,
++    /**
++     * The keep copy's phone file was checked on disk (exists, right
++     * size) when the group was built. A stale localPath alone is not
++     * proof the bytes are still on the phone.
++     */
++    val keepLocalVerified: Boolean = false
+ ) {
+     /** The newest copy is the one we keep (see findGroups ranking). */
+     val keep: DriveFile get() = files.first()
+@@ -40,7 +49,7 @@ data class DuplicateGroup(
+      * to keep on the phone.
+      */
+     val extras: List<DriveFile>
+-        get() = if (!keep.hasRemoteCopy && !keep.hasLocalCopy) {
++        get() = if (!keep.hasRemoteCopy && !keepLocalVerified) {
+             // The keep copy has no usable bytes anywhere: deleting any
+             // other copy could delete the only real file.
+             emptyList()
+@@ -164,13 +173,23 @@ class DuplicatesViewModel(
+     fun setOffline(fileId: String, available: Boolean) {
+         viewModelScope.launch {
+             try {
+-                withContext(Dispatchers.IO) {
++                val result = withContext(Dispatchers.IO) {
+                     makeAvailableOffline(listOf(fileId), available = available)
+                 }
++                // Never silent (item 31): a queue failure says so
++                // with the same message every other screen uses.
++                if (result.failed > 0) {
++                    notices.post(
++                        UiText.Resource(
++                            Res.string.files_queued_partial,
++                            result.queued, result.failed
++                        )
++                    )
++                }
+             } catch (e: CancellationException) {
+                 throw e
+             } catch (e: Exception) {
+-                // Best effort from the ⋮ menu; the tile state simply stays.
++                notices.post(UiText.Resource(Res.string.error_unknown))
+             }
+         }
+     }
+@@ -201,11 +220,26 @@ class DuplicatesViewModel(
+                     .thenByDescending { it.isFavorite }
+                     .thenByDescending { it.isAvailableOffline }
+                     .thenByDescending { it.addedAt }
+-                    .thenByDescending { it.hasLocalCopy }
++                    .thenByDescending { localCopyUsable(it) }
+             )
+-            DuplicateGroup(key, ranked)
++            DuplicateGroup(key, ranked, keepLocalVerified = localCopyUsable(ranked.first()))
+         }
+         .sortedByDescending { it.wastedBytes }
+         .toList()
+ 
++    /**
++     * A phone copy only counts when the file is really there with the
++     * recorded size. A stale localPath (file deleted outside the app,
++     * truncated copy) must never be the reason the last real copy is
++     * offered for the Recycle Bin. Runs on Dispatchers.Default via
++     * flowOn above, so the stats never block the screen.
++     */
++    private fun localCopyUsable(file: DriveFile): Boolean {
++        val path = file.localPath ?: return false
++        return runCatching {
++            val local = java.io.File(path)
++            local.isFile && local.length() == file.sizeBytes
++        }.getOrDefault(false)
++    }
++
+ }
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesViewModel.kt
+index 5b2d2cb..57f4e52 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesViewModel.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesViewModel.kt
+@@ -848,6 +848,12 @@ class FilesViewModel(
+     val fileConflict: StateFlow<FileConflict?> = _fileConflict.asStateFlow()
+ 
+     private suspend fun runImport(sources: List<ImportSource>, target: String?) {
++        if (sources.isEmpty()) {
++            // An empty folder (or one with nothing readable in it)
++            // must say so, not end on the "preparing" message.
++            _messages.tryEmit(UiText.Resource(Res.string.files_import_failed))
++            return
++        }
+         _messages.tryEmit(UiText.Resource(Res.string.files_import_preparing))
+         var imported = 0
+         var restored = 0
+@@ -868,6 +874,13 @@ class FilesViewModel(
+                 failed++
+                 continue
+             }
++            if (file.sizeBytes <= 0) {
++                // 0-byte files cannot be stored; count them in the
++                // summary instead of dropping them silently.
++                failed++
++                fileImporter.discard(file)
++                continue
++            }
+             if (maxUploadBytes > 0 && file.sizeBytes > maxUploadBytes) {
+                 tooBig++
+                 fileImporter.discard(file)
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
+index 4534d86..eb360a1 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
+@@ -288,6 +288,16 @@ private object PhoneGalleryCache {
+ 
+     /** After in-place edits of [byCategory] (hide), drop merged copies. */
+     fun invalidateMerged() = merged.clear()
++
++    /** A deleted phone file must leave every cached list (item 6):
++     *  editing [byCategory] alone left the merged copy serving the
++     *  deleted photo again on the next filter change / resume. */
++    fun remove(path: String) {
++        for ((category, list) in byCategory) {
++            byCategory[category] = list.filterNot { it.path == path }
++        }
++        invalidateMerged()
++    }
+     /** Filter change / resume inside this window reuses the cache: no rescan. */
+     fun fresh(filter: GalleryFilter): Boolean =
+         cached(filter) != null &&
+@@ -627,11 +637,9 @@ private fun PhoneGalleryGrid(filter: GalleryFilter) {
+             storage = storage,
+             onDismiss = { viewing = null },
+             onDeleted = { deleted ->
+-                for ((category, list) in PhoneGalleryCache.byCategory) {
+-                    PhoneGalleryCache.byCategory[category] =
+-                        list.filterNot { it.path == deleted.path }
+-                }
++                PhoneGalleryCache.remove(deleted.path)
+                 files = files?.filterNot { it.path == deleted.path }
++                selected = selected - deleted.path
+             },
+             files = (files ?: emptyList()).filter {
+                 it.effectiveMimeType.startsWith("image/") ||
+@@ -961,6 +969,7 @@ fun PeopleScreen(
+             storage = storage,
+             onDismiss = { viewing = null },
+             onDeleted = { deleted ->
++                PhoneGalleryCache.remove(deleted.path)
+                 openGroup = openGroup?.filterNot { it.file.path == deleted.path }
+                 groups = groups?.map { g -> g.filterNot { it.file.path == deleted.path } }
+                     ?.filter { it.isNotEmpty() }
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoInbox.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoInbox.kt
+index 73986db..b418ec2 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoInbox.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoInbox.kt
+@@ -182,11 +182,19 @@ fun GNotifBell(onClick: () -> Unit) {
+             // always readable.
+             Box(
+                 Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-4).dp).size(19.dp).clip(CircleShape)
+-                    .background(G.Danger),
++                    // Same badge, deeper shade of the danger colour:
++                    // white on G.Danger was ~3.5:1, unreadable at
++                    // 11 sp; this is ~4.9:1.
++                    .background(Color(0xFFC7431F)),
+                 contentAlignment = Alignment.Center
+             ) {
+                 GText(
+-                    if (unread > 9) "9+" else unread.toString(), 11.sp, FontWeight.Bold,
++                    // Bangla UI counts in Bangla digits, like the
++                    // rest of the app (Hindi keeps Latin digits).
++                    com.drdisagree.teledrive.presentation.common.localizedDigits(
++                        if (unread > 9) "9+" else unread.toString()
++                    ),
++                    11.sp, FontWeight.Bold,
+                     color = Color.White
+                 )
+             }
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoLogo.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoLogo.kt
+index 171cf83..af747f4 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoLogo.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoLogo.kt
+@@ -146,13 +146,17 @@ private const val SPLASH_MS = 2550f
+  * animation plays, then the app enters automatically. The system splash
+  * icon is blank (white), so this is the only logo shown — never a static
+  * logo followed by the animation. The timeline is driven manually from
+- * frame timestamps; with reduced motion on (system "Remove animations")
+- * it does not play at all and the app opens straight away (item 52).
++ * frame timestamps. Settled rule: the animation plays on EVERY fresh
++ * entry, including with reduced motion on (system "Remove animations"
++ * only stills the app's other animations, never this one).
+  */
+ /**
+- * True once the opening animation has started in this process. Returning
+- * from recents/minimise (or an activity recreate) in the same process must
+- * not replay it; a cold start is a new process, so it plays there (item 52).
++ * True once the opening animation has started in this entry. Returning
++ * from recents/minimise (activity kept) or an activity recreate for a
++ * configuration change must not replay it. MainActivity clears this
++ * when the activity is destroyed for good (closed / swiped from
++ * recents, not a configuration change), so the next entry is fresh and
++ * plays it again even if this process survived.
+  */
+ object MeghSplashState {
+     @Volatile var shownThisProcess: Boolean = false
+@@ -160,7 +164,7 @@ object MeghSplashState {
+ 
+ @Composable
+ fun MeghSplash(onDone: () -> Unit) {
+-    var t by remember { mutableStateOf(if (GMotion.reduced) 1f else 0f) }
++    var t by remember { mutableStateOf(0f) }
+     var finished by remember { mutableStateOf(false) }
+ 
+     fun finish() {
+@@ -172,17 +176,10 @@ fun MeghSplash(onDone: () -> Unit) {
+ 
+     // Manual frame-clock timeline: Compose tween animations are scaled by
+     // the system animator duration scale. Frame timestamps are real time,
+-    // so the approved timeline plays exactly as designed (reduced motion
+-    // is handled above and skips it entirely).
++    // so the approved timeline plays exactly as designed, reduced motion
++    // or not.
+     LaunchedEffect(Unit) {
+         MeghSplashState.shownThisProcess = true
+-        // Reduced motion (system "Remove animations"): no animation at
+-        // all, straight into the app. The approved animation itself is
+-        // unchanged for everyone else.
+-        if (GMotion.reduced) {
+-            finish()
+-            return@LaunchedEffect
+-        }
+         var startMs = -1L
+         while (true) {
+             val frameMs = withFrameMillis { it }
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoShortcuts.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoShortcuts.kt
+index b84e62e..ae6d819 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoShortcuts.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoShortcuts.kt
+@@ -164,7 +164,10 @@ fun GShortcutsCard(onOpenStarred: () -> Unit, onOpenTrash: () -> Unit) {
+     val starred: Int? = counts.first
+     val trashed: Int? = counts.second
+     val settings = koinInject<com.drdisagree.teledrive.domain.repository.SettingsRepository>()
+-    val days by remember(settings) { settings.preferences.map { it.trashAutoClearDays } }.collectAsState(initial = 30)
++    // Null until the saved value arrives: an initial 30 flashed
++    // "cleared after 30 days" on cold start for Free (7-day) users.
++    val days by remember(settings) { settings.preferences.map { it.trashAutoClearDays } }
++        .collectAsState(initial = null)
+     GCard(padding = PaddingValues(vertical = 4.dp)) {
+         GShortcutRow(GIcons.Star, G.Amber, tr("Favorites"),
+             if (starred == null || starred == 0) tr("Favorite files to find them fast") else itemsLabel(starred), onOpenStarred)
+@@ -174,7 +177,8 @@ fun GShortcutsCard(onOpenStarred: () -> Unit, onOpenTrash: () -> Unit) {
+                 trashed == null -> tr("Deleted files wait here before they are gone")
+                 trashed == 0 -> tr("Empty")
+                 else -> itemsLabel(trashed)
+-            }) + (if (days > 0) trf(" · cleared after %1\$s days", days) else ""), onOpenTrash)
++            }) + (days?.takeIf { it > 0 }
++                ?.let { trf(" · cleared after %1\$s days", it) } ?: ""), onOpenTrash)
+     }
+ }
+ 
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt
+index 8060185..94f6899 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoWelcome.kt
+@@ -82,6 +82,7 @@ import androidx.compose.ui.input.pointer.pointerInput
+ import androidx.compose.ui.layout.onGloballyPositioned
+ import androidx.compose.ui.layout.positionInRoot
+ import androidx.compose.ui.platform.LocalDensity
++import androidx.compose.ui.platform.LocalWindowInfo
+ import androidx.compose.ui.semantics.Role
+ import androidx.compose.ui.text.font.FontFamily
+ import androidx.compose.ui.text.font.FontWeight
+@@ -169,16 +170,40 @@ fun GWelcomeAuto(
+     // swallowed by the opener) never pauses the app and never resumes
+     // it either: without this watchdog the sequence waited forever on
+     // that step. If we are still resumed and never paused, move on.
++    val windowInfo = LocalWindowInfo.current
+     LaunchedEffect(waitingResume, index) {
+         if (!waitingResume) return@LaunchedEffect
+         sawPauseForStep = false
+         // 4 s grace: a slow OEM settings screen can take longer than
+-        // 1.5 s to pause us; advancing early ran the next step under it.
+-        delay(4_000)
+-        if (waitingResume && !sawPauseForStep &&
+-            lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+-        ) {
+-            advance()
++        // 1.5 s to pause us; advancing early ran the next step under
++        // it. Some settings screens open as an overlay instead: the
++        // app stays RESUMED and never pauses, but its window loses
++        // focus (item 46). So only advance after 4 s continuously
++        // resumed AND focused, or as soon as focus comes back after
++        // having been lost to the overlay. A real pause is handled
++        // by the ON_RESUME observer above.
++        var focusedSinceMs: Long? = null
++        var sawFocusLoss = false
++        while (waitingResume && !sawPauseForStep) {
++            delay(250)
++            val focused = windowInfo.isWindowFocused &&
++                lifecycleOwner.lifecycle.currentState
++                    .isAtLeast(Lifecycle.State.RESUMED)
++            if (!focused) {
++                if (!sawPauseForStep) sawFocusLoss = true
++                focusedSinceMs = null
++                continue
++            }
++            if (sawFocusLoss) {
++                advance()
++                return@LaunchedEffect
++            }
++            val since = focusedSinceMs ?: System.currentTimeMillis()
++                .also { focusedSinceMs = it }
++            if (System.currentTimeMillis() - since >= 4_000) {
++                advance()
++                return@LaunchedEffect
++            }
+         }
+     }
+ 
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/MeghTutorialHelpScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/MeghTutorialHelpScreens.kt
+index eeb8248..2091dc2 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/MeghTutorialHelpScreens.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/MeghTutorialHelpScreens.kt
+@@ -100,14 +100,18 @@ fun MeghTutorialScreen(onBack: () -> Unit) {
+     // enabled language that has videos, never "Coming soon" over videos.
+     // A manual tab tap wins until the page is left and re-entered.
+     var pickedLang by remember { mutableStateOf<String?>(null) }
++    // Panel switched every tutorial language off: no language is
++    // shown at all (the empty "Coming soon" state below), never an
++    // English fallback the panel did not allow.
+     val defaultLang = when {
++        langTabs.isEmpty() -> null
+         langTabs.any { it.first == "en" } &&
+             (items.any { it.lang == "en" } || items.isEmpty()) -> "en"
+         else -> langTabs.firstOrNull { tab -> items.any { it.lang == tab.first } }?.first
+-            ?: langTabs.firstOrNull()?.first ?: "en"
++            ?: langTabs.firstOrNull()?.first
+     }
+     val lang = pickedLang?.takeIf { code -> langTabs.any { it.first == code } } ?: defaultLang
+-    val shown = items.filter { it.lang == lang }
++    val shown = if (lang == null) emptyList() else items.filter { it.lang == lang }
+     val listState = rememberLazyListState()
+     val firstVisible by remember {
+         derivedStateOf { listState.layoutInfo.visibleItemsInfo.firstOrNull()?.index ?: 0 }
+@@ -274,8 +278,20 @@ fun TutorialPreloadHost() {
+         }
+         out
+     }
+-    val thumbnailUrls = remember(items) {
+-        items.take(12).mapNotNull { item ->
++    val thumbnailUrls = remember(
++        items,
++        status.tutorialLangEn,
++        status.tutorialLangBn,
++        status.tutorialLangHi
++    ) {
++        // Only panel-enabled languages preload anything, thumbnails
++        // included; all three off preloads nothing.
++        val enabledLangs = listOf(
++            "en" to status.tutorialLangEn,
++            "bn" to status.tutorialLangBn,
++            "hi" to status.tutorialLangHi
++        ).filter { it.second }.map { it.first }.toSet()
++        items.filter { it.lang in enabledLangs }.take(12).mapNotNull { item ->
+             when {
+                 item.thumb.startsWith("https://") -> item.thumb
+                 // Base64 panel thumbnails need no download; the card
+@@ -663,9 +679,30 @@ fun MeghHelpScreen(appVersion: String, onBack: () -> Unit) {
+     val repository = koinInject<ProRepository>()
+     val status by repository.status.collectAsStateWithLifecycle()
+     val uriHandler = LocalUriHandler.current
++    val notices = koinInject<com.drdisagree.teledrive.presentation.common.UserNotices>()
++    val linkCopier = com.drdisagree.teledrive.presentation.platform.LocalTextCopier.current
+ 
++    // Never silent (item 47): a Website/Facebook/WhatsApp tap that
++    // cannot open copies the link and says so, like the email row.
+     fun open(url: String) {
+-        if (url.isNotBlank()) runCatching { uriHandler.openUri(url) }
++        val target = url.trim()
++        if (target.isBlank()) {
++            notices.post(
++                com.drdisagree.teledrive.presentation.common.UiText.Plain(
++                    tr("This link is not available yet.")
++                )
++            )
++            return
++        }
++        val opened = runCatching { uriHandler.openUri(target) }.isSuccess
++        if (!opened) {
++            linkCopier.copy(target)
++            notices.post(
++                com.drdisagree.teledrive.presentation.common.UiText.Plain(
++                    tr("Couldn't open the link. It is copied — paste it in your browser.")
++                )
++            )
++        }
+     }
+ 
+     // Item 61: a blank or malformed panel email must not produce a dead
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/PhoneTransferScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/PhoneTransferScreen.kt
+index 2b74bb7..c9aa796 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/PhoneTransferScreen.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/PhoneTransferScreen.kt
+@@ -664,7 +664,8 @@ private fun startSending(
+         try {
+             // Hash first (streamed): the receiver verifies every file, so
+             // a corrupted transfer is reported, never saved as good.
+-            val hashes = files.map { file ->
++            val measured = mutableListOf<Pair<String, Long>>()
++            files.forEach { file ->
+                 val input = platform.openInput(file.ref)
+                     ?: throw TransferFailed(trf("Could not read %1\$s.", file.name))
+                 input.use { stream ->
+@@ -677,12 +678,23 @@ private fun startSending(
+                         digest.update(buf, 0, read)
+                         readTotal += read
+                     }
+-                    if (readTotal != file.bytes) {
++                    // A declared size of 0 means the provider never
++                    // told us the size: the hash pass just measured
++                    // the real one, so adopt it instead of failing
++                    // the file as "changed". A known size that no
++                    // longer matches is still a real change.
++                    if (file.bytes > 0 && readTotal != file.bytes) {
+                         throw TransferFailed(trf("%1\$s changed while sending. Try again.", file.name))
+                     }
+-                    digest.digest().joinToString("") { "%02x".format(it) }
++                    measured += digest.digest()
++                        .joinToString("") { "%02x".format(it) } to readTotal
+                 }
+             }
++            val hashes = measured.map { it.first }
++            val sendFiles = files.mapIndexed { index, file ->
++                if (file.bytes > 0) file else file.copy(bytes = measured[index].second)
++            }
++            state.totalBytes = sendFiles.sumOf { it.bytes }
+             val socket = Socket()
+             state.socket = socket
+             socket.tcpNoDelay = true
+@@ -740,9 +752,9 @@ private fun startSending(
+             }
+             val metaText = buildString {
+                 append(b64(platform.deviceName())).append('\t')
+-                append(files.size).append('\t')
+-                append(files.sumOf { it.bytes })
+-                files.forEachIndexed { index, file ->
++                append(sendFiles.size).append('\t')
++                append(sendFiles.sumOf { it.bytes })
++                sendFiles.forEachIndexed { index, file ->
+                     append('\n').append(b64(file.name)).append('\t')
+                     append(file.bytes).append('\t')
+                     append(b64(file.mimeType)).append('\t')
+@@ -769,7 +781,7 @@ private fun startSending(
+             state.phase = TransferPhase.TRANSFERRING
+             state.startedAt = System.currentTimeMillis()
+             val buffer = ByteArray(64 * 1024)
+-            files.forEachIndexed { index, file ->
++            sendFiles.forEachIndexed { index, file ->
+                 state.currentFile = file.name
+                 session.session.writeFrame(
+                     out, TransferCrypto.FRAME_FILE_START,
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeCounts.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeCounts.kt
+index f72fd6c..6986fe4 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeCounts.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeCounts.kt
+@@ -1,6 +1,8 @@
+ package com.drdisagree.teledrive.presentation.home
+ 
+ internal data class HomeCounts(
++    /** Drive these numbers belong to; stale-drive numbers never show. */
++    val chatId: Long? = null,
+     val total: Int,
+     val remoteBytes: Long,
+     val backedUp: Int,
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeViewModel.kt
+index 45d98fd..b88e64d 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeViewModel.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/home/HomeViewModel.kt
+@@ -9,6 +9,7 @@ import com.drdisagree.teledrive.core.permissions.PermissionChecker
+ import com.drdisagree.teledrive.core.power.PowerMonitor
+ import com.drdisagree.teledrive.core.publish.PublishScheduler
+ import com.drdisagree.teledrive.core.security.AppLockManager
++import com.drdisagree.teledrive.core.telegram.TelegramAuthState
+ import com.drdisagree.teledrive.core.transfer.BackupGate
+ import com.drdisagree.teledrive.data.local.dao.FileDao
+ import com.drdisagree.teledrive.data.local.dao.FolderDao
+@@ -144,6 +145,50 @@ class HomeViewModel(
+                 first = false
+             }
+         }
++        viewModelScope.launch {
++            // The session cache below belongs to one account/drive.
++            // Signing out (or switching drive) must drop it, or the
++            // next account's Home flashes the previous account's
++            // numbers until the fresh flows land.
++            var seenChatId: Long? = null
++            var chatKnown = false
++            launch {
++                activeChannel.observe().collect { chatId ->
++                    if (chatKnown && chatId != seenChatId) lastState = null
++                    chatKnown = true
++                    seenChatId = chatId
++                }
++            }
++            telegramAuthRepository.authState.collect { state ->
++                when (state) {
++                    is TelegramAuthState.WaitingForPhoneNumber,
++                    is TelegramAuthState.WaitingForCode,
++                    is TelegramAuthState.WaitingForQrScan,
++                    is TelegramAuthState.WaitingForEmailAddress,
++                    is TelegramAuthState.WaitingForEmailCode,
++                    is TelegramAuthState.WaitingForPassword,
++                    is TelegramAuthState.RegistrationRequired,
++                    is TelegramAuthState.LoggingOut,
++                    is TelegramAuthState.Closed -> {
++                        lastState = null
++                        _userName.value = null
++                    }
++                    is TelegramAuthState.Ready -> {
++                        if (_userName.value == null) {
++                            val user = (telegramAuthRepository.getCurrentUser()
++                                as? AppResult.Success)?.value
++                            if (user != null) {
++                                val name = listOf(user.firstName, user.lastName)
++                                    .filter(String::isNotBlank).joinToString(" ")
++                                    .ifBlank { user.username?.let { "@$it" }.orEmpty() }
++                                if (name.isNotBlank()) _userName.value = name
++                            }
++                        }
++                    }
++                    else -> Unit
++                }
++            }
++        }
+         viewModelScope.launch {
+             // TDLib may not be Ready on cold start; retry instead of
+             // leaving the greeting/photo blank for the whole session.
+@@ -220,11 +265,12 @@ class HomeViewModel(
+     @OptIn(FlowPreview::class)
+     private val counts: Flow<HomeCounts> = combine(
+         activeChannel.observe().flatMapLatest { chatId ->
+-            fileDao.observeHomeAggregates(chatId)
++            fileDao.observeHomeAggregates(chatId).map { chatId to it }
+         }.debounce(COUNTS_DEBOUNCE_MS.milliseconds).distinctUntilChanged(),
+         phoneOfflineBytes
+-    ) { aggregates, phoneBytes ->
++    ) { (chatId, aggregates), phoneBytes ->
+         HomeCounts(
++            chatId = chatId,
+             total = aggregates.total,
+             remoteBytes = aggregates.remoteBytes,
+             backedUp = aggregates.backedUp,
+@@ -288,23 +334,27 @@ class HomeViewModel(
+         val appLockEnabled = misc.appLockEnabled
+         val showArchived = misc.showArchivedSection
+         val showHidden = misc.showHiddenSection
++        // Counts still tagged with the previous drive/account (the
++        // 300 ms debounce after a switch) must not flash: show the
++        // neutral zero/empty state until this drive's numbers land.
++        val countsCurrent = counts.chatId == drive?.chatId
+         HomeUiState(
+             loading = false,
+             connection = connection,
+             offline = network == NetworkStatus.UNAVAILABLE,
+-            totalFiles = counts.total,
+-            remoteBytes = counts.remoteBytes,
+-            backedUpCount = counts.backedUp,
+-            pendingCount = counts.pending,
+-            localOnlyCount = counts.localOnly,
+-            failedCount = counts.failed,
+-            recentFiles = recents,
+-            favoriteFolders = favorites,
++            totalFiles = if (countsCurrent) counts.total else 0,
++            remoteBytes = if (countsCurrent) counts.remoteBytes else 0,
++            backedUpCount = if (countsCurrent) counts.backedUp else 0,
++            pendingCount = if (countsCurrent) counts.pending else 0,
++            localOnlyCount = if (countsCurrent) counts.localOnly else 0,
++            failedCount = if (countsCurrent) counts.failed else 0,
++            recentFiles = if (countsCurrent) recents else emptyList(),
++            favoriteFolders = if (countsCurrent) favorites else emptyList(),
+             activeBackup = session,
+             missingPermissions = missing,
+             backupFoldersSelected = drive?.activeBackupFolders?.isNotEmpty() == true,
+             activeChannel = drive,
+-            storage = storage,
++            storage = if (countsCurrent) storage else emptyList(),
+             autoBackupEnabled = misc.autoBackupEnabled,
+             lastBackupAt = lastBackupAt,
+             appLockEnabled = appLockEnabled,
+@@ -313,13 +363,24 @@ class HomeViewModel(
+             showHiddenSection = showHidden,
+             showRecentSection = misc.showRecentSection,
+             activeTransferCount = activeTransfers,
+-            offlineBytes = counts.offlineBytes,
++            offlineBytes = if (countsCurrent) counts.offlineBytes else 0,
+             backupHold = misc.backupHold,
+             backupLive = misc.backupLive,
+             backupFilesLeft = misc.backupFilesLeft
+         )
+     }.onEach { lastState = it }
+-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), lastState ?: HomeUiState())
++        .stateIn(
++            viewModelScope, SharingStarted.WhileSubscribed(5_000),
++            // Signed out right now: the cache is a previous account's.
++            if (telegramAuthRepository.authState.value is TelegramAuthState.Ready ||
++                telegramAuthRepository.authState.value is TelegramAuthState.Initializing ||
++                telegramAuthRepository.authState.value is TelegramAuthState.Uninitialized
++            ) {
++                lastState ?: HomeUiState()
++            } else {
++                HomeUiState()
++            }
++        )
+ 
+     /** A folder scan never reaches files added by hand, or canceled or failed on their way up. */
+     fun backUpPending() {
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneBackupCard.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneBackupCard.kt
+index 94d6004..1a08a54 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneBackupCard.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/phone/PhoneBackupCard.kt
+@@ -506,7 +506,21 @@ private fun backupDoneSubtitle(lastBackupAt: Long?): String {
+     if (lastBackupAt == null) return tr("All files are protected")
+     val now = Calendar.getInstance()
+     val then = Calendar.getInstance().apply { timeInMillis = lastBackupAt }
+-    val time = SimpleDateFormat("h:mm a", Locale.US).format(Date(lastBackupAt))
++    // AM/PM (and digits) in the chosen app language, not always
++    // English: Bangla/Hindi screens showed a raw "PM".
++    val locale = when (
++        com.drdisagree.teledrive.domain.model.AppLanguageState.current
++    ) {
++        com.drdisagree.teledrive.domain.model.AppLanguage.BANGLA ->
++            Locale("bn", "BD")
++        com.drdisagree.teledrive.domain.model.AppLanguage.HINDI ->
++            Locale("hi", "IN")
++        com.drdisagree.teledrive.domain.model.AppLanguage.ENGLISH ->
++            Locale.US
++    }
++    val time = com.drdisagree.teledrive.presentation.common.localizedDigits(
++        SimpleDateFormat("h:mm a", locale).format(Date(lastBackupAt))
++    )
+     val sameDay = now.get(Calendar.YEAR) == then.get(Calendar.YEAR) &&
+         now.get(Calendar.DAY_OF_YEAR) == then.get(Calendar.DAY_OF_YEAR)
+     return if (sameDay) {
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/preview/PreviewContentResolver.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/preview/PreviewContentResolver.kt
+index 35a9234..d01f4dd 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/preview/PreviewContentResolver.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/preview/PreviewContentResolver.kt
+@@ -78,6 +78,26 @@ class PreviewContentResolver(
+         // Cache first: a preview fetched before opens instantly, with no
+         // spinner and no network, even if the remote copy is unreachable.
+         val cachedPreview = previewCacheFile(file)
++        if (file.isEncrypted) {
++            // Plaintext of an encrypted file lives at most
++            // ENCRYPTED_PREVIEW_TTL_MS. The cache-first path used to
++            // serve it however old it was (only fetchToCache checked
++            // the age), so a decrypted copy could sit and be reused
++            // for a day or more. Expired: delete and fetch fresh.
++            // A legacy copy in the ordinary previews/ folder goes too.
++            val legacy = File(File(storagePaths.cacheDir, "previews"), cachedPreview.name)
++            if (legacy.exists()) {
++                legacy.delete()
++                cacheDao.delete(legacy.absolutePath)
++            }
++            if (cachedPreview.exists() &&
++                System.currentTimeMillis() - cachedPreview.lastModified() >=
++                    ENCRYPTED_PREVIEW_TTL_MS
++            ) {
++                cachedPreview.delete()
++                cacheDao.delete(cachedPreview.absolutePath)
++            }
++        }
+         if (cachedPreview.exists() && cachedPreview.length() > 0) {
+             cacheDao.touch(cachedPreview.absolutePath, System.currentTimeMillis())
+             emit(fromLocal(file, cachedPreview.absolutePath))
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProRepository.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProRepository.kt
+index baa40d8..7332820 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProRepository.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProRepository.kt
+@@ -199,13 +199,16 @@ data class ProStatus(
+ 
+     /** Panel config read within the last week (see [configFetchedAt]). */
+     val configFresh: Boolean
+-        get() = configFetchedAt > 0L &&
+-            // A fetch time in the future (phone clock was set
+-            // ahead when it was saved) is not fresh either:
+-            // the negative age used to pass the week check and
+-            // keep an old "subscription off" alive far longer.
+-            configFetchedAt <= ProClock.now() + 2L * 86_400_000L &&
+-            ProClock.now() - configFetchedAt <= 7L * 86_400_000L
++        get() {
++            if (configFetchedAt <= 0L) return false
++            val ageMs = ProClock.now() - configFetchedAt
++            // A fetch time in the future (phone clock was set ahead
++            // when it was saved, then corrected) is not fresh: the
++            // old +2-day allowance kept an old "subscription off"
++            // alive for up to ~9 days offline. Only a few minutes of
++            // clock skew is tolerated.
++            return ageMs >= -5L * 60_000L && ageMs <= 7L * 86_400_000L
++        }
+ 
+     /** Reward cycles ready to claim right now. */
+     /** Discount for the next package purchase, or null when none is saved
+@@ -355,6 +358,18 @@ class ProRepository(
+     @Volatile private var trialSnapshotAttemptAccount: Long = 0L
+     @Volatile private var trialSnapshotAttemptAt: Long = 0L
+ 
++    /**
++     * When the subscription era started, for anchoring the free trial
++     * of accounts first seen before switch-on. The panel's
++     * subscriptionStartedAt when it is set; otherwise the first time
++     * this phone saw the subscription on, persisted so the anchor
++     * never slides forward. Without this, a panel that switched the
++     * subscription on without setting the field ended every old
++     * account's trial on switch-on day itself (trial counted from
++     * firstSeen, long before).
++     */
++    @Volatile private var subscriptionAnchorMs: Long = 0L
++
+     /** Set by the UI once, so the dashboard can show which build each user runs. */
+     @Volatile
+     var appVersion: String = ""
+@@ -438,6 +453,7 @@ class ProRepository(
+         scope.launch {
+             val saved = runCatching { dataStore.data.first() }.getOrNull()
+             saved?.get(CLOCK_FLOOR)?.let { ProClock.observeFloor(it) }
++            subscriptionAnchorMs = saved?.get(CACHED_SUB_ANCHOR)?.takeIf { it > 0 } ?: 0L
+             if (saved != null && telegramClient.authState.value !is TelegramAuthState.WaitingForPhoneNumber) {
+                 _cachedReferralCode.value = saved[CACHED_REF_CODE]?.takeIf { it.isNotBlank() }
+                 _cachedReferralFriends.value = saved[CACHED_REF_FRIENDS]
+@@ -636,6 +652,30 @@ class ProRepository(
+         }
+     }
+ 
++    /** See [subscriptionAnchorMs]; called with every fresh panel config. */
++    private suspend fun resolveSubscriptionAnchor(config: RemoteAppConfig) {
++        // No trial on offer yet (0 days): nothing to anchor. If the
++        // panel enables a trial later, the anchor is taken then,
++        // like the trial-length snapshot.
++        if (!config.subscriptionEnabled || config.trialDays <= 0) return
++        val now = ProClock.now()
++        val panelAnchor = config.subscriptionStartedAt?.takeIf { it > 0L }
++            ?.coerceAtMost(now)
++        val resolved = when {
++            panelAnchor != null -> panelAnchor
++            subscriptionAnchorMs > 0L -> subscriptionAnchorMs
++            else -> now
++        }
++        if (resolved != subscriptionAnchorMs) {
++            subscriptionAnchorMs = resolved
++            runCatching { dataStore.edit { it[CACHED_SUB_ANCHOR] = resolved } }
++        }
++    }
++
++    /** Trial start: first seen, but never before the subscription era. */
++    private fun trialStartOf(firstSeen: Long): Long =
++        maxOf(firstSeen, subscriptionAnchorMs).coerceAtMost(ProClock.now())
++
+     suspend fun refresh(force: Boolean = false): Boolean = refreshLock.withLock {
+         val now = System.currentTimeMillis()
+         if (!force && now - lastRefreshAt < MIN_REFRESH_GAP_MS) return@withLock true
+@@ -644,6 +684,7 @@ class ProRepository(
+             if (!BrandConfig.hasFirebase) return@withLock false
+             val config = backend.appConfig()
+             backend.lastServerTimeMs.takeIf { it > 0L }?.let { ProClock.observeServer(it) }
++            if (config != null) resolveSubscriptionAnchor(config)
+             val user = runCatching { telegramClient.getCurrentUser() }.getOrNull()
+             if (user == null) {
+                 if (!isSignedOut()) {
+@@ -750,7 +791,7 @@ class ProRepository(
+             val trialDaysSnapshot = trialInfo?.trialDays
+             val active = subscription?.takeIf { it.isActive }
+             val trialEnd = firstSeen?.let { start ->
+-                val trialStart = listOfNotNull(start, config.subscriptionStartedAt).maxOrNull() ?: start
++                val trialStart = trialStartOf(start)
+                 val days = trialDaysSnapshot ?: config.trialDays
+                 if (config.subscriptionEnabled && days > 0) trialStart + days * DAY_MS else null
+             }
+@@ -808,7 +849,7 @@ class ProRepository(
+         // length is the frozen snapshot when the user record has
+         // one, so a panel change cannot rewrite a granted trial.
+         val effectiveTrialDays = trialDaysSnapshot ?: config.trialDays
+-        val trialStart = firstSeen?.let { listOfNotNull(it, config.subscriptionStartedAt).maxOrNull() }
++        val trialStart = firstSeen?.let { trialStartOf(it) }
+         val trialUntil = if (config.subscriptionEnabled && effectiveTrialDays > 0 && trialStart != null) {
+             trialStart + effectiveTrialDays * DAY_MS
+         } else if (firstSeen == null) {
+@@ -1498,6 +1539,7 @@ class ProRepository(
+         val CACHED_TUTORIAL_EN_THUMB = stringPreferencesKey("gochao_tutorial_en_thumb")
+         val CACHED_WEBSITE_TARGET = stringPreferencesKey("gochao_website_target")
+         val CACHED_ACCOUNT = longPreferencesKey("gochao_pro_account")
++        val CACHED_SUB_ANCHOR = longPreferencesKey("gochao_sub_anchor")
+         val CLOCK_FLOOR = longPreferencesKey("gochao_clock_floor")
+         val CACHED_REF_FRIENDS = stringPreferencesKey("gochao_ref_friends")
+         val CACHED_REF_OWNER = longPreferencesKey("gochao_ref_owner")
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ShareLinks.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ShareLinks.kt
+index 2f41f8d..6a4079f 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ShareLinks.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ShareLinks.kt
+@@ -141,15 +141,19 @@ class ShareLinks(
+         val owner = currentOwnerId() ?: return@withLock
+         // Tombstones from an earlier revoke/cleanup whose code doc
+         // or byte copy would not delete: retry those deletes.
++        // Only the stamped owner's tombstones: a byte-only tombstone
++        // has no Telegram copy to prove ownership with, so another
++        // account signing in must not delete its code/bytes. (A
++        // legacy ownerId=null tombstone therefore stays until its
++        // owner can be proven — it is already a dead link.)
+         for (link in storedLinks().filter {
+-            it.pendingCleanup && (it.ownerId == owner || it.ownerId == null)
++            it.pendingCleanup && it.ownerId == owner
+         }) {
+             val codeGone = link.code?.let { backend.deleteShareLink(it) } ?: true
+             val fileGone = link.fileUrl?.let { backend.deleteShareFile(it) } ?: true
+             if (codeGone && fileGone) {
+                 save { list -> list.filterNot {
+-                    it.fileId == link.fileId && it.chatId == link.chatId &&
+-                        it.messageId == link.messageId && it.pendingCleanup
++                    sameRecord(it, link) && it.pendingCleanup
+                 } }
+             }
+         }
+@@ -166,10 +170,7 @@ class ShareLinks(
+             val codeGone = link.code?.let { backend.deleteShareLink(it) } ?: true
+             val fileGone = link.fileUrl?.let { backend.deleteShareFile(it) } ?: true
+             if (codeGone && fileGone) {
+-                save { list -> list.filterNot {
+-                    it.fileId == link.fileId && it.chatId == link.chatId &&
+-                        it.messageId == link.messageId
+-                } }
++                save { list -> list.filterNot { sameRecord(it, link) } }
+             }
+         }
+         val old = storedLinks().filter { link ->
+@@ -198,15 +199,10 @@ class ShareLinks(
+                 runCatching { telegramClient.deleteStorageChannel(link.chatId) }
+             }
+             if (codeGone && fileGone) {
+-                save { list -> list.filterNot {
+-                    it.fileId == link.fileId && it.chatId == link.chatId &&
+-                        it.messageId == link.messageId
+-                } }
++                save { list -> list.filterNot { sameRecord(it, link) } }
+             } else {
+                 save { list -> list.map {
+-                    if (it.fileId == link.fileId && it.chatId == link.chatId &&
+-                        it.messageId == link.messageId
+-                    ) it.copy(pendingCleanup = true) else it
++                    if (sameRecord(it, link)) it.copy(pendingCleanup = true) else it
+                 } }
+             }
+         }
+@@ -215,10 +211,34 @@ class ShareLinks(
+     private suspend fun currentOwnerId(): Long? =
+         runCatching { telegramClient.getCurrentUser().id }.getOrNull()
+ 
+-    private suspend fun storedLinks(): List<Link> =
+-        dataStore.data.first()[LINKS]
+-            ?.let { runCatching { json.decodeFromString<List<Link>>(it) }.getOrNull() }
+-            .orEmpty()
++    /** Null = the stored JSON is corrupt (not merely absent/empty). */
++    private fun decodeLinks(raw: String?): List<Link>? =
++        if (raw.isNullOrBlank()) emptyList()
++        else runCatching { json.decodeFromString<List<Link>>(raw) }.getOrNull()
++
++    private suspend fun storedLinks(): List<Link> {
++        val prefs = dataStore.data.first()
++        // Corrupt primary JSON must not silently read as "no links":
++        // fall back to the last good copy save() kept. (save() also
++        // refuses to overwrite a corrupt primary it cannot recover,
++        // preserving it under LINKS_CORRUPT instead of destroying
++        // the only record of live public copies.)
++        return decodeLinks(prefs[LINKS])
++            ?: decodeLinks(prefs[LINKS_BACKUP])
++            ?: emptyList()
++    }
++
++    /**
++     * True only for the exact stored record [link] stands for.
++     * Byte-only links all carry chatId=0/messageId=0, so matching on
++     * fileId+chatId+messageId alone deleted every other account's
++     * byte-only record for the same file id; owner + code must
++     * match too.
++     */
++    private fun sameRecord(it: Link, link: Link): Boolean =
++        it.fileId == link.fileId && it.chatId == link.chatId &&
++            it.messageId == link.messageId && it.ownerId == link.ownerId &&
++            it.code == link.code
+ 
+     /**
+      * The stored link for [fileId] that this account may use: its own,
+@@ -278,8 +298,7 @@ class ShareLinks(
+         }.map { (prefs, auth) ->
+             if (auth != TelegramAuthState.Ready) return@map emptyMap()
+             val owner = currentOwnerId()
+-            prefs[LINKS]
+-                ?.let { runCatching { json.decodeFromString<List<Link>>(it) }.getOrNull() }
++            (decodeLinks(prefs[LINKS]) ?: decodeLinks(prefs[LINKS_BACKUP]))
+                 .orEmpty()
+                 .filter { it.ownerId != null && it.ownerId == owner && !it.pendingCleanup }
+                 // An old protected link with a public copy is
+@@ -353,6 +372,12 @@ class ShareLinks(
+         onProgress: ((Int) -> Unit)?
+     ): Result {
+         blockReason(file)?.let { return Result.Error(it) }
++        // A new link must be stamped with its owner at creation: with
++        // ownerId=null it could never be reused or revoked again (an
++        // orphan live copy). Reusing an existing link needs no stamp,
++        // but revoking it to recreate, or creating fresh, does — so
++        // an unreadable account fails honestly before anything moves.
++        val ownerId = currentOwnerId()
+         findLink(file.id)?.let { existing ->
+             // ownChannel required: an old shared-channel link is not
+             // handed out again (its channel shows the other old
+@@ -375,12 +400,19 @@ class ShareLinks(
+             // embed has no file URL (dead preview/download): the old
+             // public copy must go first, or the old link stays alive
+             // next to the new one.
++            if (ownerId == null) return Result.Error(
++                tr("Couldn't create the link. Check your internet and try again.")
++            )
+             val revoked = revokeLocked(file.id)
+             if (revoked is Result.Error) return revoked
+         }
++        if (ownerId == null) return Result.Error(
++            tr("Couldn't create the link. Check your internet and try again.")
++        )
+         val protection = protectionOf(password, expiryDays)
+         if (protection != null) {
+             return createProtected(
++                ownerId,
+                 file.id, file.name, file.mimeType, file.sizeBytes,
+                 previewOnly, protection, expiryDays,
+                 localPath = file.localPath?.takeIf { java.io.File(it).isFile },
+@@ -426,12 +458,11 @@ class ShareLinks(
+             val url = try {
+                 val link = telegramClient.publicMessageLink(id, copy.messageId)
+                 val (megh, code) = brandedUrl(link, file.name, file.mimeType, file.sizeBytes, previewOnly, fileUrl, null)
+-                val owner = currentOwnerId()
+                 save { list -> list.filterNot {
+                         it.fileId == file.id &&
+-                            (owner != null && it.ownerId == owner && !it.pendingCleanup)
++                            (it.ownerId == ownerId && !it.pendingCleanup)
+                     } +
+-                    Link(file.id, id, copy.messageId, megh, System.currentTimeMillis(), previewOnly, code, mediaVersion = 2, fileUrl = fileUrl, ownChannel = true, ownerId = owner,
++                    Link(file.id, id, copy.messageId, megh, System.currentTimeMillis(), previewOnly, code, mediaVersion = 2, fileUrl = fileUrl, ownChannel = true, ownerId = ownerId,
+                         passwordHash = null, passwordSalt = null,
+                         expiresAt = null, expiryDays = null,
+                         contentHash = file.contentHash, sizeBytes = file.sizeBytes,
+@@ -631,6 +662,9 @@ class ShareLinks(
+         val localHash by lazy {
+             com.drdisagree.teledrive.core.files.Hashing.sha256(localFile)
+         }
++        // Owner stamp required before creating, as in createLocked:
++        // an ownerId=null record could never be reused or revoked.
++        val ownerId = currentOwnerId()
+         findLink(key)?.let { existing ->
+             if (existing.previewOnly == previewOnly &&
+                 (existing.ownChannel || existing.byteOnly) &&
+@@ -643,9 +677,15 @@ class ShareLinks(
+                     existing.byteOnly)) {
+                 return Result.Ok(upgradedUrl(existing, name, mimeType, 0L))
+             }
++            if (ownerId == null) return Result.Error(
++                tr("Couldn't create the link. Check your internet and try again.")
++            )
+             val revoked = revokeLocked(key)
+             if (revoked is Result.Error) return revoked
+         }
++        if (ownerId == null) return Result.Error(
++            tr("Couldn't create the link. Check your internet and try again.")
++        )
+         // A fresh upload for this link obeys the free-plan big-file
+         // limit like every other upload path (item 41). Reusing an
+         // existing link above uploads nothing, so it is not blocked.
+@@ -663,6 +703,7 @@ class ShareLinks(
+         val protection = protectionOf(password, expiryDays)
+         if (protection != null) {
+             return createProtected(
++                ownerId,
+                 key, name, mimeType, localFile.length(),
+                 previewOnly, protection, expiryDays,
+                 localPath = path, remoteFileId = null,
+@@ -693,11 +734,10 @@ class ShareLinks(
+                 val link = telegramClient.publicMessageLink(id, doc.messageId)
+                 val size = java.io.File(path).length()
+                 val (megh, code) = brandedUrl(link, name, mimeType, size, previewOnly, fileUrl, null)
+-                val owner = currentOwnerId()
+                 save { list -> list.filterNot {
+                         it.fileId == key &&
+-                            (owner != null && it.ownerId == owner && !it.pendingCleanup)
+-                    } + Link(key, id, doc.messageId, megh, System.currentTimeMillis(), previewOnly, code, mediaVersion = 2, fileUrl = fileUrl, ownChannel = true, ownerId = owner,
++                            (it.ownerId == ownerId && !it.pendingCleanup)
++                    } + Link(key, id, doc.messageId, megh, System.currentTimeMillis(), previewOnly, code, mediaVersion = 2, fileUrl = fileUrl, ownChannel = true, ownerId = ownerId,
+                         passwordHash = null, passwordSalt = null,
+                         expiresAt = null, expiryDays = null,
+                         contentHash = localHash, sizeBytes = size,
+@@ -736,6 +776,7 @@ class ShareLinks(
+      * protected doc.
+      */
+     private suspend fun createProtected(
++        ownerId: Long,
+         key: String,
+         name: String,
+         mimeType: String,
+@@ -771,16 +812,15 @@ class ShareLinks(
+             )
+         }
+         val url = "https://megh-drive.pages.dev/s/$code"
+-        val owner = currentOwnerId()
+         try {
+             save { list -> list.filterNot {
+                     it.fileId == key &&
+-                        (owner != null && it.ownerId == owner && !it.pendingCleanup)
++                        (it.ownerId == ownerId && !it.pendingCleanup)
+                 } + Link(
+                     key, 0L, 0L, url, System.currentTimeMillis(),
+                     previewOnly, code, mediaVersion = 2,
+                     fileUrl = fileUrl, ownChannel = false,
+-                    ownerId = owner,
++                    ownerId = ownerId,
+                     passwordHash = protection.hash,
+                     passwordSalt = protection.salt,
+                     expiresAt = protection.expiresAt,
+@@ -812,7 +852,17 @@ class ShareLinks(
+                 // the link. Both must really go, or the record
+                 // stays so the user can revoke again — silently
+                 // dropping it would leave a live protected link
+-                // nobody can remove.
++                // nobody can remove. Unlike a channel copy, nothing
++                // here asks Telegram who is asking, so only the
++                // stamped owner may revoke: findLink hands back an
++                // owned record when the account is unreadable, and
++                // that must not let another account (or a signed-out
++                // state) delete this account's protected link.
++                if (link.ownerId == null || currentOwnerId() != link.ownerId) {
++                    return Result.Error(
++                        tr("Couldn't remove the link. Try again.")
++                    )
++                }
+                 val codeGone = link.code?.let { backend.deleteShareLink(it) }
+                     ?: true
+                 val fileGone = link.fileUrl?.let { backend.deleteShareFile(it) }
+@@ -822,10 +872,7 @@ class ShareLinks(
+                         tr("Couldn't remove the link. Try again.")
+                     )
+                 }
+-                save { list -> list.filterNot {
+-                    it.fileId == fileId && it.chatId == link.chatId &&
+-                        it.messageId == link.messageId
+-                } }
++                save { list -> list.filterNot { sameRecord(it, link) } }
+                 return Result.Ok("")
+             }
+             telegramClient.deleteMessages(link.chatId, listOf(link.messageId))
+@@ -845,15 +892,10 @@ class ShareLinks(
+                 runCatching { telegramClient.deleteStorageChannel(link.chatId) }
+             }
+             if (codeGone && fileGone) {
+-                save { list -> list.filterNot {
+-                    it.fileId == fileId && it.chatId == link.chatId &&
+-                        it.messageId == link.messageId
+-                } }
++                save { list -> list.filterNot { sameRecord(it, link) } }
+             } else {
+                 save { list -> list.map {
+-                    if (it.fileId == fileId && it.chatId == link.chatId &&
+-                        it.messageId == link.messageId
+-                    ) it.copy(pendingCleanup = true) else it
++                    if (sameRecord(it, link)) it.copy(pendingCleanup = true) else it
+                 } }
+             }
+             Result.Ok("")
+@@ -887,7 +929,23 @@ class ShareLinks(
+         // verifyLegacyOwner, after Telegram confirms this account
+         // created its share channel.
+         dataStore.edit { prefs ->
+-            val current = prefs[LINKS]?.let { runCatching { json.decodeFromString<List<Link>>(it) }.getOrNull() }.orEmpty()
++            val raw = prefs[LINKS]
++            val decoded = decodeLinks(raw)
++            val current = decoded ?: decodeLinks(prefs[LINKS_BACKUP])
++            if (current == null) {
++                // Both copies corrupt: keep the corrupt primary
++                // untouched for recovery and fail this save honestly.
++                // Writing change(emptyList()) here used to silently
++                // erase every link record — live public copies with
++                // no way left to revoke them.
++                if (prefs[LINKS_CORRUPT] == null && raw != null) {
++                    prefs[LINKS_CORRUPT] = raw
++                }
++                throw IllegalStateException("Share link records are damaged")
++            }
++            // Previous good JSON becomes the backup, so one corrupt
++            // write can never take every record with it.
++            if (decoded != null && raw != null) prefs[LINKS_BACKUP] = raw
+             prefs[LINKS] = json.encodeToString(change(current))
+         }
+     }
+@@ -999,7 +1057,14 @@ class ShareLinks(
+     private fun sameVersion(
+         existing: Link, contentHash: String?, sizeBytes: Long, modifiedAt: Long
+     ): Boolean {
+-        if (existing.sizeBytes == 0L) return false
++        // Legacy unstamped link (no size/hash/time recorded): recreate
++        // once so it gains a stamp. A genuinely 0-byte file created by
++        // a current build HAS a stamp (modifiedAt and/or hash), so it
++        // is compared normally below instead of being revoked and
++        // recreated on every single share.
++        if (existing.sizeBytes == 0L && existing.modifiedAt == 0L &&
++            existing.contentHash == null
++        ) return false
+         if (existing.sizeBytes != sizeBytes) return false
+         if (existing.contentHash != null && contentHash != null) {
+             return existing.contentHash == contentHash
+@@ -1030,10 +1095,7 @@ class ShareLinks(
+         val url = "https://megh-drive.pages.dev/s/$code"
+         runCatching {
+             save { list -> list.map {
+-                if (it.fileId == existing.fileId &&
+-                    it.chatId == existing.chatId &&
+-                    it.messageId == existing.messageId
+-                ) it.copy(url = url, code = code) else it
++                if (sameRecord(it, existing)) it.copy(url = url, code = code) else it
+             } }
+         }
+         return url
+@@ -1185,6 +1247,8 @@ class ShareLinks(
+ 
+     private companion object {
+         val LINKS = stringPreferencesKey("gochao_share_links")
++        val LINKS_BACKUP = stringPreferencesKey("gochao_share_links_backup")
++        val LINKS_CORRUPT = stringPreferencesKey("gochao_share_links_corrupt")
+         const val SINGLE_MESSAGE_LIMIT = 4000L * 512 * 1024
+         // Byte-copy cap for audio/PDF/generic shares: chunked upload
+         // (8 MiB parts) up to the same 2 GB single-message limit
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/profile/ProfileSync.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/profile/ProfileSync.kt
+index bc972d9..26f9399 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/profile/ProfileSync.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/profile/ProfileSync.kt
+@@ -59,9 +59,10 @@ import kotlinx.serialization.json.putJsonObject
+  *
+  * A photo that cannot be fetched or shrunk right now NEVER deletes the
+  * photo already published: the whole document is replaced only when a
+- * fresh photo was actually obtained (or none was ever published). When
+- * only the name changed, a masked update touches name + updatedAt and
+- * leaves the published photo exactly as it was.
++ * fresh photo was actually obtained, or Telegram definitively says the
++ * account has no photo any more (removed there — the Buy card must not
++ * keep showing it). When only the name changed, a masked update touches
++ * name + updatedAt and leaves the published photo exactly as it was.
+  */
+ class ProfileSync(
+     private val dataStore: DataStore<Preferences>,
+@@ -200,15 +201,39 @@ class ProfileSync(
+             }
+             return@withLock
+         }
+-        // No fresh photo obtained: fetch/shrink failed, or the account
+-        // has no Telegram photo — the two cannot be told apart here,
+-        // and this phone's hadPhoto flag cannot speak for a card
+-        // published from another phone or before a reinstall. A
+-        // whole-document replace here would erase that published
+-        // photo on a transient shrink failure, so the name is ALWAYS
+-        // a masked update (which also creates a name-only card when
+-        // none exists yet) and the photo field is never touched
+-        // without a fresh photo in hand.
++        // No fresh photo obtained. Two very different cases:
++        // - Telegram definitively says the account has NO photo (it
++        //   was removed there): the published card must lose the old
++        //   photo and carry the current name, whoever published it.
++        //   The published card itself is checked, because this
++        //   phone's flags cannot speak for a card published from
++        //   another phone or before a reinstall.
++        // - Fetch/shrink failed or Telegram could not say: a whole-
++        //   document replace would erase the published photo on a
++        //   transient failure, so the name is a masked update only
++        //   (which also creates a name-only card when none exists).
++        val hasPhoto = if (photoPath == null) {
++            runCatching { telegramClient.hasProfilePhoto() }.getOrNull()
++        } else {
++            true // a photo file exists; only the shrink failed
++        }
++        if (hasPhoto == false) {
++            val published = existingProfileCard(telegramId)
++            val upToDate = published != null &&
++                published.first == name && !published.second
++            // Account may have switched during those network calls.
++            val stillNow = runCatching { telegramClient.getCurrentUser() }
++                .getOrNull()
++            if (stillNow?.id != telegramId) return@withLock
++            if (!upToDate && publishProfile(telegramId, name, null)) {
++                dataStore.edit {
++                    it.remove(hashKey(telegramId))
++                    it[nameHashKey(telegramId)] = sha256Hex(name)
++                    it[hadPhotoKey(telegramId)] = false
++                }
++            }
++            return@withLock
++        }
+         if (prefs[nameHashKey(telegramId)] == sha256Hex(name)) return@withLock
+         if (publishNameOnly(telegramId, name)) {
+             dataStore.edit { it[nameHashKey(telegramId)] = sha256Hex(name) }
+@@ -216,26 +241,31 @@ class ProfileSync(
+     }
+ 
+     /**
+-     * True when the published card already carries a photo,
+-     * false when there is no card / no photo, null when the
+-     * check could not be made (offline, rules).
++     * The published card as (name, carriesPhoto), (null, false) when
++     * there is no card, or null when the check could not be made
++     * (offline, rules) — then the caller republishes, which is safe
++     * because the no-photo answer came from Telegram itself.
+      */
+-    private suspend fun existingProfilePhoto(telegramId: Long): Boolean? {
++    private suspend fun existingProfileCard(
++        telegramId: Long
++    ): Pair<String?, Boolean>? {
+         return try {
+             val token = token()
+             val (code, text) = request(
+                 "GET", "$docsUrl/profiles/$telegramId", null, token,
+             )
+             when {
+-                code == 404 -> false
++                code == 404 -> null to false
+                 code in 200..299 -> {
+                     val doc = runCatching {
+                         json.parseToJsonElement(text) as? JsonObject
+                     }.getOrNull() ?: return null
+                     val fields = doc["fields"] as? JsonObject
+-                    val photo = (fields?.get("photo") as? JsonObject)?.get("stringValue") as? JsonPrimitive
+-                    val photoText = photo?.contentOrNull
+-                    !photoText.isNullOrBlank()
++                    fun field(key: String): String? =
++                        ((fields?.get(key) as? JsonObject)
++                            ?.get("stringValue") as? JsonPrimitive)
++                            ?.contentOrNull
++                    field("name") to !field("photo").isNullOrBlank()
+                 }
+                 else -> null
+             }
