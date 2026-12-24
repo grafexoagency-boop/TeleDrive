@@ -5383,7 +5383,7 @@ index ee8d6d3..59a9a6f 100644
                  entity.localPath != null &&
                          entity.messageId != null &&
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/KeyBackupRepositoryImpl.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/KeyBackupRepositoryImpl.kt
-index 466edff..edba517 100644
+index 466edff..df355d1 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/KeyBackupRepositoryImpl.kt
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/KeyBackupRepositoryImpl.kt
 @@ -6,6 +6,7 @@ import com.drdisagree.teledrive.core.common.AppResult
@@ -7954,10 +7954,18 @@ index 57f4e52..275a0ca 100644
              UiText.Resource(Res.string.files_import_copied, copied)
  
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
-index eb360a1..018ba61 100644
+index eb360a1..8e6fa78 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryHub.kt
-@@ -72,6 +72,11 @@ import com.drdisagree.teledrive.presentation.components.rememberPhoneThumbReques
+@@ -60,7 +60,6 @@ import androidx.compose.ui.layout.ContentScale
+ import androidx.compose.ui.semantics.Role
+ import androidx.compose.ui.semantics.contentDescription
+ import androidx.compose.ui.semantics.semantics
+-import androidx.compose.ui.semantics.contentDescription
+ import androidx.compose.ui.text.font.FontWeight
+ import androidx.compose.ui.unit.dp
+ import androidx.compose.ui.unit.sp
+@@ -72,6 +71,11 @@ import com.drdisagree.teledrive.presentation.components.rememberPhoneThumbReques
  import com.drdisagree.teledrive.domain.model.MediaAlbum
  import com.drdisagree.teledrive.domain.model.FileCategory
  import com.drdisagree.teledrive.domain.model.FileQuerySpec
@@ -7969,7 +7977,16 @@ index eb360a1..018ba61 100644
  import com.drdisagree.teledrive.domain.repository.FileRepository
  import kotlinx.coroutines.flow.first
  import org.koin.compose.koinInject
-@@ -147,7 +152,9 @@ fun GalleryHubScreen(
+@@ -105,7 +109,7 @@ import org.jetbrains.compose.resources.stringResource
+ private enum class GallerySource { PHONE, CLOUD }
+ 
+ /** The five filters shown for both sources. */
+-private enum class GalleryFilter(val label: String, val tab: GalleryTab) {
++internal enum class GalleryFilter(val label: String, val tab: GalleryTab) {
+     ALL("All", GalleryTab.ALL),
+     PHOTOS("Photos", GalleryTab.PHOTOS),
+     VIDEOS("Videos", GalleryTab.VIDEOS),
+@@ -147,7 +151,9 @@ fun GalleryHubScreen(
      val phoneStorage = LocalPhoneStorage.current
      LaunchedEffect(phoneStorage) {
          val storage = phoneStorage ?: return@LaunchedEffect
@@ -7980,7 +7997,7 @@ index eb360a1..018ba61 100644
          val loaded = withContext(Dispatchers.IO) {
              runCatching {
                  GalleryFilter.ALL.phoneCategories()
-@@ -270,9 +277,27 @@ private fun CloudConnectPane(onConnectCloud: () -> Unit) {
+@@ -270,9 +276,27 @@ private fun CloudConnectPane(onConnectCloud: () -> Unit) {
  }
  
  /** Process-wide phone-gallery cache: reopening Gallery shows files at once. */
@@ -8010,7 +8027,7 @@ index eb360a1..018ba61 100644
  
      // Merged list per filter, built once per load (item 33): every
      // cache read used to flatMap + distinct + sort a fresh copy of
-@@ -281,9 +306,22 @@ private object PhoneGalleryCache {
+@@ -281,9 +305,22 @@ private object PhoneGalleryCache {
      private val merged = mutableMapOf<GalleryFilter, List<PhoneFile>>()
  
      fun putAll(fresh: Map<PhoneCategory, List<PhoneFile>>) {
@@ -8035,7 +8052,7 @@ index eb360a1..018ba61 100644
      }
  
      /** After in-place edits of [byCategory] (hide), drop merged copies. */
-@@ -292,16 +330,17 @@ private object PhoneGalleryCache {
+@@ -292,16 +329,17 @@ private object PhoneGalleryCache {
      /** A deleted phone file must leave every cached list (item 6):
       *  editing [byCategory] alone left the merged copy serving the
       *  deleted photo again on the next filter change / resume. */
@@ -8061,7 +8078,7 @@ index eb360a1..018ba61 100644
      fun cached(filter: GalleryFilter): List<PhoneFile>? {
          val cats = filter.phoneCategories()
          if (!cats.all { byCategory.containsKey(it) }) return null
-@@ -334,13 +373,20 @@ private fun PhoneGallerySkeleton(filter: GalleryFilter) {
+@@ -334,13 +372,20 @@ private fun PhoneGallerySkeleton(filter: GalleryFilter) {
  private fun PhoneGalleryGrid(filter: GalleryFilter) {
      val storage = LocalPhoneStorage.current
      var files by remember(filter) { mutableStateOf(PhoneGalleryCache.cached(filter)) }
@@ -8085,7 +8102,7 @@ index eb360a1..018ba61 100644
      var loadFailed by remember(filter) { mutableStateOf(false) }
      var retryTick by remember { mutableIntStateOf(0) }
      var hiding by remember { mutableStateOf(false) }
-@@ -365,7 +411,7 @@ private fun PhoneGalleryGrid(filter: GalleryFilter) {
+@@ -365,7 +410,7 @@ private fun PhoneGalleryGrid(filter: GalleryFilter) {
              files = emptyList()
              return@LaunchedEffect
          }
@@ -8094,7 +8111,7 @@ index eb360a1..018ba61 100644
          if (!hasAccess) {
              files = emptyList()
              return@LaunchedEffect
-@@ -428,6 +474,7 @@ private fun PhoneGalleryGrid(filter: GalleryFilter) {
+@@ -428,6 +473,7 @@ private fun PhoneGalleryGrid(filter: GalleryFilter) {
                                  .filter { it.path in selected }
                              if (targets.isEmpty() || hiding) return@DropdownMenuItem
                              hiding = true
@@ -8102,7 +8119,7 @@ index eb360a1..018ba61 100644
                              hideMessage = tr("Hiding safely…")
                              scope.launch {
                                  val results = hiddenVault.hidePhoneFiles(
-@@ -441,11 +488,7 @@ private fun PhoneGalleryGrid(filter: GalleryFilter) {
+@@ -441,11 +487,7 @@ private fun PhoneGalleryGrid(filter: GalleryFilter) {
                                      .filter { it.second.ok }.map { it.first.path }
                                      .toSet()
                                  if (okPaths.isNotEmpty()) {
@@ -8115,7 +8132,7 @@ index eb360a1..018ba61 100644
                                      files = files?.filterNot { it.path in okPaths }
                                      selected = selected - okPaths
                                  }
-@@ -484,7 +527,16 @@ private fun PhoneGalleryGrid(filter: GalleryFilter) {
+@@ -484,7 +526,16 @@ private fun PhoneGalleryGrid(filter: GalleryFilter) {
                              val next = !allOffline
                              selected = emptySet()
                              scope.launch {
@@ -8133,7 +8150,7 @@ index eb360a1..018ba61 100644
                              }
                          }
                      )
-@@ -592,6 +644,7 @@ private fun PhoneGalleryGrid(filter: GalleryFilter) {
+@@ -592,6 +643,7 @@ private fun PhoneGalleryGrid(filter: GalleryFilter) {
  
                                  file.opensInAppViewer() -> viewingDoc = file
                                  else -> if (!storage.open(file)) {
@@ -8141,7 +8158,7 @@ index eb360a1..018ba61 100644
                                      hideMessage = tr("Could not open this file.")
                                  }
                              }
-@@ -606,7 +659,7 @@ private fun PhoneGalleryGrid(filter: GalleryFilter) {
+@@ -606,7 +658,7 @@ private fun PhoneGalleryGrid(filter: GalleryFilter) {
      if (hideMessage != null) {
          androidx.compose.material3.AlertDialog(
              onDismissRequest = { if (!hiding) hideMessage = null },
@@ -8150,7 +8167,7 @@ index eb360a1..018ba61 100644
              text = {
                  Row(verticalAlignment = Alignment.CenterVertically) {
                      if (hiding) {
-@@ -734,7 +787,9 @@ private fun PhoneGalleryTile(
+@@ -734,7 +786,9 @@ private fun PhoneGalleryTile(
  }
  /** Session cache of face groups: reopening People is instant. */
  private object PeopleCache {
@@ -8161,7 +8178,7 @@ index eb360a1..018ba61 100644
  }
  
  /** People: photos grouped by face. Phone Gallery or Cloud Gallery inside. */
-@@ -747,10 +802,15 @@ fun PeopleScreen(
+@@ -747,10 +801,15 @@ fun PeopleScreen(
  ) {
      var source by rememberSaveable { mutableStateOf(GallerySource.PHONE) }
      val storage = LocalPhoneStorage.current
@@ -8178,7 +8195,7 @@ index eb360a1..018ba61 100644
      val thumbnailStore = koinInject<com.drdisagree.teledrive.core.media.ThumbnailStore>()
      // Returning from the settings screen re-checks phone access, so
      // the Allow access button takes effect without leaving People.
-@@ -765,10 +825,14 @@ fun PeopleScreen(
+@@ -765,10 +824,14 @@ fun PeopleScreen(
      }
      // Read on every resume tick so returning from settings updates it;
      // the scan below reruns only when access actually flips.
@@ -8196,7 +8213,7 @@ index eb360a1..018ba61 100644
          openGroup = null
          val photos = withContext(Dispatchers.IO) {
              if (source == GallerySource.CLOUD) {
-@@ -778,16 +842,25 @@ fun PeopleScreen(
+@@ -778,16 +841,25 @@ fun PeopleScreen(
                  // copy; the rest scan their small cloud thumbnail (fetched
                  // through the same store Cloud Gallery tiles use). Opening
                  // a cloud photo still goes to the real cloud viewer.
@@ -8223,7 +8240,7 @@ index eb360a1..018ba61 100644
                      val local = file.localPath?.takeIf {
                          it.isNotBlank() && File(it).exists()
                      }
-@@ -828,8 +901,8 @@ fun PeopleScreen(
+@@ -828,8 +900,8 @@ fun PeopleScreen(
                      )
                  }
                  entries
@@ -8234,7 +8251,7 @@ index eb360a1..018ba61 100644
                      .getOrDefault(emptyList())
                      .map { PeoplePhoto(it) }
              } else {
-@@ -846,14 +919,23 @@ fun PeopleScreen(
+@@ -846,14 +918,23 @@ fun PeopleScreen(
              emptyList()
          }
          groups = found
@@ -8265,7 +8282,7 @@ index eb360a1..018ba61 100644
      }
      Column(
          Modifier.fillMaxSize().background(G.bgBrush).windowInsetsPadding(WindowInsets.statusBars)
-@@ -980,10 +1062,12 @@ fun PeopleScreen(
+@@ -980,10 +1061,12 @@ fun PeopleScreen(
  }
  
  private const val PEOPLE_THUMBNAIL_LIMIT = 300
