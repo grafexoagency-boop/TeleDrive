@@ -1,0 +1,45 @@
+name: Compile check fix104
+
+# Compile-only check for the fix104 tree. No signing, no artifact,
+# no release, no deploy. Runs only on this branch.
+on:
+  push:
+    branches: [compile-check-fix104-2026-12-24]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compile-check-fix104
+  cancel-in-progress: true
+
+jobs:
+  compile:
+    name: Compile only
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Apply Megh Drive patches (311 + fix48 + fix81/fix104)
+        run: |
+          git apply --whitespace=nowarn gochao.patch
+          git apply --whitespace=nowarn compile-check-48.patch
+          git apply --whitespace=nowarn compile-check-fix104.patch
+          git status --porcelain | wc -l
+
+      - name: Compile shared (desktop)
+        run: ./gradlew :shared:compileKotlinDesktop
+
+      - name: Compile ui (desktop)
+        run: ./gradlew :ui:compileKotlinDesktop
+
+      - name: Compile android (debug)
+        run: ./gradlew :android:compileDebugKotlin
