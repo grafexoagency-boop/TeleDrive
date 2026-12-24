@@ -74,7 +74,7 @@ index 32e391e..773c104 100644
                      }
                      // Item 70: mirror the crash-report switch where the
                      // crash handler can read it synchronously.
-diff --git a/android/src/main/java/com/drdisagree/teledrive/core/common/AppNightModeSync.kt b/android/src/main/java/com/drdisagree/teledrive/core/common/AppNightModeSync.kt
+diff --git a/b/android/src/main/java/com/drdisagree/teledrive/core/common/AppNightModeSync.kt b/android/src/main/java/com/drdisagree/teledrive/core/common/AppNightModeSync.kt
 new file mode 100644
 index 0000000..7e95136
 --- /dev/null
@@ -1350,66 +1350,6 @@ index b2aace1..837b431 100644
          }
      }
  
-diff --git a/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateCheckWorker.kt b/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateCheckWorker.kt
-deleted file mode 100644
-index c4c605d..0000000
---- a/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateCheckWorker.kt
-+++ /dev/null
-@@ -1,54 +0,0 @@
--package com.drdisagree.teledrive.core.update
--
--import com.drdisagree.teledrive.core.common.appString
--
--import android.content.Context
--import androidx.work.CoroutineWorker
--import androidx.work.WorkerParameters
--import com.drdisagree.teledrive.R
--import com.drdisagree.teledrive.core.common.AppNotifications
--import com.drdisagree.teledrive.domain.repository.SettingsRepository
--import kotlinx.coroutines.flow.first
--
--/**
-- * Only notifies; tapping opens the app, which checks again, so release notes never come from a
-- * stale copy.
-- */
--class UpdateCheckWorker(
--    appContext: Context,
--    params: WorkerParameters,
--    private val updateChecker: UpdateChecker,
--    private val settingsRepository: SettingsRepository,
--    private val appNotifications: AppNotifications
--) : CoroutineWorker(appContext, params) {
--
--    override suspend fun doWork(): Result {
--        // Megh Drive: update notifications come from GochaoCheckWorker / push (one source, no duplicates).
--        if (true) return Result.success()
--        val prefs = settingsRepository.preferences.first()
--        if (!prefs.onboardingComplete || !prefs.updateCheckEnabled) return Result.success()
--
--        val release = updateChecker.newerRelease()
--        settingsRepository.update { it.copy(lastUpdateCheckAt = System.currentTimeMillis()) }
--        if (release == null) return Result.success()
--        if (release.version == prefs.notifiedUpdateVersion) return Result.success()
--        if (release.version == prefs.skippedUpdateVersion) return Result.success()
--
--        appNotifications.createChannels()
--        appNotifications.notifyUpdate(
--            title = applicationContext.appString(R.string.notification_update_title),
--            message = applicationContext.appString(
--                R.string.notification_update_message,
--                applicationContext.appString(R.string.app_name),
--                release.version
--            ),
--            version = release.version
--        )
--        settingsRepository.update { it.copy(notifiedUpdateVersion = release.version) }
--        return Result.success()
--    }
--
--    companion object {
--        const val UNIQUE_NAME = "update-check"
--    }
--}
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateModule.kt b/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateModule.kt
 index fd87d94..f5c5049 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateModule.kt
@@ -2995,93 +2935,6 @@ index 1a90855..f48bb22 100644
                  Modifier.align(Alignment.BottomCenter)
                      .padding(horizontal = 24.dp)
                      .padding(bottom = 88.dp),
-diff --git a/android/src/main/res/values-bn/strings.xml b/android/src/main/res/values-bn/strings.xml
-index 6112705..c415a95 100644
---- a/android/src/main/res/values-bn/strings.xml
-+++ b/android/src/main/res/values-bn/strings.xml
-@@ -65,6 +65,10 @@
-     <string name="notification_channel_streaming_desc">অন্য অ্যাপে ভিডিও চললে দেখায়</string>
-     <string name="notification_channel_music">গান</string>
-     <string name="notification_channel_music_desc">চলমান গান দেখায়, আগের, চালু/থামানো ও পরের বোতামসহ</string>
-+    <string name="notification_action_previous">আগের</string>
-+    <string name="notification_action_next">পরের</string>
-+    <string name="notification_action_play">চালান</string>
-+    <string name="notification_action_pause">থামান</string>
-     <string name="notification_channel_megh">মেঘ ড্রাইভ</string>
-     <string name="notification_channel_megh_desc">পেমেন্ট, আপনার প্রো পরিকল্পনা, মেঘ ড্রাইভের বার্তা ও অ্যাপ হালনাগাদ</string>
-     <string name="notification_uploading_many">%2$dটির মধ্যে %1$dটি ফাইল আপলোড হচ্ছে</string>
-diff --git a/android/src/main/res/values-hi/strings.xml b/android/src/main/res/values-hi/strings.xml
-index 9030258..af0d7ee 100644
---- a/android/src/main/res/values-hi/strings.xml
-+++ b/android/src/main/res/values-hi/strings.xml
-@@ -65,6 +65,10 @@
-     <string name="notification_channel_streaming_desc">दूसरे ऐप में वीडियो चलने पर दिखाता है</string>
-     <string name="notification_channel_music">संगीत</string>
-     <string name="notification_channel_music_desc">चलता गाना दिखाता है, पिछला, चलाएँ/रोकें और अगला बटन के साथ</string>
-+    <string name="notification_action_previous">पिछला</string>
-+    <string name="notification_action_next">अगला</string>
-+    <string name="notification_action_play">चलाएँ</string>
-+    <string name="notification_action_pause">रोकें</string>
-     <string name="notification_channel_megh">मेघ ड्राइव</string>
-     <string name="notification_channel_megh_desc">भुगतान, आपकी प्रो योजना, मेघ ड्राइव के संदेश और ऐप अपडेट</string>
-     <string name="notification_uploading_many">%2$d में से %1$d फ़ाइलें अपलोड हो रही हैं</string>
-diff --git a/android/src/main/res/values-night-v31/themes.xml b/android/src/main/res/values-night-v31/themes.xml
-index 7978fd4..163332b 100644
---- a/android/src/main/res/values-night-v31/themes.xml
-+++ b/android/src/main/res/values-night-v31/themes.xml
-@@ -1,5 +1,15 @@
- <?xml version="1.0" encoding="utf-8"?>
- <resources>
-+    <!-- System splash colour (P45): AppNightModeSync persists the
-+         in-app theme as the per-app night mode
-+         (UiModeManager.setApplicationNightMode, API 31+), so the
-+         system resolves this light / values-night-v31 dark splash
-+         by the APP theme before the process starts, even when the
-+         phone's own setting is the opposite. Only the first launch
-+         after install/clear-data/update (nothing persisted yet)
-+         still follows the phone; MainActivity's mirror repaint
-+         covers that seam. Colours match the Compose page
-+         background exactly: #EAEFF2 light / #000000 dark. -->
-     <style name="Theme.TeleDrive" parent="android:Theme.DeviceDefault.NoActionBar">
-         <item name="android:windowBackground">@color/window_background</item>
-         <item name="android:windowSplashScreenBackground">#000000</item>
-diff --git a/android/src/main/res/values-night/themes.xml b/android/src/main/res/values-night/themes.xml
-index c6226c4..2cc9423 100644
---- a/android/src/main/res/values-night/themes.xml
-+++ b/android/src/main/res/values-night/themes.xml
-@@ -1,5 +1,12 @@
- <?xml version="1.0" encoding="utf-8"?>
- <resources>
-+    <!-- P45, API 26-30: no persisted per-app night mode exists, so
-+         this starting-window colour is picked by the PHONE's night
-+         mode before app code runs and can differ from the in-app
-+         theme until the first frame. API 31+ is fixed via
-+         AppNightModeSync (see values-v31). MainActivity repaints
-+         from the saved-theme mirror before the first Compose
-+         frame, so no wrong-colour app frame ever shows. -->
-     <style name="Theme.TeleDrive" parent="android:Theme.DeviceDefault.NoActionBar">
-         <item name="android:windowBackground">@color/window_background</item>
-         <item name="android:statusBarColor">@android:color/transparent</item>
-diff --git a/android/src/main/res/values-v31/themes.xml b/android/src/main/res/values-v31/themes.xml
-index 22103b0..72c2f6a 100644
---- a/android/src/main/res/values-v31/themes.xml
-+++ b/android/src/main/res/values-v31/themes.xml
-@@ -1,5 +1,15 @@
- <?xml version="1.0" encoding="utf-8"?>
- <resources>
-+    <!-- System splash colour (P45): AppNightModeSync persists the
-+         in-app theme as the per-app night mode
-+         (UiModeManager.setApplicationNightMode, API 31+), so the
-+         system resolves this light / values-night-v31 dark splash
-+         by the APP theme before the process starts, even when the
-+         phone's own setting is the opposite. Only the first launch
-+         after install/clear-data/update (nothing persisted yet)
-+         still follows the phone; MainActivity's mirror repaint
-+         covers that seam. Colours match the Compose page
-+         background exactly: #EAEFF2 light / #000000 dark. -->
-     <style name="Theme.TeleDrive" parent="android:Theme.DeviceDefault.Light.NoActionBar">
-         <item name="android:windowBackground">@color/window_background</item>
-         <item name="android:windowSplashScreenBackground">#EAEFF2</item>
 diff --git a/android/src/main/res/values/strings.xml b/android/src/main/res/values/strings.xml
 index 07a40d3..70ecd37 100644
 --- a/android/src/main/res/values/strings.xml
@@ -3114,7 +2967,94 @@ index 79a36ca..7ac37f4 100644
      <style name="Theme.TeleDrive" parent="android:Theme.DeviceDefault.Light.NoActionBar">
          <item name="android:windowBackground">@color/window_background</item>
          <item name="android:statusBarColor">@android:color/transparent</item>
-diff --git a/android/src/test/java/com/drdisagree/teledrive/core/common/AppNightModeSyncTest.kt b/android/src/test/java/com/drdisagree/teledrive/core/common/AppNightModeSyncTest.kt
+diff --git a/android/src/main/res/values-bn/strings.xml b/android/src/main/res/values-bn/strings.xml
+index 6112705..c415a95 100644
+--- a/android/src/main/res/values-bn/strings.xml
++++ b/android/src/main/res/values-bn/strings.xml
+@@ -65,6 +65,10 @@
+     <string name="notification_channel_streaming_desc">অন্য অ্যাপে ভিডিও চললে দেখায়</string>
+     <string name="notification_channel_music">গান</string>
+     <string name="notification_channel_music_desc">চলমান গান দেখায়, আগের, চালু/থামানো ও পরের বোতামসহ</string>
++    <string name="notification_action_previous">আগের</string>
++    <string name="notification_action_next">পরের</string>
++    <string name="notification_action_play">চালান</string>
++    <string name="notification_action_pause">থামান</string>
+     <string name="notification_channel_megh">মেঘ ড্রাইভ</string>
+     <string name="notification_channel_megh_desc">পেমেন্ট, আপনার প্রো পরিকল্পনা, মেঘ ড্রাইভের বার্তা ও অ্যাপ হালনাগাদ</string>
+     <string name="notification_uploading_many">%2$dটির মধ্যে %1$dটি ফাইল আপলোড হচ্ছে</string>
+diff --git a/android/src/main/res/values-hi/strings.xml b/android/src/main/res/values-hi/strings.xml
+index 9030258..af0d7ee 100644
+--- a/android/src/main/res/values-hi/strings.xml
++++ b/android/src/main/res/values-hi/strings.xml
+@@ -65,6 +65,10 @@
+     <string name="notification_channel_streaming_desc">दूसरे ऐप में वीडियो चलने पर दिखाता है</string>
+     <string name="notification_channel_music">संगीत</string>
+     <string name="notification_channel_music_desc">चलता गाना दिखाता है, पिछला, चलाएँ/रोकें और अगला बटन के साथ</string>
++    <string name="notification_action_previous">पिछला</string>
++    <string name="notification_action_next">अगला</string>
++    <string name="notification_action_play">चलाएँ</string>
++    <string name="notification_action_pause">रोकें</string>
+     <string name="notification_channel_megh">मेघ ड्राइव</string>
+     <string name="notification_channel_megh_desc">भुगतान, आपकी प्रो योजना, मेघ ड्राइव के संदेश और ऐप अपडेट</string>
+     <string name="notification_uploading_many">%2$d में से %1$d फ़ाइलें अपलोड हो रही हैं</string>
+diff --git a/android/src/main/res/values-night/themes.xml b/android/src/main/res/values-night/themes.xml
+index c6226c4..2cc9423 100644
+--- a/android/src/main/res/values-night/themes.xml
++++ b/android/src/main/res/values-night/themes.xml
+@@ -1,5 +1,12 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
++    <!-- P45, API 26-30: no persisted per-app night mode exists, so
++         this starting-window colour is picked by the PHONE's night
++         mode before app code runs and can differ from the in-app
++         theme until the first frame. API 31+ is fixed via
++         AppNightModeSync (see values-v31). MainActivity repaints
++         from the saved-theme mirror before the first Compose
++         frame, so no wrong-colour app frame ever shows. -->
+     <style name="Theme.TeleDrive" parent="android:Theme.DeviceDefault.NoActionBar">
+         <item name="android:windowBackground">@color/window_background</item>
+         <item name="android:statusBarColor">@android:color/transparent</item>
+diff --git a/android/src/main/res/values-night-v31/themes.xml b/android/src/main/res/values-night-v31/themes.xml
+index 7978fd4..163332b 100644
+--- a/android/src/main/res/values-night-v31/themes.xml
++++ b/android/src/main/res/values-night-v31/themes.xml
+@@ -1,5 +1,15 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
++    <!-- System splash colour (P45): AppNightModeSync persists the
++         in-app theme as the per-app night mode
++         (UiModeManager.setApplicationNightMode, API 31+), so the
++         system resolves this light / values-night-v31 dark splash
++         by the APP theme before the process starts, even when the
++         phone's own setting is the opposite. Only the first launch
++         after install/clear-data/update (nothing persisted yet)
++         still follows the phone; MainActivity's mirror repaint
++         covers that seam. Colours match the Compose page
++         background exactly: #EAEFF2 light / #000000 dark. -->
+     <style name="Theme.TeleDrive" parent="android:Theme.DeviceDefault.NoActionBar">
+         <item name="android:windowBackground">@color/window_background</item>
+         <item name="android:windowSplashScreenBackground">#000000</item>
+diff --git a/android/src/main/res/values-v31/themes.xml b/android/src/main/res/values-v31/themes.xml
+index 22103b0..72c2f6a 100644
+--- a/android/src/main/res/values-v31/themes.xml
++++ b/android/src/main/res/values-v31/themes.xml
+@@ -1,5 +1,15 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
++    <!-- System splash colour (P45): AppNightModeSync persists the
++         in-app theme as the per-app night mode
++         (UiModeManager.setApplicationNightMode, API 31+), so the
++         system resolves this light / values-night-v31 dark splash
++         by the APP theme before the process starts, even when the
++         phone's own setting is the opposite. Only the first launch
++         after install/clear-data/update (nothing persisted yet)
++         still follows the phone; MainActivity's mirror repaint
++         covers that seam. Colours match the Compose page
++         background exactly: #EAEFF2 light / #000000 dark. -->
+     <style name="Theme.TeleDrive" parent="android:Theme.DeviceDefault.Light.NoActionBar">
+         <item name="android:windowBackground">@color/window_background</item>
+         <item name="android:windowSplashScreenBackground">#EAEFF2</item>
+diff --git a/b/android/src/test/java/com/drdisagree/teledrive/core/common/AppNightModeSyncTest.kt b/android/src/test/java/com/drdisagree/teledrive/core/common/AppNightModeSyncTest.kt
 new file mode 100644
 index 0000000..99e94e7
 --- /dev/null
@@ -3385,7 +3325,7 @@ index 6fb18a2..6738246 100644
 +    fun existsForBoundAccount(name: String, account: Long?): Boolean =
 +        getForBoundAccount(name, account) != null
  }
-diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/update/AppRelease.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/update/AppRelease.kt
+diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/update/AppRelease.kt b/a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/update/AppRelease.kt
 deleted file mode 100644
 index 7ea22c0..0000000
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/update/AppRelease.kt
@@ -3432,22 +3372,27 @@ index 37581f2..1e10ef7 100644
      suspend fun recordByPath(sourcePath: String, chatId: Long?): BackupRecordEntity?
  
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/FileDao.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/FileDao.kt
-index 17ff018..41ae40f 100644
+index 17ff018..27692c3 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/FileDao.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/FileDao.kt
-@@ -130,7 +130,10 @@ interface FileDao {
+@@ -130,7 +130,15 @@ interface FileDao {
      @Query("SELECT * FROM files WHERE id IN (:ids)")
      fun observeByIds(ids: List<String>): Flow<List<FileEntity>>
  
 -    @Query("SELECT * FROM files WHERE localPath = :path AND chatId IS :chatId LIMIT 1")
++    // A plain import beside a hidden/encrypted/archived twin can
++    // leave two live rows on one localPath; the plain row answers
++    // for the path (duplicate/backup checks mean the visible
++    // copy), a protected row only when no plain one shares it.
 +    @Query(
 +        "SELECT * FROM files WHERE localPath = :path AND chatId IS :chatId " +
-+            "ORDER BY trashedAt IS NOT NULL LIMIT 1"
++            "ORDER BY trashedAt IS NOT NULL, " +
++            "(isHidden = 1 OR isEncrypted = 1 OR isArchived = 1) LIMIT 1"
 +    )
      suspend fun byLocalPath(path: String, chatId: Long?): FileEntity?
  
      @Query(
-@@ -332,6 +335,7 @@ interface FileDao {
+@@ -332,6 +340,7 @@ interface FileDao {
             WHERE localPath IS NULL
               AND messageId IS NOT NULL
               AND trashedAt IS NULL
@@ -3455,7 +3400,7 @@ index 17ff018..41ae40f 100644
               AND chatId IS :chatId
               AND (isAvailableOffline = 1
                    OR (folderId IS NOT NULL
-@@ -360,6 +364,11 @@ interface FileDao {
+@@ -360,6 +369,11 @@ interface FileDao {
      @Query("UPDATE files SET contentHash = :contentHash WHERE id = :id")
      suspend fun setContentHash(id: String, contentHash: String)
  
@@ -3467,6 +3412,20 @@ index 17ff018..41ae40f 100644
      @Query("UPDATE files SET iconFileId = :iconFileId WHERE id = :id")
      suspend fun setIconFileId(id: String, iconFileId: String?)
  
+@@ -730,9 +744,13 @@ interface FileDao {
+     @Query("SELECT name FROM files WHERE folderId IS :folderId AND trashedAt IS NULL")
+     suspend fun namesInFolder(folderId: String?): List<String>
+ 
++    // Import name-clash prompt only: hidden/encrypted/archived
++    // rows stay out, so Replace can never trash a file the import
++    // could not see (see FileRepository.fileIdsNamed).
+     @Query(
+         """SELECT id FROM files
+            WHERE folderId IS :folderId AND trashedAt IS NULL AND chatId IS :chatId
++             AND isHidden = 0 AND isEncrypted = 0 AND isArchived = 0
+              AND name = :name COLLATE NOCASE"""
+     )
+     suspend fun idsNamedInFolder(folderId: String?, name: String, chatId: Long?): List<String>
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/TransferDao.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/TransferDao.kt
 index c1078ae..0248437 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/TransferDao.kt
@@ -3698,22 +3657,61 @@ index 7ab475a..af79f52 100644
              // Topic 8 language: saved choice wins. Existing users (any
              // prior-use marker) keep English until they choose in
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/repository/FileRepository.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/repository/FileRepository.kt
-index 461a06c..a4aefe2 100644
+index 461a06c..c6a26b8 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/repository/FileRepository.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/repository/FileRepository.kt
-@@ -149,7 +149,19 @@ interface FileRepository {
+@@ -82,6 +82,13 @@ interface FileRepository {
+ 
+     suspend fun folderNamesIn(parentId: String?): List<String>
+ 
++    /**
++     * Plain files with this name in the folder, for the import
++     * name-clash prompt. Hidden/encrypted/archived files are left
++     * out: the prompt offers Replace, and an invisible file must
++     * never be trashed by an import that could not see it. The
++     * imported copy still takes a free "(1)" name beside it.
++     */
+     suspend fun fileIdsNamed(folderId: String?, name: String): List<String>
+ 
+     suspend fun renameFile(id: String, newName: String): AppResult<Unit>
+@@ -114,10 +121,21 @@ interface FileRepository {
+ 
+     suspend fun setFolderAvailableOffline(id: String, available: Boolean)
+ 
++    /**
++     * Registers a local file for upload into [folderId]. With
++     * [plainCopyIfProtected], a hidden/encrypted/archived row at
++     * this path (or a trashed one with the same content) does not
++     * answer for the import: a fresh plain row is created for the
++     * imported bytes and the protected row is left untouched, so
++     * importing a plain copy of a protected file yields a visible
++     * copy instead of an invisible one. Callers that mean the
++     * existing row itself (unhide, notes) leave it off.
++     */
+     suspend fun importLocalFile(
+         localPath: String,
+         folderId: String?,
+-        displayName: String? = null
++        displayName: String? = null,
++        plainCopyIfProtected: Boolean = false
+     ): AppResult<DriveFile>
+ 
+     fun observeFilesByIds(ids: List<String>): Flow<List<DriveFile>>
+@@ -149,7 +167,21 @@ interface FileRepository {
  
      suspend fun linkPreview(url: String): LinkMetadata?
  
 -    suspend fun findDuplicate(localPath: String): DriveFile?
 +    /**
-+     * The cloud twin of a local file, if one exists. When several
-+     * twins exist, a plain (visible) one is preferred over a
-+     * hidden/encrypted/archived one and, among equals, one already
-+     * in [preferredFolderId] — picking an arbitrary twin made an
-+     * import copy the file into a folder that already held it, or
-+     * copy a hidden twin into the target where it stayed invisible
-+     * even though a plain twin existed.
++     * The plain cloud twin of a local file, if one exists; among
++     * plain twins, one already in [preferredFolderId] is preferred
++     * — picking an arbitrary twin made an import copy the file
++     * into a folder that already held it. A hidden/encrypted/
++     * archived twin is not a duplicate: copying it would land an
++     * invisible file in the target (the copy inherits that state)
++     * while the summary claimed success, so the import uploads
++     * the plain file it was given as a fresh visible copy and
++     * the protected original stays untouched.
 +     */
 +    suspend fun findDuplicate(
 +        localPath: String,
@@ -3722,7 +3720,7 @@ index 461a06c..a4aefe2 100644
  
      suspend fun sweepImportOrphans()
  
-@@ -160,6 +172,15 @@ interface FileRepository {
+@@ -160,6 +192,15 @@ interface FileRepository {
      /** Removes only the local copy; remote copy must be verified first. */
      suspend fun deleteLocalCopy(ids: List<String>): AppResult<LocalCleanup>
  
@@ -4023,7 +4021,7 @@ index 964033f..9c214c2 100644
      private fun createTempDir(): File =
          File.createTempFile("teledrive-keys", "").also {
              it.delete()
-diff --git a/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/core/files/RestorePresenceCacheTest.kt b/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/core/files/RestorePresenceCacheTest.kt
+diff --git a/b/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/core/files/RestorePresenceCacheTest.kt b/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/core/files/RestorePresenceCacheTest.kt
 new file mode 100644
 index 0000000..6bd513e
 --- /dev/null
@@ -4209,6 +4207,317 @@ index 2d2b1ef..9cdabcc 100644
      )
  
      private companion object {
+diff --git a/b/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/data/repository/ProtectedTwinImportTest.kt b/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/data/repository/ProtectedTwinImportTest.kt
+new file mode 100644
+index 0000000..2507f30
+--- /dev/null
++++ b/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/data/repository/ProtectedTwinImportTest.kt
+@@ -0,0 +1,305 @@
++package com.drdisagree.teledrive.data.repository
++
++import com.drdisagree.teledrive.core.common.AppResult
++import com.drdisagree.teledrive.core.crypto.StreamCrypto
++import com.drdisagree.teledrive.core.files.FileImporter
++import com.drdisagree.teledrive.core.files.Hashing
++import com.drdisagree.teledrive.core.files.ImportSource
++import com.drdisagree.teledrive.core.files.ImportedFile
++import com.drdisagree.teledrive.core.media.MediaInfo
++import com.drdisagree.teledrive.core.media.MediaMetadataExtractor
++import com.drdisagree.teledrive.data.local.entity.FileEntity
++import com.drdisagree.teledrive.data.local.entity.FolderEntity
++import com.drdisagree.teledrive.domain.model.BackupState
++import com.drdisagree.teledrive.domain.model.FileCategory
++import com.drdisagree.teledrive.testing.unused
++import java.io.File
++import java.nio.file.Files
++import kotlinx.coroutines.runBlocking
++import org.junit.After
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertNotEquals
++import org.junit.Assert.assertNull
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++/**
++ * Item 56: importing a plain file whose only cloud twin is
++ * hidden/encrypted/archived must upload a fresh visible copy
++ * into the target folder under the imported name, never copy
++ * the protected twin there invisibly, and never touch the
++ * protected original.
++ */
++class ProtectedTwinImportTest {
++
++    private val harness = SyncHarness()
++    private val database = harness.database
++    private val root: File = Files.createTempDirectory("protected-twin").toFile()
++    private val repository = repository()
++
++    @After
++    fun tearDown() {
++        harness.close()
++        root.deleteRecursively()
++    }
++
++    @Test
++    fun `a lone protected twin is not a duplicate and imports as a visible plain copy`() =
++        runBlocking {
++            folder("target")
++            folder("elsewhere")
++            val source = File(root, "photo.jpg").apply { writeText("same-bytes") }
++            val variants = listOf(
++                Triple("hidden", true, false) to false,
++                Triple("encrypted", false, false) to true,
++                Triple("archived", false, true) to false
++            )
++            for ((flags, encrypted) in variants) {
++                val (label, hidden, archived) = flags
++                val twin = twin(
++                    id = "twin-$label",
++                    folderId = "elsewhere",
++                    name = "twin-$label.jpg",
++                    source = source,
++                    isHidden = hidden,
++                    isArchived = archived,
++                    isEncrypted = encrypted
++                )
++                database.fileDao().upsert(twin)
++
++                assertNull(
++                    "$label twin must not answer as a duplicate",
++                    repository.findDuplicate(source.absolutePath, "target")
++                )
++
++                val imported = repository.importLocalFile(
++                    source.absolutePath,
++                    "target",
++                    source.name,
++                    plainCopyIfProtected = true
++                )
++                val copy = (imported as AppResult.Success).value
++                assertNotEquals(twin.id, copy.id)
++                assertEquals("target", copy.folderId)
++                assertEquals(source.name, copy.name)
++                assertFalse(copy.isHidden)
++                assertFalse(copy.isEncrypted)
++                assertFalse(copy.isArchived)
++                // No remote copy yet: the caller uploads the plain
++                // file itself, nothing is copied or decrypted.
++                assertNull(copy.messageId)
++
++                // The protected original is byte-for-byte the row
++                // it was: same folder, name, flags and message.
++                assertEquals(twin, database.fileDao().byId(twin.id))
++
++                // Clean up so the next variant is again a lone twin.
++                database.fileDao().deleteByIds(listOf(copy.id, twin.id))
++            }
++        }
++
++    @Test
++    fun `a protected twin in the target never reaches the replace prompt`() = runBlocking {
++        folder("target")
++        val source = File(root, "photo.jpg").apply { writeText("same-bytes") }
++        val twin = twin(
++            id = "twin",
++            folderId = "target",
++            name = source.name,
++            source = source,
++            isEncrypted = true
++        )
++        database.fileDao().upsert(twin)
++
++        assertNull(repository.findDuplicate(source.absolutePath, "target"))
++        // Replace would trash the invisible file; it is not offered.
++        assertTrue(repository.fileIdsNamed("target", source.name).isEmpty())
++
++        val copy = (repository.importLocalFile(
++            source.absolutePath,
++            "target",
++            source.name,
++            plainCopyIfProtected = true
++        ) as AppResult.Success).value
++        // Same folder, same name taken by the protected file: the
++        // visible copy takes the free "(1)" name beside it.
++        assertEquals("photo (1).jpg", copy.name)
++        assertFalse(copy.isEncrypted)
++        assertEquals(twin, database.fileDao().byId(twin.id))
++    }
++
++    @Test
++    fun `a plain twin still answers over a protected one`() = runBlocking {
++        folder("target")
++        folder("elsewhere")
++        val source = File(root, "photo.jpg").apply { writeText("same-bytes") }
++        database.fileDao().upsert(
++            twin("protected", "target", source.name, source, isHidden = true)
++        )
++        database.fileDao().upsert(
++            twin("plain", "elsewhere", source.name, source)
++        )
++
++        // Copied from the plain twin, not reported as a duplicate
++        // of the hidden one already in the target.
++        assertEquals(
++            "plain",
++            repository.findDuplicate(source.absolutePath, "target")?.id
++        )
++    }
++
++    @Test
++    fun `an in-place import beside its protected row creates the plain row`() = runBlocking {
++        folder("target")
++        val source = File(root, "photo.jpg").apply { writeText("same-bytes") }
++        val twin = twin(
++            id = "twin",
++            folderId = null,
++            name = source.name,
++            source = source,
++            isHidden = true,
++            localPath = source.absolutePath
++        )
++        database.fileDao().upsert(twin)
++
++        assertNull(repository.findDuplicate(source.absolutePath, "target"))
++
++        val copy = (repository.importLocalFile(
++            source.absolutePath,
++            "target",
++            source.name,
++            plainCopyIfProtected = true
++        ) as AppResult.Success).value
++        assertNotEquals(twin.id, copy.id)
++        assertFalse(copy.isHidden)
++        assertNull(copy.messageId)
++        assertEquals(twin, database.fileDao().byId(twin.id))
++        // The plain row now answers for the shared local path.
++        assertEquals(
++            copy.id,
++            database.fileDao().byLocalPath(source.absolutePath, TEST_CHAT)?.id
++        )
++    }
++
++    @Test
++    fun `a trashed protected twin does not revive into the target`() = runBlocking {
++        folder("target")
++        val source = File(root, "photo.jpg").apply { writeText("same-bytes") }
++        val twin = twin(
++            id = "twin",
++            folderId = null,
++            name = source.name,
++            source = source,
++            isHidden = true,
++            trashedAt = 5_000
++        )
++        database.fileDao().upsert(twin)
++
++        val copy = (repository.importLocalFile(
++            source.absolutePath,
++            "target",
++            source.name,
++            plainCopyIfProtected = true
++        ) as AppResult.Success).value
++        assertNotEquals(twin.id, copy.id)
++        assertFalse(copy.isHidden)
++        assertNull(copy.messageId)
++        // Still in the Recycle Bin, exactly as it was.
++        assertEquals(twin, database.fileDao().byId(twin.id))
++    }
++
++    @Test
++    fun `without the plain-copy flag the protected row still answers`() = runBlocking {
++        // Unhide/note callers mean the existing row itself; their
++        // behaviour is unchanged.
++        val source = File(root, "photo.jpg").apply { writeText("same-bytes") }
++        val twin = twin(
++            id = "twin",
++            folderId = null,
++            name = source.name,
++            source = source,
++            isHidden = true,
++            localPath = source.absolutePath
++        )
++        database.fileDao().upsert(twin)
++
++        val result = repository.importLocalFile(source.absolutePath, null, source.name)
++        assertEquals(twin.id, (result as AppResult.Success).value.id)
++    }
++
++    private suspend fun folder(id: String) {
++        database.folderDao().upsert(
++            FolderEntity(
++                id = id,
++                chatId = TEST_CHAT,
++                parentId = null,
++                name = id,
++                createdAt = 1,
++                modifiedAt = 1
++            )
++        )
++    }
++
++    private fun twin(
++        id: String,
++        folderId: String?,
++        name: String,
++        source: File,
++        isHidden: Boolean = false,
++        isArchived: Boolean = false,
++        isEncrypted: Boolean = false,
++        localPath: String? = null,
++        trashedAt: Long? = null
++    ) = FileEntity(
++        id = id,
++        folderId = folderId,
++        name = name,
++        sizeBytes = source.length(),
++        mimeType = "image/jpeg",
++        category = FileCategory.IMAGE,
++        localPath = localPath,
++        contentHash = Hashing.sha256(source),
++        chatId = TEST_CHAT,
++        messageId = 42,
++        remoteFileId = "remote-$id",
++        remoteUniqueId = "unique-$id",
++        backupState = BackupState.BACKED_UP,
++        isHidden = isHidden,
++        isArchived = isArchived,
++        isEncrypted = isEncrypted,
++        trashedAt = trashedAt,
++        createdAt = 1,
++        modifiedAt = 1,
++        addedAt = 1
++    )
++
++    private fun repository() = FileRepositoryImpl(
++        fileDao = database.fileDao(),
++        folderDao = database.folderDao(),
++        publishScheduler = harness.scheduler,
++        localCopyDeleter = unused(),
++        telegramClient = harness.telegram,
++        manifestCodec = harness.codec,
++        folderPathResolver = harness.folderPaths,
++        activeChannel = harness.activeChannel,
++        noteStore = harness.noteStore,
++        streamCrypto = StreamCrypto(),
++        wrappedKeyRepository = unused(),
++        settingsRepository = harness.settings,
++        fileImporter = object : FileImporter {
++            override fun import(reference: String): ImportedFile? = null
++            override fun expand(reference: String): List<ImportSource> =
++                listOf(ImportSource(reference, ""))
++            override fun discard(imported: ImportedFile) = Unit
++            override fun isStaged(path: String): Boolean = false
++            override fun sweepOrphans(referencedPaths: Set<String>) = Unit
++        },
++        mediaMetadataExtractor = object : MediaMetadataExtractor {
++            override fun extract(file: File, mimeType: String) =
++                MediaInfo(null, null, null, null)
++        },
++        filePartDao = database.filePartDao(),
++        pendingDeleteDao = database.pendingDeleteDao()
++    )
++}
 diff --git a/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/data/repository/RestoreNameClashTest.kt b/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/data/repository/RestoreNameClashTest.kt
 index 196a0fb..b7504aa 100644
 --- a/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/data/repository/RestoreNameClashTest.kt
@@ -4502,7 +4811,7 @@ index 7de74b6..0ce5a98 100644
      }
  
      private fun keyFile(name: String): File {
-diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/files/RestorePresenceCache.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/files/RestorePresenceCache.kt
+diff --git a/b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/files/RestorePresenceCache.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/files/RestorePresenceCache.kt
 new file mode 100644
 index 0000000..52ccf80
 --- /dev/null
@@ -6107,7 +6416,7 @@ index a62068a..d59714c 100644
              decryptFirstFrame(key, remote) ?: return UploadCheck.DAMAGED
          } else {
              remote
-diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/update/GitHubRelease.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/update/GitHubRelease.kt
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/update/GitHubRelease.kt b/a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/update/GitHubRelease.kt
 deleted file mode 100644
 index 7de3757..0000000
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/update/GitHubRelease.kt
@@ -6126,7 +6435,7 @@ index 7de3757..0000000
 -    val draft: Boolean = false,
 -    @SerialName("prerelease") val preRelease: Boolean = false
 -)
-diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/update/UpdateChecker.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/update/UpdateChecker.kt
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/update/UpdateChecker.kt b/a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/update/UpdateChecker.kt
 deleted file mode 100644
 index 982adf2..0000000
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/update/UpdateChecker.kt
@@ -6556,7 +6865,7 @@ index b215273..30aa409 100644
              AppResult.Failure(
                  if (e.isRateLimit) AppError.RateLimited(e.retryAfterSeconds ?: 0)
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FileRepositoryImpl.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FileRepositoryImpl.kt
-index ee8d6d3..a9136cc 100644
+index ee8d6d3..9c6c3c8 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FileRepositoryImpl.kt
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FileRepositoryImpl.kt
 @@ -24,7 +24,12 @@ import com.drdisagree.teledrive.core.telegram.TelegramDownloadEvent
@@ -6797,15 +7106,42 @@ index ee8d6d3..a9136cc 100644
      }
  
      override suspend fun setFilesArchived(ids: List<String>, archived: Boolean) {
-@@ -630,20 +749,52 @@ class FileRepositoryImpl(
+@@ -620,7 +739,8 @@ class FileRepositoryImpl(
+     override suspend fun importLocalFile(
+         localPath: String,
+         folderId: String?,
+-        displayName: String?
++        displayName: String?,
++        plainCopyIfProtected: Boolean
+     ): AppResult<DriveFile> {
+         val source = File(localPath)
+         if (!source.exists() || !source.isFile) return AppResult.Failure(AppError.NotFound)
+@@ -630,20 +750,76 @@ class FileRepositoryImpl(
          // dropped once the cloud copy is confirmed (upload completion in
          // TransferExecutor, or right here for an already-cloud twin).
          val phoneFavorite = phoneFavoriteMatch(source, displayName)
 -        fileDao.byLocalPath(localPath, activeChannel.id())?.takeIf { it.trashedAt == null }?.let {
 -            if (it.messageId == null || holdsSameContent(it, source)) {
 +        val existingRow = fileDao.byLocalPath(localPath, activeChannel.id())
++        // Item 56: a plain import must not be answered by the
++        // hidden/encrypted/archived row at this path — returning
++        // or refreshing it landed an invisible copy in the target
++        // (or moved the protected row there). It stays untouched
++        // and the fresh plain row below shares the path; byLocalPath
++        // prefers the plain row from then on. Only when the bytes
++        // at the path are no longer its file is the stale link
++        // dropped, so a pending protected upload can never send
++        // the new bytes under the protected identity. Its cloud
++        // copy is never touched either way, and nothing is
++        // decrypted: the imported plain file uploads as itself.
++        val protectedAtPath = plainCopyIfProtected &&
++            existingRow?.isProtectedTwin() == true
 +        existingRow?.takeIf { it.trashedAt == null }?.let { existing ->
-+            if (existing.messageId != null && holdsSameContent(existing, source)) {
++            if (plainCopyIfProtected && existing.isProtectedTwin()) {
++                if (!holdsSameContent(existing, source)) {
++                    fileDao.setLocalPath(existing.id, null)
++                }
++            } else if (existing.messageId != null && holdsSameContent(existing, source)) {
                  if (phoneFavorite != null) {
 -                    if (!it.isFavorite) setFilesFavorite(listOf(it.id), true)
 -                    if (it.messageId != null) {
@@ -6818,8 +7154,7 @@ index ee8d6d3..a9136cc 100644
                  }
 -                return AppResult.Success(it.toDomain())
 +                return AppResult.Success(existing.toDomain())
-+            }
-+            if (existing.messageId == null) {
++            } else if (existing.messageId == null) {
 +                // A local-only row at this path is not automatically
 +                // this file: a staged import reuses freed staging
 +                // names, and a phone file can be replaced in place.
@@ -6845,12 +7180,21 @@ index ee8d6d3..a9136cc 100644
 +                )
 +                if (refreshed != existing) fileDao.upsert(refreshed)
 +                return AppResult.Success(refreshed.toDomain())
++            } else {
++                fileDao.setLocalPath(existing.id, null)
              }
 -            fileDao.setLocalPath(it.id, null)
-+            fileDao.setLocalPath(existing.id, null)
          }
-         reviveTrashedCopy(localPath) { folderId }?.let { return AppResult.Success(it) }
-+        if (existingRow != null && existingRow.trashedAt != null) {
+-        reviveTrashedCopy(localPath) { folderId }?.let { return AppResult.Success(it) }
++        // A trashed protected twin must not revive into the target
++        // either: it would land invisible exactly like a live one.
++        // It stays in the Recycle Bin untouched and a fresh plain
++        // row is created below; a trashed plain twin still revives.
++        reviveTrashedCopyInternal(
++            localPath,
++            plainOnly = plainCopyIfProtected
++        ) { folderId }?.let { return AppResult.Success(it) }
++        if (existingRow != null && existingRow.trashedAt != null && !protectedAtPath) {
 +            // Not revived (different content): the trashed row must
 +            // not keep claiming this path, or the next import finds
 +            // the old row again instead of the new one.
@@ -6859,7 +7203,7 @@ index ee8d6d3..a9136cc 100644
  
          val name = fileDao.freeNameIn(folderId, displayName ?: source.name)
          val mime = MimeTypes.fromFileName(name)
-@@ -778,13 +929,19 @@ class FileRepositoryImpl(
+@@ -778,13 +954,19 @@ class FileRepositoryImpl(
      }
  
      override suspend fun readNote(fileId: String): AppResult<String> {
@@ -6881,7 +7225,7 @@ index ee8d6d3..a9136cc 100644
          val remoteFileId = entity.remoteFileId ?: return null
          var downloaded: String? = null
          telegramClient.downloadDocument(remoteFileId).collect { event ->
-@@ -795,7 +952,9 @@ class FileRepositoryImpl(
+@@ -795,7 +977,9 @@ class FileRepositoryImpl(
          val target = File(source.parentFile, "note-${entity.id}.tmp")
          val body = runCatching {
              if (entity.isEncrypted) {
@@ -6892,7 +7236,7 @@ index ee8d6d3..a9136cc 100644
                  source.inputStream().buffered().use { input ->
                      target.outputStream().buffered().use { output ->
                          streamCrypto.decryptStream(key, input, output)
-@@ -823,20 +982,56 @@ class FileRepositoryImpl(
+@@ -823,22 +1007,59 @@ class FileRepositoryImpl(
          return Markdown.plain(firstLine).take(NOTE_TITLE_LIMIT)
      }
  
@@ -6904,23 +7248,24 @@ index ee8d6d3..a9136cc 100644
          val source = File(localPath)
          if (!source.exists() || !source.isFile) return null
  
-+        fun FileEntity.isPlainTwin(): Boolean =
-+            !isHidden && !isEncrypted && !isArchived
-+
++        // Only a plain twin is a duplicate (item 56). A lone
++        // hidden/encrypted/archived twin answers null, so the
++        // caller uploads the plain file it was given into the
++        // target as a visible copy instead of copying the
++        // protected twin there invisibly; the protected original
++        // is never copied, moved or decrypted by an import.
          // Rows without a remote copy do not count, so an interrupted upload can be retried.
 -        fileDao.byLocalPath(source.absolutePath, activeChannel.id())
 -            ?.takeIf { it.trashedAt == null && it.messageId != null && holdsSameContent(it, source) }
 -            ?.let { return it.toDomain() }
 +        val byPath = fileDao.byLocalPath(source.absolutePath, activeChannel.id())
 +            ?.takeIf {
-+                it.trashedAt == null && it.messageId != null &&
-+                    holdsSameContent(it, source)
++                !it.isProtectedTwin() && it.trashedAt == null &&
++                    it.messageId != null && holdsSameContent(it, source)
 +            }
 +        // The best possible answer needs no wider search: a plain
 +        // twin already sitting in the target folder.
-+        if (byPath != null && byPath.isPlainTwin() &&
-+            byPath.folderId == preferredFolderId
-+        ) {
++        if (byPath != null && byPath.folderId == preferredFolderId) {
 +            return byPath.toDomain()
 +        }
  
@@ -6929,6 +7274,7 @@ index ee8d6d3..a9136cc 100644
 -
 -        val localHash = Hashing.sha256(source) ?: return null
 -        return candidates.firstOrNull { it.contentHash == localHash }?.toDomain()
++            .filter { !it.isProtectedTwin() }
 +        val twins = if (candidates.isEmpty()) {
 +            listOfNotNull(byPath)
 +        } else {
@@ -6940,24 +7286,47 @@ index ee8d6d3..a9136cc 100644
 +            }
 +            (matching + listOfNotNull(byPath)).distinctBy { it.id }
 +        }
-+        // Several twins can exist (the same content copied into
-+        // more than one folder). An arbitrary pick made the caller
-+        // copy the file into a folder that already held a twin, or
-+        // copy a hidden/encrypted/archived twin into the target —
-+        // where the copy inherits that state and stays invisible —
-+        // even when a plain twin existed. Prefer a plain twin,
-+        // then one already in the target folder; the caller copies
-+        // a twin from another folder with its own new cloud
-+        // message, so the target file is independent of the source
-+        // twin. A lone protected twin still answers, as before.
++        // Several plain twins can exist (the same content copied
++        // into more than one folder). An arbitrary pick made the
++        // caller copy the file into a folder that already held a
++        // twin, so prefer one already in the target folder; the
++        // caller copies a twin from another folder with its own
++        // new cloud message, so the target file is independent of
++        // the source twin.
 +        return twins.minWithOrNull(
-+            compareBy<FileEntity> { !it.isPlainTwin() }
-+                .thenBy { it.folderId != preferredFolderId }
++            compareBy<FileEntity> { it.folderId != preferredFolderId }
 +        )?.toDomain()
      }
  
++    private fun FileEntity.isProtectedTwin(): Boolean =
++        isHidden || isEncrypted || isArchived
++
      private fun holdsSameContent(entity: FileEntity, source: File): Boolean {
-@@ -880,15 +1075,51 @@ class FileRepositoryImpl(
+         if (entity.sizeBytes != source.length()) return false
+         val hash = entity.contentHash ?: return true
+@@ -848,6 +1069,12 @@ class FileRepositoryImpl(
+     override suspend fun reviveTrashedCopy(
+         localPath: String,
+         folderId: suspend () -> String?
++    ): DriveFile? = reviveTrashedCopyInternal(localPath, plainOnly = false, folderId)
++
++    private suspend fun reviveTrashedCopyInternal(
++        localPath: String,
++        plainOnly: Boolean,
++        folderId: suspend () -> String?
+     ): DriveFile? {
+         val source = File(localPath)
+         if (!source.exists() || !source.isFile) return null
+@@ -856,7 +1083,7 @@ class FileRepositoryImpl(
+             source.name,
+             source.length(),
+             activeChannel.id()
+-        )
++        ).filter { !plainOnly || !it.isProtectedTwin() }
+         if (candidates.isEmpty()) return null
+ 
+         val localHash = Hashing.sha256(source) ?: return null
+@@ -880,15 +1107,51 @@ class FileRepositoryImpl(
          return fileDao.byId(match.id)?.toDomain()
      }
  
@@ -8133,7 +8502,7 @@ index a224149..d2db2e8 100644
 +actual fun PhoneVideoPlayer(path: String, modifier: Modifier, active: Boolean) {
      Box(modifier)
  }
-diff --git a/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/StageEUiLogicTest.kt b/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/StageEUiLogicTest.kt
+diff --git a/b/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/StageEUiLogicTest.kt b/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/gochao/StageEUiLogicTest.kt
 new file mode 100644
 index 0000000..1c7bc58
 --- /dev/null
@@ -8212,7 +8581,7 @@ index 0000000..1c7bc58
 +        assertEquals("2", parsed.first().id)
 +    }
 +}
-diff --git a/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/pro/ProStatusStageETest.kt b/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/pro/ProStatusStageETest.kt
+diff --git a/b/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/pro/ProStatusStageETest.kt b/ui/src/desktopTest/kotlin/com/drdisagree/teledrive/presentation/pro/ProStatusStageETest.kt
 new file mode 100644
 index 0000000..b5aa5eb
 --- /dev/null
@@ -9465,7 +9834,7 @@ index 4c95f3c..239d3aa 100644
          "Renew now to keep Pro — new time is added after your current expiry." to "प्रो रखने के लिए अभी नवीनीकरण करें — नया समय मौजूदा समय-सीमा के बाद जुड़ेगा।",
          "Your Pro plan ends tomorrow" to "आपकी प्रो योजना कल ख़त्म होगी",
          "Your Pro plan has expired" to "आपकी प्रो योजना का समय ख़त्म हो गया",
-diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/UpdateDialog.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/UpdateDialog.kt
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/UpdateDialog.kt b/a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/UpdateDialog.kt
 deleted file mode 100644
 index 518e06e..0000000
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/components/UpdateDialog.kt
@@ -9717,7 +10086,7 @@ index 46f8af3..1603b63 100644
                                          )
                                      }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesViewModel.kt
-index 57f4e52..14c07c8 100644
+index 57f4e52..db6a04d 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesViewModel.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesViewModel.kt
 @@ -585,15 +585,25 @@ class FilesViewModel(
@@ -9803,8 +10172,22 @@ index 57f4e52..14c07c8 100644
          }
          if (clashes.isNotEmpty()) _fileConflict.value = FileConflict(clashes)
          if (tooBig > 0) {
-@@ -925,9 +953,14 @@ class FilesViewModel(
-         when (val result = fileRepository.importLocalFile(file.path, destination, file.name)) {
+@@ -922,12 +950,27 @@ class FilesViewModel(
+     }
+ 
+     private suspend fun uploadImported(file: ImportedFile, destination: String?): ImportOutcome =
+-        when (val result = fileRepository.importLocalFile(file.path, destination, file.name)) {
++        // plainCopyIfProtected: when the only cloud twin is
++        // hidden/encrypted/archived, findDuplicate above answered
++        // null and this upload must create the visible plain copy
++        // in the target — never be answered by the protected row
++        // at this path or a trashed protected twin (item 56).
++        when (val result = fileRepository.importLocalFile(
++            file.path,
++            destination,
++            file.name,
++            plainCopyIfProtected = true
++        )) {
              is AppResult.Success -> if (result.value.hasRemoteCopy) {
                  ImportOutcome.RESTORED
 -            } else {
@@ -9820,7 +10203,7 @@ index 57f4e52..14c07c8 100644
              }
  
              is AppResult.Failure -> {
-@@ -949,15 +982,26 @@ class FilesViewModel(
+@@ -949,15 +992,26 @@ class FilesViewModel(
                  )
              }
              val outcomes = conflict.pending.map { uploadImported(it.file, it.destination) }
@@ -9849,7 +10232,7 @@ index 57f4e52..14c07c8 100644
          }
      }
  
-@@ -973,6 +1017,12 @@ class FilesViewModel(
+@@ -973,6 +1027,12 @@ class FilesViewModel(
          copied: Int,
          failed: Int
      ): UiText = when {
@@ -15043,7 +15426,7 @@ index 3544d24..f3aaa25 100644
  
      fun shareDebugLog() {
          viewModelScope.launch {
-diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/UpdateState.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/UpdateState.kt
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/UpdateState.kt b/a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/UpdateState.kt
 deleted file mode 100644
 index 859ab80..0000000
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/UpdateState.kt
@@ -15242,3 +15625,63 @@ index f8a8961..be80de2 100644
      Surface(
          modifier = modifier.fillMaxWidth(),
          shape = MaterialTheme.shapes.extraLarge,
+diff --git a/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateCheckWorker.kt b/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateCheckWorker.kt
+deleted file mode 100644
+index c4c605d..0000000
+--- a/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateCheckWorker.kt
++++ /dev/null
+@@ -1,54 +0,0 @@
+-package com.drdisagree.teledrive.core.update
+-
+-import com.drdisagree.teledrive.core.common.appString
+-
+-import android.content.Context
+-import androidx.work.CoroutineWorker
+-import androidx.work.WorkerParameters
+-import com.drdisagree.teledrive.R
+-import com.drdisagree.teledrive.core.common.AppNotifications
+-import com.drdisagree.teledrive.domain.repository.SettingsRepository
+-import kotlinx.coroutines.flow.first
+-
+-/**
+- * Only notifies; tapping opens the app, which checks again, so release notes never come from a
+- * stale copy.
+- */
+-class UpdateCheckWorker(
+-    appContext: Context,
+-    params: WorkerParameters,
+-    private val updateChecker: UpdateChecker,
+-    private val settingsRepository: SettingsRepository,
+-    private val appNotifications: AppNotifications
+-) : CoroutineWorker(appContext, params) {
+-
+-    override suspend fun doWork(): Result {
+-        // Megh Drive: update notifications come from GochaoCheckWorker / push (one source, no duplicates).
+-        if (true) return Result.success()
+-        val prefs = settingsRepository.preferences.first()
+-        if (!prefs.onboardingComplete || !prefs.updateCheckEnabled) return Result.success()
+-
+-        val release = updateChecker.newerRelease()
+-        settingsRepository.update { it.copy(lastUpdateCheckAt = System.currentTimeMillis()) }
+-        if (release == null) return Result.success()
+-        if (release.version == prefs.notifiedUpdateVersion) return Result.success()
+-        if (release.version == prefs.skippedUpdateVersion) return Result.success()
+-
+-        appNotifications.createChannels()
+-        appNotifications.notifyUpdate(
+-            title = applicationContext.appString(R.string.notification_update_title),
+-            message = applicationContext.appString(
+-                R.string.notification_update_message,
+-                applicationContext.appString(R.string.app_name),
+-                release.version
+-            ),
+-            version = release.version
+-        )
+-        settingsRepository.update { it.copy(notifiedUpdateVersion = release.version) }
+-        return Result.success()
+-    }
+-
+-    companion object {
+-        const val UNIQUE_NAME = "update-check"
+-    }
+-}
