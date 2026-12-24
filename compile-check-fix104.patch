@@ -350,6 +350,82 @@ index dfb35a2..286b2b3 100644
          }
      }
  }
+diff --git a/android/src/main/java/com/drdisagree/teledrive/core/media/AndroidThumbnailStore.kt b/android/src/main/java/com/drdisagree/teledrive/core/media/AndroidThumbnailStore.kt
+index cd33801..0cd0cfb 100644
+--- a/android/src/main/java/com/drdisagree/teledrive/core/media/AndroidThumbnailStore.kt
++++ b/android/src/main/java/com/drdisagree/teledrive/core/media/AndroidThumbnailStore.kt
+@@ -48,6 +48,9 @@ class AndroidThumbnailStore(
+     private val generationSemaphore = Semaphore(3)
+ 
+     override suspend fun thumbnailBytes(fileId: String): ByteArray? {
++        // Item 10: capture at entry; icon decrypt below uses this
++        // account's key or fails closed after a switch.
++        val accountId = wrappedKeyRepository.boundAccountId()
+         if (!settingsRepository.preferences.first().linkPreviews && isNote(fileId)) {
+             thumbnailDao.delete(fileId)
+             return null
+@@ -95,7 +98,7 @@ class AndroidThumbnailStore(
+             }
+             thumbnailDao.delete(fileId)
+         }
+-        return generationSemaphore.withPermit { generate(fileId) }
++        return generationSemaphore.withPermit { generate(fileId, accountId) }
+     }
+ 
+     override suspend fun uploadThumbnailFile(fileId: String): File? {
+@@ -124,7 +127,7 @@ class AndroidThumbnailStore(
+     private suspend fun isNote(fileId: String): Boolean =
+         fileDao.byId(fileId)?.let { MimeTypes.isText(it.mimeType) } == true
+ 
+-    private suspend fun generate(fileId: String): ByteArray? {
++    private suspend fun generate(fileId: String, accountId: Long?): ByteArray? {
+         val entity = fileDao.byId(fileId) ?: return null
+         val bitmap = entity.localPath?.let { path ->
+             val file = File(path)
+@@ -140,7 +143,7 @@ class AndroidThumbnailStore(
+         } else {
+             val iconFileId = entity.iconFileId
+             if (iconFileId != null) {
+-                fetchIconBytes(entity, iconFileId) ?: fetchRemoteThumbnail(entity)
++                fetchIconBytes(entity, iconFileId, accountId) ?: fetchRemoteThumbnail(entity)
+             } else {
+                 fetchRemoteThumbnail(entity)
+             }
+@@ -158,8 +161,12 @@ class AndroidThumbnailStore(
+     }
+ 
+     override suspend fun storeFromStream(fileId: String, parts: List<MediaPart>, encrypted: Boolean) {
++        val accountId = wrappedKeyRepository.boundAccountId()
+         if (hasThumbnail(fileId)) return
+-        val key = if (encrypted) wrappedKeyRepository.get(CryptoKeys.CONTENT) ?: return else null
++        val key = if (encrypted) {
++            wrappedKeyRepository.getForBoundAccount(CryptoKeys.CONTENT, accountId)
++                ?: return
++        } else null
+         generationSemaphore.withPermit {
+             val frame = PartedMediaByteSource(telegramClient, streamCrypto, parts, encrypted, key)
+                 .use { source -> runCatching { streamedVideoFrame(source) }.getOrNull() }
+@@ -360,7 +367,9 @@ class AndroidThumbnailStore(
+             }
+         }
+ 
+-    private suspend fun fetchIconBytes(entity: FileEntity, iconFileId: String): ByteArray? {
++    private suspend fun fetchIconBytes(
++        entity: FileEntity, iconFileId: String, accountId: Long?
++    ): ByteArray? {
+         var readyPath: String? = null
+         val rawRemoteFileId = iconFileId.substringBefore(":")
+         runCatching {
+@@ -373,7 +382,8 @@ class AndroidThumbnailStore(
+         val path = readyPath ?: return null
+         val rawBytes = runCatching { File(path).readBytes() }.getOrNull() ?: return null
+         return if (entity.isEncrypted) {
+-            val key = wrappedKeyRepository.get(CryptoKeys.CONTENT) ?: return null
++            val key = wrappedKeyRepository
++                .getForBoundAccount(CryptoKeys.CONTENT, accountId) ?: return null
+             runCatching { streamCrypto.decryptBytes(key, rawBytes) }.getOrNull()
+         } else {
+             rawBytes
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/media/AudioPlaybackService.kt b/android/src/main/java/com/drdisagree/teledrive/core/media/AudioPlaybackService.kt
 index ba0dedd..6a517c6 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/media/AudioPlaybackService.kt
@@ -660,6 +736,31 @@ index ba0dedd..6a517c6 100644
 +        return this
 +    }
 +}
+diff --git a/android/src/main/java/com/drdisagree/teledrive/core/media/TelegramDataSourceFactory.kt b/android/src/main/java/com/drdisagree/teledrive/core/media/TelegramDataSourceFactory.kt
+index 3243107..9abf17c 100644
+--- a/android/src/main/java/com/drdisagree/teledrive/core/media/TelegramDataSourceFactory.kt
++++ b/android/src/main/java/com/drdisagree/teledrive/core/media/TelegramDataSourceFactory.kt
+@@ -24,8 +24,17 @@ class TelegramDataSourceFactory(
+     fun createParted(
+         parts: List<MediaPart>,
+         encrypted: Boolean
+-    ): DataSource.Factory = DataSource.Factory {
+-        val key = if (encrypted) wrappedKeyRepository.get(CryptoKeys.CONTENT) else null
+-        PartedTelegramDataSource(telegramClient, streamCrypto, parts, encrypted, key)
++    ): DataSource.Factory {
++        // Item 10: capture now, not when ExoPlayer later invokes
++        // the factory lambda — after an account switch the key
++        // lookup fails closed (null) instead of decrypting this
++        // account's parts with the next account's key.
++        val accountId = wrappedKeyRepository.boundAccountId()
++        return DataSource.Factory {
++            val key = if (encrypted) {
++                wrappedKeyRepository.getForBoundAccount(CryptoKeys.CONTENT, accountId)
++            } else null
++            PartedTelegramDataSource(telegramClient, streamCrypto, parts, encrypted, key)
++        }
+     }
+ }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/permissions/AndroidPermissionChecker.kt b/android/src/main/java/com/drdisagree/teledrive/core/permissions/AndroidPermissionChecker.kt
 index cd95a3c..9c3b5b5 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/permissions/AndroidPermissionChecker.kt
@@ -1249,6 +1350,66 @@ index b2aace1..837b431 100644
          }
      }
  
+diff --git a/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateCheckWorker.kt b/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateCheckWorker.kt
+deleted file mode 100644
+index c4c605d..0000000
+--- a/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateCheckWorker.kt
++++ /dev/null
+@@ -1,54 +0,0 @@
+-package com.drdisagree.teledrive.core.update
+-
+-import com.drdisagree.teledrive.core.common.appString
+-
+-import android.content.Context
+-import androidx.work.CoroutineWorker
+-import androidx.work.WorkerParameters
+-import com.drdisagree.teledrive.R
+-import com.drdisagree.teledrive.core.common.AppNotifications
+-import com.drdisagree.teledrive.domain.repository.SettingsRepository
+-import kotlinx.coroutines.flow.first
+-
+-/**
+- * Only notifies; tapping opens the app, which checks again, so release notes never come from a
+- * stale copy.
+- */
+-class UpdateCheckWorker(
+-    appContext: Context,
+-    params: WorkerParameters,
+-    private val updateChecker: UpdateChecker,
+-    private val settingsRepository: SettingsRepository,
+-    private val appNotifications: AppNotifications
+-) : CoroutineWorker(appContext, params) {
+-
+-    override suspend fun doWork(): Result {
+-        // Megh Drive: update notifications come from GochaoCheckWorker / push (one source, no duplicates).
+-        if (true) return Result.success()
+-        val prefs = settingsRepository.preferences.first()
+-        if (!prefs.onboardingComplete || !prefs.updateCheckEnabled) return Result.success()
+-
+-        val release = updateChecker.newerRelease()
+-        settingsRepository.update { it.copy(lastUpdateCheckAt = System.currentTimeMillis()) }
+-        if (release == null) return Result.success()
+-        if (release.version == prefs.notifiedUpdateVersion) return Result.success()
+-        if (release.version == prefs.skippedUpdateVersion) return Result.success()
+-
+-        appNotifications.createChannels()
+-        appNotifications.notifyUpdate(
+-            title = applicationContext.appString(R.string.notification_update_title),
+-            message = applicationContext.appString(
+-                R.string.notification_update_message,
+-                applicationContext.appString(R.string.app_name),
+-                release.version
+-            ),
+-            version = release.version
+-        )
+-        settingsRepository.update { it.copy(notifiedUpdateVersion = release.version) }
+-        return Result.success()
+-    }
+-
+-    companion object {
+-        const val UNIQUE_NAME = "update-check"
+-    }
+-}
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateModule.kt b/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateModule.kt
 index fd87d94..f5c5049 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateModule.kt
@@ -2834,6 +2995,93 @@ index 1a90855..f48bb22 100644
                  Modifier.align(Alignment.BottomCenter)
                      .padding(horizontal = 24.dp)
                      .padding(bottom = 88.dp),
+diff --git a/android/src/main/res/values-bn/strings.xml b/android/src/main/res/values-bn/strings.xml
+index 6112705..c415a95 100644
+--- a/android/src/main/res/values-bn/strings.xml
++++ b/android/src/main/res/values-bn/strings.xml
+@@ -65,6 +65,10 @@
+     <string name="notification_channel_streaming_desc">অন্য অ্যাপে ভিডিও চললে দেখায়</string>
+     <string name="notification_channel_music">গান</string>
+     <string name="notification_channel_music_desc">চলমান গান দেখায়, আগের, চালু/থামানো ও পরের বোতামসহ</string>
++    <string name="notification_action_previous">আগের</string>
++    <string name="notification_action_next">পরের</string>
++    <string name="notification_action_play">চালান</string>
++    <string name="notification_action_pause">থামান</string>
+     <string name="notification_channel_megh">মেঘ ড্রাইভ</string>
+     <string name="notification_channel_megh_desc">পেমেন্ট, আপনার প্রো পরিকল্পনা, মেঘ ড্রাইভের বার্তা ও অ্যাপ হালনাগাদ</string>
+     <string name="notification_uploading_many">%2$dটির মধ্যে %1$dটি ফাইল আপলোড হচ্ছে</string>
+diff --git a/android/src/main/res/values-hi/strings.xml b/android/src/main/res/values-hi/strings.xml
+index 9030258..af0d7ee 100644
+--- a/android/src/main/res/values-hi/strings.xml
++++ b/android/src/main/res/values-hi/strings.xml
+@@ -65,6 +65,10 @@
+     <string name="notification_channel_streaming_desc">दूसरे ऐप में वीडियो चलने पर दिखाता है</string>
+     <string name="notification_channel_music">संगीत</string>
+     <string name="notification_channel_music_desc">चलता गाना दिखाता है, पिछला, चलाएँ/रोकें और अगला बटन के साथ</string>
++    <string name="notification_action_previous">पिछला</string>
++    <string name="notification_action_next">अगला</string>
++    <string name="notification_action_play">चलाएँ</string>
++    <string name="notification_action_pause">रोकें</string>
+     <string name="notification_channel_megh">मेघ ड्राइव</string>
+     <string name="notification_channel_megh_desc">भुगतान, आपकी प्रो योजना, मेघ ड्राइव के संदेश और ऐप अपडेट</string>
+     <string name="notification_uploading_many">%2$d में से %1$d फ़ाइलें अपलोड हो रही हैं</string>
+diff --git a/android/src/main/res/values-night-v31/themes.xml b/android/src/main/res/values-night-v31/themes.xml
+index 7978fd4..163332b 100644
+--- a/android/src/main/res/values-night-v31/themes.xml
++++ b/android/src/main/res/values-night-v31/themes.xml
+@@ -1,5 +1,15 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
++    <!-- System splash colour (P45): AppNightModeSync persists the
++         in-app theme as the per-app night mode
++         (UiModeManager.setApplicationNightMode, API 31+), so the
++         system resolves this light / values-night-v31 dark splash
++         by the APP theme before the process starts, even when the
++         phone's own setting is the opposite. Only the first launch
++         after install/clear-data/update (nothing persisted yet)
++         still follows the phone; MainActivity's mirror repaint
++         covers that seam. Colours match the Compose page
++         background exactly: #EAEFF2 light / #000000 dark. -->
+     <style name="Theme.TeleDrive" parent="android:Theme.DeviceDefault.NoActionBar">
+         <item name="android:windowBackground">@color/window_background</item>
+         <item name="android:windowSplashScreenBackground">#000000</item>
+diff --git a/android/src/main/res/values-night/themes.xml b/android/src/main/res/values-night/themes.xml
+index c6226c4..2cc9423 100644
+--- a/android/src/main/res/values-night/themes.xml
++++ b/android/src/main/res/values-night/themes.xml
+@@ -1,5 +1,12 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
++    <!-- P45, API 26-30: no persisted per-app night mode exists, so
++         this starting-window colour is picked by the PHONE's night
++         mode before app code runs and can differ from the in-app
++         theme until the first frame. API 31+ is fixed via
++         AppNightModeSync (see values-v31). MainActivity repaints
++         from the saved-theme mirror before the first Compose
++         frame, so no wrong-colour app frame ever shows. -->
+     <style name="Theme.TeleDrive" parent="android:Theme.DeviceDefault.NoActionBar">
+         <item name="android:windowBackground">@color/window_background</item>
+         <item name="android:statusBarColor">@android:color/transparent</item>
+diff --git a/android/src/main/res/values-v31/themes.xml b/android/src/main/res/values-v31/themes.xml
+index 22103b0..72c2f6a 100644
+--- a/android/src/main/res/values-v31/themes.xml
++++ b/android/src/main/res/values-v31/themes.xml
+@@ -1,5 +1,15 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <resources>
++    <!-- System splash colour (P45): AppNightModeSync persists the
++         in-app theme as the per-app night mode
++         (UiModeManager.setApplicationNightMode, API 31+), so the
++         system resolves this light / values-night-v31 dark splash
++         by the APP theme before the process starts, even when the
++         phone's own setting is the opposite. Only the first launch
++         after install/clear-data/update (nothing persisted yet)
++         still follows the phone; MainActivity's mirror repaint
++         covers that seam. Colours match the Compose page
++         background exactly: #EAEFF2 light / #000000 dark. -->
+     <style name="Theme.TeleDrive" parent="android:Theme.DeviceDefault.Light.NoActionBar">
+         <item name="android:windowBackground">@color/window_background</item>
+         <item name="android:windowSplashScreenBackground">#EAEFF2</item>
 diff --git a/android/src/main/res/values/strings.xml b/android/src/main/res/values/strings.xml
 index 07a40d3..70ecd37 100644
 --- a/android/src/main/res/values/strings.xml
@@ -2866,93 +3114,6 @@ index 79a36ca..7ac37f4 100644
      <style name="Theme.TeleDrive" parent="android:Theme.DeviceDefault.Light.NoActionBar">
          <item name="android:windowBackground">@color/window_background</item>
          <item name="android:statusBarColor">@android:color/transparent</item>
-diff --git a/android/src/main/res/values-bn/strings.xml b/android/src/main/res/values-bn/strings.xml
-index 6112705..c415a95 100644
---- a/android/src/main/res/values-bn/strings.xml
-+++ b/android/src/main/res/values-bn/strings.xml
-@@ -65,6 +65,10 @@
-     <string name="notification_channel_streaming_desc">অন্য অ্যাপে ভিডিও চললে দেখায়</string>
-     <string name="notification_channel_music">গান</string>
-     <string name="notification_channel_music_desc">চলমান গান দেখায়, আগের, চালু/থামানো ও পরের বোতামসহ</string>
-+    <string name="notification_action_previous">আগের</string>
-+    <string name="notification_action_next">পরের</string>
-+    <string name="notification_action_play">চালান</string>
-+    <string name="notification_action_pause">থামান</string>
-     <string name="notification_channel_megh">মেঘ ড্রাইভ</string>
-     <string name="notification_channel_megh_desc">পেমেন্ট, আপনার প্রো পরিকল্পনা, মেঘ ড্রাইভের বার্তা ও অ্যাপ হালনাগাদ</string>
-     <string name="notification_uploading_many">%2$dটির মধ্যে %1$dটি ফাইল আপলোড হচ্ছে</string>
-diff --git a/android/src/main/res/values-hi/strings.xml b/android/src/main/res/values-hi/strings.xml
-index 9030258..af0d7ee 100644
---- a/android/src/main/res/values-hi/strings.xml
-+++ b/android/src/main/res/values-hi/strings.xml
-@@ -65,6 +65,10 @@
-     <string name="notification_channel_streaming_desc">दूसरे ऐप में वीडियो चलने पर दिखाता है</string>
-     <string name="notification_channel_music">संगीत</string>
-     <string name="notification_channel_music_desc">चलता गाना दिखाता है, पिछला, चलाएँ/रोकें और अगला बटन के साथ</string>
-+    <string name="notification_action_previous">पिछला</string>
-+    <string name="notification_action_next">अगला</string>
-+    <string name="notification_action_play">चलाएँ</string>
-+    <string name="notification_action_pause">रोकें</string>
-     <string name="notification_channel_megh">मेघ ड्राइव</string>
-     <string name="notification_channel_megh_desc">भुगतान, आपकी प्रो योजना, मेघ ड्राइव के संदेश और ऐप अपडेट</string>
-     <string name="notification_uploading_many">%2$d में से %1$d फ़ाइलें अपलोड हो रही हैं</string>
-diff --git a/android/src/main/res/values-night/themes.xml b/android/src/main/res/values-night/themes.xml
-index c6226c4..2cc9423 100644
---- a/android/src/main/res/values-night/themes.xml
-+++ b/android/src/main/res/values-night/themes.xml
-@@ -1,5 +1,12 @@
- <?xml version="1.0" encoding="utf-8"?>
- <resources>
-+    <!-- P45, API 26-30: no persisted per-app night mode exists, so
-+         this starting-window colour is picked by the PHONE's night
-+         mode before app code runs and can differ from the in-app
-+         theme until the first frame. API 31+ is fixed via
-+         AppNightModeSync (see values-v31). MainActivity repaints
-+         from the saved-theme mirror before the first Compose
-+         frame, so no wrong-colour app frame ever shows. -->
-     <style name="Theme.TeleDrive" parent="android:Theme.DeviceDefault.NoActionBar">
-         <item name="android:windowBackground">@color/window_background</item>
-         <item name="android:statusBarColor">@android:color/transparent</item>
-diff --git a/android/src/main/res/values-night-v31/themes.xml b/android/src/main/res/values-night-v31/themes.xml
-index 7978fd4..163332b 100644
---- a/android/src/main/res/values-night-v31/themes.xml
-+++ b/android/src/main/res/values-night-v31/themes.xml
-@@ -1,5 +1,15 @@
- <?xml version="1.0" encoding="utf-8"?>
- <resources>
-+    <!-- System splash colour (P45): AppNightModeSync persists the
-+         in-app theme as the per-app night mode
-+         (UiModeManager.setApplicationNightMode, API 31+), so the
-+         system resolves this light / values-night-v31 dark splash
-+         by the APP theme before the process starts, even when the
-+         phone's own setting is the opposite. Only the first launch
-+         after install/clear-data/update (nothing persisted yet)
-+         still follows the phone; MainActivity's mirror repaint
-+         covers that seam. Colours match the Compose page
-+         background exactly: #EAEFF2 light / #000000 dark. -->
-     <style name="Theme.TeleDrive" parent="android:Theme.DeviceDefault.NoActionBar">
-         <item name="android:windowBackground">@color/window_background</item>
-         <item name="android:windowSplashScreenBackground">#000000</item>
-diff --git a/android/src/main/res/values-v31/themes.xml b/android/src/main/res/values-v31/themes.xml
-index 22103b0..72c2f6a 100644
---- a/android/src/main/res/values-v31/themes.xml
-+++ b/android/src/main/res/values-v31/themes.xml
-@@ -1,5 +1,15 @@
- <?xml version="1.0" encoding="utf-8"?>
- <resources>
-+    <!-- System splash colour (P45): AppNightModeSync persists the
-+         in-app theme as the per-app night mode
-+         (UiModeManager.setApplicationNightMode, API 31+), so the
-+         system resolves this light / values-night-v31 dark splash
-+         by the APP theme before the process starts, even when the
-+         phone's own setting is the opposite. Only the first launch
-+         after install/clear-data/update (nothing persisted yet)
-+         still follows the phone; MainActivity's mirror repaint
-+         covers that seam. Colours match the Compose page
-+         background exactly: #EAEFF2 light / #000000 dark. -->
-     <style name="Theme.TeleDrive" parent="android:Theme.DeviceDefault.Light.NoActionBar">
-         <item name="android:windowBackground">@color/window_background</item>
-         <item name="android:windowSplashScreenBackground">#EAEFF2</item>
 diff --git a/android/src/test/java/com/drdisagree/teledrive/core/common/AppNightModeSyncTest.kt b/android/src/test/java/com/drdisagree/teledrive/core/common/AppNightModeSyncTest.kt
 new file mode 100644
 index 0000000..99e94e7
@@ -3013,6 +3174,67 @@ index b27cf78..70bac23 100644
      singleOf(::DesktopPermissionChecker) bind PermissionChecker::class
      singleOf(::DesktopStandardFolderPaths) bind StandardFolderPaths::class
      singleOf(::DesktopPlatformCapabilities) bind PlatformCapabilities::class
+diff --git a/desktop/src/main/kotlin/com/drdisagree/teledrive/desktop/media/DesktopThumbnailStore.kt b/desktop/src/main/kotlin/com/drdisagree/teledrive/desktop/media/DesktopThumbnailStore.kt
+index b72ab52..2e1ed4c 100644
+--- a/desktop/src/main/kotlin/com/drdisagree/teledrive/desktop/media/DesktopThumbnailStore.kt
++++ b/desktop/src/main/kotlin/com/drdisagree/teledrive/desktop/media/DesktopThumbnailStore.kt
+@@ -61,6 +61,8 @@ class DesktopThumbnailStore(
+     private val streamFailures = ConcurrentHashMap.newKeySet<String>()
+ 
+     override suspend fun thumbnailBytes(fileId: String): ByteArray? {
++        // Item 10: capture at entry (see AndroidThumbnailStore).
++        val accountId = wrappedKeyRepository.boundAccountId()
+         if (!settingsRepository.preferences.first().linkPreviews && isNote(fileId)) {
+             thumbnailDao.delete(fileId)
+             return null
+@@ -68,7 +70,7 @@ class DesktopThumbnailStore(
+         cachedBytes(fileId)?.let { return it }
+         val isVideo = fileDao.byId(fileId)?.let { MimeTypes.isVideo(it.mimeType) } == true
+         val semaphore = if (isVideo) videoSemaphore else generationSemaphore
+-        return semaphore.withPermit { generate(fileId) }
++        return semaphore.withPermit { generate(fileId, accountId) }
+             ?: streamVideoThumbnail(fileId)
+     }
+ 
+@@ -141,7 +143,7 @@ class DesktopThumbnailStore(
+     private suspend fun isNote(fileId: String): Boolean =
+         fileDao.byId(fileId)?.let { MimeTypes.isText(it.mimeType) } == true
+ 
+-    private suspend fun generate(fileId: String): ByteArray? {
++    private suspend fun generate(fileId: String, accountId: Long?): ByteArray? {
+         val entity = fileDao.byId(fileId) ?: return null
+         val local = entity.localPath?.let { path ->
+             val file = File(path)
+@@ -158,7 +160,7 @@ class DesktopThumbnailStore(
+         } else {
+             val iconFileId = entity.iconFileId
+             if (iconFileId != null) {
+-                fetchIconBytes(entity, iconFileId) ?: fetchRemoteThumbnail(entity)
++                fetchIconBytes(entity, iconFileId, accountId) ?: fetchRemoteThumbnail(entity)
+             } else {
+                 fetchRemoteThumbnail(entity)
+             }
+@@ -299,7 +301,9 @@ class DesktopThumbnailStore(
+         }
+     }
+ 
+-    private suspend fun fetchIconBytes(entity: FileEntity, iconFileId: String): ByteArray? {
++    private suspend fun fetchIconBytes(
++        entity: FileEntity, iconFileId: String, accountId: Long?
++    ): ByteArray? {
+         var readyPath: String? = null
+         val rawRemoteFileId = iconFileId.substringBefore(":")
+         runCatching {
+@@ -312,7 +316,8 @@ class DesktopThumbnailStore(
+         val path = readyPath ?: return null
+         val rawBytes = runCatching { File(path).readBytes() }.getOrNull() ?: return null
+         return if (entity.isEncrypted) {
+-            val key = wrappedKeyRepository.get(CryptoKeys.CONTENT) ?: return null
++            val key = wrappedKeyRepository
++                .getForBoundAccount(CryptoKeys.CONTENT, accountId) ?: return null
+             runCatching { streamCrypto.decryptBytes(key, rawBytes) }.getOrNull()
+         } else {
+             rawBytes
 diff --git a/desktop/src/main/kotlin/com/drdisagree/teledrive/desktop/ui/DesktopPlatformProviders.kt b/desktop/src/main/kotlin/com/drdisagree/teledrive/desktop/ui/DesktopPlatformProviders.kt
 index 49d1153..05b71ba 100644
 --- a/desktop/src/main/kotlin/com/drdisagree/teledrive/desktop/ui/DesktopPlatformProviders.kt
@@ -3035,11 +3257,52 @@ index 49d1153..05b71ba 100644
              override fun freeBytes(): Long? = runCatching {
                  File(System.getProperty("user.home")).usableSpace
                      .takeIf { it > 0 }
+diff --git a/desktop/src/main/kotlin/com/drdisagree/teledrive/desktop/ui/DesktopPreviewScreen.kt b/desktop/src/main/kotlin/com/drdisagree/teledrive/desktop/ui/DesktopPreviewScreen.kt
+index 89a886b..4960db3 100644
+--- a/desktop/src/main/kotlin/com/drdisagree/teledrive/desktop/ui/DesktopPreviewScreen.kt
++++ b/desktop/src/main/kotlin/com/drdisagree/teledrive/desktop/ui/DesktopPreviewScreen.kt
+@@ -836,6 +836,10 @@ private fun InlineStreamPlayer(
+     val telegramClient = koinInject<TelegramClient>()
+     val streamCrypto = koinInject<StreamCrypto>()
+     val wrappedKeyRepository = koinInject<WrappedKeyRepository>()
++    // Item 10: capture before serve(); its lambda runs later and
++    // must fail closed after an account switch, not decrypt this
++    // file with the next account's key.
++    val accountId = remember(file.id) { wrappedKeyRepository.boundAccountId() }
+     val url = remember(file.id) {
+         streamServer.serve(file.name, file.mimeType) {
+             if (content.parts.isEmpty()) {
+@@ -847,7 +851,7 @@ private fun InlineStreamPlayer(
+                     parts = content.parts,
+                     encrypted = content.encrypted,
+                     contentKey = if (content.encrypted) {
+-                        wrappedKeyRepository.get(CryptoKeys.CONTENT)
++                        wrappedKeyRepository.getForBoundAccount(CryptoKeys.CONTENT, accountId)
+                     } else {
+                         null
+                     }
+@@ -879,6 +883,7 @@ private fun StreamState(
+     val streamCrypto = koinInject<StreamCrypto>()
+     val wrappedKeyRepository = koinInject<WrappedKeyRepository>()
+ 
++    val accountId = remember(file.id) { wrappedKeyRepository.boundAccountId() }
+     var playFailed by remember(file.id) { mutableStateOf(false) }
+     if (playFailed) {
+         LaunchedEffect(file.id) {
+@@ -914,7 +919,7 @@ private fun StreamState(
+                         parts = content.parts,
+                         encrypted = content.encrypted,
+                         contentKey = if (content.encrypted) {
+-                            wrappedKeyRepository.get(CryptoKeys.CONTENT)
++                            wrappedKeyRepository.getForBoundAccount(CryptoKeys.CONTENT, accountId)
+                         } else {
+                             null
+                         }
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/crypto/WrappedKeyRepository.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/crypto/WrappedKeyRepository.kt
-index 6fb18a2..a5b777f 100644
+index 6fb18a2..6738246 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/crypto/WrappedKeyRepository.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/crypto/WrappedKeyRepository.kt
-@@ -24,4 +24,36 @@ interface WrappedKeyRepository {
+@@ -24,4 +24,82 @@ interface WrappedKeyRepository {
       * opening. Default: no account slots (test fakes).
       */
      fun bindAccount(telegramId: Long) {}
@@ -3075,6 +3338,52 @@ index 6fb18a2..a5b777f 100644
 +        store(name, key)
 +        return true
 +    }
++
++    /**
++     * Operational bind (fix104 item 10): an operation that verified
++     * [telegramId] a moment ago must not flip the shared slot away
++     * from a different account that signed in meanwhile — that stale
++     * flip is exactly what made later non-scoped callers read the
++     * wrong account's key. Binds only when nothing is bound yet or
++     * the same account is bound (adoption retry); returns whether
++     * [telegramId] is bound afterwards, so scoped calls fail closed
++     * instead of touching the wrong slot. Only the authoritative
++     * sign-in path (AppViewModel on Ready) uses [bindAccount] to
++     * move the slot to a newly signed-in account. Defaults suit
++     * slot-less fakes; the file repository enforces it atomically.
++     */
++    fun bindAccountForOperation(telegramId: Long): Boolean {
++        bindAccount(telegramId)
++        return true
++    }
++
++    /**
++     * Snapshot-scoped access for callers that cannot know the
++     * account id themselves (preview/thumbnail/transfer): capture
++     * [boundAccountId] when the operation STARTS (the file it works
++     * on belongs to the account bound then) and pass that snapshot
++     * here. If the account switched since, these fail (null/false)
++     * instead of handing out the new account's key for the old
++     * account's file — or encrypting the old account's upload with
++     * the new account's key. A null snapshot means nothing was
++     * bound at capture time (fresh install / pre-sign-in legacy
++     * slot); it only acts while still unbound, so a sign-in in
++     * between also fails closed rather than mixing slots. Normal
++     * same-account use is unchanged. Defaults suit slot-less
++     * fakes; the file repository checks-and-acts atomically with
++     * [bindAccount].
++     */
++    fun getForBoundAccount(name: String, account: Long?): ByteArray? =
++        if (account == null) get(name) else getForAccount(name, account)
++
++    fun getOrCreateForBoundAccount(
++        name: String, account: Long?, sizeBytes: Int = 32
++    ): ByteArray? =
++        if (account == null) getOrCreate(name, sizeBytes)
++        else getOrCreateForAccount(name, account, sizeBytes)
++
++    fun existsForBoundAccount(name: String, account: Long?): Boolean =
++        getForBoundAccount(name, account) != null
  }
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/update/AppRelease.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/update/AppRelease.kt
 deleted file mode 100644
@@ -3159,7 +3468,7 @@ index 17ff018..41ae40f 100644
      suspend fun setIconFileId(id: String, iconFileId: String?)
  
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/TransferDao.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/TransferDao.kt
-index c1078ae..69fdd23 100644
+index c1078ae..0248437 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/TransferDao.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/TransferDao.kt
 @@ -37,6 +37,18 @@ interface TransferDao {
@@ -3273,7 +3582,7 @@ index c1078ae..69fdd23 100644
      @Query(
          """UPDATE transfers SET state = :completed, transferredBytes = sizeBytes,
             completedAt = :completedAt, updatedAt = :completedAt WHERE id = :id"""
-@@ -259,6 +316,15 @@ interface TransferDao {
+@@ -259,9 +316,59 @@ interface TransferDao {
          completed: TransferState = TransferState.COMPLETED
      )
  
@@ -3289,7 +3598,51 @@ index c1078ae..69fdd23 100644
      @Query("UPDATE transfers SET state = 'QUEUED', telegramFileId = NULL WHERE state = 'RUNNING'")
      suspend fun requeueRunning()
  
-@@ -287,7 +353,8 @@ interface TransferDao {
++    /**
++     * Safe stamp for download/restore rows queued before the
++     * queue-time protected stamp existed (encryptRequired IS NULL).
++     * Nothing records whether such a row was queued while the file
++     * was plain and hidden only afterwards, or queued as an
++     * explicit download of an already-hidden file, so the only
++     * provable explicit case keeps its old behaviour: a file the
++     * user pinned offline themselves (isAvailableOffline on the
++     * file, not just its folder — the same distinction the offline
++     * download-missing guard makes) stamps protected and may land.
++     * Every other legacy row stamps plain, so a file hidden after
++     * queueing is blocked by the executor guard instead of landing
++     * in Downloads; an unpinned explicit hidden download queued
++     * before the stamp existed fails once and a fresh tap re-queues
++     * it with a proper stamp. Restore rows always stamp plain
++     * (their guard blocks hidden files regardless). Upload rows are
++     * untouched: there encryptRequired means something else.
++     * FAILED rows are stamped too, or a retry would reopen the
++     * same hole. Idempotent: stamped rows are never rewritten.
++     */
++    @Query(
++        """UPDATE transfers SET encryptRequired = CASE
++               WHEN type = 'DOWNLOAD' AND EXISTS (
++                   SELECT 1 FROM files
++                   WHERE files.id = transfers.fileId
++                     AND (files.isHidden = 1 OR files.isEncrypted = 1)
++                     AND files.isAvailableOffline = 1
++               ) THEN 1 ELSE 0 END
++           WHERE type IN ('DOWNLOAD', 'RESTORE')
++             AND encryptRequired IS NULL
++             AND state IN ('QUEUED', 'RUNNING', 'PAUSED', 'FAILED')"""
++    )
++    suspend fun stampLegacyDownloadRows(): Int
++
++    /** Stamp one row only while it is still unstamped; returns rows changed. */
++    @Query(
++        """UPDATE transfers SET encryptRequired = :protectedAtQueue
++           WHERE id = :id AND encryptRequired IS NULL"""
++    )
++    suspend fun setEncryptRequiredIfNull(id: String, protectedAtQueue: Boolean): Int
++
+     @Query("DELETE FROM transfers WHERE id IN (:ids)")
+     suspend fun deleteByIds(ids: List<String>)
+ 
+@@ -287,7 +394,8 @@ interface TransferDao {
       * uploads stay PAUSED instead of slipping through.
       */
      @Query(
@@ -3299,7 +3652,7 @@ index c1078ae..69fdd23 100644
             WHERE state = 'PAUSED'
               AND (type IN ('DOWNLOAD', 'RESTORE') OR sizeBytes <= :limitBytes)"""
      )
-@@ -342,7 +409,11 @@ interface TransferDao {
+@@ -342,7 +450,11 @@ interface TransferDao {
      fun observeRestores(): Flow<List<TransferEntity>>
  
      @Query(
@@ -3345,10 +3698,31 @@ index 7ab475a..af79f52 100644
              // Topic 8 language: saved choice wins. Existing users (any
              // prior-use marker) keep English until they choose in
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/repository/FileRepository.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/repository/FileRepository.kt
-index 461a06c..5205a3c 100644
+index 461a06c..a4aefe2 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/repository/FileRepository.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/repository/FileRepository.kt
-@@ -160,6 +160,15 @@ interface FileRepository {
+@@ -149,7 +149,19 @@ interface FileRepository {
+ 
+     suspend fun linkPreview(url: String): LinkMetadata?
+ 
+-    suspend fun findDuplicate(localPath: String): DriveFile?
++    /**
++     * The cloud twin of a local file, if one exists. When several
++     * twins exist, a plain (visible) one is preferred over a
++     * hidden/encrypted/archived one and, among equals, one already
++     * in [preferredFolderId] — picking an arbitrary twin made an
++     * import copy the file into a folder that already held it, or
++     * copy a hidden twin into the target where it stayed invisible
++     * even though a plain twin existed.
++     */
++    suspend fun findDuplicate(
++        localPath: String,
++        preferredFolderId: String? = null
++    ): DriveFile?
+ 
+     suspend fun sweepImportOrphans()
+ 
+@@ -160,6 +172,15 @@ interface FileRepository {
      /** Removes only the local copy; remote copy must be verified first. */
      suspend fun deleteLocalCopy(ids: List<String>): AppResult<LocalCleanup>
  
@@ -3525,7 +3899,7 @@ index 73d8d09..5fc4ce7 100644
 + */
 +private val pinLock = Mutex()
 diff --git a/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/core/crypto/FileWrappedKeyRepositoryTest.kt b/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/core/crypto/FileWrappedKeyRepositoryTest.kt
-index 964033f..a7dec64 100644
+index 964033f..9c214c2 100644
 --- a/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/core/crypto/FileWrappedKeyRepositoryTest.kt
 +++ b/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/core/crypto/FileWrappedKeyRepositoryTest.kt
 @@ -6,6 +6,7 @@ import org.junit.Assert.assertArrayEquals
@@ -3536,7 +3910,7 @@ index 964033f..a7dec64 100644
  import org.junit.Test
  
  class FileWrappedKeyRepositoryTest {
-@@ -48,6 +49,70 @@ class FileWrappedKeyRepositoryTest {
+@@ -48,6 +49,112 @@ class FileWrappedKeyRepositoryTest {
          assertFalse(keyFile(CryptoKeys.TDLIB_DATABASE).exists())
      }
  
@@ -3604,9 +3978,117 @@ index 964033f..a7dec64 100644
 +        )
 +    }
 +
++    @Test
++    fun `snapshot access fails closed after account switch`() {
++        val repository = FileWrappedKeyRepository(paths, cipher)
++        // Unbound snapshot: acts only while still unbound.
++        val unbound = repository.boundAccountId()
++        assertNull(unbound)
++        repository.bindAccount(111L)
++        assertNull(
++            repository.getForBoundAccount(CryptoKeys.CONTENT, unbound)
++        )
++        assertNull(
++            repository.getOrCreateForBoundAccount(CryptoKeys.CONTENT, unbound)
++        )
++
++        val captured = repository.boundAccountId()
++        val first = repository
++            .getOrCreateForBoundAccount(CryptoKeys.CONTENT, captured)
++        assertTrue(first != null)
++        assertArrayEquals(
++            first, repository.getForBoundAccount(CryptoKeys.CONTENT, captured)
++        )
++        assertTrue(
++            repository.existsForBoundAccount(CryptoKeys.CONTENT, captured)
++        )
++
++        // Switch: the captured snapshot must never serve 222's key,
++        // and a stale operational bind must not flip back to 111.
++        repository.bindAccount(222L)
++        val second = repository.getOrCreate(CryptoKeys.CONTENT)
++        assertFalse(first!!.contentEquals(second))
++        assertNull(repository.getForBoundAccount(CryptoKeys.CONTENT, captured))
++        assertNull(
++            repository.getOrCreateForBoundAccount(CryptoKeys.CONTENT, captured)
++        )
++        assertFalse(
++            repository.existsForBoundAccount(CryptoKeys.CONTENT, captured)
++        )
++        assertFalse(repository.bindAccountForOperation(111L))
++        assertTrue(repository.boundAccountId() == 222L)
++        assertTrue(repository.bindAccountForOperation(222L))
++    }
++
      private fun createTempDir(): File =
          File.createTempFile("teledrive-keys", "").also {
              it.delete()
+diff --git a/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/core/files/RestorePresenceCacheTest.kt b/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/core/files/RestorePresenceCacheTest.kt
+new file mode 100644
+index 0000000..6bd513e
+--- /dev/null
++++ b/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/core/files/RestorePresenceCacheTest.kt
+@@ -0,0 +1,60 @@
++package com.drdisagree.teledrive.core.files
++
++import java.io.File
++import java.nio.file.Files
++import org.junit.After
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertNull
++import org.junit.Test
++
++class RestorePresenceCacheTest {
++
++    private val root: File = Files.createTempDirectory("restore-cache").toFile()
++    private val journal = File(root, "restore-presence-cache.tsv")
++
++    @After
++    fun tearDown() {
++        root.deleteRecursively()
++    }
++
++    private fun key(
++        path: String = "/storage/emulated/0/DCIM/Camera/a b|c.jpg",
++        sizeBytes: Long = 1234,
++        modifiedAt: Long = 1_700_000_000_000,
++        contentHash: String = "ABCDEF"
++    ) = RestorePresenceCache.Key(path, sizeBytes, modifiedAt, contentHash)
++
++    @Test
++    fun `verdict survives a restart and any size or mtime change misses`() {
++        RestorePresenceCache(journal).put(key(), present = true)
++
++        // A fresh instance over the same journal is an app restart.
++        val afterRestart = RestorePresenceCache(journal)
++        assertEquals(true, afterRestart.get(key()))
++        // Hash case is normalized, so the same verdict answers.
++        assertEquals(true, afterRestart.get(key(contentHash = "abcdef")))
++        // Edited file: size or mtime moved, so it must re-hash.
++        assertNull(afterRestart.get(key(sizeBytes = 1235)))
++        assertNull(afterRestart.get(key(modifiedAt = 1_700_000_000_001)))
++        assertNull(afterRestart.get(key(path = "/storage/emulated/0/DCIM/Camera/other.jpg")))
++    }
++
++    @Test
++    fun `a later verdict for the same key replaces the earlier one`() {
++        val cache = RestorePresenceCache(journal)
++        cache.put(key(), present = true)
++        cache.put(key(), present = false)
++
++        assertEquals(false, RestorePresenceCache(journal).get(key()))
++    }
++
++    @Test
++    fun `corrupt journal lines are ignored, never fatal`() {
++        journal.writeText("not a verdict\n1\tbroken\n\n")
++        val cache = RestorePresenceCache(journal)
++        assertNull(cache.get(key()))
++
++        cache.put(key(), present = true)
++        assertEquals(true, RestorePresenceCache(journal).get(key()))
++    }
++}
 diff --git a/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/core/transfer/BackupHoldDrainTest.kt b/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/core/transfer/BackupHoldDrainTest.kt
 index ad61648..eaee5a8 100644
 --- a/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/core/transfer/BackupHoldDrainTest.kt
@@ -3760,10 +4242,10 @@ index 92e8f43..5c4ca09 100644
          settingsRepository = FakeSettings(com.drdisagree.teledrive.domain.model.UserPreferences())
      )
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/crypto/FileWrappedKeyRepository.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/crypto/FileWrappedKeyRepository.kt
-index 7de74b6..fc11587 100644
+index 7de74b6..0ce5a98 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/crypto/FileWrappedKeyRepository.kt
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/crypto/FileWrappedKeyRepository.kt
-@@ -26,38 +26,139 @@ class FileWrappedKeyRepository(
+@@ -26,38 +26,168 @@ class FileWrappedKeyRepository(
  
      @Synchronized
      override fun bindAccount(telegramId: Long) {
@@ -3837,6 +4319,35 @@ index 7de74b6..fc11587 100644
 +        store(name, key)
 +        return true
 +    }
++
++    // Never flips the slot away from a different bound account
++    // (item 10): a stale operation for the previous account fails
++    // its scoped calls instead of re-binding the old account over
++    // the newly signed-in one.
++    @Synchronized
++    override fun bindAccountForOperation(telegramId: Long): Boolean {
++        if (boundAccount == null || boundAccount == telegramId) {
++            bindAccount(telegramId)
++        }
++        return boundAccount == telegramId
++    }
++
++    // Snapshot check-and-act under the same monitor as bindAccount:
++    // a switch between the caller's capture and this call (or
++    // between check and read) can never serve the wrong slot.
++    @Synchronized
++    override fun getForBoundAccount(name: String, account: Long?): ByteArray? =
++        if (boundAccount != account) null else get(name)
++
++    @Synchronized
++    override fun getOrCreateForBoundAccount(
++        name: String, account: Long?, sizeBytes: Int
++    ): ByteArray? =
++        if (boundAccount != account) null else getOrCreate(name, sizeBytes)
++
++    @Synchronized
++    override fun existsForBoundAccount(name: String, account: Long?): Boolean =
++        boundAccount == account && get(name) != null
 +
 +    /**
 +     * Adopt the legacy (pre-binding) content key into the first
@@ -3929,7 +4440,7 @@ index 7de74b6..fc11587 100644
          }
      }
  
-@@ -67,6 +168,16 @@ class FileWrappedKeyRepository(
+@@ -67,6 +197,16 @@ class FileWrappedKeyRepository(
       */
      @Synchronized
      override fun getOrCreate(name: String, sizeBytes: Int): ByteArray {
@@ -3946,7 +4457,7 @@ index 7de74b6..fc11587 100644
          cachedOrNull(name)?.let { return it }
          val file = keyFile(name)
          if (file.exists()) {
-@@ -82,7 +193,7 @@ class FileWrappedKeyRepository(
+@@ -82,7 +222,7 @@ class FileWrappedKeyRepository(
          }
          val fresh = ByteArray(sizeBytes).also(secureRandom::nextBytes)
          file.parentFile?.mkdirs()
@@ -3955,7 +4466,7 @@ index 7de74b6..fc11587 100644
          cache[file.name] = fresh
          return fresh
      }
-@@ -96,6 +207,10 @@ class FileWrappedKeyRepository(
+@@ -96,6 +236,10 @@ class FileWrappedKeyRepository(
       */
      @Synchronized
      override fun get(name: String): ByteArray? {
@@ -3966,7 +4477,7 @@ index 7de74b6..fc11587 100644
          cachedOrNull(name)?.let { return it }
          val file = keyFile(name)
          if (!file.exists()) return null
-@@ -127,8 +242,23 @@ class FileWrappedKeyRepository(
+@@ -127,8 +271,23 @@ class FileWrappedKeyRepository(
      override fun store(name: String, key: ByteArray) {
          val file = keyFile(name)
          file.parentFile?.mkdirs()
@@ -3991,11 +4502,439 @@ index 7de74b6..fc11587 100644
      }
  
      private fun keyFile(name: String): File {
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/files/RestorePresenceCache.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/files/RestorePresenceCache.kt
+new file mode 100644
+index 0000000..52ccf80
+--- /dev/null
++++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/files/RestorePresenceCache.kt
+@@ -0,0 +1,181 @@
++package com.drdisagree.teledrive.core.files
++
++import java.io.File
++import java.util.Base64
++
++/**
++ * Hash-verified restore presence, persisted in app-private storage.
++ *
++ * Opening Restore used to full-hash every present file whose mtime
++ * no longer matched the backup record — which is every restored
++ * file, since downloading stamps a fresh mtime. The in-memory cache
++ * only helped until the next app restart, so the first Restore
++ * listing after a restart re-read everything again.
++ *
++ * An entry proves: at [Key.path], a file of [Key.sizeBytes] with
++ * mtime [Key.modifiedAt] hashed to [Key.contentHash] (present) or
++ * did not (absent). Any size or mtime change is a different key and
++ * re-hashes. The known limit is the same one the mtime fast path
++ * and the old memory cache already had: an edit that preserves
++ * both size and mtime is not detected.
++ *
++ * Storage is an append-only journal (one line per new verdict) so
++ * seeding an entry when a download lands is cheap even mid-restore;
++ * the journal is compacted back to the live entries when it grows
++ * past twice the entry cap. Every IO failure degrades to the old
++ * memory-only behaviour and never breaks a restore.
++ */
++class RestorePresenceCache internal constructor(
++    private val file: File
++) {
++
++    data class Key(
++        val path: String,
++        val sizeBytes: Long,
++        val modifiedAt: Long,
++        val contentHash: String
++    )
++
++    private val lock = Any()
++    private var loaded = false
++    private var journalLines = 0
++
++    // Access-ordered so eviction drops the entries Restore has not
++    // asked about for longest.
++    private val entries = LinkedHashMap<Key, Boolean>(16, 0.75f, true)
++
++    fun get(key: Key): Boolean? = synchronized(lock) {
++        ensureLoadedLocked()
++        entries[key.normalized()]
++    }
++
++    fun put(key: Key, present: Boolean) {
++        synchronized(lock) {
++            ensureLoadedLocked()
++            val normalized = key.normalized()
++            if (entries[normalized] == present) return
++            entries[normalized] = present
++            evictLocked()
++            appendLocked(normalized, present)
++            if (journalLines > MAX_ENTRIES * 2) compactLocked()
++        }
++    }
++
++    private fun Key.normalized(): Key =
++        if (contentHash == contentHash.lowercase()) this
++        else copy(contentHash = contentHash.lowercase())
++
++    private fun ensureLoadedLocked() {
++        if (loaded) return
++        loaded = true
++        runCatching {
++            if (!file.isFile) return
++            file.bufferedReader().useLines { lines ->
++                for (line in lines) {
++                    journalLines++
++                    val parsed = parse(line) ?: continue
++                    entries[parsed.first] = parsed.second
++                }
++            }
++            evictLocked()
++        }
++    }
++
++    private fun evictLocked() {
++        val iterator = entries.entries.iterator()
++        while (entries.size > MAX_ENTRIES && iterator.hasNext()) {
++            iterator.next()
++            iterator.remove()
++        }
++    }
++
++    private fun appendLocked(key: Key, present: Boolean) {
++        runCatching {
++            file.parentFile?.mkdirs()
++            file.appendText(encode(key, present) + "\n")
++            journalLines++
++        }
++    }
++
++    /** Rewrite the journal with only the live entries, temp-then-rename. */
++    private fun compactLocked() {
++        runCatching {
++            val directory = file.parentFile ?: return
++            directory.mkdirs()
++            val temp = File.createTempFile(".restore-cache-", ".tmp", directory)
++            try {
++                temp.bufferedWriter().use { writer ->
++                    for ((key, present) in entries) {
++                        writer.write(encode(key, present))
++                        writer.newLine()
++                    }
++                }
++                if (!temp.renameTo(file)) {
++                    // Some filesystems refuse to rename over an
++                    // existing file; copy over it instead.
++                    temp.inputStream().use { input ->
++                        file.outputStream().buffered().use { input.copyTo(it) }
++                    }
++                    temp.delete()
++                }
++                journalLines = entries.size
++            } catch (e: Exception) {
++                temp.delete()
++                throw e
++            }
++        }
++    }
++
++    private fun encode(key: Key, present: Boolean): String {
++        val path = Base64.getUrlEncoder().withoutPadding()
++            .encodeToString(key.path.toByteArray(Charsets.UTF_8))
++        return "${if (present) 1 else 0}\t${key.sizeBytes}\t" +
++            "${key.modifiedAt}\t${key.contentHash}\t$path"
++    }
++
++    private fun parse(line: String): Pair<Key, Boolean>? {
++        val fields = line.split('\t')
++        if (fields.size != 5) return null
++        val present = when (fields[0]) {
++            "1" -> true
++            "0" -> false
++            else -> return null
++        }
++        val sizeBytes = fields[1].toLongOrNull() ?: return null
++        val modifiedAt = fields[2].toLongOrNull() ?: return null
++        val hash = fields[3].takeIf { it.isNotEmpty() } ?: return null
++        val path = runCatching {
++            String(Base64.getUrlDecoder().decode(fields[4]), Charsets.UTF_8)
++        }.getOrNull()?.takeIf { it.isNotEmpty() } ?: return null
++        return Key(path, sizeBytes, modifiedAt, hash.lowercase()) to present
++    }
++
++    companion object {
++        private const val MAX_ENTRIES = 20_000
++        private const val FILE_NAME = "restore-presence-cache.tsv"
++
++        // One shared instance per files directory in this process:
++        // the download executor seeds entries as verified copies
++        // land, and the backup repository reads them back — two
++        // instances over the same journal would each miss the
++        // other's in-memory verdicts. Bounded so test processes
++        // with many temp directories do not accumulate instances;
++        // an evicted directory simply re-reads its journal.
++        private val instances = LinkedHashMap<String, RestorePresenceCache>()
++
++        fun forPaths(storagePaths: AppStoragePaths): RestorePresenceCache {
++            val directory = storagePaths.filesDir
++            val key = runCatching { directory.canonicalPath }
++                .getOrDefault(directory.absolutePath)
++            synchronized(instances) {
++                instances[key]?.let { return it }
++                val created = RestorePresenceCache(File(directory, FILE_NAME))
++                instances[key] = created
++                while (instances.size > 4) {
++                    instances.remove(instances.keys.first())
++                }
++                return created
++            }
++        }
++    }
++}
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/media/MediaSourceFactory.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/media/MediaSourceFactory.kt
+index ae7fc74..384b2f8 100644
+--- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/media/MediaSourceFactory.kt
++++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/media/MediaSourceFactory.kt
+@@ -15,6 +15,8 @@ class MediaSourceFactory(
+ ) {
+ 
+     suspend fun sourceFor(file: DriveFile): MediaByteSource? {
++        // Item 10: capture before the DAO await.
++        val accountId = wrappedKeyRepository.boundAccountId()
+         val remoteFileId = file.remoteFileId ?: return null
+         val stored = filePartDao.partsOf(file.id)
+         val parts = stored.mapNotNull { part ->
+@@ -22,20 +24,29 @@ class MediaSourceFactory(
+         }
+         if (parts.size != stored.size) return null
+         return when {
+-            parts.isNotEmpty() -> sourceFor(remoteFileId, parts, file.isEncrypted)
++            parts.isNotEmpty() -> sourceFor(remoteFileId, parts, file.isEncrypted, accountId)
+             file.isEncrypted -> sourceFor(
+                 remoteFileId,
+                 listOf(MediaPart(remoteFileId, 0, file.sizeBytes)),
+-                encrypted = true
++                encrypted = true,
++                accountId = accountId
+             )
+ 
+-            else -> sourceFor(remoteFileId, emptyList(), encrypted = false)
++            else -> sourceFor(remoteFileId, emptyList(), encrypted = false, accountId = accountId)
+         }
+     }
+ 
+-    fun sourceFor(remoteFileId: String, parts: List<MediaPart>, encrypted: Boolean): MediaByteSource? {
++    fun sourceFor(
++        remoteFileId: String,
++        parts: List<MediaPart>,
++        encrypted: Boolean,
++        accountId: Long? = wrappedKeyRepository.boundAccountId()
++    ): MediaByteSource? {
+         if (parts.isEmpty()) return TelegramMediaByteSource(telegramClient, remoteFileId)
+-        val key = if (encrypted) wrappedKeyRepository.get(CryptoKeys.CONTENT) ?: return null else null
++        val key = if (encrypted) {
++            wrappedKeyRepository.getForBoundAccount(CryptoKeys.CONTENT, accountId)
++                ?: return null
++        } else null
+         return PartedMediaByteSource(
+             telegramClient = telegramClient,
+             streamCrypto = streamCrypto,
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/publish/PublishOutboxDrainer.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/publish/PublishOutboxDrainer.kt
+index 9f4c79d..f9e9c9f 100644
+--- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/publish/PublishOutboxDrainer.kt
++++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/publish/PublishOutboxDrainer.kt
+@@ -52,6 +52,11 @@ class PublishOutboxDrainer(
+         onProgress: suspend (published: Int, total: Int) -> Unit,
+         onWaiting: suspend (secondsLeft: Int) -> Unit
+     ): Boolean {
++        // Item 10: the queued rows belong to the account bound when
++        // this drain starts; an account switch mid-drain must fail
++        // the remaining publishes closed, not re-seal their captions
++        // with the next account's key.
++        val accountId = manifestPublisher.boundAccountId()
+         if (!replayDeletes(isStopped)) return false
+ 
+         var published = 0
+@@ -65,7 +70,7 @@ class PublishOutboxDrainer(
+             while (index < batch.size) {
+                 val entity = batch[index++]
+                 if (isStopped()) return false
+-                when (val result = manifestPublisher.publish(entity)) {
++                when (val result = manifestPublisher.publish(entity, accountId)) {
+                     is AppResult.Success -> {
+                         clearIfUnchanged(entity, accepted = true)
+                         onProgress(++published, published + fileDao.pendingPublishCount())
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/DecryptOldFilesService.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/DecryptOldFilesService.kt
+index 1cd062a..a9292b7 100644
+--- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/DecryptOldFilesService.kt
++++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/DecryptOldFilesService.kt
+@@ -72,9 +72,12 @@ class DecryptOldFilesService(
+      * file is really plain now; false leaves it encrypted and untouched.
+      */
+     suspend fun decryptOneFile(fileId: String): Boolean {
++        // Item 10: capture at entry; see decryptAll.
++        val accountId = wrappedKeyRepository.boundAccountId()
+         val entity = fileDao.encryptedCloudFiles().firstOrNull { it.id == fileId }
+             ?: return false
+-        return runCatching { decryptOne(entity); true }.getOrDefault(false)
++        return runCatching { decryptOne(entity, accountId = accountId); true }
++            .getOrDefault(false)
+     }
+ 
+     /**
+@@ -88,23 +91,31 @@ class DecryptOldFilesService(
+      * the encrypted original is untouched either way.
+      */
+     suspend fun stageDecryptedCopy(fileId: String): File? {
++        val accountId = wrappedKeyRepository.boundAccountId()
+         val entity = fileDao.encryptedCloudFiles().firstOrNull { it.id == fileId }
+             ?: return null
+-        return runCatching { stagePlain(entity) }.getOrNull()
++        return runCatching { stagePlain(entity, accountId) }.getOrNull()
+     }
+ 
+     /** Commit a copy staged by [stageDecryptedCopy]; deletes it. */
+     suspend fun decryptOneFile(fileId: String, stagedPlain: File): Boolean {
++        val accountId = wrappedKeyRepository.boundAccountId()
+         val entity = fileDao.encryptedCloudFiles().firstOrNull { it.id == fileId }
+         if (entity == null) {
+             withContext(NonCancellable + dispatchers.io) { stagedPlain.delete() }
+             return false
+         }
+-        return runCatching { decryptOne(entity, stagedPlain); true }
++        return runCatching { decryptOne(entity, stagedPlain, accountId); true }
+             .getOrDefault(false)
+     }
+ 
+     suspend fun decryptAll() {
++        // Item 10: one capture for the whole batch. The listed
++        // files belong to the account bound now; if the account
++        // switches mid-batch, later files fail closed (originals
++        // untouched) instead of decrypting with the next account's
++        // key or swapping copies into the wrong account's chat.
++        val accountId = wrappedKeyRepository.boundAccountId()
+         val files = fileDao.encryptedCloudFiles()
+         _progress.value = DecryptOldFilesProgress(total = files.size, running = files.isNotEmpty())
+         var completed = 0
+@@ -116,7 +127,7 @@ class DecryptOldFilesService(
+                     it.copy(completed = completed, failed = failed, currentFileName = file.name, running = true)
+                 }
+                 try {
+-                    decryptOne(file)
++                    decryptOne(file, accountId = accountId)
+                     completed++
+                 } catch (e: CancellationException) {
+                     throw e
+@@ -136,10 +147,12 @@ class DecryptOldFilesService(
+         }
+     }
+ 
+-    private suspend fun decryptOne(entity: FileEntity, stagedPlain: File? = null) {
++    private suspend fun decryptOne(
++        entity: FileEntity, stagedPlain: File? = null, accountId: Long?
++    ) {
+         val chatId = entity.chatId ?: error("No cloud chat")
+         val oldParts = filePartDao.partsOf(entity.id)
+-        val plain = stagedPlain ?: stagePlain(entity)
++        val plain = stagedPlain ?: stagePlain(entity, accountId)
+         try {
+             val plainHash = withContext(dispatchers.io) { Hashing.sha256(plain) }
+                 ?: error("Cannot hash decrypted file")
+@@ -148,6 +161,13 @@ class DecryptOldFilesService(
+                 check(plainHash.equals(entity.contentHash, ignoreCase = true)) { "Decrypted hash mismatch" }
+             }
+ 
++            // Item 10: never upload the plain replacement or swap
++            // the mapping after an account switch; the locked
++            // original stays untouched and a retry under the right
++            // account re-stages it.
++            check(wrappedKeyRepository.boundAccountId() == accountId) {
++                "Telegram account changed"
++            }
+             val manifest = RemoteFileManifest(
+                 fileId = entity.id,
+                 name = entity.name,
+@@ -182,7 +202,7 @@ class DecryptOldFilesService(
+      * Download + decrypt to staging and hash-verify. The cloud file
+      * is not changed; on any failure the staging copy is deleted.
+      */
+-    private suspend fun stagePlain(entity: FileEntity): File {
++    private suspend fun stagePlain(entity: FileEntity, accountId: Long?): File {
+         val stagingDir = File(storagePaths.cacheDir, "decrypt-old-files").apply { mkdirs() }
+         val plain = File(stagingDir, "${entity.id}.plain")
+         try {
+@@ -192,7 +212,7 @@ class DecryptOldFilesService(
+                 val target = FilePartialDownload.open(stagingDir, "${entity.id}.plain", null)
+                     ?: error("Cannot create staging file")
+                 var done = false
+-                partDownloader.download(entity.id, encrypted = true, target = target).collect {
++                partDownloader.download(entity.id, encrypted = true, target = target, accountId = accountId).collect {
+                     if (it is PartDownloadEvent.Completed) done = true
+                 }
+                 if (!done) error("Decrypt download did not finish")
+@@ -210,7 +230,8 @@ class DecryptOldFilesService(
+                 }
+                 val sealed = downloaded?.let(::File)?.takeIf { it.exists() }
+                     ?: error("Locked file did not download")
+-                val key = wrappedKeyRepository.get(CryptoKeys.CONTENT)
++                val key = wrappedKeyRepository
++                    .getForBoundAccount(CryptoKeys.CONTENT, accountId)
+                     ?: throw KeyUnavailableException(CryptoKeys.CONTENT)
+                 withContext(dispatchers.io) {
+                     sealed.inputStream().buffered().use { input ->
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/PartDownloader.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/PartDownloader.kt
+index 670b1c4..85ed83a 100644
+--- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/PartDownloader.kt
++++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/PartDownloader.kt
+@@ -30,7 +30,10 @@ class PartDownloader(
+     fun download(
+         fileId: String,
+         encrypted: Boolean,
+-        target: PartialDownload
++        target: PartialDownload,
++        // Item 10: account bound when this download was requested;
++        // parts decrypt with that account's key or fail closed.
++        accountId: Long? = wrappedKeyRepository.boundAccountId()
+     ): Flow<PartDownloadEvent> = flow {
+         val parts = filePartDao.partsOf(fileId).sortedBy { it.partIndex }
+         if (parts.isEmpty()) error("File has no parts on record")
+@@ -56,7 +59,7 @@ class PartDownloader(
+ 
+             emit(PartDownloadEvent.Joining(part.partIndex))
+             withContext(dispatchers.io) {
+-                appendPart(source, target, encrypted)
++                appendPart(source, target, encrypted, accountId)
+                 if (target.length() != written + part.plainSize) {
+                     target.truncate(written)
+                     error("Part ${part.partIndex + 1} was not written completely")
+@@ -72,11 +75,14 @@ class PartDownloader(
+         emit(PartDownloadEvent.Completed(target.token))
+     }
+ 
+-    private fun appendPart(source: File, target: PartialDownload, encrypted: Boolean) {
++    private fun appendPart(
++        source: File, target: PartialDownload, encrypted: Boolean, accountId: Long?
++    ) {
+         target.append { output ->
+             val buffered = output.buffered()
+             if (encrypted) {
+-                val key = wrappedKeyRepository.get(CryptoKeys.CONTENT)
++                val key = wrappedKeyRepository
++                    .getForBoundAccount(CryptoKeys.CONTENT, accountId)
+                     ?: throw KeyUnavailableException(CryptoKeys.CONTENT)
+                 source.inputStream().buffered().use { input ->
+                     streamCrypto.decryptStream(key, input, buffered)
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/PartUploader.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/PartUploader.kt
-index c851bb9..45aeaa8 100644
+index c851bb9..da21275 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/PartUploader.kt
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/PartUploader.kt
-@@ -10,7 +10,10 @@ import com.drdisagree.teledrive.core.files.HashAccumulator
+@@ -2,6 +2,7 @@ package com.drdisagree.teledrive.core.transfer
+ 
+ import com.drdisagree.teledrive.core.common.SafeLog
+ import com.drdisagree.teledrive.core.crypto.CryptoKeys
++import com.drdisagree.teledrive.core.crypto.KeyUnavailableException
+ import com.drdisagree.teledrive.core.crypto.StreamCrypto
+ import com.drdisagree.teledrive.core.crypto.WrappedKeyRepository
+ import com.drdisagree.teledrive.core.dispatchers.DispatcherProvider
+@@ -10,7 +11,10 @@ import com.drdisagree.teledrive.core.files.HashAccumulator
  import com.drdisagree.teledrive.core.media.ThumbnailStore
  import com.drdisagree.teledrive.core.telegram.TelegramClient
  import com.drdisagree.teledrive.core.telegram.TelegramUploadEvent
@@ -4006,7 +4945,7 @@ index c851bb9..45aeaa8 100644
  import com.drdisagree.teledrive.data.local.entity.FileEntity
  import com.drdisagree.teledrive.data.local.entity.FilePartEntity
  import com.drdisagree.teledrive.data.remote.telegram.ManifestCodec
-@@ -34,7 +37,9 @@ class PartUploader(
+@@ -34,7 +38,9 @@ class PartUploader(
      private val streamCrypto: StreamCrypto,
      private val wrappedKeyRepository: WrappedKeyRepository,
      private val thumbnailStore: ThumbnailStore,
@@ -4017,7 +4956,40 @@ index c851bb9..45aeaa8 100644
  ) {
  
      fun upload(
-@@ -134,14 +139,29 @@ class PartUploader(
+@@ -43,7 +49,13 @@ class PartUploader(
+         chatId: Long,
+         manifest: RemoteFileManifest,
+         encrypt: Boolean,
+-        thumbnailPath: String? = null
++        thumbnailPath: String? = null,
++        // Item 10: account bound when this upload was requested.
++        // Every part seals with that account's key or fails closed;
++        // an account switch mid-upload can never mix the next
++        // account's key into this file's parts/manifests. Callers
++        // running a longer operation pass their own earlier capture.
++        accountId: Long? = wrappedKeyRepository.boundAccountId()
+     ): Flow<PartUploadEvent> = flow {
+         val totalSize = source.length()
+         val partCount = FileParts.countFor(totalSize)
+@@ -67,7 +79,7 @@ class PartUploader(
+             try {
+                 if (encrypt) emit(PartUploadEvent.Sealing(index))
+                 withContext(dispatchers.io) {
+-                    writePart(source, plainOffset, plainSize, scratch, encrypt, hasher)
++                    writePart(source, plainOffset, plainSize, scratch, encrypt, hasher, accountId)
+                 }
+                 if (encrypt) emit(PartUploadEvent.PartDone(index, partCount))
+ 
+@@ -91,7 +103,7 @@ class PartUploader(
+                     localPath = scratch.absolutePath,
+                     fileName = partName,
+                     mimeType = if (encrypt) OCTET_STREAM else entity.mimeType,
+-                    caption = manifestCodec.encode(partManifest, encrypt),
++                    caption = manifestCodec.encode(partManifest, encrypt, accountId),
+                     thumbnailPath = if (index == 0) thumbnailPath else null
+                 ).collect { event ->
+                     when (event) {
+@@ -134,14 +146,29 @@ class PartUploader(
          emit(PartUploadEvent.Completed(done.values.sortedBy { it.partIndex }, hasher?.result()))
      }
  
@@ -4048,12 +5020,125 @@ index c851bb9..45aeaa8 100644
          }
          filePartDao.deleteFor(listOf(fileId))
      }
+@@ -152,7 +179,8 @@ class PartUploader(
+         plainSize: Long,
+         target: File,
+         encrypt: Boolean,
+-        hasher: HashAccumulator?
++        hasher: HashAccumulator?,
++        accountId: Long?
+     ) {
+         target.parentFile?.mkdirs()
+         source.inputStream().use { input ->
+@@ -161,7 +189,9 @@ class PartUploader(
+             val hashed = hasher?.wrap(ranged) ?: ranged
+             target.outputStream().buffered().use { output ->
+                 if (encrypt) {
+-                    val key = wrappedKeyRepository.getOrCreate(CryptoKeys.CONTENT)
++                    val key = wrappedKeyRepository
++                        .getOrCreateForBoundAccount(CryptoKeys.CONTENT, accountId)
++                        ?: throw KeyUnavailableException(CryptoKeys.CONTENT)
+                     streamCrypto.encryptStream(key, hashed, output)
+                 } else {
+                     hashed.copyTo(output)
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/PreviewUploader.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/PreviewUploader.kt
+index e1ff13f..56e0826 100644
+--- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/PreviewUploader.kt
++++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/PreviewUploader.kt
+@@ -58,12 +58,18 @@ class PreviewUploader(
+         chatId: Long,
+         encrypt: Boolean,
+         thumbnailPath: String?,
+-        replacedIcon: String?
++        replacedIcon: String?,
++        // Item 10: the caller's operation-start snapshot (the
++        // transfer's captured account); default captures here,
++        // before any await. The icon seals and the manifest
++        // publishes with this account's key or not at all.
++        accountId: Long? = wrappedKeyRepository.boundAccountId()
+     ) {
+         try {
+             val entity = fileDao.byId(fileId) ?: return
+             val wanted = encrypt || MimeTypes.isApk(entity.mimeType, entity.name)
+-            var icon = thumbnailPath?.takeIf { wanted }?.let { upload(chatId, encrypt, it) }
++            var icon = thumbnailPath?.takeIf { wanted }
++                ?.let { upload(chatId, encrypt, it, accountId) }
+             if (icon != null || entity.iconFileId != null) fileDao.setIconFileId(fileId, icon)
+             if (icon != null) {
+                 // Bounded like the icon upload below: the preview is
+@@ -71,7 +77,7 @@ class PreviewUploader(
+                 // hold the transfer slot (and the queue) hostage.
+                 val published = fileDao.byId(fileId)?.let {
+                     withTimeoutOrNull(PREVIEW_TIMEOUT_MS.milliseconds) {
+-                        manifestPublisher.publish(it)
++                        manifestPublisher.publish(it, accountId)
+                     }
+                 }
+                 if (published !is AppResult.Success) {
+@@ -115,14 +121,18 @@ class PreviewUploader(
+         thumbnailMemoryCache.remove(fileId)
+     }
+ 
+-    private suspend fun upload(chatId: Long, encrypt: Boolean, thumbnailPath: String): String? {
++    private suspend fun upload(
++        chatId: Long, encrypt: Boolean, thumbnailPath: String, accountId: Long?
++    ): String? {
+         var staging: File? = null
+         return try {
+             val uploadPath: String
+             val fileName: String
+             val mimeType: String
+             if (encrypt) {
+-                val key = wrappedKeyRepository.getOrCreate(CryptoKeys.CONTENT)
++                val key = wrappedKeyRepository
++                    .getOrCreateForBoundAccount(CryptoKeys.CONTENT, accountId)
++                    ?: return null
+                 val sealed = streamCrypto.encryptBytes(key, File(thumbnailPath).readBytes())
+                 fileName = "${UUID.randomUUID()}.tde"
+                 staging = File(stagingDir(), fileName).apply { writeBytes(sealed) }
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferExecutor.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferExecutor.kt
-index af41339..460bfe8 100644
+index af41339..5a4c1b0 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferExecutor.kt
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferExecutor.kt
-@@ -120,13 +120,32 @@ class TransferExecutor(
-     private suspend fun executeUpload(transfer: TransferEntity): TransferOutcome {
+@@ -11,6 +11,7 @@ import com.drdisagree.teledrive.core.files.FileImporter
+ import com.drdisagree.teledrive.core.files.Hashing
+ import com.drdisagree.teledrive.core.files.LocalCopyDeleter
+ import com.drdisagree.teledrive.core.files.PartialDownload
++import com.drdisagree.teledrive.core.files.RestorePresenceCache
+ import com.drdisagree.teledrive.core.media.ThumbnailStore
+ import com.drdisagree.teledrive.core.telegram.TelegramClient
+ import com.drdisagree.teledrive.core.telegram.TelegramDownloadEvent
+@@ -104,9 +105,19 @@ class TransferExecutor(
+     }
+ 
+     suspend fun execute(transfer: TransferEntity): TransferOutcome = try {
++        // Item 10: capture the bound account when the transfer
++        // starts and thread it through every content-key use
++        // below (manifest, parts, staging seal, verify, preview,
++        // finalize decrypt). An account switch mid-transfer then
++        // fails closed instead of sealing/opening this account's
++        // file with the next account's key; same-account
++        // transfers are unchanged.
++        val accountId = wrappedKeyRepository.boundAccountId()
+         when (transfer.type) {
+-            TransferType.UPLOAD, TransferType.BACKUP -> executeUpload(transfer)
+-            TransferType.DOWNLOAD, TransferType.RESTORE -> executeDownload(transfer)
++            TransferType.UPLOAD, TransferType.BACKUP ->
++                executeUpload(transfer, accountId)
++            TransferType.DOWNLOAD, TransferType.RESTORE ->
++                executeDownload(transfer, accountId)
+         }
+     } catch (_: KeyUnavailableException) {
+         TransferOutcome.Failed(messages.keyMissing)
+@@ -117,16 +128,38 @@ class TransferExecutor(
+         TransferOutcome.Failed(messages.unexpected)
+     }
+ 
+-    private suspend fun executeUpload(transfer: TransferEntity): TransferOutcome {
++    private suspend fun executeUpload(
++        transfer: TransferEntity,
++        accountId: Long?
++    ): TransferOutcome {
          val fileId = transfer.fileId
              ?: return TransferOutcome.Failed(messages.noFileReference)
 -        val entity = fileDao.byId(fileId)
@@ -4086,7 +5171,7 @@ index af41339..460bfe8 100644
          val prefs = settingsRepository.preferences.first()
          val chatId = transfer.chatId
              ?: entity.chatId
-@@ -164,22 +183,76 @@ class TransferExecutor(
+@@ -164,22 +197,76 @@ class TransferExecutor(
          val encrypt = encryptWanted && prefs.keyBackupCreated &&
              !prefs.recoveryBackupPending
          val uploadSize = sourceFile.length()
@@ -4176,7 +5261,55 @@ index af41339..460bfe8 100644
              ?.takeIf { entity.chatId == chatId && filePartDao.countOf(entity.id) == 0 }
  
          val rawIconPath = previewUploader.prepare(entity, contentChanged)
-@@ -321,8 +394,37 @@ class TransferExecutor(
+@@ -224,7 +311,7 @@ class TransferExecutor(
+             height = entity.height,
+             durationMs = entity.durationMs
+         )
+-        val caption = manifestCodec.encode(manifest, encrypt)
++        val caption = manifestCodec.encode(manifest, encrypt, accountId)
+ 
+         fileDao.setBackupState(entity.id, BackupState.UPLOADING)
+ 
+@@ -240,14 +327,17 @@ class TransferExecutor(
+                 contentHash = contentHash,
+                 supersededMessageId = supersededMessageId,
+                 previewPath = previewPath,
+-                preview = preview
++                preview = preview,
++                accountId = accountId
+             )
+         }
+ 
+         var stagingFile: File? = null
+         val (uploadPath, uploadName) = if (encrypt) {
+             val staging = File(stagingDir(), "${entity.id}.tde")
+-            val key = wrappedKeyRepository.getOrCreate(CryptoKeys.CONTENT)
++            val key = wrappedKeyRepository
++                .getOrCreateForBoundAccount(CryptoKeys.CONTENT, accountId)
++                ?: throw KeyUnavailableException(CryptoKeys.CONTENT)
+             sourceFile.inputStream().use { input ->
+                 staging.outputStream().buffered().use { output ->
+                     streamCrypto.encryptStream(key, input, output)
+@@ -292,7 +382,7 @@ class TransferExecutor(
+                         checkControl(transfer.id)
+                         val document = event.document
+                         val check = if (encrypt) {
+-                            verifySealed(document, sourceFile, uploadSize, stagingFile)
++                            verifySealed(document, sourceFile, uploadSize, stagingFile, accountId)
+                         } else {
+                             // Plain uploads are verified too; assuming
+                             // VERIFIED here deleted originals unchecked.
+@@ -304,7 +394,8 @@ class TransferExecutor(
+                                         0, uploadSize, uploadSize
+                                     )
+                                 ),
+-                                encrypted = false
++                                encrypted = false,
++                                accountId = accountId
+                             )
+                         }
+                         if (check == UploadCheck.DAMAGED) {
+@@ -321,8 +412,37 @@ class TransferExecutor(
                          // just sent are stale or mixed. Drop them and let
                          // the retry upload the current content; never mark
                          // the edited file backed up from this attempt.
@@ -4215,7 +5348,7 @@ index af41339..460bfe8 100644
                              runCatching {
                                  telegramClient.deleteMessages(
                                      document.chatId,
-@@ -347,6 +449,16 @@ class TransferExecutor(
+@@ -347,6 +467,16 @@ class TransferExecutor(
                              encrypted = encrypt
                          )
                          fileDao.setRemoteBase(entity.id, FileBase.of(manifest).toText())
@@ -4232,7 +5365,7 @@ index af41339..460bfe8 100644
                          finishFavoriteHandover(entity, localPath, manifest)
                          if (transfer.type == TransferType.BACKUP) {
                              backupDao.upsertRecord(
-@@ -363,6 +475,24 @@ class TransferExecutor(
+@@ -363,6 +493,24 @@ class TransferExecutor(
                                  )
                              )
                          }
@@ -4257,7 +5390,12 @@ index af41339..460bfe8 100644
                          // Only a verified upload may retire the previous
                          // cloud copy; an unverified one keeps it as the
                          // known-good fallback instead of deleting it.
-@@ -378,7 +508,6 @@ class TransferExecutor(
+@@ -374,11 +522,10 @@ class TransferExecutor(
+                                     telegramClient.deleteMessages(chatId, listOf(stale))
+                                 }
+                             }
+-                        finishPreview(preview, document.messageId)
++                        finishPreview(preview, document.messageId, accountId)
                          if (check == UploadCheck.VERIFIED) {
                              releaseLocalCopy(transfer.type, entity, localPath, contentHash)
                          }
@@ -4265,7 +5403,7 @@ index af41339..460bfe8 100644
                          outcome = TransferOutcome.Completed
                      }
                  }
-@@ -395,6 +524,12 @@ class TransferExecutor(
+@@ -395,6 +542,12 @@ class TransferExecutor(
              TransferOutcome.Failed(e.message, e.retryAfterSeconds)
          } finally {
              stagingFile?.delete()
@@ -4278,7 +5416,30 @@ index af41339..460bfe8 100644
          }
      }
  
-@@ -482,7 +617,7 @@ class TransferExecutor(
+@@ -433,7 +586,11 @@ class TransferExecutor(
+         }
+     }
+ 
+-    private suspend fun finishPreview(preview: PendingPreview, messageId: Long?) {
++    private suspend fun finishPreview(
++        preview: PendingPreview,
++        messageId: Long?,
++        accountId: Long?
++    ) {
+         val oldMessageId = preview.entity.messageId
+         val sameMessage = oldMessageId != null && oldMessageId == messageId
+         if (sameMessage && !preview.contentChanged && preview.previousIcon != null) return
+@@ -445,7 +602,8 @@ class TransferExecutor(
+                 chatId = preview.chatId,
+                 encrypt = preview.encrypt,
+                 thumbnailPath = preview.thumbnailPath,
+-                replacedIcon = preview.previousIcon.takeUnless { oldMessageKept }
++                replacedIcon = preview.previousIcon.takeUnless { oldMessageKept },
++                accountId = accountId
+             )
+         }
+     }
+@@ -482,10 +640,11 @@ class TransferExecutor(
          chatId: Long,
          manifest: RemoteFileManifest,
          encrypt: Boolean,
@@ -4286,8 +5447,34 @@ index af41339..460bfe8 100644
 +        contentHash: String,
          supersededMessageId: Long?,
          previewPath: String?,
-         preview: PendingPreview
-@@ -538,10 +673,34 @@ class TransferExecutor(
+-        preview: PendingPreview
++        preview: PendingPreview,
++        accountId: Long?
+     ): TransferOutcome {
+         val ticker = ProgressTicker().apply { start(0, System.currentTimeMillis()) }
+         var outcome: TransferOutcome =
+@@ -496,7 +655,10 @@ class TransferExecutor(
+             // TDLib upload goes silent must fail and retry (recorded
+             // parts are skipped on the retry), never hold the slot
+             // RUNNING forever with the queue frozen behind it.
+-            partUploader.upload(entity, sourceFile, chatId, manifest, encrypt, previewPath)
++            partUploader.upload(
++                entity, sourceFile, chatId, manifest, encrypt,
++                previewPath, accountId
++            )
+                 .failWhenIdle(messages.uploadStalled)
+                 .collect { event ->
+                     currentCoroutineContext().ensureActive()
+@@ -528,7 +690,7 @@ class TransferExecutor(
+                         is PartUploadEvent.Completed -> {
+                             checkControl(transfer.id)
+                             val check = piecesOf(event.parts)
+-                                ?.let { uploadVerifier.verify(sourceFile, it, encrypt) }
++                                ?.let { uploadVerifier.verify(sourceFile, it, encrypt, accountId) }
+                                 ?: UploadCheck.UNVERIFIED
+                             if (check == UploadCheck.DAMAGED) {
+                                 partUploader.discardParts(entity.id)
+@@ -538,10 +700,34 @@ class TransferExecutor(
                                  )
                                  return@collect
                              }
@@ -4324,7 +5511,7 @@ index af41339..460bfe8 100644
                                  partUploader.discardParts(entity.id)
                                  fileDao.setBackupStateIfLocalOnly(
                                      entity.id, BackupState.NONE
-@@ -553,9 +712,12 @@ class TransferExecutor(
+@@ -553,9 +739,12 @@ class TransferExecutor(
                              }
                              val first = event.parts.firstOrNull()
                                  ?: error("Upload finished with no parts")
@@ -4340,7 +5527,7 @@ index af41339..460bfe8 100644
                              fileDao.setPartCount(entity.id, event.parts.size)
                              fileDao.setRemoteMapping(
                                  id = entity.id,
-@@ -567,7 +729,15 @@ class TransferExecutor(
+@@ -567,7 +756,15 @@ class TransferExecutor(
                                  encrypted = encrypt
                              )
                              fileDao.setRemoteBase(entity.id, FileBase.of(manifest).toText())
@@ -4357,7 +5544,7 @@ index af41339..460bfe8 100644
                              if (transfer.type == TransferType.BACKUP) {
                                  backupDao.upsertRecord(
                                      BackupRecordEntity(
-@@ -583,6 +753,21 @@ class TransferExecutor(
+@@ -583,6 +780,21 @@ class TransferExecutor(
                                      )
                                  )
                              }
@@ -4379,9 +5566,12 @@ index af41339..460bfe8 100644
                              supersededMessageId
                                  ?.takeIf { check == UploadCheck.VERIFIED }
                                  ?.let { stale ->
-@@ -592,9 +777,8 @@ class TransferExecutor(
+@@ -590,11 +802,10 @@ class TransferExecutor(
+                                         telegramClient.deleteMessages(chatId, listOf(stale))
+                                     }
                                  }
-                             finishPreview(preview, first.messageId)
+-                            finishPreview(preview, first.messageId)
++                            finishPreview(preview, first.messageId, accountId)
                              if (check == UploadCheck.VERIFIED) {
 -                                releaseLocalCopy(transfer.type, entity, localPath, event.contentHash ?: contentHash)
 +                                releaseLocalCopy(transfer.type, entity, localPath, contentHash)
@@ -4390,22 +5580,46 @@ index af41339..460bfe8 100644
                              outcome = TransferOutcome.Completed
                          }
                      }
-@@ -612,20 +796,57 @@ class TransferExecutor(
+@@ -612,20 +823,98 @@ class TransferExecutor(
          } catch (e: TelegramException) {
              fileDao.setBackupStateIfLocalOnly(entity.id, BackupState.FAILED)
              TransferOutcome.Failed(e.message, e.retryAfterSeconds)
 +        } finally {
 +            deleteUploadThumb(preview.thumbnailPath)
 +            deleteUploadThumb(previewPath)
-         }
-     }
- 
++        }
++    }
++
 +    /** Deletes a plain staging thumbnail in upload-thumbs, if any. */
 +    private fun deleteUploadThumb(path: String?) {
 +        val file = path?.let(::File) ?: return
 +        if (file.parentFile?.name == "upload-thumbs") file.delete()
 +    }
 +
++    /**
++     * A copy that just landed hash-verified (written and checked in
++     * finalizeDownload/finishParts, or found by hash in
++     * reuseExistingCopy) seeds the persisted restore-presence
++     * cache, so the next Restore listing — even after an app
++     * restart — does not full-hash it again just because the
++     * download stamped a fresh mtime. Keyed by the landed file's
++     * actual size+mtime, so any later edit misses and re-hashes.
++     * Best-effort only: a cache failure never changes the outcome.
++     */
++    private fun seedRestorePresence(entity: FileEntity, path: String) {
++        val hash = entity.contentHash ?: return
++        runCatching {
++            val landed = File(path)
++            if (!landed.isFile || landed.length() != entity.sizeBytes) return
++            val mtime = landed.lastModified().takeIf { it > 0 } ?: return
++            RestorePresenceCache.forPaths(storagePaths).put(
++                RestorePresenceCache.Key(path, entity.sizeBytes, mtime, hash),
++                present = true
++            )
+         }
+     }
+ 
+-    private suspend fun executeDownload(transfer: TransferEntity): TransferOutcome {
 +    /**
 +     * Plain-copy guard, re-checked at execution and again before the
 +     * copy lands (P2/N1): a restore queued while the file was plain
@@ -4425,7 +5639,10 @@ index af41339..460bfe8 100644
 +        else -> !startedProtected && (now.isHidden || now.isEncrypted)
 +    }
 +
-     private suspend fun executeDownload(transfer: TransferEntity): TransferOutcome {
++    private suspend fun executeDownload(
++        transfer: TransferEntity,
++        accountId: Long?
++    ): TransferOutcome {
          val fileId = transfer.fileId
              ?: return TransferOutcome.Failed(messages.noFileReference)
          val entity = fileDao.byId(fileId)
@@ -4433,9 +5650,24 @@ index af41339..460bfe8 100644
 +        // Protected state stamped at queue time wins: a file hidden
 +        // only after this download was queued must not land plain
 +        // just because it is already hidden when execution starts.
-+        // Legacy rows without a stamp keep the old behaviour.
-+        val startedProtected = transfer.encryptRequired
-+            ?: (entity.isHidden || entity.isEncrypted)
++        // A legacy row without a stamp (queued before stamping
++        // existed, reached by a worker before the app-init
++        // migration stamped it) gets the same safe stamp here and
++        // persists it: protected only for a file the user pinned
++        // offline themselves, plain otherwise — never "protected
++        // because it happens to be hidden now", which was the hole.
++        val startedProtected = transfer.encryptRequired ?: run {
++            val safeStamp = transfer.type == TransferType.DOWNLOAD &&
++                (entity.isHidden || entity.isEncrypted) &&
++                entity.isAvailableOffline
++            if (transferDao.setEncryptRequiredIfNull(transfer.id, safeStamp) > 0) {
++                safeStamp
++            } else {
++                // Someone stamped it first (an explicit re-ask);
++                // that stamp wins over the safe default.
++                transferDao.byId(transfer.id)?.encryptRequired ?: safeStamp
++            }
++        }
 +        if (plainCopyBlocked(transfer, startedProtected, entity)) {
 +            return TransferOutcome.Failed(messages.downloadEnded)
 +        }
@@ -4446,30 +5678,35 @@ index af41339..460bfe8 100644
          }
  
 -        if (filePartDao.countOf(entity.id) > 1) return downloadInParts(transfer, entity)
-+        if (filePartDao.countOf(entity.id) > 1) return downloadInParts(transfer, entity, startedProtected)
++        if (filePartDao.countOf(entity.id) > 1) return downloadInParts(transfer, entity, startedProtected, accountId)
  
          val remoteFileId = entity.remoteFileId
              ?: return TransferOutcome.Failed(messages.noRemoteCopy)
-@@ -653,7 +874,7 @@ class TransferExecutor(
+@@ -653,7 +942,11 @@ class TransferExecutor(
  
                          is TelegramDownloadEvent.Completed -> {
                              checkControl(transfer.id)
 -                            outcome = finalizeDownload(transfer, entity.id, event.localPath)
-+                            outcome = finalizeDownload(transfer, entity.id, event.localPath, startedProtected = startedProtected)
++                            outcome = finalizeDownload(
++                                transfer, entity.id, event.localPath,
++                                startedProtected = startedProtected,
++                                accountId = accountId
++                            )
                              if (outcome == TransferOutcome.Completed) {
                                  runCatching { telegramClient.deleteLocalCopy(remoteFileId) }
                              }
-@@ -670,7 +891,8 @@ class TransferExecutor(
+@@ -670,7 +963,9 @@ class TransferExecutor(
  
      private suspend fun downloadInParts(
          transfer: TransferEntity,
 -        entity: FileEntity
 +        entity: FileEntity,
-+        startedProtected: Boolean
++        startedProtected: Boolean,
++        accountId: Long?
      ): TransferOutcome {
          val folderPath = downloadFolderOf(transfer, entity)
          val target = downloadWriter.openPartial(
-@@ -680,6 +902,17 @@ class TransferExecutor(
+@@ -680,6 +975,17 @@ class TransferExecutor(
              token = transfer.localPath
          ) ?: return TransferOutcome.Failed(messages.saveFailed)
          transferDao.setLocalPath(transfer.id, target.token)
@@ -4487,7 +5724,16 @@ index af41339..460bfe8 100644
  
          val needed = entity.sizeBytes - target.length()
          val free = downloadWriter.freeBytes(folderPath)
-@@ -723,7 +956,7 @@ class TransferExecutor(
+@@ -696,7 +1002,7 @@ class TransferExecutor(
+             TransferOutcome.Failed(messages.downloadEnded)
+ 
+         return try {
+-            partDownloader.download(entity.id, entity.isEncrypted, target)
++            partDownloader.download(entity.id, entity.isEncrypted, target, accountId)
+                 .failWhenIdle(messages.downloadStalled)
+                 .collect { event ->
+                     currentCoroutineContext().ensureActive()
+@@ -723,7 +1029,7 @@ class TransferExecutor(
  
                          is PartDownloadEvent.Completed -> {
                              checkControl(transfer.id)
@@ -4496,7 +5742,7 @@ index af41339..460bfe8 100644
                          }
                      }
                  }
-@@ -756,26 +989,60 @@ class TransferExecutor(
+@@ -756,26 +1062,61 @@ class TransferExecutor(
  
      private suspend fun reuseExistingCopy(
          transfer: TransferEntity,
@@ -4541,6 +5787,7 @@ index af41339..460bfe8 100644
 +                TransferOutcome.Canceled
 +            }
 +        }
++        seedRestorePresence(entity, existing)
          return TransferOutcome.Completed
      }
  
@@ -4561,7 +5808,7 @@ index af41339..460bfe8 100644
                      entity.contentHash == null ||
                              Hashing.sha256(target.read()) == entity.contentHash
                      )
-@@ -786,10 +1053,44 @@ class TransferExecutor(
+@@ -786,10 +1127,45 @@ class TransferExecutor(
              transferDao.setLocalPath(transfer.id, null)
              return TransferOutcome.Failed(messages.verifyFailed)
          }
@@ -4606,16 +5853,18 @@ index af41339..460bfe8 100644
 +            throw TransferControlException(paused = paused)
 +        }
 +        transferDao.setLocalPath(transfer.id, null)
++        seedRestorePresence(entity, savedPath)
          return TransferOutcome.Completed
      }
  
-@@ -797,10 +1098,14 @@ class TransferExecutor(
+@@ -797,15 +1173,21 @@ class TransferExecutor(
          transfer: TransferEntity,
          fileId: String,
          tdlibPath: String,
 -        alreadyPlain: Boolean = false
 +        alreadyPlain: Boolean = false,
-+        startedProtected: Boolean = false
++        startedProtected: Boolean = false,
++        accountId: Long?
      ): TransferOutcome {
          val entity = fileDao.byId(fileId)
              ?: return TransferOutcome.Failed(messages.fileRecordMissing)
@@ -4625,7 +5874,14 @@ index af41339..460bfe8 100644
          val source = File(tdlibPath)
          if (!source.exists()) return TransferOutcome.Failed(messages.downloadedMissing)
  
-@@ -844,7 +1149,12 @@ class TransferExecutor(
+         val key = if (entity.isEncrypted && !alreadyPlain) {
+-            wrappedKeyRepository.get(CryptoKeys.CONTENT)
++            wrappedKeyRepository
++                .getForBoundAccount(CryptoKeys.CONTENT, accountId)
+                 ?: return TransferOutcome.Failed(messages.keyMissing)
+         } else {
+             null
+@@ -844,7 +1226,12 @@ class TransferExecutor(
                  }
              }
              tracked.flush()
@@ -4639,7 +5895,7 @@ index af41339..460bfe8 100644
              val hashMismatch = digest != null && !digest.digest()
                  .joinToString("") { "%02x".format(it) }
                  .equals(entity.contentHash, ignoreCase = true)
-@@ -860,11 +1170,41 @@ class TransferExecutor(
+@@ -860,11 +1247,42 @@ class TransferExecutor(
              }
          )
  
@@ -4671,6 +5927,7 @@ index af41339..460bfe8 100644
 +            }
 +            throw TransferControlException(paused = paused)
 +        }
++        seedRestorePresence(entity, savedPath)
          return TransferOutcome.Completed
      }
  
@@ -4682,7 +5939,25 @@ index af41339..460bfe8 100644
      /**
       * The user's own file only goes when the setting asks, it is not kept offline, and it still
       * hashes to what was uploaded.
-@@ -928,7 +1268,6 @@ class TransferExecutor(
+@@ -897,12 +1315,15 @@ class TransferExecutor(
+         document: RemoteDocument,
+         source: File,
+         plainSize: Long,
+-        staging: File?
++        staging: File?,
++        accountId: Long?
+     ): UploadCheck {
+         val storedSize = staging?.length() ?: return UploadCheck.UNVERIFIED
+         staging.delete()
+         val piece = UploadedPiece(document.chatId, document.messageId, 0, plainSize, storedSize)
+-        return uploadVerifier.verify(source, listOf(piece), encrypted = true)
++        return uploadVerifier.verify(
++            source, listOf(piece), encrypted = true, accountId = accountId
++        )
+     }
+ 
+     private fun piecesOf(parts: List<FilePartEntity>): List<UploadedPiece>? = parts.map { part ->
+@@ -928,7 +1349,6 @@ class TransferExecutor(
  
      companion object {
          private const val TAG = "TransferExecutor"
@@ -4783,6 +6058,55 @@ index 017a5ba..c772880 100644
          }
      }
  
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/UploadVerifier.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/UploadVerifier.kt
+index a62068a..d59714c 100644
+--- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/UploadVerifier.kt
++++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/UploadVerifier.kt
+@@ -23,11 +23,21 @@ class UploadVerifier(
+     private val fetchTimeout: Duration = 90.seconds
+ ) {
+ 
+-    suspend fun verify(source: File, pieces: List<UploadedPiece>, encrypted: Boolean): UploadCheck {
++    suspend fun verify(
++        source: File,
++        pieces: List<UploadedPiece>,
++        encrypted: Boolean,
++        // Item 10: the caller's operation-start snapshot (the
++        // transfer's captured account); default captures here.
++        // A switch since capture yields UNVERIFIED (key
++        // unavailable for the captured account), never a
++        // wrong-key decrypt misread as DAMAGED.
++        accountId: Long? = wrappedKeyRepository.boundAccountId()
++    ): UploadCheck {
+         var unverified = false
+         for (piece in pieces) {
+             val check = try {
+-                checkPiece(source, piece, encrypted)
++                checkPiece(source, piece, encrypted, accountId)
+             } catch (e: CancellationException) {
+                 throw e
+             } catch (e: Exception) {
+@@ -46,7 +56,8 @@ class UploadVerifier(
+     private suspend fun checkPiece(
+         source: File,
+         piece: UploadedPiece,
+-        encrypted: Boolean
++        encrypted: Boolean,
++        accountId: Long?
+     ): UploadCheck {
+         val document = telegramClient.getDocument(piece.chatId, piece.messageId)
+             ?: return UploadCheck.UNVERIFIED
+@@ -64,7 +75,9 @@ class UploadVerifier(
+         val remote = fetchPrefix(document.remoteFileId, fetchSize)
+             ?: return UploadCheck.UNVERIFIED
+         val plain = if (encrypted) {
+-            val key = wrappedKeyRepository.get(CryptoKeys.CONTENT) ?: return UploadCheck.UNVERIFIED
++            val key = wrappedKeyRepository
++                .getForBoundAccount(CryptoKeys.CONTENT, accountId)
++                ?: return UploadCheck.UNVERIFIED
+             decryptFirstFrame(key, remote) ?: return UploadCheck.DAMAGED
+         } else {
+             remote
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/update/GitHubRelease.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/update/GitHubRelease.kt
 deleted file mode 100644
 index 7de3757..0000000
@@ -4890,11 +6214,99 @@ index 982adf2..0000000
 -        const val TIMEOUT_MS = 15_000
 -    }
 -}
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/remote/telegram/ManifestCodec.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/remote/telegram/ManifestCodec.kt
+index ebb0400..0e926cf 100644
+--- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/remote/telegram/ManifestCodec.kt
++++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/remote/telegram/ManifestCodec.kt
+@@ -2,6 +2,7 @@ package com.drdisagree.teledrive.data.remote.telegram
+ 
+ import kotlin.io.encoding.Base64
+ import com.drdisagree.teledrive.core.crypto.CryptoKeys
++import com.drdisagree.teledrive.core.crypto.KeyUnavailableException
+ import com.drdisagree.teledrive.core.crypto.StreamCrypto
+ import com.drdisagree.teledrive.core.crypto.WrappedKeyRepository
+ import kotlinx.serialization.json.Json
+@@ -22,14 +23,31 @@ class ManifestCodec(
+         encodeDefaults = false
+     }
+ 
+-    fun encode(manifest: RemoteFileManifest, encrypt: Boolean): String {
++    /** Account the content key is bound to; capture at operation start (item 10). */
++    fun boundAccountId(): Long? = wrappedKeyRepository.boundAccountId()
++
++    /**
++     * [accountId] is the caller's operation-start snapshot
++     * (WrappedKeyRepository.getForBoundAccount): a long operation
++     * passes its captured account so an account switch mid-way
++     * fails closed instead of sealing this account's manifest with
++     * the next account's key. The default snapshots at call time
++     * for short synchronous callers.
++     */
++    fun encode(
++        manifest: RemoteFileManifest,
++        encrypt: Boolean,
++        accountId: Long? = wrappedKeyRepository.boundAccountId()
++    ): String {
+         val fields = json.encodeToJsonElement(RemoteFileManifest.serializer(), manifest).jsonObject
+         val payload = json.encodeToString(
+             JsonObject.serializer(),
+             ExtraFields.appendTo(fields, manifest.extra)
+         )
+         return if (encrypt) {
+-            val key = wrappedKeyRepository.getOrCreate(CryptoKeys.CONTENT)
++            val key = wrappedKeyRepository
++                .getOrCreateForBoundAccount(CryptoKeys.CONTENT, accountId)
++                ?: throw KeyUnavailableException(CryptoKeys.CONTENT)
+             PREFIX_ENCRYPTED + Base64.encode(
+                 streamCrypto.encryptBytes(key, payload.toByteArray(Charsets.UTF_8))
+             )
+@@ -38,12 +56,16 @@ class ManifestCodec(
+         }
+     }
+ 
+-    fun decode(caption: String): RemoteFileManifest? = runCatching {
++    fun decode(
++        caption: String,
++        accountId: Long? = wrappedKeyRepository.boundAccountId()
++    ): RemoteFileManifest? = runCatching {
+         when {
+             caption.startsWith(PREFIX_PLAIN) -> parse(caption.removePrefix(PREFIX_PLAIN))
+ 
+             caption.startsWith(PREFIX_ENCRYPTED) -> {
+-                val key = wrappedKeyRepository.get(CryptoKeys.CONTENT) ?: return null
++                val key = wrappedKeyRepository
++                    .getForBoundAccount(CryptoKeys.CONTENT, accountId) ?: return null
+                 val plaintext = streamCrypto.decryptBytes(
+                     key,
+                     Base64.decode(caption.removePrefix(PREFIX_ENCRYPTED))
+@@ -65,8 +87,12 @@ class ManifestCodec(
+     fun isEncryptedManifest(caption: String): Boolean = caption.startsWith(PREFIX_ENCRYPTED)
+ 
+     /** True when the caption is encrypted and the key backup has not been restored yet. */
+-    fun isLocked(caption: String): Boolean =
+-        isEncryptedManifest(caption) && !wrappedKeyRepository.exists(CryptoKeys.CONTENT)
++    fun isLocked(
++        caption: String,
++        accountId: Long? = wrappedKeyRepository.boundAccountId()
++    ): Boolean =
++        isEncryptedManifest(caption) &&
++            !wrappedKeyRepository.existsForBoundAccount(CryptoKeys.CONTENT, accountId)
+ 
+     companion object {
+         private const val PREFIX_PLAIN = "td1:"
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/BackupRepositoryImpl.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/BackupRepositoryImpl.kt
-index 78c80f0..f7cce39 100644
+index 78c80f0..8c463a1 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/BackupRepositoryImpl.kt
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/BackupRepositoryImpl.kt
-@@ -46,6 +46,9 @@ import java.util.UUID
+@@ -9,6 +9,7 @@ import com.drdisagree.teledrive.core.files.DriveFolderMapper
+ import com.drdisagree.teledrive.core.files.Hashing
+ import com.drdisagree.teledrive.core.files.LocalCleanup
+ import com.drdisagree.teledrive.core.files.MimeTypes
++import com.drdisagree.teledrive.core.files.RestorePresenceCache
+ import com.drdisagree.teledrive.core.media.MediaMetadataExtractor
+ import com.drdisagree.teledrive.core.transfer.BackupSessionTracker
+ import com.drdisagree.teledrive.data.local.dao.BackupDao
+@@ -46,6 +47,9 @@ import java.util.UUID
  import kotlinx.coroutines.CoroutineScope
  import kotlinx.coroutines.ExperimentalCoroutinesApi
  import kotlinx.coroutines.SupervisorJob
@@ -4904,7 +6316,7 @@ index 78c80f0..f7cce39 100644
  import kotlinx.coroutines.delay
  import kotlinx.coroutines.flow.Flow
  import kotlinx.coroutines.flow.MutableStateFlow
-@@ -62,6 +65,8 @@ import kotlinx.coroutines.flow.stateIn
+@@ -62,6 +66,8 @@ import kotlinx.coroutines.flow.stateIn
  import kotlinx.coroutines.flow.update
  import kotlinx.coroutines.launch
  import kotlinx.coroutines.sync.Mutex
@@ -4913,20 +6325,23 @@ index 78c80f0..f7cce39 100644
  import kotlinx.coroutines.sync.withLock
  import kotlinx.coroutines.withContext
  
-@@ -93,6 +98,12 @@ class BackupRepositoryImpl(
+@@ -93,6 +99,15 @@ class BackupRepositoryImpl(
  ) : BackupRepository {
  
      private val scanLock = Mutex()
 +
-+    // Hash-verified restore presence, keyed by path+size+mtime+hash:
++    // Hash-verified restore presence, keyed by path+size+mtime+hash
++    // and persisted across restarts (see RestorePresenceCache):
 +    // opening Restore and then tapping Restore used to full-hash
-+    // every present file twice.
++    // every present file twice, and a restart made it hash them
++    // all again because a restored file's mtime never matches the
++    // backup record's.
 +    private val restorePresenceCache =
-+        java.util.concurrent.ConcurrentHashMap<String, Boolean>()
++        RestorePresenceCache.forPaths(storagePaths)
      private val restoreLock = Mutex()
      private val backupStarting = java.util.concurrent.atomic.AtomicBoolean(false)
      private val scope = CoroutineScope(SupervisorJob() + dispatchers.io)
-@@ -312,9 +323,13 @@ class BackupRepositoryImpl(
+@@ -312,9 +327,13 @@ class BackupRepositoryImpl(
              // files, which are not backed up and must not inflate it.
              // Failed files are not protected: counting them inflated
              // the "x of y files backed up" line after a partial run.
@@ -4941,7 +6356,7 @@ index 78c80f0..f7cce39 100644
              failedFiles = stats?.failedFiles ?: session?.failedFiles ?: 0,
              speedBytesPerSecond = speed,
              lastBackupAt = lastBackupAt,
-@@ -830,7 +845,12 @@ class BackupRepositoryImpl(
+@@ -830,7 +849,12 @@ class BackupRepositoryImpl(
                          decision == BackupDecision.SKIP_UNCHANGED
                      ) {
                          Hashing.fingerprint(candidate)?.let { fp ->
@@ -4955,7 +6370,7 @@ index 78c80f0..f7cce39 100644
                          }
                      }
                  }
-@@ -1060,8 +1080,14 @@ class BackupRepositoryImpl(
+@@ -1060,8 +1084,14 @@ class BackupRepositoryImpl(
      ): String {
          val phoneFavorite = source.absolutePath in phoneFavorites
          val linked = fileDao.byLocalPath(source.absolutePath, chatId)
@@ -4972,7 +6387,7 @@ index 78c80f0..f7cce39 100644
              // Queued earlier without the favorite: hand it over now, the
              // upload manifest carries it and completion drops the phone
              // entry.
-@@ -1260,7 +1286,12 @@ class BackupRepositoryImpl(
+@@ -1260,7 +1290,12 @@ class BackupRepositoryImpl(
                  decision == BackupDecision.SKIP_UNCHANGED
              ) {
                  Hashing.fingerprint(candidate)?.let { fp ->
@@ -4986,7 +6401,7 @@ index 78c80f0..f7cce39 100644
                  }
              }
          }
-@@ -1296,9 +1327,12 @@ class BackupRepositoryImpl(
+@@ -1296,9 +1331,12 @@ class BackupRepositoryImpl(
              .mapNotNull { record -> record.fileId?.let { it to record } }
              .toMap()
          val folderPathCache = mutableMapOf<String?, String>()
@@ -5001,7 +6416,7 @@ index 78c80f0..f7cce39 100644
                  val parent = File(record.sourcePath).parentFile?.absolutePath
                  parent?.let { relativeToStorageRoot(it) } ?: ""
              } else {
-@@ -1308,20 +1342,57 @@ class BackupRepositoryImpl(
+@@ -1308,20 +1346,71 @@ class BackupRepositoryImpl(
                      folderPathResolver.pathOf(entity.folderId)
                  }
              }
@@ -5042,9 +6457,13 @@ index 78c80f0..f7cce39 100644
 +     * fast path the delete-from-phone check trusts) or the full
 +     * content hash matches. A directory, a stub, a truncated or
 +     * same-size-different file is missing (N3). Hash results are
-+     * cached by path+size+mtime+expected hash, so reopening Restore
-+     * or tapping Restore right after listing does not re-read every
++     * cached by path+size+mtime+expected hash and persisted, so
++     * reopening Restore, tapping Restore right after listing, or
++     * listing again after an app restart does not re-read every
 +     * file; any size/mtime change misses the cache and re-hashes.
++     * A same-size edit that also preserves the mtime stays
++     * undetected — the same trust the mtime fast path above
++     * already places in an untouched file.
 +     */
 +    private fun restoreMissing(
 +        entity: FileEntity,
@@ -5053,36 +6472,91 @@ index 78c80f0..f7cce39 100644
 +        val path = entity.localPath ?: return true
 +        val local = File(path)
 +        if (!local.isFile || local.length() != entity.sizeBytes) return true
++        val localMtime = local.lastModified()
 +        val untouchedMtime = record?.modifiedAt ?: entity.modifiedAt
 +        val recordMatches = record == null ||
 +            (record.sizeBytes == entity.sizeBytes &&
 +                (record.contentHash == null || entity.contentHash == null ||
 +                    record.contentHash.equals(entity.contentHash, ignoreCase = true)))
-+        if (recordMatches && local.lastModified() == untouchedMtime) return false
-+        val expectedHash = entity.contentHash ?: return local.lastModified() != entity.modifiedAt
-+        val cacheKey = "$path|${entity.sizeBytes}|${local.lastModified()}|$expectedHash"
-+        restorePresenceCache[cacheKey]?.let { return !it }
++        if (recordMatches && localMtime == untouchedMtime) return false
++        val expectedHash = entity.contentHash ?: return localMtime != entity.modifiedAt
++        val cacheKey = RestorePresenceCache.Key(
++            path = path,
++            sizeBytes = entity.sizeBytes,
++            modifiedAt = localMtime,
++            contentHash = expectedHash
++        )
++        restorePresenceCache.get(cacheKey)?.let { return !it }
 +        val present = runCatching { Hashing.sha256(local) }.getOrNull()
 +            ?.equals(expectedHash, ignoreCase = true) == true
-+        if (restorePresenceCache.size > RESTORE_CACHE_LIMIT) {
-+            restorePresenceCache.clear()
++        // Only a file that stood still while it was hashed earns a
++        // persisted verdict; one that changed mid-hash is judged
++        // for this listing only and re-hashed next time.
++        if (local.isFile && local.length() == entity.sizeBytes &&
++            local.lastModified() == localMtime
++        ) {
++            restorePresenceCache.put(cacheKey, present)
 +        }
-+        restorePresenceCache[cacheKey] = present
 +        return !present
      }
  
      override suspend fun restoreFolders():
-@@ -1592,6 +1663,8 @@ class BackupRepositoryImpl(
+@@ -1592,6 +1681,7 @@ class BackupRepositoryImpl(
  
          /** Small batches: the first uploads start seconds into the scan. */
          private const val ENQUEUE_BATCH = 10
 +        private const val RESTORE_HASH_PARALLELISM = 4
-+        private const val RESTORE_CACHE_LIMIT = 20_000
  
          /** Progress written within this window proves the speed is live. */
          private const val SPEED_FRESH_MS = 10_000L
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FileManifestPublisher.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FileManifestPublisher.kt
+index b215273..30aa409 100644
+--- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FileManifestPublisher.kt
++++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FileManifestPublisher.kt
+@@ -2,6 +2,7 @@ package com.drdisagree.teledrive.data.repository
+ 
+ import com.drdisagree.teledrive.core.common.AppError
+ import com.drdisagree.teledrive.core.common.AppResult
++import com.drdisagree.teledrive.core.crypto.KeyUnavailableException
+ import com.drdisagree.teledrive.core.telegram.TelegramClient
+ import com.drdisagree.teledrive.core.telegram.TelegramException
+ import com.drdisagree.teledrive.core.transfer.FileParts
+@@ -19,7 +20,19 @@ class FileManifestPublisher(
+     private val filePartDao: FilePartDao
+ ) {
+ 
+-    suspend fun publish(entity: FileEntity): AppResult<Unit> {
++    /** Account the content key is bound to; capture at operation start (item 10). */
++    fun boundAccountId(): Long? = manifestCodec.boundAccountId()
++
++    suspend fun publish(entity: FileEntity): AppResult<Unit> =
++        publish(entity, manifestCodec.boundAccountId())
++
++    /**
++     * [accountId] is the caller's operation-start snapshot: if the
++     * account switched since, sealing the manifest fails closed
++     * (KeyUnreadable, caption untouched) instead of re-sealing this
++     * account's caption with the next account's key.
++     */
++    suspend fun publish(entity: FileEntity, accountId: Long?): AppResult<Unit> {
+         val chatId = entity.chatId ?: return AppResult.Success(Unit)
+         val messageId = entity.messageId ?: return AppResult.Success(Unit)
+         val fileManifest = RemoteFileManifest(
+@@ -53,9 +66,11 @@ class FileManifestPublisher(
+             telegramClient.editCaption(
+                 chatId,
+                 messageId,
+-                manifestCodec.encode(manifest, entity.isEncrypted)
++                manifestCodec.encode(manifest, entity.isEncrypted, accountId)
+             )
+             AppResult.Success(Unit)
++        } catch (_: KeyUnavailableException) {
++            AppResult.Failure(AppError.KeyUnreadable)
+         } catch (e: TelegramException) {
+             AppResult.Failure(
+                 if (e.isRateLimit) AppError.RateLimited(e.retryAfterSeconds ?: 0)
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FileRepositoryImpl.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FileRepositoryImpl.kt
-index ee8d6d3..59a9a6f 100644
+index ee8d6d3..a9136cc 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FileRepositoryImpl.kt
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FileRepositoryImpl.kt
 @@ -24,7 +24,12 @@ import com.drdisagree.teledrive.core.telegram.TelegramDownloadEvent
@@ -5385,7 +6859,105 @@ index ee8d6d3..59a9a6f 100644
  
          val name = fileDao.freeNameIn(folderId, displayName ?: source.name)
          val mime = MimeTypes.fromFileName(name)
-@@ -880,15 +1031,51 @@ class FileRepositoryImpl(
+@@ -778,13 +929,19 @@ class FileRepositoryImpl(
+     }
+ 
+     override suspend fun readNote(fileId: String): AppResult<String> {
++        // Item 10: capture the bound account when the read starts;
++        // the fetched note decrypts with that account's key or
++        // fails closed, never the next account's after a switch
++        // during the download.
++        val accountId = wrappedKeyRepository.boundAccountId()
+         val entity = fileDao.byId(fileId) ?: return AppResult.Failure(AppError.NotFound)
+         entity.localPath?.let(noteStore::read)?.let { return AppResult.Success(it) }
+-        val fetched = fetchNoteBody(entity) ?: return AppResult.Failure(AppError.NoRemoteCopy)
++        val fetched = fetchNoteBody(entity, accountId)
++            ?: return AppResult.Failure(AppError.NoRemoteCopy)
+         return AppResult.Success(fetched)
+     }
+ 
+-    private suspend fun fetchNoteBody(entity: FileEntity): String? {
++    private suspend fun fetchNoteBody(entity: FileEntity, accountId: Long?): String? {
+         val remoteFileId = entity.remoteFileId ?: return null
+         var downloaded: String? = null
+         telegramClient.downloadDocument(remoteFileId).collect { event ->
+@@ -795,7 +952,9 @@ class FileRepositoryImpl(
+         val target = File(source.parentFile, "note-${entity.id}.tmp")
+         val body = runCatching {
+             if (entity.isEncrypted) {
+-                val key = wrappedKeyRepository.get(CryptoKeys.CONTENT) ?: return null
++                val key = wrappedKeyRepository
++                    .getForBoundAccount(CryptoKeys.CONTENT, accountId)
++                    ?: return null
+                 source.inputStream().buffered().use { input ->
+                     target.outputStream().buffered().use { output ->
+                         streamCrypto.decryptStream(key, input, output)
+@@ -823,20 +982,56 @@ class FileRepositoryImpl(
+         return Markdown.plain(firstLine).take(NOTE_TITLE_LIMIT)
+     }
+ 
+-    override suspend fun findDuplicate(localPath: String): DriveFile? {
++    override suspend fun findDuplicate(
++        localPath: String,
++        preferredFolderId: String?
++    ): DriveFile? {
+         val source = File(localPath)
+         if (!source.exists() || !source.isFile) return null
+ 
++        fun FileEntity.isPlainTwin(): Boolean =
++            !isHidden && !isEncrypted && !isArchived
++
+         // Rows without a remote copy do not count, so an interrupted upload can be retried.
+-        fileDao.byLocalPath(source.absolutePath, activeChannel.id())
+-            ?.takeIf { it.trashedAt == null && it.messageId != null && holdsSameContent(it, source) }
+-            ?.let { return it.toDomain() }
++        val byPath = fileDao.byLocalPath(source.absolutePath, activeChannel.id())
++            ?.takeIf {
++                it.trashedAt == null && it.messageId != null &&
++                    holdsSameContent(it, source)
++            }
++        // The best possible answer needs no wider search: a plain
++        // twin already sitting in the target folder.
++        if (byPath != null && byPath.isPlainTwin() &&
++            byPath.folderId == preferredFolderId
++        ) {
++            return byPath.toDomain()
++        }
+ 
+         val candidates = fileDao.liveMatchesBySize(source.length(), activeChannel.id())
+-        if (candidates.isEmpty()) return null
+-
+-        val localHash = Hashing.sha256(source) ?: return null
+-        return candidates.firstOrNull { it.contentHash == localHash }?.toDomain()
++        val twins = if (candidates.isEmpty()) {
++            listOfNotNull(byPath)
++        } else {
++            val localHash = Hashing.sha256(source)
++            val matching = if (localHash == null) {
++                emptyList()
++            } else {
++                candidates.filter { it.contentHash == localHash }
++            }
++            (matching + listOfNotNull(byPath)).distinctBy { it.id }
++        }
++        // Several twins can exist (the same content copied into
++        // more than one folder). An arbitrary pick made the caller
++        // copy the file into a folder that already held a twin, or
++        // copy a hidden/encrypted/archived twin into the target —
++        // where the copy inherits that state and stays invisible —
++        // even when a plain twin existed. Prefer a plain twin,
++        // then one already in the target folder; the caller copies
++        // a twin from another folder with its own new cloud
++        // message, so the target file is independent of the source
++        // twin. A lone protected twin still answers, as before.
++        return twins.minWithOrNull(
++            compareBy<FileEntity> { !it.isPlainTwin() }
++                .thenBy { it.folderId != preferredFolderId }
++        )?.toDomain()
+     }
+ 
+     private fun holdsSameContent(entity: FileEntity, source: File): Boolean {
+@@ -880,15 +1075,51 @@ class FileRepositoryImpl(
          return fileDao.byId(match.id)?.toDomain()
      }
  
@@ -5439,8 +7011,121 @@ index ee8d6d3..59a9a6f 100644
              val candidates = rowsByIds(ids - kept).filter { entity ->
                  entity.localPath != null &&
                          entity.messageId != null &&
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FolderStateSynchronizer.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FolderStateSynchronizer.kt
+index 49b59c2..91ad1ac 100644
+--- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FolderStateSynchronizer.kt
++++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FolderStateSynchronizer.kt
+@@ -55,16 +55,24 @@ class FolderStateSynchronizer(
+     suspend fun pointIndexAt(messageId: Long) = mutex.withLock { publish(pointIndexAt = messageId) }
+ 
+     private suspend fun publish(pointIndexAt: Long?) {
++        // Item 10: capture at entry. Folder state belongs to the
++        // account bound now; a switch mid-publish must fail closed
++        // — never seal with the next account's key, and never fall
++        // back to publishing folder names plain.
++        val accountId = wrappedKeyRepository.boundAccountId()
+         val chatId = storageChatId()
+         val existing = findStateDocuments(chatId)
+         var remote: RemoteFolderState? = null
+         for (document in existing) {
+-            when (val read = read(document)) {
++            when (val read = read(document, accountId)) {
+                 is RemoteFolderRead.Ok -> remote = combined(remote, read.state)
+                 RemoteFolderRead.Unreadable -> SafeLog.w(TAG, "Folder state unreadable, replacing it")
+                 RemoteFolderRead.Unavailable -> error("Folder state download failed")
+             }
+         }
++        check(wrappedKeyRepository.boundAccountId() == accountId) {
++            "Telegram account changed"
++        }
+         val state = merged(chatId, remote).copy(
+             indexMessageId = pointIndexAt ?: remote?.indexMessageId,
+             extra = remote?.extra.orEmpty()
+@@ -85,8 +93,18 @@ class FolderStateSynchronizer(
+         // Pro ending forced the encrypt switch off: publishing them
+         // plain would undo the protection of the encrypted files.
+         val sealIt = prefs.keyBackupCreated && !prefs.recoveryBackupPending &&
+-            wrappedKeyRepository.exists(CryptoKeys.CONTENT)
+-        staging.writeBytes(if (sealIt) seal(payload) else payload)
++            wrappedKeyRepository.existsForBoundAccount(CryptoKeys.CONTENT, accountId)
++        // Sealing was intended but the captured account's key is
++        // gone (account switch): abort instead of publishing plain.
++        if (prefs.keyBackupCreated && !prefs.recoveryBackupPending && !sealIt &&
++            wrappedKeyRepository.boundAccountId() != accountId
++        ) {
++            error("Telegram account changed")
++        }
++        check(wrappedKeyRepository.boundAccountId() == accountId) {
++            "Telegram account changed"
++        }
++        staging.writeBytes(if (sealIt) seal(payload, accountId) else payload)
+         try {
+             telegramClient.uploadDocument(
+                 chatId = chatId,
+@@ -111,16 +129,21 @@ class FolderStateSynchronizer(
+      * Sealed with the content key when encryption is on; older plaintext documents stay readable by
+      * the magic header.
+      */
+-    private fun seal(payload: ByteArray): ByteArray {
+-        val key = wrappedKeyRepository.get(CryptoKeys.CONTENT) ?: return payload
++    private fun seal(payload: ByteArray, accountId: Long?): ByteArray {
++        // Fail closed: the old plain-payload fallback would publish
++        // folder names readable if the key vanished mid-publish.
++        val key = wrappedKeyRepository
++            .getForBoundAccount(CryptoKeys.CONTENT, accountId)
++            ?: error("Encryption key missing")
+         return MAGIC + streamCrypto.encryptBytes(key, payload)
+     }
+ 
+-    private fun unseal(blob: ByteArray): String? {
++    private fun unseal(blob: ByteArray, accountId: Long?): String? {
+         if (!blob.copyOfRange(0, minOf(MAGIC.size, blob.size)).contentEquals(MAGIC)) {
+             return String(blob, Charsets.UTF_8)
+         }
+-        val key = wrappedKeyRepository.get(CryptoKeys.CONTENT) ?: return null
++        val key = wrappedKeyRepository
++            .getForBoundAccount(CryptoKeys.CONTENT, accountId) ?: return null
+         return runCatching {
+             String(
+                 streamCrypto.decryptBytes(key, blob.copyOfRange(MAGIC.size, blob.size)),
+@@ -131,26 +154,32 @@ class FolderStateSynchronizer(
+ 
+     /** Never publishes, so applying other devices' changes cannot echo back. */
+     suspend fun pull(): Int = mutex.withLock {
++        // Item 10: capture at entry; never apply one account's
++        // folder state after switching to another.
++        val accountId = wrappedKeyRepository.boundAccountId()
+         if (folderDao.pendingPublishCount() > 0) return@withLock 0
+         val chatId = storageChatId()
+         var remote: RemoteFolderState? = null
+         for (document in findStateDocuments(chatId)) {
+-            val read = read(document) as? RemoteFolderRead.Ok ?: continue
++            val read = read(document, accountId) as? RemoteFolderRead.Ok ?: continue
+             remote = combined(remote, read.state)
+         }
+         val found = remote ?: return@withLock 0
++        if (wrappedKeyRepository.boundAccountId() != accountId) return@withLock 0
+         indexMessageId = found.indexMessageId
+         applyLocally(chatId, merged(chatId, found))
+     }
+ 
+-    private suspend fun read(document: RemoteDocument): RemoteFolderRead {
++    private suspend fun read(
++        document: RemoteDocument, accountId: Long?
++    ): RemoteFolderRead {
+         var localPath: String? = null
+         telegramClient.downloadDocument(document.remoteFileId).collect { event ->
+             if (event is TelegramDownloadEvent.Completed) localPath = event.localPath
+         }
+         val blob = localPath?.let(::File)?.takeIf { it.exists() }?.readBytes()
+             ?: return RemoteFolderRead.Unavailable
+-        val payload = unseal(blob) ?: return RemoteFolderRead.Unreadable
++        val payload = unseal(blob, accountId) ?: return RemoteFolderRead.Unreadable
+         return runCatching { FolderStateCodec.decode(payload) }
+             .fold({ RemoteFolderRead.Ok(it) }, { RemoteFolderRead.Unreadable })
+     }
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/KeyBackupRepositoryImpl.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/KeyBackupRepositoryImpl.kt
-index 466edff..df355d1 100644
+index 466edff..7f812a6 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/KeyBackupRepositoryImpl.kt
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/KeyBackupRepositoryImpl.kt
 @@ -6,6 +6,7 @@ import com.drdisagree.teledrive.core.common.AppResult
@@ -5472,7 +7157,7 @@ index 466edff..df355d1 100644
 +        // (item 10): if the account switches mid-backup, the scoped
 +        // calls fail instead of sealing/uploading the wrong key.
 +        val userId = telegramClient.getCurrentUser().id
-+        runCatching { wrappedKeyRepository.bindAccount(userId) }
++        runCatching { wrappedKeyRepository.bindAccountForOperation(userId) }
          val chatId = storageChatId()
          val previous = existingBackup(chatId)
 -        if (previous != null && !wrappedKeyRepository.exists(CryptoKeys.CONTENT)) {
@@ -5538,7 +7223,7 @@ index 466edff..df355d1 100644
 -        val blob = downloadBackupBlob()
 +        // Restored key lands in this account's slot only (item 10).
 +        val userId = telegramClient.getCurrentUser().id
-+        runCatching { wrappedKeyRepository.bindAccount(userId) }
++        runCatching { wrappedKeyRepository.bindAccountForOperation(userId) }
 +        val chatId = storageChatId()
 +        val document = existingBackup(chatId)
 +            ?: return@runTelegram AppResult.Failure(AppError.NotFound)
@@ -5627,16 +7312,150 @@ index 466edff..df355d1 100644
 +        private const val ENCRYPTED_MANIFEST_PREFIX = "tde1:"
      }
  }
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/SyncRepositoryImpl.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/SyncRepositoryImpl.kt
+index d954a0b..d5f76f9 100644
+--- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/SyncRepositoryImpl.kt
++++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/SyncRepositoryImpl.kt
+@@ -136,6 +136,13 @@ class SyncRepositoryImpl(
+         incremental: Boolean,
+         quiet: Boolean
+     ): AppResult<SyncStats> {
++        // Item 10: capture the bound account when the sync starts
++        // (inside the sync mutex, before any await) and thread it
++        // through every manifest decode/isLocked below. An account
++        // switch mid-sync then reads encrypted manifests as
++        // locked instead of trying the next account's key on this
++        // account's captions; same-account syncs are unchanged.
++        val accountId = manifestCodec.boundAccountId()
+         val prefs = settingsRepository.preferences.first()
+         val chatId = telegramClient.ensureStorageChat(prefs.storageChatId)
+         channelOwnership.claimUnowned(chatId)
+@@ -151,7 +158,7 @@ class SyncRepositoryImpl(
+                 .onFailure { SafeLog.w(TAG, "Folder state pull failed", it) }
+             folderMerger.mergeDuplicates(chatId)
+             if (folderDao.pendingPublishCount() > 0) publishScheduler.kick()
+-            if (fileDao.fileCount(chatId) == 0) fromSnapshot = applySnapshot(chatId, quiet)
++            if (fileDao.fileCount(chatId) == 0) fromSnapshot = applySnapshot(chatId, quiet, accountId)
+         }
+ 
+         val pendingDeletes = pendingDeleteDao.messageIdsIn(chatId).toSet()
+@@ -186,7 +193,7 @@ class SyncRepositoryImpl(
+             if (page.documents.isEmpty() && page.nextFromMessageId == 0L) break
+ 
+             var reachedKnown = false
+-            val known = existingForPage(page.documents)
++            val known = existingForPage(page.documents, accountId)
+             database.inImmediateTransaction {
+                 for (document in page.documents) {
+                     seenMessageIds.add(document.messageId)
+@@ -195,7 +202,7 @@ class SyncRepositoryImpl(
+                     if (indexSnapshot.isSnapshot(document)) snapshots += document
+                     if (isInternalDocument(document)) continue
+                     channelDocuments += document
+-                    if (manifestCodec.isLocked(document.caption)) {
++                    if (manifestCodec.isLocked(document.caption, accountId)) {
+                         locked++
+                         continue
+                     }
+@@ -237,17 +244,24 @@ class SyncRepositoryImpl(
+         return result
+     }
+ 
+-    private suspend fun applySnapshot(chatId: Long, quiet: Boolean): Int {
++    private suspend fun applySnapshot(
++        chatId: Long,
++        quiet: Boolean,
++        accountId: Long?
++    ): Int {
+         val documents = runCatching { indexSnapshot.load(chatId) }
+             .onFailure { SafeLog.w(TAG, "Index snapshot load failed", it) }
+             .getOrNull()
+             .orEmpty()
+-            .filter { !isInternalDocument(it) && !manifestCodec.isLocked(it.caption) }
++            .filter {
++                !isInternalDocument(it) &&
++                    !manifestCodec.isLocked(it.caption, accountId)
++            }
+         if (documents.isEmpty()) return 0
+         val folderCache = mutableMapOf<String, String?>()
+         var inserted = 0
+         documents.sortedByDescending { it.messageId }.chunked(PAGE_SIZE).forEach { page ->
+-            val known = existingForPage(page)
++            val known = existingForPage(page, accountId)
+             database.inImmediateTransaction {
+                 for (document in page) {
+                     if (reconcile(document, folderCache, known) == ReconcileResult.INSERTED) {
+@@ -323,6 +337,8 @@ class SyncRepositoryImpl(
+         deleted: Set<Long>
+     ) = syncMutex.withLock {
+         try {
++            // Item 10: capture at operation start, as in doSync.
++            val accountId = manifestCodec.boundAccountId()
+             val pendingDeletes = pendingDeleteDao.messageIdsIn(chatId).toSet()
+             val documents = updated.sortedDescending()
+                 .filter { it !in pendingDeletes }
+@@ -335,11 +351,12 @@ class SyncRepositoryImpl(
+             }
+ 
+             val files = documents.filter {
+-                !isInternalDocument(it) && !manifestCodec.isLocked(it.caption)
++                !isInternalDocument(it) &&
++                    !manifestCodec.isLocked(it.caption, accountId)
+             }
+             if (files.isNotEmpty()) {
+                 val repairsBefore = captionRepairsQueued.size
+-                val known = existingForPage(files)
++                val known = existingForPage(files, accountId)
+                 val folderCache = mutableMapOf<String, String?>()
+                 database.inImmediateTransaction {
+                     files.forEach { reconcile(it, folderCache, known) }
+@@ -379,8 +396,13 @@ class SyncRepositoryImpl(
+         return known.sameMessage(document) == null
+     }
+ 
+-    private suspend fun existingForPage(documents: List<RemoteDocument>): KnownRows {
+-        val manifests = documents.associateWith { manifestCodec.decode(it.caption) }
++    private suspend fun existingForPage(
++        documents: List<RemoteDocument>,
++        accountId: Long?
++    ): KnownRows {
++        val manifests = documents.associateWith {
++            manifestCodec.decode(it.caption, accountId)
++        }
+         val fileIds = manifests.values.mapNotNull { it?.fileId }.distinct()
+         val uniqueIds = documents.map { it.uniqueFileId }.distinct()
+         val byId = if (fileIds.isEmpty()) {
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/TransferRepositoryImpl.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/TransferRepositoryImpl.kt
-index b1bb69b..fdcb1b5 100644
+index b1bb69b..12a5b1f 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/TransferRepositoryImpl.kt
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/TransferRepositoryImpl.kt
-@@ -135,10 +135,16 @@ class TransferRepositoryImpl(
+@@ -132,13 +132,36 @@ class TransferRepositoryImpl(
+             // request with success, and vice versa below.
+             existing
+                 ?.let { existingId ->
++                    val existingRow = transferDao.byId(existingId)
++                    // A legacy row with no queue-time stamp, asked
++                    // for again now: this tap is the explicit ask,
++                    // so stamp the protected state as of now (the
++                    // same stamp a fresh row below would get). A
++                    // row that already carries a stamp keeps it —
++                    // re-asking must not unblock a download queued
++                    // plain and hidden afterwards. Restore rows are
++                    // never stamped protected here; their guard
++                    // blocks hidden files regardless.
++                    if (existingRow?.type == TransferType.DOWNLOAD &&
++                        existingRow.encryptRequired == null
++                    ) {
++                        transferDao.setEncryptRequiredIfNull(
++                            existingId, entity.isHidden || entity.isEncrypted
++                        )
++                    }
                      // A paused download answered "success" but never ran, so
                      // Restore looked broken. Asking again queues it again.
-                     if (transferDao.byId(existingId)?.state == TransferState.PAUSED) {
+-                    if (transferDao.byId(existingId)?.state == TransferState.PAUSED) {
 -                        transferDao.setState(
 -                            existingId, TransferState.QUEUED, System.currentTimeMillis()
++                    if (existingRow?.state == TransferState.PAUSED) {
 +                        // Conditional: a cancel that landed meanwhile
 +                        // must not be resurrected into QUEUED.
 +                        val resumed = transferDao.setStateIfIn(
@@ -5651,7 +7470,7 @@ index b1bb69b..fdcb1b5 100644
                      }
                      return@withLock AppResult.Success(existingId)
                  }
-@@ -150,7 +156,10 @@ class TransferRepositoryImpl(
+@@ -150,7 +173,10 @@ class TransferRepositoryImpl(
                  TransferType.DOWNLOAD,
                  priority,
                  null,
@@ -5663,7 +7482,7 @@ index b1bb69b..fdcb1b5 100644
              )
          }
      }
-@@ -216,7 +225,8 @@ class TransferRepositoryImpl(
+@@ -216,7 +242,8 @@ class TransferRepositoryImpl(
                      priority = 0,
                      backupSessionId = null,
                      createdAt = now,
@@ -5673,7 +7492,7 @@ index b1bb69b..fdcb1b5 100644
                  )
              }
              if (transfers.isNotEmpty()) {
-@@ -281,37 +291,57 @@ class TransferRepositoryImpl(
+@@ -281,37 +308,57 @@ class TransferRepositoryImpl(
          var acceptedBytes = 0L
  
          for (chunk in fileIds.distinct().chunked(SQL_BATCH)) enqueueLock.withLock {
@@ -5754,7 +7573,7 @@ index b1bb69b..fdcb1b5 100644
                  val entity = fileDao.byId(fileId) ?: continue
                  if (entity.localPath == null) continue
                  // Same free-plan size check as the upload screens, so the
-@@ -430,10 +460,14 @@ class TransferRepositoryImpl(
+@@ -430,10 +477,14 @@ class TransferRepositoryImpl(
              .unfinishedIdsForFilesOfTypes(listOf(fileId), UPLOAD_TYPES)
              .firstOrNull() ?: return null
          if (transferDao.byId(existingId)?.state == TransferState.PAUSED) {
@@ -5772,7 +7591,7 @@ index b1bb69b..fdcb1b5 100644
          }
          return existingId
      }
-@@ -473,10 +507,15 @@ class TransferRepositoryImpl(
+@@ -473,10 +524,15 @@ class TransferRepositoryImpl(
  
      override suspend fun pause(id: String) {
          val transfer = transferDao.byId(id) ?: return
@@ -5792,7 +7611,7 @@ index b1bb69b..fdcb1b5 100644
      }
  
      override suspend fun resume(id: String): AppError? {
-@@ -485,9 +524,17 @@ class TransferRepositoryImpl(
+@@ -485,9 +541,17 @@ class TransferRepositoryImpl(
              // Held back over the free-plan limit: stays paused/failed,
              // resumable once Pro is back. Downloads are never limited.
              freePlanBlock(transfer.type, transfer.sizeBytes)?.let { return it }
@@ -5813,7 +7632,7 @@ index b1bb69b..fdcb1b5 100644
          }
          return null
      }
-@@ -497,8 +544,22 @@ class TransferRepositoryImpl(
+@@ -497,8 +561,22 @@ class TransferRepositoryImpl(
          if (transfer.state.isTerminal) {
              transferDao.deleteByIds(listOf(id))
          } else {
@@ -5838,7 +7657,7 @@ index b1bb69b..fdcb1b5 100644
          }
          syncFileStates()
          backupSessionTracker.refresh(transfer.backupSessionId)
-@@ -513,8 +574,14 @@ class TransferRepositoryImpl(
+@@ -513,8 +591,14 @@ class TransferRepositoryImpl(
  
      override suspend fun cancelDownloadsForFiles(fileIds: List<String>) {
          if (fileIds.isEmpty()) return
@@ -5854,7 +7673,7 @@ index b1bb69b..fdcb1b5 100644
              .forEach { cancel(it) }
      }
  
-@@ -553,15 +620,14 @@ class TransferRepositoryImpl(
+@@ -553,15 +637,14 @@ class TransferRepositoryImpl(
          val transfer = transferDao.byId(id) ?: return null
          if (transfer.state == TransferState.FAILED || transfer.state == TransferState.CANCELLED) {
              freePlanBlock(transfer.type, transfer.sizeBytes)?.let { return it }
@@ -5878,6 +7697,21 @@ index b1bb69b..fdcb1b5 100644
          }
          return null
      }
+@@ -572,6 +655,14 @@ class TransferRepositoryImpl(
+     }
+ 
+     override suspend fun recoverOrphanedTransfers() {
++        // App-init migration, before anything is requeued or the
++        // worker kicked: legacy download rows queued before the
++        // protected stamp existed get the safe stamp (see
++        // TransferDao.stampLegacyDownloadRows), so a file hidden
++        // after queueing cannot land plain after an update. The
++        // executor repeats the same safe stamp for any unstamped
++        // row a worker reaches before this runs.
++        transferDao.stampLegacyDownloadRows()
+         transferDao.requeueRunning()
+         syncFileStates()
+         kickWorker()
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/TrashRepositoryImpl.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/TrashRepositoryImpl.kt
 index c92c224..c88f200 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/TrashRepositoryImpl.kt
@@ -6780,7 +8614,7 @@ index 1f71378..aeaf027 100644
          popUpTo(Route.Home) { saveState = true }
          launchSingleTop = true
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLock.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLock.kt
-index ca31200..1563837 100644
+index ca31200..75e091d 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLock.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLock.kt
 @@ -16,6 +16,7 @@ import com.drdisagree.teledrive.core.common.AppResult
@@ -7062,6 +8896,15 @@ index ca31200..1563837 100644
                  } else {
                      it[RECOVERY_CHECK_TRIES] = tries
                  }
+@@ -543,7 +651,7 @@ class GochaoLock(
+     private suspend fun currentTelegramId(): Long? {
+         val uid = runCatching { telegramClient.getCurrentUser().id }.getOrNull()
+         // Keep the content-key slot bound to the same account.
+-        if (uid != null) runCatching { wrappedKeyRepository.bindAccount(uid) }
++        if (uid != null) runCatching { wrappedKeyRepository.bindAccountForOperation(uid) }
+         return uid
+     }
+ 
 @@ -574,13 +682,110 @@ class GochaoLock(
      }
  
@@ -7874,7 +9717,7 @@ index 46f8af3..1603b63 100644
                                          )
                                      }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesViewModel.kt
-index 57f4e52..275a0ca 100644
+index 57f4e52..14c07c8 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesViewModel.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesViewModel.kt
 @@ -585,15 +585,25 @@ class FilesViewModel(
@@ -7936,6 +9779,15 @@ index 57f4e52..275a0ca 100644
  
      suspend fun folderName(id: String): String =
          fileRepository.getFolder(id)?.name.orEmpty()
+@@ -886,7 +906,7 @@ class FilesViewModel(
+                 fileImporter.discard(file)
+                 continue
+             }
+-            val existing = fileRepository.findDuplicate(file.path)
++            val existing = fileRepository.findDuplicate(file.path, destination)
+             if (existing != null) {
+                 if (existing.folderId == destination) {
+                     duplicates++
 @@ -913,6 +933,14 @@ class FilesViewModel(
          }
          if (imported + restored + duplicates + copied + failed > 0) {
@@ -9687,10 +11539,18 @@ index 844d45c..edba9b6 100644
                      Spacer(Modifier.height(12.dp))
                      GText(tr("Joined with your code"), 13.5.sp, FontWeight.Bold)
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/hidden/HiddenVaultRepository.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/hidden/HiddenVaultRepository.kt
-index 45c2d1e..e737a7a 100644
+index 45c2d1e..af56bc1 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/hidden/HiddenVaultRepository.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/hidden/HiddenVaultRepository.kt
-@@ -212,7 +212,9 @@ class HiddenVaultRepository(
+@@ -67,6 +67,7 @@ import kotlinx.coroutines.sync.Mutex
+ import kotlinx.coroutines.sync.withLock
+ import kotlinx.coroutines.withContext
+ import kotlinx.serialization.json.Json
++import kotlinx.serialization.Serializable
+ 
+ /**
+  * Hidden files encrypted vault.
+@@ -212,7 +213,9 @@ class HiddenVaultRepository(
          // Skipped while an operation runs (its staging file is in use);
          // that operation's own cleanup/purge handles it.
          if (activeOps == 0) {
@@ -9701,7 +11561,7 @@ index 45c2d1e..e737a7a 100644
          }
      }
  
-@@ -229,6 +231,13 @@ class HiddenVaultRepository(
+@@ -229,6 +232,13 @@ class HiddenVaultRepository(
          // viewing must not survive into this run: no session exists
          // yet, so nothing in the vault temp dir is in use.
          wipeTemp()
@@ -9715,7 +11575,20 @@ index 45c2d1e..e737a7a 100644
          // Account switch: the previous account's status/session must
          // never seed the next account's Hidden screen (wrong PIN pane
          // flash). Same signed-out set ProRepository clears on; a
-@@ -946,15 +955,29 @@ class HiddenVaultRepository(
+@@ -250,6 +260,12 @@ class HiddenVaultRepository(
+                         cachedCloudVaultUserId = null
+                         lock()
+                     }
++                    TelegramAuthState.Ready -> {
++                        // Item 11: finish/roll back any unhide a
++                        // crash interrupted, as soon as the account
++                        // is known — not only when Hidden is opened.
++                        warmScope.launch { runCatching { retryPending() } }
++                    }
+                     else -> Unit
+                 }
+             }
+@@ -946,15 +962,29 @@ class HiddenVaultRepository(
          }.getOrNull()
      }
  
@@ -9727,7 +11600,7 @@ index 45c2d1e..e737a7a 100644
 +        // account switch during recovery cannot install this key
 +        // into the other account's slot.
 +        withContext(Dispatchers.IO) {
-+            runCatching { wrappedKeyRepository.bindAccount(userId) }
++            runCatching { wrappedKeyRepository.bindAccountForOperation(userId) }
 +        }
          val existing = withContext(Dispatchers.IO) {
 -            runCatching { wrappedKeyRepository.get(CryptoKeys.CONTENT) }.getOrNull()
@@ -9748,7 +11621,7 @@ index 45c2d1e..e737a7a 100644
              }
              return
          }
-@@ -969,7 +992,9 @@ class HiddenVaultRepository(
+@@ -969,7 +999,9 @@ class HiddenVaultRepository(
          }
          if (opens(recovered) && !opens(existing)) {
              withContext(Dispatchers.IO) {
@@ -9759,7 +11632,25 @@ index 45c2d1e..e737a7a 100644
              }
          }
      }
-@@ -1616,7 +1641,7 @@ class HiddenVaultRepository(
+@@ -1244,8 +1276,16 @@ class HiddenVaultRepository(
+         check(sessionUserId == userId) { tr("Different Telegram account.") }
+         val load = loadVault(userId, payload)
+         cleanupAfterLoad(userId, load)
++        // Item 11: a crash in an older build (no journal) could
++        // leave a referenced plain staging copy next to its hidden
++        // entry; journal it now so the reconcile below finishes
++        // that unhide instead of leaving both copies visible.
++        synthesizeLegacyUnhideJournals(userId, load)
+         retryPendingLocked(userId)
+-        load.merge.entries.map { Entry(it, load.entryDocIds[it.id] ?: 0L) }
++        val tombstoned = dataStore.data.first()[tombstonedKey(userId)].orEmpty()
++        load.merge.entries
++            .filter { it.id !in tombstoned }
++            .map { Entry(it, load.entryDocIds[it.id] ?: 0L) }
+             .also { entriesCache = it; entriesCacheUserId = userId }
+     }
+ 
+@@ -1616,7 +1656,7 @@ class HiddenVaultRepository(
          activeOps++
          var plainTemp: File? = null
          try {
@@ -9768,7 +11659,7 @@ index 45c2d1e..e737a7a 100644
              if (plain.parentFile == vaultTempDir()) plainTemp = plain
              val plainHash = withContext(Dispatchers.IO) { sha256(plain) }
              val entryId = freshEntryId(userId, file.id, plainHash)
-@@ -1936,7 +1961,54 @@ class HiddenVaultRepository(
+@@ -1936,7 +1976,54 @@ class HiddenVaultRepository(
       * match; for a plain single-message remote copy the remote bytes are
       * compared directly.
       */
@@ -9824,7 +11715,7 @@ index 45c2d1e..e737a7a 100644
          file.localPath?.let { path ->
              val local = File(path)
              if (local.exists() && local.length() == file.sizeBytes) {
-@@ -1959,7 +2031,22 @@ class HiddenVaultRepository(
+@@ -1959,7 +2046,22 @@ class HiddenVaultRepository(
                          // Remote is the truth; hide the remote bytes.
                          return remoteFile
                      }
@@ -9848,7 +11739,7 @@ index 45c2d1e..e737a7a 100644
                  } else {
                      return local
                  }
-@@ -2060,7 +2147,9 @@ class HiddenVaultRepository(
+@@ -2060,7 +2162,9 @@ class HiddenVaultRepository(
                  .apply { mkdirs() }
              val plainFile = File(
                  dir,
@@ -9859,7 +11750,416 @@ index 45c2d1e..e737a7a 100644
              )
              try {
                  withContext(Dispatchers.IO) {
-@@ -2461,7 +2550,7 @@ class HiddenVaultRepository(
+@@ -2077,6 +2181,26 @@ class HiddenVaultRepository(
+                 cipherFile.delete()
+                 fileKey.fill(0)
+             }
++            // Item 11 journal: written after the plain copy is
++            // hash-verified, BEFORE it becomes visible (gallery
++            // restore / cloud import). A crash after this point
++            // leaves enough on disk for reconcileUnhideJournals to
++            // finish the unhide (verified plain copy -> tombstone)
++            // or roll the staging copy back (no verified plain
++            // copy -> hidden entry untouched). Without it, a crash
++            // between import and tombstone left the file visible
++            // AND hidden with nothing to heal it.
++            var journal = UnhideJournal(
++                entryId = record.id,
++                origin = record.origin,
++                stagingPath = plainFile.absolutePath,
++                plainHash = record.plainHash,
++                sizeBytes = record.sizeBytes,
++                cipherMessageId = record.messageId,
++                entryDocMessageId = entry.docMessageId,
++                originalPath = record.originalPath
++            )
++            writeUnhideJournal(userId, journal)
+             if (record.origin == "phone") {
+                 // Back to the phone gallery it came from. The vault copy
+                 // is removed only after the restored file really exists.
+@@ -2084,22 +2208,20 @@ class HiddenVaultRepository(
+                     ?: error(
+                         tr("Couldn't put this file back in your phone gallery. It stays hidden safely.")
+                     )
++                journal = journal.copy(restoredPath = restoredPath)
++                writeUnhideJournal(userId, journal)
+                 try {
+                     uploadTombstone(userId, payload, record.id)
+                 } catch (e: Exception) {
+                     if (e is CancellationException) throw e
+                     // Plain copy is back in the gallery but the vault
+-                    // entry is still live: roll the plain copy back
+-                    // so "stays hidden" is true, not a silent plain
+-                    // copy next to the hidden one.
+-                    val rolledBack = runCatching {
+-                        File(restoredPath).delete() ||
+-                            !File(restoredPath).exists()
+-                    }.getOrDefault(false)
++                    // entry is still live. Never delete the restored
++                    // file here: it may be the user's own original
++                    // that was already there (same-content restore).
++                    // The journal stays, so reconcile finishes the
++                    // unhide (tombstone) on the next start/foreground.
+                     error(
+-                        if (rolledBack) tr(
+-                            "Couldn't finish unhiding, so the file stays hidden safely. Try again."
+-                        ) else tr(
++                        tr(
+                             "The file is back in your gallery, but its Hidden copy couldn't be removed yet. Unhide it again to finish — do not delete either copy."
+                         )
+                     )
+@@ -2112,6 +2234,7 @@ class HiddenVaultRepository(
+                 if (entry.docMessageId != 0L) {
+                     runCatching { deleteDoc(entry.docMessageId) }
+                 }
++                clearUnhideJournal(userId, record.id)
+                 entriesCache = null
+                 return null to restoredPath
+             }
+@@ -2123,6 +2246,8 @@ class HiddenVaultRepository(
+                 is AppResult.Failure ->
+                     error(tr("Couldn't bring this file back. It stays hidden safely."))
+             }
++            journal = journal.copy(importedFileId = imported.id)
++            writeUnhideJournal(userId, journal)
+             // Upload the plain copy and verify it in Telegram BEFORE the
+             // vault copy is touched.
+             transferRepository.enqueueUpload(imported.id)
+@@ -2133,18 +2258,14 @@ class HiddenVaultRepository(
+                 uploadTombstone(userId, payload, record.id)
+             } catch (e: Exception) {
+                 if (e is CancellationException) throw e
+-                // Plain copy is live in the cloud but the vault entry
+-                // is too: roll the plain copy back so the file is
+-                // not silently plain AND hidden.
+-                val rolledBack = runCatching {
+-                    trashRepository.deleteFilesPermanently(listOf(imported.id)) is
+-                        AppResult.Success &&
+-                        fileRepository.getFile(imported.id) == null
+-                }.getOrDefault(false)
++                // Plain copy is verified live in the cloud but the
++                // vault entry is too. Deleting the plain copy to
++                // roll back risks the only verified copy if the
++                // delete half-lands; instead the journal stays and
++                // reconcile finishes the unhide (tombstone) on the
++                // next start/foreground. No copy is deleted here.
+                 error(
+-                    if (rolledBack) tr(
+-                        "Couldn't finish unhiding, so the file stays hidden safely. Try again."
+-                    ) else tr(
++                    tr(
+                         "The file is back in your cloud, but its Hidden copy couldn't be removed yet. Unhide it again to finish — do not delete either copy."
+                     )
+                 )
+@@ -2155,6 +2276,7 @@ class HiddenVaultRepository(
+             if (entry.docMessageId != 0L) {
+                 runCatching { deleteDoc(entry.docMessageId) }
+             }
++            clearUnhideJournal(userId, record.id)
+             entriesCache = null
+             return imported.id to null
+         } finally {
+@@ -2178,21 +2300,7 @@ class HiddenVaultRepository(
+                     tr("Uploading the restored file failed, so it stays hidden safely. Check your connection and unhide again to retry.")
+                 )
+             }
+-            val messageId = file.messageId
+-            if (messageId != null && file.remoteFileId != null &&
+-                (active == null || active.state == TransferState.COMPLETED)
+-            ) {
+-                val doc = getDoc(messageId)
+-                if (doc != null) {
+-                    // Plain upload matches exactly; encrypt-uploads adds
+-                    // stream overhead/chunk tags. Accept either proven form.
+-                    val sizeOk = doc.sizeBytes == record.sizeBytes ||
+-                        (doc.sizeBytes > record.sizeBytes &&
+-                            doc.sizeBytes < record.sizeBytes + 1024 * 1024 +
+-                            record.sizeBytes / 64)
+-                    if (sizeOk) return
+-                }
+-            }
++            if (plainUploadVerified(file, record.sizeBytes)) return
+             delay(1_000)
+         }
+         error(
+@@ -2200,6 +2308,242 @@ class HiddenVaultRepository(
+         )
+     }
+ 
++
++    // ------------------------------------------------- unhide journal (item 11)
++    // A crash/kill between "plain copy became visible" (gallery
++    // restore / cloud import) and the tombstone used to leave the
++    // file visible AND hidden forever; the staging purge kept the
++    // referenced copy and nothing healed it. The journal below is
++    // written before the plain copy becomes visible and cleared
++    // only after the tombstone lands. Reconcile (app start on
++    // Ready, every foreground, Hidden load) then either:
++    //  - COMPLETES the unhide when a plain copy is verified
++    //    (gallery/original file hash-matches, or the cloud upload
++    //    verifies exactly as in unhideOne): tombstone + doc
++    //    cleanup, journal cleared. This matches the intent the
++    //    user already acted on.
++    //  - ROLLS BACK only the staging copy when no verified plain
++    //    copy exists (crash before restore/import landed, or the
++    //    user deleted the restored copy): staging file + journal
++    //    removed, hidden entry and ciphertext untouched.
++    // It never deletes a restored/gallery/original file and never
++    // deletes the visible cloud row: if verification is merely
++    // pending (upload running/failed/offline) the journal stays
++    // and the next reconcile retries, so no path loses the file.
++
++    @Serializable
++    private data class UnhideJournal(
++        val entryId: String,
++        val origin: String,
++        val stagingPath: String,
++        val plainHash: String,
++        val sizeBytes: Long,
++        val cipherMessageId: Long,
++        val entryDocMessageId: Long,
++        val originalPath: String = "",
++        val importedFileId: String? = null,
++        val restoredPath: String? = null
++    )
++
++    private fun unhideJournalKey(userId: Long) =
++        stringSetPreferencesKey("hidden_vault_unhide_journal_$userId")
++
++    private suspend fun readUnhideJournals(userId: Long): List<UnhideJournal> =
++        dataStore.data.first()[unhideJournalKey(userId)].orEmpty()
++            .mapNotNull { text ->
++                runCatching {
++                    json.decodeFromString(UnhideJournal.serializer(), text)
++                }.getOrNull()
++            }
++
++    private suspend fun writeUnhideJournal(userId: Long, journal: UnhideJournal) {
++        val kept = readUnhideJournals(userId)
++            .filter { it.entryId != journal.entryId }
++        dataStore.edit {
++            it[unhideJournalKey(userId)] = (kept + journal)
++                .map { entry ->
++                    json.encodeToString(UnhideJournal.serializer(), entry)
++                }
++                .toSet()
++        }
++    }
++
++    private suspend fun clearUnhideJournal(userId: Long, entryId: String) {
++        val kept = readUnhideJournals(userId)
++            .filter { it.entryId != entryId }
++        dataStore.edit {
++            it[unhideJournalKey(userId)] = kept
++                .map { entry ->
++                    json.encodeToString(UnhideJournal.serializer(), entry)
++                }
++                .toSet()
++        }
++    }
++
++    /** Single non-blocking upload check shared by unhide + reconcile. */
++    private suspend fun plainUploadVerified(file: DriveFile, sizeBytes: Long): Boolean {
++        val active = transferRepository.observeActiveForFile(file.id).first()
++        val messageId = file.messageId ?: return false
++        if (file.remoteFileId == null) return false
++        if (active != null && active.state != TransferState.COMPLETED) return false
++        val doc = getDoc(messageId) ?: return false
++        // Plain upload matches exactly; encrypt-uploads adds
++        // stream overhead/chunk tags. Accept either proven form.
++        return doc.sizeBytes == sizeBytes ||
++            (doc.sizeBytes > sizeBytes &&
++                doc.sizeBytes < sizeBytes + 1024 * 1024 + sizeBytes / 64)
++    }
++
++    private suspend fun fileHashMatches(path: String?, plainHash: String): Boolean {
++        val file = path?.takeIf { it.isNotBlank() }?.let(::File) ?: return false
++        if (!file.isFile) return false
++        return withContext(Dispatchers.IO) {
++            runCatching { sha256(file) }.getOrNull()
++        } == plainHash
++    }
++
++    /**
++     * Older builds wrote no journal: a referenced staging copy
++     * under imports/hidden-unhide/<entryId>/ whose hash matches
++     * the entry proves an unhide import landed before a crash.
++     * Journal it so reconcile can finish it. Phone-origin legacy
++     * crashes leave no referenced staging; re-unhiding completes
++     * those (same-content restore), so nothing is guessed here.
++     */
++    private suspend fun synthesizeLegacyUnhideJournals(
++        userId: Long, load: LoadResult
++    ) {
++        val journaled = readUnhideJournals(userId).map { it.entryId }.toSet()
++        val candidates = load.merge.entries
++            .filter { it.origin != "phone" && it.id !in journaled }
++        if (candidates.isEmpty()) return
++        val visible = fileRepository
++            .observeFiles(FileQuerySpec(showHidden = true, showArchived = true))
++            .first()
++        for (record in candidates) {
++            val dir = File(
++                storagePaths.filesDir, "imports/hidden-unhide/${record.id}"
++            )
++            val staging = dir.listFiles()?.firstOrNull { it.isFile } ?: continue
++            val row = visible.firstOrNull { it.localPath == staging.absolutePath }
++                ?: continue
++            if (!fileHashMatches(staging.absolutePath, record.plainHash)) continue
++            writeUnhideJournal(
++                userId,
++                UnhideJournal(
++                    entryId = record.id,
++                    origin = record.origin,
++                    stagingPath = staging.absolutePath,
++                    plainHash = record.plainHash,
++                    sizeBytes = record.sizeBytes,
++                    cipherMessageId = record.messageId,
++                    entryDocMessageId = load.entryDocIds[record.id] ?: 0L,
++                    originalPath = record.originalPath,
++                    importedFileId = row.id
++                )
++            )
++        }
++    }
++
++    /**
++     * Finish or roll back every journaled unhide for [userId].
++     * Caller holds [mutex]. Returns entry ids completed here.
++     * Any failure keeps that journal for the next attempt.
++     */
++    private suspend fun reconcileUnhideJournals(userId: Long): Set<String> {
++        val journals = readUnhideJournals(userId)
++        if (journals.isEmpty()) return emptySet()
++        val publicKey = dataStore.data.first()[publicKeyKey(userId)]
++            ?.let { runCatching { HiddenVaultCrypto.unb64(it) }.getOrNull() }
++            ?: return emptySet()
++        val tombstoned = dataStore.data.first()[tombstonedKey(userId)].orEmpty()
++        val completed = mutableSetOf<String>()
++        for (journal in journals) {
++            val done = runCatching {
++                reconcileUnhideJournal(userId, publicKey, journal, tombstoned)
++            }.getOrDefault(false)
++            if (done) completed += journal.entryId
++        }
++        if (completed.isNotEmpty()) entriesCache = null
++        return completed
++    }
++
++    /** True only when the unhide is fully finished (tombstone landed). */
++    private suspend fun reconcileUnhideJournal(
++        userId: Long,
++        publicKey: ByteArray,
++        journal: UnhideJournal,
++        tombstoned: Set<String>
++    ): Boolean {
++        if (journal.entryId in tombstoned) {
++            // Tombstone already landed (crash before journal
++            // clear / doc cleanup): only cleanup remains.
++            finishUnhideDocs(userId, publicKey, journal)
++            clearUnhideJournal(userId, journal.entryId)
++            return true
++        }
++        if (journal.origin == "phone") {
++            val restoredVerified =
++                fileHashMatches(journal.restoredPath, journal.plainHash) ||
++                    fileHashMatches(journal.originalPath, journal.plainHash)
++            if (!restoredVerified) {
++                // No verified plain copy: roll back staging only.
++                // The restored/original path is never deleted —
++                // it may be the user's own file.
++                File(journal.stagingPath).delete()
++                clearUnhideJournal(userId, journal.entryId)
++                return false
++            }
++            uploadTombstone(userId, publicKey, journal.entryId)
++            finishUnhideDocs(userId, publicKey, journal)
++            clearUnhideJournal(userId, journal.entryId)
++            return true
++        }
++        val row = journal.importedFileId?.let { fileRepository.getFile(it) }
++            ?: fileRepository
++                .observeFiles(FileQuerySpec(showHidden = true, showArchived = true))
++                .first()
++                .firstOrNull { it.localPath == journal.stagingPath }
++        if (row == null) {
++            // Import never landed, or the user removed the visible
++            // row: roll back the staging copy, hidden untouched.
++            File(journal.stagingPath).delete()
++            clearUnhideJournal(userId, journal.entryId)
++            return false
++        }
++        if (row.trashedAt != null) {
++            // The user trashed the visible copy after the crash.
++            // Completing now would leave the file only in trash;
++            // keep the journal until it is restored or removed.
++            return false
++        }
++        if (!plainUploadVerified(row, journal.sizeBytes)) {
++            // Upload pending/failed/offline: re-queue once when no
++            // transfer is running, keep the journal, retry later.
++            // The hidden entry stays until the plain copy verifies.
++            val active = transferRepository.observeActiveForFile(row.id).first()
++            if (active == null || active.state == TransferState.FAILED) {
++                runCatching { transferRepository.enqueueUpload(row.id) }
++            }
++            return false
++        }
++        uploadTombstone(userId, publicKey, journal.entryId)
++        finishUnhideDocs(userId, publicKey, journal)
++        clearUnhideJournal(userId, journal.entryId)
++        return true
++    }
++
++    private suspend fun finishUnhideDocs(
++        userId: Long, publicKey: ByteArray, journal: UnhideJournal
++    ) {
++        if (runCatching { deleteDoc(journal.cipherMessageId) }.isFailure) {
++            queueOrphan(userId, publicKey, journal.cipherMessageId)
++        }
++        if (journal.entryDocMessageId != 0L) {
++            runCatching { deleteDoc(journal.entryDocMessageId) }
++        }
++    }
++
+     suspend fun deletePermanently(entries: List<Entry>): List<OpResult> = mutex.withLock {
+         val userId = requireUserId()
+         val payload = requireSession()
+@@ -2234,8 +2578,21 @@ class HiddenVaultRepository(
+         userId: Long,
+         payload: HiddenKeyPayload,
+         entryId: String
++    ) = uploadTombstone(
++        userId, HiddenVaultCrypto.unb64(payload.publicKey), entryId
++    )
++
++    /**
++     * Tombstone sealing needs only the vault PUBLIC key, so the
++     * item-11 reconcile can finish a crash-interrupted unhide
++     * before the user unlocks Hidden — the plain copy it verified
++     * is the proof, the journal is the user's recorded intent.
++     */
++    private suspend fun uploadTombstone(
++        userId: Long,
++        publicKey: ByteArray,
++        entryId: String
+     ) {
+-        val publicKey = HiddenVaultCrypto.unb64(payload.publicKey)
+         val docId = newDocId()
+         val record = HiddenTombstoneRecord(entryId, now(), deviceId(), docId)
+         val plain = json.encodeToString(HiddenTombstoneRecord.serializer(), record)
+@@ -2434,6 +2791,10 @@ class HiddenVaultRepository(
+     }
+ 
+     private suspend fun retryPendingLocked(userId: Long) {
++        // Item 11 first: finish/roll back crash-interrupted
++        // unhides before the staging purge below can remove a
++        // staging copy a journal still needs to verify.
++        runCatching { reconcileUnhideJournals(userId) }
+         val pending = dataStore.data.first()[pendingPlainDeleteKey(userId)].orEmpty()
+         for (fileId in pending) {
+             val file = fileRepository.getFile(fileId)
+@@ -2461,7 +2822,7 @@ class HiddenVaultRepository(
       * (including the old hidden-unhide/ location) are purged. A staging
       * copy still referenced as a visible file's local copy is kept.
       */
@@ -9868,7 +12168,7 @@ index 45c2d1e..e737a7a 100644
          runCatching {
              val referenced = fileRepository
                  .observeFiles(FileQuerySpec(showHidden = true, showArchived = true))
-@@ -2475,6 +2564,11 @@ class HiddenVaultRepository(
+@@ -2475,6 +2836,11 @@ class HiddenVaultRepository(
              for (root in roots) {
                  if (!root.exists()) continue
                  root.walkBottomUp().forEach { file ->
@@ -10721,6 +13021,98 @@ index b1eb0d8..20cbfb0 100644
      fun deviceName(): String
      /** This device's Wi-Fi address (e.g. 192.168.1.5), or null when not on Wi-Fi. */
      fun localIp(): String?
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/preview/PreviewContentResolver.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/preview/PreviewContentResolver.kt
+index d01f4dd..20972e3 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/preview/PreviewContentResolver.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/preview/PreviewContentResolver.kt
+@@ -67,7 +67,13 @@ class PreviewContentResolver(
+ 
+     private val scope = CoroutineScope(SupervisorJob() + dispatchers.io)
+ 
+-    fun resolve(file: DriveFile): Flow<PreviewContent> = flow {
++    fun resolve(file: DriveFile): Flow<PreviewContent> {
++        // Item 10: capture at request time, not collection time;
++        // every key check and decrypt below is scoped to this
++        // account, so a switch mid-preview fails closed instead
++        // of using the next account's key on this file.
++        val accountId = wrappedKeyRepository.boundAccountId()
++        return flow {
+         emit(PreviewContent.Loading)
+         val localPath = file.localPath?.takeIf { File(it).exists() }
+         if (localPath != null) {
+@@ -124,9 +130,12 @@ class PreviewContentResolver(
+                 part.remoteFileId?.let { MediaPart(it, part.plainOffset, part.plainSize) }
+             }
+             if (mediaParts.size == parts.size &&
+-                (!file.isEncrypted || wrappedKeyRepository.exists(CryptoKeys.CONTENT))
++                (!file.isEncrypted ||
++                        wrappedKeyRepository.existsForBoundAccount(
++                            CryptoKeys.CONTENT, accountId
++                        ))
+             ) {
+-                captureVideoFrame(file, mediaParts)
++                captureVideoFrame(file, mediaParts, accountId)
+                 emit(
+                     PreviewContent.StreamedMedia(
+                         remoteFileId = remoteFileId,
+@@ -150,9 +159,9 @@ class PreviewContentResolver(
+                 return@flow
+             }
+ 
+-            if (wrappedKeyRepository.exists(CryptoKeys.CONTENT)) {
++            if (wrappedKeyRepository.existsForBoundAccount(CryptoKeys.CONTENT, accountId)) {
+                 val single = listOf(MediaPart(remoteFileId, 0, file.sizeBytes))
+-                captureVideoFrame(file, single)
++                captureVideoFrame(file, single, accountId)
+                 emit(
+                     PreviewContent.StreamedMedia(
+                         remoteFileId = remoteFileId,
+@@ -180,7 +189,7 @@ class PreviewContentResolver(
+             return@flow
+         }
+ 
+-        val cached = fetchToCache(file) { transferred, total ->
++        val cached = fetchToCache(file, accountId) { transferred, total ->
+             emit(PreviewContent.DownloadProgress(transferred, total))
+         }
+         if (cached == null) {
+@@ -197,10 +206,17 @@ class PreviewContentResolver(
+             emit(PreviewContent.Failed(Res.string.preview_fetch_failed))
+         }
+         .flowOn(dispatchers.io)
++    }
+ 
+-    private fun captureVideoFrame(file: DriveFile, parts: List<MediaPart>) {
++    private fun captureVideoFrame(
++        file: DriveFile, parts: List<MediaPart>, accountId: Long?
++    ) {
+         if (!file.isEncrypted || file.category != FileCategory.VIDEO) return
+         scope.launch {
++            // Item 10: don't start thumbnail decrypt for the old
++            // account after a switch (storeFromStream captures at
++            // its own entry).
++            if (wrappedKeyRepository.boundAccountId() != accountId) return@launch
+             runCatching { thumbnailStore.storeFromStream(file.id, parts, encrypted = true) }
+         }
+     }
+@@ -319,6 +335,7 @@ class PreviewContentResolver(
+ 
+     private suspend fun fetchToCache(
+         file: DriveFile,
++        accountId: Long?,
+         onProgress: suspend (Long, Long) -> Unit
+     ): File? {
+         val target = previewCacheFile(file)
+@@ -371,7 +388,8 @@ class PreviewContentResolver(
+ 
+         val success = runCatching {
+             if (file.isEncrypted) {
+-                val key = wrappedKeyRepository.get(CryptoKeys.CONTENT)
++                val key = wrappedKeyRepository
++                    .getForBoundAccount(CryptoKeys.CONTENT, accountId)
+                     ?: error("Encryption key missing")
+                 source.inputStream().buffered().use { input ->
+                     target.outputStream().buffered().use { output ->
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/preview/PreviewViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/preview/PreviewViewModel.kt
 index dc68152..d76c6f5 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/preview/PreviewViewModel.kt
@@ -11925,49 +14317,74 @@ index de40da1..e4c47cf 100644
                      it.copy(
                          loading = false,
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ShareLinks.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ShareLinks.kt
-index 6a4079f..50de248 100644
+index 6a4079f..dfd7fa9 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ShareLinks.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ShareLinks.kt
-@@ -150,8 +150,13 @@ class ShareLinks(
+@@ -137,6 +137,36 @@ class ShareLinks(
+         }
+     }
+ 
++    /**
++     * Item 1: deletes a protected link's byte copy first and its
++     * legacy-route guard only once the bytes are confirmed gone.
++     * The old order (guard, then bytes) left a window — permanent
++     * if the byte delete failed — where a harvested fileUrl on
++     * /d?f=...&po=1 streamed with no password/expiry check while
++     * the copy was still live. If the byte delete fails the guard
++     * stays (guardGone=false) so the record/tombstone is kept and
++     * cleanup retries bytes-then-guard; if the guard delete then
++     * fails, it remains as a tombstone over dead bytes and the
++     * retry removes it (deleting a gone byte copy reports true).
++     * Links that never had a guard report guardGone=true.
++     * Returns (fileGone, guardGone).
++     */
++    private suspend fun deleteShareBytesThenGuard(
++        link: Link
++    ): Pair<Boolean, Boolean> {
++        val fileGone = link.fileUrl?.let { backend.deleteShareFile(it) } ?: true
++        val guardGone = when {
++            link.fileUrl == null ||
++                !(link.byteOnly || link.hasPassword ||
++                    link.expiresAt != null) -> true
++            !fileGone -> false
++            else -> link.fileUrl?.let {
++                backend.deleteShareFileGuard(it)
++            } ?: true
++        }
++        return fileGone to guardGone
++    }
++
+     private suspend fun cleanupOldProtectedLinks() = mutex.withLock {
+         val owner = currentOwnerId() ?: return@withLock
+         // Tombstones from an earlier revoke/cleanup whose code doc
+@@ -150,8 +180,8 @@ class ShareLinks(
              it.pendingCleanup && it.ownerId == owner
          }) {
              val codeGone = link.code?.let { backend.deleteShareLink(it) } ?: true
-+            val guardGone = link.fileUrl?.takeIf {
-+                link.byteOnly || link.hasPassword || link.expiresAt != null
-+            }?.let {
-+                backend.deleteShareFileGuard(it)
-+            } ?: true
-             val fileGone = link.fileUrl?.let { backend.deleteShareFile(it) } ?: true
+-            val fileGone = link.fileUrl?.let { backend.deleteShareFile(it) } ?: true
 -            if (codeGone && fileGone) {
++            val (fileGone, guardGone) = deleteShareBytesThenGuard(link)
 +            if (codeGone && guardGone && fileGone) {
                  save { list -> list.filterNot {
                      sameRecord(it, link) && it.pendingCleanup
                  } }
-@@ -168,8 +173,13 @@ class ShareLinks(
+@@ -168,8 +198,8 @@ class ShareLinks(
                  link.ownerId == owner
          }) {
              val codeGone = link.code?.let { backend.deleteShareLink(it) } ?: true
-+            val guardGone = link.fileUrl?.takeIf {
-+                link.byteOnly || link.hasPassword || link.expiresAt != null
-+            }?.let {
-+                backend.deleteShareFileGuard(it)
-+            } ?: true
-             val fileGone = link.fileUrl?.let { backend.deleteShareFile(it) } ?: true
+-            val fileGone = link.fileUrl?.let { backend.deleteShareFile(it) } ?: true
 -            if (codeGone && fileGone) {
++            val (fileGone, guardGone) = deleteShareBytesThenGuard(link)
 +            if (codeGone && guardGone && fileGone) {
                  save { list -> list.filterNot { sameRecord(it, link) } }
              }
          }
-@@ -194,11 +204,16 @@ class ShareLinks(
+@@ -194,11 +224,11 @@ class ShareLinks(
              // hidden tombstone so cleanup retries instead of
              // orphaning a direct byte copy forever.
              val codeGone = link.code?.let { backend.deleteShareLink(it) } ?: true
-+            val guardGone = link.fileUrl?.takeIf {
-+                link.byteOnly || link.hasPassword || link.expiresAt != null
-+            }?.let {
-+                backend.deleteShareFileGuard(it)
-+            } ?: true
-             val fileGone = link.fileUrl?.let { backend.deleteShareFile(it) } ?: true
+-            val fileGone = link.fileUrl?.let { backend.deleteShareFile(it) } ?: true
++            val (fileGone, guardGone) = deleteShareBytesThenGuard(link)
              if (link.ownChannel && link.chatId != 0L) {
                  runCatching { telegramClient.deleteStorageChannel(link.chatId) }
              }
@@ -11976,7 +14393,7 @@ index 6a4079f..50de248 100644
                  save { list -> list.filterNot { sameRecord(it, link) } }
              } else {
                  save { list -> list.map {
-@@ -241,25 +256,23 @@ class ShareLinks(
+@@ -241,25 +271,23 @@ class ShareLinks(
              it.code == link.code
  
      /**
@@ -12012,7 +14429,7 @@ index 6a4079f..50de248 100644
                      verifyLegacyOwner(link, owner) -> return link.copy(ownerId = owner)
              }
          }
-@@ -403,7 +416,7 @@ class ShareLinks(
+@@ -403,7 +431,7 @@ class ShareLinks(
              if (ownerId == null) return Result.Error(
                  tr("Couldn't create the link. Check your internet and try again.")
              )
@@ -12021,7 +14438,7 @@ index 6a4079f..50de248 100644
              if (revoked is Result.Error) return revoked
          }
          if (ownerId == null) return Result.Error(
-@@ -457,7 +470,7 @@ class ShareLinks(
+@@ -457,7 +485,7 @@ class ShareLinks(
              // an unsaved copy is a live link nobody can revoke.
              val url = try {
                  val link = telegramClient.publicMessageLink(id, copy.messageId)
@@ -12030,7 +14447,7 @@ index 6a4079f..50de248 100644
                  save { list -> list.filterNot {
                          it.fileId == file.id &&
                              (it.ownerId == ownerId && !it.pendingCleanup)
-@@ -680,7 +693,7 @@ class ShareLinks(
+@@ -680,7 +708,7 @@ class ShareLinks(
              if (ownerId == null) return Result.Error(
                  tr("Couldn't create the link. Check your internet and try again.")
              )
@@ -12039,7 +14456,7 @@ index 6a4079f..50de248 100644
              if (revoked is Result.Error) return revoked
          }
          if (ownerId == null) return Result.Error(
-@@ -733,7 +746,7 @@ class ShareLinks(
+@@ -733,7 +761,7 @@ class ShareLinks(
              val url = try {
                  val link = telegramClient.publicMessageLink(id, doc.messageId)
                  val size = java.io.File(path).length()
@@ -12048,7 +14465,7 @@ index 6a4079f..50de248 100644
                  save { list -> list.filterNot {
                          it.fileId == key &&
                              (it.ownerId == ownerId && !it.pendingCleanup)
-@@ -801,7 +814,7 @@ class ShareLinks(
+@@ -801,7 +829,7 @@ class ShareLinks(
              tr("Couldn't create the protected link. Check your internet and try again.")
          )
          val code = registerCode(
@@ -12057,7 +14474,7 @@ index 6a4079f..50de248 100644
              java.io.File(path).length().takeIf { it > 0 } ?: sizeBytes,
              previewOnly, fileUrl, protection
          )
-@@ -811,6 +824,25 @@ class ShareLinks(
+@@ -811,6 +839,33 @@ class ShareLinks(
                  tr("Couldn't create the protected link. Check your internet and try again.")
              )
          }
@@ -12074,7 +14491,15 @@ index 6a4079f..50de248 100644
 +        if (!guarded) {
 +            withContext(NonCancellable) {
 +                backend.deleteShareLink(code)
-+                backend.deleteShareFile(fileUrl)
++                // Item 1: bytes first, guard last (see
++                // deleteShareBytesThenGuard). The guard create
++                // above may still have landed server-side even
++                // though it reported failure, so remove it once
++                // the bytes are confirmed gone; if the bytes
++                // survive, a landed guard keeps them protected.
++                if (backend.deleteShareFile(fileUrl)) {
++                    backend.deleteShareFileGuard(fileUrl)
++                }
 +            }
 +            return Result.Error(
 +                tr("Couldn't create the protected link. Check your internet and try again.")
@@ -12083,15 +14508,22 @@ index 6a4079f..50de248 100644
          val url = "https://megh-drive.pages.dev/s/$code"
          try {
              save { list -> list.filterNot {
-@@ -831,6 +863,7 @@ class ShareLinks(
+@@ -831,7 +886,13 @@ class ShareLinks(
          } catch (e: Exception) {
              withContext(NonCancellable) {
                  backend.deleteShareLink(code)
-+                backend.deleteShareFileGuard(fileUrl)
-                 backend.deleteShareFile(fileUrl)
+-                backend.deleteShareFile(fileUrl)
++                // Item 1: bytes first, guard last — if the byte
++                // delete fails, the guard stays so the legacy
++                // route still enforces password/expiry on the
++                // surviving copy (see deleteShareBytesThenGuard).
++                if (backend.deleteShareFile(fileUrl)) {
++                    backend.deleteShareFileGuard(fileUrl)
++                }
              }
              if (e is CancellationException) throw e
-@@ -844,30 +877,91 @@ class ShareLinks(
+             return Result.Error(
+@@ -844,30 +905,79 @@ class ShareLinks(
  
      suspend fun revoke(fileId: String): Result = mutex.withLock { revokeLocked(fileId) }
  
@@ -12150,13 +14582,7 @@ index 6a4079f..50de248 100644
 +                // until they do the direct file URL may be live.
 +                val codeGone = link.code?.let { backend.deleteShareLink(it) }
 +                    ?: true
-+                val guardGone = link.fileUrl?.takeIf {
-+                link.byteOnly || link.hasPassword || link.expiresAt != null
-+            }?.let {
-+                    backend.deleteShareFileGuard(it)
-+                } ?: true
-+                val fileGone = link.fileUrl?.let { backend.deleteShareFile(it) }
-+                    ?: true
++                val (fileGone, guardGone) = deleteShareBytesThenGuard(link)
 +                if (!codeGone || !guardGone || !fileGone) {
 +                    return Result.Error(
 +                        tr("Couldn't remove the link. Try again.")
@@ -12185,19 +14611,15 @@ index 6a4079f..50de248 100644
 +                // revoke (ownership resolved above).
                  val codeGone = link.code?.let { backend.deleteShareLink(it) }
                      ?: true
-+                val guardGone = link.fileUrl?.takeIf {
-+                link.byteOnly || link.hasPassword || link.expiresAt != null
-+            }?.let {
-+                    backend.deleteShareFileGuard(it)
-+                } ?: true
-                 val fileGone = link.fileUrl?.let { backend.deleteShareFile(it) }
-                     ?: true
+-                val fileGone = link.fileUrl?.let { backend.deleteShareFile(it) }
+-                    ?: true
 -                if (!codeGone || !fileGone) {
++                val (fileGone, guardGone) = deleteShareBytesThenGuard(link)
 +                if (!codeGone || !guardGone || !fileGone) {
                      return Result.Error(
                          tr("Couldn't remove the link. Try again.")
                      )
-@@ -880,9 +974,15 @@ class ShareLinks(
+@@ -880,10 +990,11 @@ class ShareLinks(
              // The short-code doc / byte copy still have to go:
              // a surviving byte copy is a direct file URL anyone
              // who saved it can still open. If either delete
@@ -12207,15 +14629,12 @@ index 6a4079f..50de248 100644
 +            // an error, so hide/delete do not proceed while the
 +            // byte copy may still be live (N8).
              val codeGone = link.code?.let { backend.deleteShareLink(it) } ?: true
-+            val guardGone = link.fileUrl?.takeIf {
-+                link.byteOnly || link.hasPassword || link.expiresAt != null
-+            }?.let {
-+                backend.deleteShareFileGuard(it)
-+            } ?: true
-             val fileGone = link.fileUrl?.let { backend.deleteShareFile(it) } ?: true
+-            val fileGone = link.fileUrl?.let { backend.deleteShareFile(it) } ?: true
++            val (fileGone, guardGone) = deleteShareBytesThenGuard(link)
              // Own-channel share: remove the channel too, freeing the
              // public-channel slot. Best-effort — the message is already
-@@ -891,14 +991,15 @@ class ShareLinks(
+             // gone, so the link is dead either way. Old shared-channel
+@@ -891,14 +1002,15 @@ class ShareLinks(
              if (link.ownChannel) {
                  runCatching { telegramClient.deleteStorageChannel(link.chatId) }
              }
@@ -12233,7 +14652,7 @@ index 6a4079f..50de248 100644
          } catch (e: CancellationException) {
              throw e
          } catch (e: TelegramException) {
-@@ -943,10 +1044,14 @@ class ShareLinks(
+@@ -943,10 +1055,14 @@ class ShareLinks(
                  }
                  throw IllegalStateException("Share link records are damaged")
              }
@@ -12252,7 +14671,7 @@ index 6a4079f..50de248 100644
          }
      }
  
-@@ -968,6 +1073,7 @@ class ShareLinks(
+@@ -968,6 +1084,7 @@ class ShareLinks(
       * Hidden/encrypted files never reach here (blockReason).
       */
      private suspend fun brandedUrl(
@@ -12260,7 +14679,7 @@ index 6a4079f..50de248 100644
          telegramLink: String, name: String, mimeType: String,
          sizeBytes: Long, previewOnly: Boolean, fileUrl: String? = null,
          protection: Protection? = null
-@@ -983,7 +1089,7 @@ class ShareLinks(
+@@ -983,7 +1100,7 @@ class ShareLinks(
              return meghShareUrl(telegramLink, name, mimeType, sizeBytes, previewOnly, fileUrl) to null
          }
          val code = registerCode(
@@ -12269,7 +14688,7 @@ index 6a4079f..50de248 100644
              sizeBytes, previewOnly, fileUrl, protection
          )
          return if (code != null) {
-@@ -1089,6 +1195,7 @@ class ShareLinks(
+@@ -1089,6 +1206,7 @@ class ShareLinks(
          val (channel, messageId) = channelMessageOf(existing.url)
              ?: return displayUrl(existing, name, mimeType, sizeBytes)
          val code = registerCode(
@@ -12277,7 +14696,7 @@ index 6a4079f..50de248 100644
              channel, messageId, name, mimeType, sizeBytes, existing.previewOnly,
              existing.fileUrl
          ) ?: return displayUrl(existing, name, mimeType, sizeBytes)
-@@ -1103,6 +1210,7 @@ class ShareLinks(
+@@ -1103,6 +1221,7 @@ class ShareLinks(
  
      /** Tries a few random 6-char codes; null when registration is unavailable. */
      private suspend fun registerCode(
@@ -12285,7 +14704,7 @@ index 6a4079f..50de248 100644
          channel: String, messageId: Long, name: String, mimeType: String,
          sizeBytes: Long, previewOnly: Boolean, fileUrl: String? = null,
          protection: Protection? = null
-@@ -1110,6 +1218,7 @@ class ShareLinks(
+@@ -1110,6 +1229,7 @@ class ShareLinks(
          repeat(6) {
              val code = randomCode()
              when (backend.createShareLink(
@@ -12294,7 +14713,7 @@ index 6a4079f..50de248 100644
                  fileUrl, protection?.hash, protection?.salt, protection?.expiresAt
              )) {
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/HttpRecoveryBackend.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/HttpRecoveryBackend.kt
-index 2ec2821..8e50464 100644
+index 2ec2821..0e3c6e9 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/HttpRecoveryBackend.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/HttpRecoveryBackend.kt
 @@ -302,7 +302,16 @@ class HttpRecoveryBackend(
@@ -12339,7 +14758,7 @@ index 2ec2821..8e50464 100644
          }
          val contentKey = withContext(Dispatchers.IO) {
 -            runCatching { wrappedKeys.get(CryptoKeys.CONTENT) }.getOrNull()
-+            runCatching { wrappedKeys.bindAccount(userId) }
++            runCatching { wrappedKeys.bindAccountForOperation(userId) }
 +            runCatching {
 +                wrappedKeys.getForAccount(CryptoKeys.CONTENT, userId)
 +            }.getOrNull()
@@ -12351,7 +14770,7 @@ index 2ec2821..8e50464 100644
          }
          val existingContentKey = withContext(Dispatchers.IO) {
 -            runCatching { wrappedKeys.get(CryptoKeys.CONTENT) }.getOrNull()
-+            runCatching { wrappedKeys.bindAccount(userId) }
++            runCatching { wrappedKeys.bindAccountForOperation(userId) }
 +            runCatching {
 +                wrappedKeys.getForAccount(CryptoKeys.CONTENT, userId)
 +            }.getOrNull()
@@ -12823,63 +15242,3 @@ index f8a8961..be80de2 100644
      Surface(
          modifier = modifier.fillMaxWidth(),
          shape = MaterialTheme.shapes.extraLarge,
-diff --git a/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateCheckWorker.kt b/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateCheckWorker.kt
-deleted file mode 100644
-index c4c605d..0000000
---- a/android/src/main/java/com/drdisagree/teledrive/core/update/UpdateCheckWorker.kt
-+++ /dev/null
-@@ -1,54 +0,0 @@
--package com.drdisagree.teledrive.core.update
--
--import com.drdisagree.teledrive.core.common.appString
--
--import android.content.Context
--import androidx.work.CoroutineWorker
--import androidx.work.WorkerParameters
--import com.drdisagree.teledrive.R
--import com.drdisagree.teledrive.core.common.AppNotifications
--import com.drdisagree.teledrive.domain.repository.SettingsRepository
--import kotlinx.coroutines.flow.first
--
--/**
-- * Only notifies; tapping opens the app, which checks again, so release notes never come from a
-- * stale copy.
-- */
--class UpdateCheckWorker(
--    appContext: Context,
--    params: WorkerParameters,
--    private val updateChecker: UpdateChecker,
--    private val settingsRepository: SettingsRepository,
--    private val appNotifications: AppNotifications
--) : CoroutineWorker(appContext, params) {
--
--    override suspend fun doWork(): Result {
--        // Megh Drive: update notifications come from GochaoCheckWorker / push (one source, no duplicates).
--        if (true) return Result.success()
--        val prefs = settingsRepository.preferences.first()
--        if (!prefs.onboardingComplete || !prefs.updateCheckEnabled) return Result.success()
--
--        val release = updateChecker.newerRelease()
--        settingsRepository.update { it.copy(lastUpdateCheckAt = System.currentTimeMillis()) }
--        if (release == null) return Result.success()
--        if (release.version == prefs.notifiedUpdateVersion) return Result.success()
--        if (release.version == prefs.skippedUpdateVersion) return Result.success()
--
--        appNotifications.createChannels()
--        appNotifications.notifyUpdate(
--            title = applicationContext.appString(R.string.notification_update_title),
--            message = applicationContext.appString(
--                R.string.notification_update_message,
--                applicationContext.appString(R.string.app_name),
--                release.version
--            ),
--            version = release.version
--        )
--        settingsRepository.update { it.copy(notifiedUpdateVersion = release.version) }
--        return Result.success()
--    }
--
--    companion object {
--        const val UNIQUE_NAME = "update-check"
--    }
--}
