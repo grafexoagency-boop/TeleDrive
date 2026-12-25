@@ -80181,10 +80181,10 @@ index e984493..dfd7fa9 100644
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/profile/ProfileSync.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/profile/ProfileSync.kt
 new file mode 100644
-index 0000000..5ca8f2b
+index 0000000..467484e
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/profile/ProfileSync.kt
-@@ -0,0 +1,501 @@
+@@ -0,0 +1,533 @@
 +package com.drdisagree.teledrive.presentation.profile
 +
 +import androidx.datastore.core.DataStore
@@ -80204,6 +80204,7 @@ index 0000000..5ca8f2b
 +import kotlinx.coroutines.CancellationException
 +import kotlinx.coroutines.CoroutineScope
 +import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.delay
 +import kotlinx.coroutines.SupervisorJob
 +import kotlinx.coroutines.flow.MutableStateFlow
 +import kotlinx.coroutines.flow.StateFlow
@@ -80280,18 +80281,40 @@ index 0000000..5ca8f2b
 +    }
 +
 +    /** Fire-and-forget sync for the signed-in account, de-duped per open. */
-+    fun syncAsync() {
++    fun syncAsync() = syncAsync(force = false)
++
++    private fun syncAsync(force: Boolean) {
 +        scope.launch {
 +            val user = runCatching { telegramClient.getCurrentUser() }.getOrNull()
 +                ?: return@launch
 +            val now = System.currentTimeMillis()
-+            if (lastSyncUserId == user.id && now - lastSyncAtMs < SYNC_GAP_MS) {
++            if (!force && lastSyncUserId == user.id &&
++                now - lastSyncAtMs < SYNC_GAP_MS
++            ) {
 +                return@launch
 +            }
 +            lastSyncUserId = user.id
 +            lastSyncAtMs = now
 +            runCatching { sync(user) }
 +                .onFailure { if (it is CancellationException) throw it }
++        }
++    }
++
++    /**
++     * The photo often is not downloadable in the first seconds after
++     * Telegram becomes Ready, so the first sync saves a name-only card
++     * and the Buy page shows initials. Retry inside the same app open
++     * (bypassing the de-dupe gap) until the photo lands; each retry
++     * that still has no photo schedules the next, capped.
++     */
++    @Volatile private var photoRetryCount = 0
++
++    private fun schedulePhotoRetry() {
++        if (photoRetryCount >= PHOTO_RETRY_MAX) return
++        photoRetryCount++
++        scope.launch {
++            delay(PHOTO_RETRY_DELAY_MS)
++            syncAsync(force = true)
 +        }
 +    }
 +
@@ -80365,6 +80388,8 @@ index 0000000..5ca8f2b
 +        val prefs = dataStore.data.first()
 +        val photoPath = runCatching { telegramClient.getProfilePhotoPath(false) }
 +            .getOrNull()
++            ?: runCatching { telegramClient.getProfilePhotoPath(true) }
++                .getOrNull()
 +        // Definite shrink failure (a photo file exists but could not be
 +        // shrunk) is not "no photo": keep the published card untouched
 +        // and retry next open, except for a name-only masked update.
@@ -80377,6 +80402,7 @@ index 0000000..5ca8f2b
 +        val still = runCatching { telegramClient.getCurrentUser() }.getOrNull()
 +        if (still?.id != telegramId) return@withLock
 +        if (photo != null) {
++            photoRetryCount = 0
 +            val hash = sha256Hex("$telegramId\n$name\n$photo")
 +            if (prefs[hashKey(telegramId)] == hash) return@withLock
 +            if (publishProfile(telegramId, name, photo)) {
@@ -80421,6 +80447,10 @@ index 0000000..5ca8f2b
 +            }
 +            return@withLock
 +        }
++        // Photo exists (or Telegram could not say) but was not obtained
++        // this time: retry in this same open instead of leaving a
++        // name-only card until the next open.
++        schedulePhotoRetry()
 +        if (prefs[nameHashKey(telegramId)] == sha256Hex(name)) return@withLock
 +        if (publishNameOnly(telegramId, name)) {
 +            dataStore.edit { it[nameHashKey(telegramId)] = sha256Hex(name) }
@@ -80681,6 +80711,8 @@ index 0000000..5ca8f2b
 +    private companion object {
 +        const val TIMEOUT_MS = 20_000
 +        const val SYNC_GAP_MS = 5 * 60_000L
++        const val PHOTO_RETRY_DELAY_MS = 20_000L
++        const val PHOTO_RETRY_MAX = 6
 +        // Same key ProBackend / HttpRecoveryBackend use: one anonymous
 +        // Firebase user per phone.
 +        val REFRESH_TOKEN = stringPreferencesKey("gochao_refresh_token")
