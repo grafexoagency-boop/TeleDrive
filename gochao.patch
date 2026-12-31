@@ -9230,7 +9230,7 @@ index df1f15f7db4ffe32b516204d75df6fc8a2671926..65d0dc184596d21c2419d28be2c93987
      }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/platform/ScannerCamera.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/platform/ScannerCamera.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..8962b5b15291b0d9f59394b2b495517f34171031
+index 0000000000000000000000000000000000000000..bec7a7ff56f2707b153018a0151e1ef10ef06b42
 --- /dev/null
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/platform/ScannerCamera.kt
 @@ -0,0 +1,2036 @@
@@ -9312,7 +9312,7 @@ index 0000000000000000000000000000000000000000..8962b5b15291b0d9f59394b2b495517f
 +import androidx.compose.material.icons.filled.FlashOff
 +import androidx.compose.material.icons.filled.FlashOn
 +import androidx.compose.material.icons.filled.GridView
-+import androidx.compose.material.icons.filled.Image
++import androidx.compose.material.icons.filled.Image as ImageIcon
 +import androidx.compose.material3.CircularProgressIndicator
 +import androidx.compose.material3.Icon
 +import androidx.compose.material3.Text
@@ -10004,7 +10004,7 @@ index 0000000000000000000000000000000000000000..8962b5b15291b0d9f59394b2b495517f
 +                        contentAlignment = Alignment.Center,
 +                    ) {
 +                        Icon(
-+                            Icons.Filled.Image,
++                            Icons.Filled.ImageIcon,
 +                            contentDescription = tr("Import"),
 +                            tint = Color.White,
 +                            modifier = Modifier.size(27.dp),
