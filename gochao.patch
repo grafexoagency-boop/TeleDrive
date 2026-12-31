@@ -54470,10 +54470,10 @@ index f290cd974bd0b86245728392272fb3f2953a4c5d..bd0291f358635f8641d70459797e9e70
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/DownloadFeedback.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/DownloadFeedback.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..f830cb35782c03d5bbc49c920fe1c07fb028e177
+index 0000000000000000000000000000000000000000..ac081db2be42f4b1f60dd0c39f068f7ce8fbf6ae
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/DownloadFeedback.kt
-@@ -0,0 +1,102 @@
+@@ -0,0 +1,103 @@
 +package com.drdisagree.teledrive.presentation.common
 +
 +import com.drdisagree.teledrive.core.common.AppError
@@ -54567,8 +54567,9 @@ index 0000000000000000000000000000000000000000..f830cb35782c03d5bbc49c920fe1c07f
 +        DownloadSheetRequests.request(failure)
 +        return null
 +    }
++    val firstError = result.firstError
 +    return when {
-+        result.firstError != null -> result.firstError.toUiText()
++        firstError != null -> firstError.toUiText()
 +        result.failed > 0 -> UiText.Resource(
 +            Res.string.files_queued_partial, result.queued, result.failed
 +        )
