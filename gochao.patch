@@ -61755,13 +61755,12 @@ index 0000000000000000000000000000000000000000..701395845fdd6fc22ff66f4988a50034
 +private const val PHONE_GALLERY_PAGE = 600
 +private const val PHONE_GALLERY_CACHE_MS = 30_000L
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryScreen.kt
-index 9ab57f56648ef7f50cb0b8e2d7f8013e4c14d37a..ad86b06b4c68aa14c6de4cdbc517655d7c5916e3 100644
+index 9ab57f56648ef7f50cb0b8e2d7f8013e4c14d37a..38a30aaca471b90a570bf08e35089266256dfc21 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryScreen.kt
-@@ -1,5 +1,10 @@
+@@ -1,5 +1,9 @@
  package com.drdisagree.teledrive.presentation.gallery
  
-+import com.drdisagree.teledrive.presentation.common.tr
 +import com.drdisagree.teledrive.presentation.common.trf
 +
 +import com.drdisagree.teledrive.presentation.pro.LocalProGate
@@ -61769,7 +61768,7 @@ index 9ab57f56648ef7f50cb0b8e2d7f8013e4c14d37a..ad86b06b4c68aa14c6de4cdbc517655d
  import androidx.compose.animation.AnimatedVisibility
  import androidx.compose.animation.expandVertically
  import androidx.compose.animation.fadeIn
-@@ -7,6 +12,7 @@ import androidx.compose.animation.fadeOut
+@@ -7,6 +11,7 @@ import androidx.compose.animation.fadeOut
  import androidx.compose.animation.shrinkVertically
  import androidx.compose.foundation.background
  import androidx.compose.foundation.layout.Arrangement
@@ -61777,7 +61776,7 @@ index 9ab57f56648ef7f50cb0b8e2d7f8013e4c14d37a..ad86b06b4c68aa14c6de4cdbc517655d
  import androidx.compose.foundation.layout.Box
  import androidx.compose.foundation.layout.Column
  import androidx.compose.foundation.layout.PaddingValues
-@@ -27,8 +33,8 @@ import androidx.compose.material.icons.Icons
+@@ -27,8 +32,8 @@ import androidx.compose.material.icons.Icons
  import androidx.compose.material.icons.automirrored.filled.ArrowBack
  import androidx.compose.material.icons.automirrored.filled.DriveFileMove
  import androidx.compose.material.icons.automirrored.filled.Sort
@@ -61787,7 +61786,7 @@ index 9ab57f56648ef7f50cb0b8e2d7f8013e4c14d37a..ad86b06b4c68aa14c6de4cdbc517655d
  import androidx.compose.material.icons.filled.DeleteOutline
  import androidx.compose.material.icons.filled.Deselect
  import androidx.compose.material.icons.filled.Download
-@@ -45,6 +51,7 @@ import androidx.compose.material.icons.filled.VisibilityOff
+@@ -45,6 +50,7 @@ import androidx.compose.material.icons.filled.VisibilityOff
  import androidx.compose.material.icons.outlined.Info
  import androidx.compose.material.icons.outlined.Photo
  import androidx.compose.material.icons.outlined.PhotoLibrary
@@ -61795,7 +61794,7 @@ index 9ab57f56648ef7f50cb0b8e2d7f8013e4c14d37a..ad86b06b4c68aa14c6de4cdbc517655d
  import androidx.compose.material3.ButtonGroupDefaults
  import androidx.compose.material3.DropdownMenu
  import androidx.compose.material3.DropdownMenuItem
-@@ -97,6 +104,7 @@ import com.drdisagree.teledrive.presentation.common.DayBucket
+@@ -97,6 +103,7 @@ import com.drdisagree.teledrive.presentation.common.DayBucket
  import com.drdisagree.teledrive.presentation.common.Formatters
  import com.drdisagree.teledrive.presentation.common.add
  import com.drdisagree.teledrive.presentation.common.isInitialLoad
@@ -61803,7 +61802,7 @@ index 9ab57f56648ef7f50cb0b8e2d7f8013e4c14d37a..ad86b06b4c68aa14c6de4cdbc517655d
  import com.drdisagree.teledrive.presentation.common.rememberPosition
  import com.drdisagree.teledrive.presentation.components.ActionMenu
  import com.drdisagree.teledrive.presentation.components.BottomBarSnackbarHost
-@@ -165,7 +173,6 @@ import com.drdisagree.teledrive.resources.common_upload
+@@ -165,7 +172,6 @@ import com.drdisagree.teledrive.resources.common_upload
  import com.drdisagree.teledrive.resources.date_days_ago
  import com.drdisagree.teledrive.resources.date_today
  import com.drdisagree.teledrive.resources.date_yesterday
@@ -61811,7 +61810,7 @@ index 9ab57f56648ef7f50cb0b8e2d7f8013e4c14d37a..ad86b06b4c68aa14c6de4cdbc517655d
  import com.drdisagree.teledrive.resources.files_hide
  import com.drdisagree.teledrive.resources.files_move_here
  import com.drdisagree.teledrive.resources.files_move_to
-@@ -195,7 +202,7 @@ private fun DayHeaderRow(dayStartMillis: Long, modifier: Modifier = Modifier) {
+@@ -195,7 +201,7 @@ private fun DayHeaderRow(dayStartMillis: Long, modifier: Modifier = Modifier) {
          color = MaterialTheme.colorScheme.onSurfaceVariant,
          modifier = modifier
              .semantics { heading() }
@@ -61820,7 +61819,7 @@ index 9ab57f56648ef7f50cb0b8e2d7f8013e4c14d37a..ad86b06b4c68aa14c6de4cdbc517655d
      )
  }
  
-@@ -268,14 +275,15 @@ private fun TabButtonRow(
+@@ -268,14 +274,15 @@ private fun TabButtonRow(
          modifier = if (compact) Modifier else Modifier.fillMaxWidth(),
          horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
      ) {
@@ -61838,7 +61837,7 @@ index 9ab57f56648ef7f50cb0b8e2d7f8013e4c14d37a..ad86b06b4c68aa14c6de4cdbc517655d
                          ButtonGroupDefaults.connectedTrailingButtonShapes()
  
                      else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-@@ -384,7 +392,7 @@ private fun AlbumGrid(
+@@ -384,7 +391,7 @@ private fun AlbumGrid(
                              }
                          )
                          .keyboardCollectionItem(keyboard, index)
@@ -61847,7 +61846,7 @@ index 9ab57f56648ef7f50cb0b8e2d7f8013e4c14d37a..ad86b06b4c68aa14c6de4cdbc517655d
                  )
              }
          }
-@@ -400,12 +408,63 @@ fun GalleryScreen(
+@@ -400,12 +407,63 @@ fun GalleryScreen(
      onOpenFile: (String, PreviewSequence) -> Unit,
      onOpenAlbum: (MediaAlbum) -> Unit = {},
      onBack: (() -> Unit)? = null,
@@ -61911,7 +61910,7 @@ index 9ab57f56648ef7f50cb0b8e2d7f8013e4c14d37a..ad86b06b4c68aa14c6de4cdbc517655d
      var showSelectionOverflow by remember { mutableStateOf(false) }
      var showMovePicker by remember { mutableStateOf(false) }
      val snackbarHostState = remember { SnackbarHostState() }
-@@ -444,6 +503,25 @@ fun GalleryScreen(
+@@ -444,6 +502,25 @@ fun GalleryScreen(
          )
      }
  
@@ -61937,7 +61936,7 @@ index 9ab57f56648ef7f50cb0b8e2d7f8013e4c14d37a..ad86b06b4c68aa14c6de4cdbc517655d
      renameTarget?.let { file ->
          RenameDialog(
              title = stringResource(Res.string.common_rename_file),
-@@ -473,14 +551,6 @@ fun GalleryScreen(
+@@ -473,14 +550,6 @@ fun GalleryScreen(
      val lifted by rememberToolbarLift(scrolled)
      val selectionActions = if (state.selectionMode) {
          val storage = buildList {
@@ -61952,7 +61951,7 @@ index 9ab57f56648ef7f50cb0b8e2d7f8013e4c14d37a..ad86b06b4c68aa14c6de4cdbc517655d
              if (state.capabilities.canUpload) {
                  add(
                      MenuAction(
-@@ -507,32 +577,26 @@ fun GalleryScreen(
+@@ -507,32 +576,26 @@ fun GalleryScreen(
                      }
                  ) { viewModel.favoriteSelected(!state.allSelectedFavorite) }
              )
@@ -61999,7 +61998,7 @@ index 9ab57f56648ef7f50cb0b8e2d7f8013e4c14d37a..ad86b06b4c68aa14c6de4cdbc517655d
              if (state.selection.size == 1) {
                  add(
                      MenuAction(
-@@ -545,7 +609,19 @@ fun GalleryScreen(
+@@ -545,7 +608,19 @@ fun GalleryScreen(
                  MenuAction(
                      label = stringResource(Res.string.files_move_to),
                      icon = Icons.AutoMirrored.Filled.DriveFileMove
@@ -62020,7 +62019,7 @@ index 9ab57f56648ef7f50cb0b8e2d7f8013e4c14d37a..ad86b06b4c68aa14c6de4cdbc517655d
              )
              if (storage.isNotEmpty()) {
                  add(
-@@ -569,6 +645,12 @@ fun GalleryScreen(
+@@ -569,6 +644,12 @@ fun GalleryScreen(
                      icon = Icons.Filled.DeleteOutline
                  ) { confirmTrash = true }
              )
@@ -62033,7 +62032,7 @@ index 9ab57f56648ef7f50cb0b8e2d7f8013e4c14d37a..ad86b06b4c68aa14c6de4cdbc517655d
          }
          actions
      } else {
-@@ -586,12 +668,6 @@ fun GalleryScreen(
+@@ -586,12 +667,6 @@ fun GalleryScreen(
      val albumRename by viewModel.albumRename.collectAsStateWithLifecycle()
      val albumInfo by viewModel.albumInfo.collectAsStateWithLifecycle()
      val albumActions = albumFolder?.let { folder ->
@@ -62046,7 +62045,7 @@ index 9ab57f56648ef7f50cb0b8e2d7f8013e4c14d37a..ad86b06b4c68aa14c6de4cdbc517655d
          val organize = listOf(
              MenuAction(
                  label = stringResource(
-@@ -602,36 +678,31 @@ fun GalleryScreen(
+@@ -602,36 +677,31 @@ fun GalleryScreen(
                      }
                  ),
                  icon = if (folder.isFavorite) Icons.Filled.Star else Icons.Filled.StarOutline
@@ -62098,7 +62097,7 @@ index 9ab57f56648ef7f50cb0b8e2d7f8013e4c14d37a..ad86b06b4c68aa14c6de4cdbc517655d
              MenuAction(
                  label = stringResource(Res.string.common_organize),
                  icon = Icons.Filled.Tune,
-@@ -789,7 +860,7 @@ fun GalleryScreen(
+@@ -789,7 +859,7 @@ fun GalleryScreen(
                                  }
                              }
                          )
@@ -62107,7 +62106,7 @@ index 9ab57f56648ef7f50cb0b8e2d7f8013e4c14d37a..ad86b06b4c68aa14c6de4cdbc517655d
                          TopAppBar(
                              colors = liftedTopAppBarColors(lifted),
                              title = {
-@@ -844,7 +915,7 @@ fun GalleryScreen(
+@@ -844,7 +914,7 @@ fun GalleryScreen(
                              }
                          )
                      }
@@ -62116,7 +62115,7 @@ index 9ab57f56648ef7f50cb0b8e2d7f8013e4c14d37a..ad86b06b4c68aa14c6de4cdbc517655d
                              AnimatedVisibility(
                                  visible = tabsVisible,
                                  enter = expandVertically() + fadeIn(),
-@@ -1008,23 +1079,32 @@ fun GalleryScreen(
+@@ -1008,23 +1078,32 @@ fun GalleryScreen(
                      indicatorPadding = PaddingValues(top = contentTop)
                  ) {
                      when {
@@ -62154,7 +62153,7 @@ index 9ab57f56648ef7f50cb0b8e2d7f8013e4c14d37a..ad86b06b4c68aa14c6de4cdbc517655d
                              icon = Icons.Outlined.Photo,
                              title = stringResource(Res.string.gallery_no_media),
                              description = stringResource(Res.string.gallery_photos_videos_appear_here),
-@@ -1062,7 +1142,7 @@ fun GalleryScreen(
+@@ -1062,7 +1141,7 @@ fun GalleryScreen(
                                      when (val item = media[index]) {
                                          is GalleryListItem.DayHeader -> DayHeaderRow(
                                              dayStartMillis = item.dayStartMillis,
@@ -62163,7 +62162,7 @@ index 9ab57f56648ef7f50cb0b8e2d7f8013e4c14d37a..ad86b06b4c68aa14c6de4cdbc517655d
                                          )
  
                                          is GalleryListItem.Media -> {
-@@ -1083,7 +1163,7 @@ fun GalleryScreen(
+@@ -1083,7 +1162,7 @@ fun GalleryScreen(
                                                  modifier = Modifier
                                                      .then(pointerItem(index))
                                                      .keyboardCollectionItem(listKeyboard, index)
@@ -62172,7 +62171,7 @@ index 9ab57f56648ef7f50cb0b8e2d7f8013e4c14d37a..ad86b06b4c68aa14c6de4cdbc517655d
                                              )
                                          }
  
-@@ -1124,13 +1204,13 @@ fun GalleryScreen(
+@@ -1124,13 +1203,13 @@ fun GalleryScreen(
                                      .then(if (pointer) locator.modifier else gridDragSelect)
                                      .then(background),
                                  contentPadding = PaddingValues(
@@ -62192,7 +62191,7 @@ index 9ab57f56648ef7f50cb0b8e2d7f8013e4c14d37a..ad86b06b4c68aa14c6de4cdbc517655d
                              ) {
                                  items(
                                      count = media.itemCount,
-@@ -1146,7 +1226,7 @@ fun GalleryScreen(
+@@ -1146,7 +1225,7 @@ fun GalleryScreen(
                                      when (val item = media[index]) {
                                          is GalleryListItem.DayHeader -> DayHeaderRow(
                                              dayStartMillis = item.dayStartMillis,
@@ -62201,7 +62200,7 @@ index 9ab57f56648ef7f50cb0b8e2d7f8013e4c14d37a..ad86b06b4c68aa14c6de4cdbc517655d
                                          )
  
                                          is GalleryListItem.Media -> {
-@@ -1155,8 +1235,7 @@ fun GalleryScreen(
+@@ -1155,8 +1234,7 @@ fun GalleryScreen(
                                                  file = file,
                                                  selected = file.id in state.selection,
                                                  checked = file.id in state.selection && ticks,
@@ -62211,7 +62210,7 @@ index 9ab57f56648ef7f50cb0b8e2d7f8013e4c14d37a..ad86b06b4c68aa14c6de4cdbc517655d
                                                      if (state.selectionMode && !pointer) {
                                                          viewModel.toggleSelection(file.id)
                                                      } else {
-@@ -1167,7 +1246,7 @@ fun GalleryScreen(
+@@ -1167,7 +1245,7 @@ fun GalleryScreen(
                                                  modifier = Modifier
                                                      .then(pointerItem(index))
                                                      .keyboardCollectionItem(gridKeyboard, index)
@@ -62220,7 +62219,7 @@ index 9ab57f56648ef7f50cb0b8e2d7f8013e4c14d37a..ad86b06b4c68aa14c6de4cdbc517655d
                                              )
                                          }
  
-@@ -1189,6 +1268,33 @@ fun GalleryScreen(
+@@ -1189,6 +1267,33 @@ fun GalleryScreen(
                              )
                          }
                      }
@@ -84133,7 +84132,7 @@ index 3737db700ef41e576817a93b4a7a1dc3367cbef5..61a4e207434184725a97bb95622b7c5d
          val ENROLL_ID = stringPreferencesKey("rec_enroll_id")
          val ENROLL_EMAIL = stringPreferencesKey("rec_enroll_email")
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/SecurityRecoveryScreens.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/SecurityRecoveryScreens.kt
-index 016de7e6f30d759a37277c6e11d76b93ff06c266..e18e9b06651bd8a646e8837b8f26981d64e78f7e 100644
+index 016de7e6f30d759a37277c6e11d76b93ff06c266..256bbfb8fdc04591d2fe453c1a18699367b5e362 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/SecurityRecoveryScreens.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/security/SecurityRecoveryScreens.kt
 @@ -5,11 +5,11 @@ import com.drdisagree.teledrive.presentation.common.trf
@@ -85636,7 +85635,7 @@ index 016de7e6f30d759a37277c6e11d76b93ff06c266..e18e9b06651bd8a646e8837b8f26981d
 +                Spacer(Modifier.height(12.dp))
 +                CodeSentLine(tr("Code sent"))
 +                val gmailRemaining = ResendCooldown.remainingMs(gmailSentAt, now)
-+                if (gmailRemaining > 0 && !gmailVerified) {
++                if (gmailRemaining > 0 && !gmailLinkVerified) {
 +                    Spacer(Modifier.height(8.dp))
 +                    GText(
 +                        trf("Resend code in %1\$s", ResendCooldown.format(gmailRemaining)),
