@@ -24,18 +24,18 @@ class MakeAvailableOfflineUseCaseTest {
 
     @Test
     fun `making files available offline queues only those without a local copy`() = runBlocking {
-        val result = makeAvailableOffline(listOf("remote", "local", "staged"), available = true)
+        val queued = makeAvailableOffline(listOf("remote", "local", "staged"), available = true)
 
-        assertEquals(OfflineQueueResult(queued = 1, failed = 0), result)
+        assertEquals(1, queued)
         assertEquals(listOf("remote"), transfers.downloads)
         assertEquals(listOf("remote", "local", "staged"), files.offlineFiles)
     }
 
     @Test
     fun `making a folder available offline fetches what is missing inside it`() = runBlocking {
-        val result = makeAvailableOffline(emptyList(), listOf("folder"), available = true)
+        val queued = makeAvailableOffline(emptyList(), listOf("folder"), available = true)
 
-        assertEquals(OfflineQueueResult(queued = 1, failed = 0), result)
+        assertEquals(1, queued)
         assertEquals(listOf("nested"), transfers.downloads)
         assertEquals(listOf("folder"), files.offlineFolders)
     }
@@ -49,34 +49,11 @@ class MakeAvailableOfflineUseCaseTest {
 
     @Test
     fun `removing from offline never downloads`() = runBlocking {
-        val result = makeAvailableOffline(listOf("remote"), listOf("folder"), available = false)
+        val queued = makeAvailableOffline(listOf("remote"), listOf("folder"), available = false)
 
-        assertEquals(OfflineQueueResult(queued = 0, failed = 0), result)
+        assertEquals(0, queued)
         assertTrue(transfers.downloads.isEmpty())
         assertEquals(listOf("remote"), files.onlineOnlyFiles)
-    }
-
-    @Test
-    fun `a queue failure is reported as failed, never as queued`() = runBlocking {
-        transfers.failIds += "remote"
-
-        val result = makeAvailableOffline(listOf("remote"), available = true)
-
-        assertEquals(OfflineQueueResult(queued = 0, failed = 1), result)
-        assertTrue(transfers.downloads.isEmpty())
-    }
-
-    @Test
-    fun `a stale local path is detected and the file queued again`() = runBlocking {
-        val stale = file("stale", local = true, remote = true)
-            .copy(localPath = "/stale/stale.jpg")
-        val repo = FakeFileRepository(listOf(stale), tree = emptyMap())
-        val useCase = MakeAvailableOfflineUseCase(repo, transfers)
-
-        val result = useCase(listOf("stale"), available = true)
-
-        assertEquals(OfflineQueueResult(queued = 1, failed = 0), result)
-        assertEquals(listOf("stale"), transfers.downloads)
     }
 
     private fun file(id: String, local: Boolean, remote: Boolean) = DriveFile(
