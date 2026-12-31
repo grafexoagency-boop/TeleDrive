@@ -1900,7 +1900,7 @@ index 8c5d2d0df59f39ceea7b33cef135bb5d558d8449..0cd0cfb4c083d9b19de22a828c9833ac
              rawBytes
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/media/AudioPlaybackService.kt b/android/src/main/java/com/drdisagree/teledrive/core/media/AudioPlaybackService.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..89f4b253e1c76c86f83ef3e58c4b7904c8a2fb83
+index 0000000000000000000000000000000000000000..238c65d0b40dd43e5009f81cac4667d7cd375c35
 --- /dev/null
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/media/AudioPlaybackService.kt
 @@ -0,0 +1,734 @@
@@ -2154,7 +2154,7 @@ index 0000000000000000000000000000000000000000..89f4b253e1c76c86f83ef3e58c4b7904
 +                            .preferences.first().autoPlayNext
 +                    }.getOrDefault(true)
 +                    runCatching {
-+                        player.setPauseAtEndOfMediaItems(
++                        (player as? androidx.media3.exoplayer.ExoPlayer)?.setPauseAtEndOfMediaItems(
 +                            !autoNext &&
 +                                player.repeatMode != Player.REPEAT_MODE_ONE
 +                        )
@@ -2362,7 +2362,7 @@ index 0000000000000000000000000000000000000000..89f4b253e1c76c86f83ef3e58c4b7904
 +                    val player = session?.player ?: pendingPlayer
 +                    if (player != null) {
 +                        runCatching {
-+                            player.setPauseAtEndOfMediaItems(
++                            (player as? androidx.media3.exoplayer.ExoPlayer)?.setPauseAtEndOfMediaItems(
 +                                !autoNext &&
 +                                    player.repeatMode != Player.REPEAT_MODE_ONE
 +                            )
