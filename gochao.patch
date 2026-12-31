@@ -3861,7 +3861,7 @@ index 0000000000000000000000000000000000000000..ea38ba98853e0f6f1b608f73cc41b926
 +    override fun onNewToken(token: String) = Unit
 +}
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/telegram/TdLibTelegramClient.kt b/android/src/main/java/com/drdisagree/teledrive/core/telegram/TdLibTelegramClient.kt
-index 86eb36e01cd0ec30bf254ae7863af9b8fe02d3a4..44af459d00beaf89998f2c0d8779148fcc0fea9c 100644
+index 86eb36e01cd0ec30bf254ae7863af9b8fe02d3a4..6309b7d324e78123eace46931171b39ce154ee8b 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/telegram/TdLibTelegramClient.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/telegram/TdLibTelegramClient.kt
 @@ -384,6 +384,84 @@ class TdLibTelegramClient(
@@ -4584,7 +4584,7 @@ index 86eb36e01cd0ec30bf254ae7863af9b8fe02d3a4..44af459d00beaf89998f2c0d8779148f
  
 +        // Byte watchdog + resumer, like the download one: an upload
 +        // whose uploadedSize stops moving (or that TDLib no longer
-+        // reports active) is nudged with UploadFile instead of
++        // reports active) is nudged with PreliminaryUploadFile instead of
 +        // sitting dead until the executor's stall timeout burns a
 +        // retry. The pending message itself is never deleted here.
 +        val resumer = launch {
@@ -4616,7 +4616,7 @@ index 86eb36e01cd0ec30bf254ae7863af9b8fe02d3a4..44af459d00beaf89998f2c0d8779148f
 +                    )
 +                    runCatching {
 +                        send<TdApi.File>(
-+                            TdApi.UploadFile(
++                            TdApi.PreliminaryUploadFile(
 +                                TdApi.InputFileId(fileId),
 +                                TdApi.FileTypeUnknown(),
 +                                DOWNLOAD_PRIORITY
