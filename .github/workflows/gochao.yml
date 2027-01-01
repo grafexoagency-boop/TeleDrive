@@ -20,7 +20,7 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
       - name: Gochao পরিবর্তন বসানো
-        run: git apply --whitespace=nowarn gochao.patch
+        run: git apply --whitespace=nowarn gochao.patch && git apply gochao-part2.patch
       - name: টেলিগ্রাম কী বসানো
         env:
           ID: ${{ secrets.TG_API_ID }}
@@ -45,10 +45,10 @@ jobs:
       - name: Play Store AAB বানানো (শুধু হাতে চালালে)
         if: github.event_name == 'workflow_dispatch'
         env:
-          EXPECT_VN: "1.4"
+          EXPECT_VN: "1.5"
         run: |
           VC=$((1000 + ${{ github.run_number }}))
-          VN="1.4"
+          VN="1.5"
           echo "Forcing Play versionCode=$VC versionName=$VN"
           grep -rn "versionCode\|versionName" android/build.gradle.kts || true
           sed -i -E "s/versionCode[[:space:]]*=[[:space:]]*[0-9]+/versionCode = $VC/g" android/build.gradle.kts
@@ -110,7 +110,7 @@ jobs:
         with:
           tag_name: apk
           name: Megh Drive APK (সর্বশেষ)
-          body: "build: ${{ github.run_number }}\nversion: 1.4\nসর্বশেষ বিল্ড: ${{ github.sha }}। ফোনে Megh-Drive.apk চাপুন, নামলে ইনস্টল করুন।"
+          body: "build: ${{ github.run_number }}\nversion: 1.5\nসর্বশেষ বিল্ড: ${{ github.sha }}। ফোনে Megh-Drive.apk চাপুন, নামলে ইনস্টল করুন।"
           files: |
             Megh-Drive.apk
             Megh-Drive-old-phone.apk
