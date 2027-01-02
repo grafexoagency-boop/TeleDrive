@@ -7041,11 +7041,13 @@ index 0000000000000000000000000000000000000000..7bebb3d5ae47f47586a8d6b16d4593eb
 +expect fun elapsedRealtimeMs(): Long
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLock.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLock.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..7c4ef1297cad0038aa987bb52cc44b303cfb01b9
+index 0000000000000000000000000000000000000000..f97abb52ec4e02135d2561de473c0545b4dec4cf
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLock.kt
-@@ -0,0 +1,1118 @@
+@@ -0,0 +1,1130 @@
 +package com.drdisagree.teledrive.presentation.applock
++
++import com.drdisagree.teledrive.core.common.safeCoroutineExceptionHandler
 +
 +import com.drdisagree.teledrive.presentation.common.trf
 +
@@ -7147,7 +7149,21 @@ index 0000000000000000000000000000000000000000..7c4ef1297cad0038aa987bb52cc44b30
 +    // them counted toward the lockout. One mutex for app + Hidden:
 +    // a guess for either waits for the previous one to be counted.
 +    private val pinMutex = Mutex()
-+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
++    // Serializes pending Saved-Messages code deletions. Declared
++    // HERE, before init: init launches IO coroutines that call
++    // retryPendingSavedDeletes(), and property initializers run in
++    // textual order — when this sat at line ~695 the field was
++    // still null if the IO thread won the race against the
++    // constructor, crashing with MutexImpl.tryLock on a null
++    // receiver (build 1336 crash reports, 2027-01-02).
++    private val savedDeleteMutex = Mutex()
++    // Declared before init for the same construction-order
++    // reason: init coroutines reach retryRecoveryDelivery(),
++    // which writes this; a late initializer would wipe it.
++    @Volatile
++    var lastRecoveryError: String? = null
++        private set
++    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + safeCoroutineExceptionHandler("GochaoLock"))
 +
 +    private val _recoveryStatus = MutableStateFlow(RecoveryStatus.NONE)
 +    val recoveryStatus: StateFlow<RecoveryStatus> = _recoveryStatus.asStateFlow()
@@ -7738,9 +7754,9 @@ index 0000000000000000000000000000000000000000..7c4ef1297cad0038aa987bb52cc44b30
 +     * Messages. Retries run on app start, on sign-in, and on
 +     * every new retirement, bounded per trigger. Copies the user
 +     * forwarded or screenshotted cannot be recalled.
++     * (savedDeleteMutex is declared with the other mutexes above,
++     * before init — see the note there.)
 +     */
-+    private val savedDeleteMutex = Mutex()
-+
 +    private fun deleteSavedCode(code: String) {
 +        scope.launch {
 +            enqueuePendingSavedDelete(code)
@@ -7960,10 +7976,6 @@ index 0000000000000000000000000000000000000000..7c4ef1297cad0038aa987bb52cc44b30
 +                if (backupOk) RecoveryStatus.SAVED else RecoveryStatus.RETRY
 +        }
 +    }
-+
-+    @Volatile
-+    var lastRecoveryError: String? = null
-+        private set
 +
 +    private fun describe(error: AppError): String = when (error) {
 +        is AppError.RateLimited -> trf("Telegram asked us to wait %1\$ss.", error.retryAfterSeconds)
@@ -9306,10 +9318,18 @@ index e75c27de62dc895b41d866a54e70bba5b6667527..03e3b0f974fe96e6f67d7b777164633f
                          onValueChange = { label = it },
                          label = { Text(stringResource(Res.string.channels_drive_name)) },
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/channels/ChannelsViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/channels/ChannelsViewModel.kt
-index e9e1833773e456f4b9015a703494baeadfeb76df..2fa95a1199292695f673f8f90791f951a7f37898 100644
+index e9e1833773e456f4b9015a703494baeadfeb76df..9410bf3fb2e05c5f5e936d70ecfcd0e5d3378fea 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/channels/ChannelsViewModel.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/channels/ChannelsViewModel.kt
-@@ -18,6 +18,7 @@ import com.drdisagree.teledrive.resources.channels_renaming
+@@ -1,5 +1,7 @@
+ package com.drdisagree.teledrive.presentation.channels
+ 
++import com.drdisagree.teledrive.core.common.launchSafe
++
+ import androidx.lifecycle.ViewModel
+ import androidx.lifecycle.viewModelScope
+ import com.drdisagree.teledrive.core.common.AppResult
+@@ -18,6 +20,7 @@ import com.drdisagree.teledrive.resources.channels_renaming
  import com.drdisagree.teledrive.resources.channels_updating_picture
  import com.drdisagree.teledrive.resources.message_created_drive
  import kotlinx.coroutines.flow.MutableSharedFlow
@@ -9317,7 +9337,7 @@ index e9e1833773e456f4b9015a703494baeadfeb76df..2fa95a1199292695f673f8f90791f951
  import kotlinx.coroutines.flow.MutableStateFlow
  import kotlinx.coroutines.flow.SharingStarted
  import kotlinx.coroutines.flow.StateFlow
-@@ -30,8 +31,10 @@ class ChannelsViewModel(
+@@ -30,8 +33,10 @@ class ChannelsViewModel(
      private val channelRepository: ChannelRepository
  ) : ViewModel() {
  
@@ -9330,7 +9350,16 @@ index e9e1833773e456f4b9015a703494baeadfeb76df..2fa95a1199292695f673f8f90791f951
  
      private val _working = MutableStateFlow<UiText?>(null)
      val working: StateFlow<UiText?> = _working.asStateFlow()
-@@ -117,6 +120,8 @@ class ChannelsViewModel(
+@@ -109,7 +114,7 @@ class ChannelsViewModel(
+     private fun run(label: UiText, block: suspend () -> AppResult<*>) {
+         if (_working.value != null) return
+         _working.value = label
+-        viewModelScope.launch {
++        viewModelScope.launchSafe("ChannelsViewModel", onError = { _working.value = null }) {
+             val result = block()
+             _working.value = null
+             if (result is AppResult.Failure) _messages.tryEmit(result.error.toUiText())
+@@ -117,6 +122,8 @@ class ChannelsViewModel(
      }
  
      private companion object {
@@ -18686,12 +18715,14 @@ index 954f7d0ce588b0235fd9afbf039d1b8ebd8e1b0a..693f555129bd2fae2d72b68991a6743f
      val folderSelection: Set<String> = emptySet(),
      val viewMode: ViewMode = ViewMode.GRID,
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesViewModel.kt
-index b5cad2e11c01358e58e8e97d8b06e5559d833929..ccd29af4a760c95f3f5dd84a09d09a7c5fda3d61 100644
+index b5cad2e11c01358e58e8e97d8b06e5559d833929..cd77e9e746f2767ac6ee4ce6a77b4f6b51be9966 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesViewModel.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesViewModel.kt
-@@ -1,5 +1,9 @@
+@@ -1,5 +1,11 @@
  package com.drdisagree.teledrive.presentation.files
  
++import com.drdisagree.teledrive.core.common.safeCoroutineExceptionHandler
++
 +import com.drdisagree.teledrive.presentation.common.trf
 +
 +import com.drdisagree.teledrive.presentation.common.tr
@@ -18699,7 +18730,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..ccd29af4a760c95f3f5dd84a09d09a7c
  import com.drdisagree.teledrive.core.files.MergedFolders
  import androidx.lifecycle.SavedStateHandle
  import androidx.lifecycle.ViewModel
-@@ -7,6 +11,7 @@ import androidx.lifecycle.viewModelScope
+@@ -7,6 +13,7 @@ import androidx.lifecycle.viewModelScope
  import androidx.navigation.toRoute
  import androidx.paging.PagingData
  import androidx.paging.cachedIn
@@ -18707,7 +18738,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..ccd29af4a760c95f3f5dd84a09d09a7c
  import com.drdisagree.teledrive.core.common.AppResult
  import com.drdisagree.teledrive.core.files.DeleteConsentRequest
  import com.drdisagree.teledrive.core.files.FileImporter
-@@ -29,6 +34,9 @@ import com.drdisagree.teledrive.domain.usecase.MakeAvailableOfflineUseCase
+@@ -29,6 +36,9 @@ import com.drdisagree.teledrive.domain.usecase.MakeAvailableOfflineUseCase
  import com.drdisagree.teledrive.presentation.common.ListPosition
  import com.drdisagree.teledrive.presentation.common.UiText
  import com.drdisagree.teledrive.presentation.common.UserNotices
@@ -18717,7 +18748,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..ccd29af4a760c95f3f5dd84a09d09a7c
  import com.drdisagree.teledrive.presentation.common.toUiText
  import com.drdisagree.teledrive.presentation.components.GridZoomLevel
  import com.drdisagree.teledrive.presentation.components.SelectionCapabilities
-@@ -36,6 +44,7 @@ import com.drdisagree.teledrive.presentation.components.zoomedIn
+@@ -36,6 +46,7 @@ import com.drdisagree.teledrive.presentation.components.zoomedIn
  import com.drdisagree.teledrive.presentation.components.zoomedOut
  import com.drdisagree.teledrive.presentation.navigation.Route
  import com.drdisagree.teledrive.resources.Res
@@ -18725,7 +18756,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..ccd29af4a760c95f3f5dd84a09d09a7c
  import com.drdisagree.teledrive.resources.files_copied_all
  import com.drdisagree.teledrive.resources.files_copied_partial
  import com.drdisagree.teledrive.resources.files_cut_count
-@@ -50,7 +59,6 @@ import com.drdisagree.teledrive.resources.files_import_uploading_duplicates
+@@ -50,7 +61,6 @@ import com.drdisagree.teledrive.resources.files_import_uploading_duplicates
  import com.drdisagree.teledrive.resources.files_import_uploading_failed
  import com.drdisagree.teledrive.resources.files_import_uploading_restored
  import com.drdisagree.teledrive.resources.files_moving_to_trash
@@ -18733,7 +18764,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..ccd29af4a760c95f3f5dd84a09d09a7c
  import com.drdisagree.teledrive.resources.files_queued_for_upload
  import com.drdisagree.teledrive.resources.files_queued_partial
  import com.drdisagree.teledrive.resources.files_kept_offline_copies
-@@ -71,6 +79,7 @@ import kotlinx.coroutines.NonCancellable
+@@ -71,6 +81,7 @@ import kotlinx.coroutines.NonCancellable
  import kotlinx.coroutines.SupervisorJob
  import kotlinx.coroutines.delay
  import kotlinx.coroutines.flow.Flow
@@ -18741,7 +18772,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..ccd29af4a760c95f3f5dd84a09d09a7c
  import kotlinx.coroutines.flow.MutableSharedFlow
  import kotlinx.coroutines.flow.MutableStateFlow
  import kotlinx.coroutines.flow.SharingStarted
-@@ -105,7 +114,9 @@ class FilesViewModel(
+@@ -105,7 +116,9 @@ class FilesViewModel(
      private val makeAvailableOffline: MakeAvailableOfflineUseCase,
      private val clipboard: FileClipboard,
      private val notices: UserNotices,
@@ -18752,7 +18783,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..ccd29af4a760c95f3f5dd84a09d09a7c
  ) : ViewModel() {
  
      private val folderId: String? = savedStateHandle.toRoute<Route.Files>().folderId
-@@ -127,6 +138,14 @@ class FilesViewModel(
+@@ -127,6 +140,14 @@ class FilesViewModel(
      private val _messages = MutableSharedFlow<UiText>(extraBufferCapacity = 8)
      val messages = _messages.asSharedFlow()
  
@@ -18767,7 +18798,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..ccd29af4a760c95f3f5dd84a09d09a7c
      private val _folderInfoTarget = MutableStateFlow<DriveFolder?>(null)
      val folderInfoTarget: StateFlow<DriveFolder?> = _folderInfoTarget.asStateFlow()
  
-@@ -145,6 +164,19 @@ class FilesViewModel(
+@@ -145,6 +166,19 @@ class FilesViewModel(
      private val _refreshing = MutableStateFlow(false)
      val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
  
@@ -18787,7 +18818,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..ccd29af4a760c95f3f5dd84a09d09a7c
      fun refresh() {
          if (_refreshing.value) return
          _refreshing.update { true }
-@@ -194,16 +226,38 @@ class FilesViewModel(
+@@ -194,16 +228,38 @@ class FilesViewModel(
       * Follows the selected rows, so an action taken from the menu updates the menu that is still
       * open.
       */
@@ -18829,7 +18860,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..ccd29af4a760c95f3f5dd84a09d09a7c
                      )
                  }
              }
-@@ -233,6 +287,10 @@ class FilesViewModel(
+@@ -233,6 +289,10 @@ class FilesViewModel(
                  ?: UiText.Resource(Res.string.files_root_name),
              breadcrumbs = breadcrumbsFor(folder),
              folders = folders,
@@ -18840,7 +18871,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..ccd29af4a760c95f3f5dd84a09d09a7c
              selection = selected,
              folderSelection = selectedFolders,
              viewMode = prefs.viewMode,
-@@ -244,7 +302,22 @@ class FilesViewModel(
+@@ -244,7 +304,22 @@ class FilesViewModel(
              folderGone = folderId != null && (folder == null || folder.isTrashed),
              capabilities = capabilities
          )
@@ -18864,7 +18895,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..ccd29af4a760c95f3f5dd84a09d09a7c
  
      private var folderGoneNoticed = false
  
-@@ -342,6 +415,17 @@ class FilesViewModel(
+@@ -342,6 +417,17 @@ class FilesViewModel(
          rangeBase = null
      }
  
@@ -18882,7 +18913,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..ccd29af4a760c95f3f5dd84a09d09a7c
      fun zoomIn() = applyZoom(GridZoomLevel::zoomedIn)
  
      fun zoomOut() = applyZoom(GridZoomLevel::zoomedOut)
-@@ -430,30 +514,121 @@ class FilesViewModel(
+@@ -430,30 +516,121 @@ class FilesViewModel(
          clearSelection()
          _working.value = UiText.Resource(Res.string.files_moving_to_trash, total)
          viewModelScope.launch {
@@ -19017,7 +19048,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..ccd29af4a760c95f3f5dd84a09d09a7c
          }
      }
  
-@@ -462,24 +637,63 @@ class FilesViewModel(
+@@ -462,24 +639,63 @@ class FilesViewModel(
          val folderIds = folderSelection.value.toList()
          clearSelection()
          viewModelScope.launch {
@@ -19092,7 +19123,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..ccd29af4a760c95f3f5dd84a09d09a7c
          }
      }
  
-@@ -488,10 +702,18 @@ class FilesViewModel(
+@@ -488,10 +704,18 @@ class FilesViewModel(
          val folderIds = folderSelection.value.toList()
          clearSelection()
          viewModelScope.launch {
@@ -19114,7 +19145,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..ccd29af4a760c95f3f5dd84a09d09a7c
          }
      }
  
-@@ -510,8 +732,15 @@ class FilesViewModel(
+@@ -510,8 +734,15 @@ class FilesViewModel(
          val folderIds = folderSelection.value.toList()
          clearSelection()
          viewModelScope.launch {
@@ -19132,7 +19163,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..ccd29af4a760c95f3f5dd84a09d09a7c
          }
      }
  
-@@ -578,13 +807,21 @@ class FilesViewModel(
+@@ -578,13 +809,21 @@ class FilesViewModel(
          _copying.update { true }
          viewModelScope.launch {
              when (val result = fileRepository.copyFiles(ids, targetFolderId)) {
@@ -19156,7 +19187,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..ccd29af4a760c95f3f5dd84a09d09a7c
  
                  is AppResult.Failure -> _messages.tryEmit(result.error.toUiText())
              }
-@@ -593,7 +830,8 @@ class FilesViewModel(
+@@ -593,7 +832,8 @@ class FilesViewModel(
      }
  
      suspend fun childFolders(parentId: String?): List<DriveFolder> =
@@ -19166,7 +19197,16 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..ccd29af4a760c95f3f5dd84a09d09a7c
  
      suspend fun folderName(id: String): String =
          fileRepository.getFolder(id)?.name.orEmpty()
-@@ -710,6 +948,12 @@ class FilesViewModel(
+@@ -658,7 +898,7 @@ class FilesViewModel(
+      * Imports run outside viewModelScope: preparing a large pick can take
+      * minutes, and leaving this screen must not silently cancel it.
+      */
+-    private val importScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
++    private val importScope = CoroutineScope(SupervisorJob() + Dispatchers.IO + safeCoroutineExceptionHandler("FilesImport"))
+ 
+     private val _folderConflict = MutableStateFlow<FolderConflict?>(null)
+     val folderConflict: StateFlow<FolderConflict?> = _folderConflict.asStateFlow()
+@@ -710,6 +950,12 @@ class FilesViewModel(
      val fileConflict: StateFlow<FileConflict?> = _fileConflict.asStateFlow()
  
      private suspend fun runImport(sources: List<ImportSource>, target: String?) {
@@ -19179,7 +19219,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..ccd29af4a760c95f3f5dd84a09d09a7c
          _messages.tryEmit(UiText.Resource(Res.string.files_import_preparing))
          var imported = 0
          var restored = 0
-@@ -717,17 +961,92 @@ class FilesViewModel(
+@@ -717,17 +963,92 @@ class FilesViewModel(
          var copied = 0
          var failed = 0
          val clashes = mutableListOf<PendingImport>()
@@ -19275,7 +19315,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..ccd29af4a760c95f3f5dd84a09d09a7c
              if (existing != null) {
                  if (existing.folderId == destination) {
                      duplicates++
-@@ -754,17 +1073,53 @@ class FilesViewModel(
+@@ -754,17 +1075,53 @@ class FilesViewModel(
          }
          if (imported + restored + duplicates + copied + failed > 0) {
              _messages.tryEmit(importSummary(imported, restored, duplicates, copied, failed))
@@ -19332,7 +19372,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..ccd29af4a760c95f3f5dd84a09d09a7c
              }
  
              is AppResult.Failure -> {
-@@ -781,20 +1136,46 @@ class FilesViewModel(
+@@ -781,20 +1138,46 @@ class FilesViewModel(
          val conflict = _fileConflict.getAndUpdate { null } ?: return
          importScope.launch {
              if (replace) {
@@ -19384,7 +19424,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..ccd29af4a760c95f3f5dd84a09d09a7c
          }
      }
  
-@@ -810,6 +1191,12 @@ class FilesViewModel(
+@@ -810,6 +1193,12 @@ class FilesViewModel(
          copied: Int,
          failed: Int
      ): UiText = when {
@@ -19397,7 +19437,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..ccd29af4a760c95f3f5dd84a09d09a7c
          imported == 0 && restored == 0 && duplicates == 0 && copied > 0 ->
              UiText.Resource(Res.string.files_import_copied, copied)
  
-@@ -899,7 +1286,8 @@ class FilesViewModel(
+@@ -899,7 +1288,8 @@ class FilesViewModel(
      }
  
      companion object {
@@ -31559,10 +31599,14 @@ index 0000000000000000000000000000000000000000..edba9b66f2cfcbf2a1f00986bdd122de
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/hidden/HiddenVaultRepository.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/hidden/HiddenVaultRepository.kt
-index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177c1514e63 100644
+index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..9d466e196a9dede1588b8aa3a4c0a64873364f3b 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/hidden/HiddenVaultRepository.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/hidden/HiddenVaultRepository.kt
-@@ -3,6 +3,7 @@ package com.drdisagree.teledrive.presentation.hidden
+@@ -1,8 +1,11 @@
+ package com.drdisagree.teledrive.presentation.hidden
+ 
++import com.drdisagree.teledrive.core.common.safeCoroutineExceptionHandler
++
  import com.drdisagree.teledrive.presentation.common.trf
  
  import com.drdisagree.teledrive.presentation.common.tr
@@ -31570,7 +31614,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
  
  import androidx.datastore.core.DataStore
  import androidx.datastore.preferences.core.Preferences
-@@ -17,6 +18,7 @@ import com.drdisagree.teledrive.core.crypto.HiddenHeaderRecord
+@@ -17,6 +20,7 @@ import com.drdisagree.teledrive.core.crypto.HiddenHeaderRecord
  import com.drdisagree.teledrive.core.crypto.HiddenKeyPayload
  import com.drdisagree.teledrive.core.crypto.HiddenMergeResult
  import com.drdisagree.teledrive.core.crypto.HiddenOrphanRecord
@@ -31578,7 +31622,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
  import com.drdisagree.teledrive.core.crypto.HiddenTombstoneRecord
  import com.drdisagree.teledrive.core.crypto.HiddenVaultCrypto
  import com.drdisagree.teledrive.core.crypto.HiddenVaultDoc
-@@ -25,6 +27,9 @@ import com.drdisagree.teledrive.core.crypto.StreamCrypto
+@@ -25,6 +29,9 @@ import com.drdisagree.teledrive.core.crypto.StreamCrypto
  import com.drdisagree.teledrive.core.crypto.WrappedKeyRepository
  import com.drdisagree.teledrive.core.crypto.mergeHiddenDocs
  import com.drdisagree.teledrive.core.files.AppStoragePaths
@@ -31588,7 +31632,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
  import com.drdisagree.teledrive.core.telegram.RemoteDocument
  import com.drdisagree.teledrive.core.telegram.TelegramAuthState
  import com.drdisagree.teledrive.core.telegram.TelegramClient
-@@ -42,6 +47,10 @@ import com.drdisagree.teledrive.presentation.applock.AuthBoundAliases
+@@ -42,6 +49,10 @@ import com.drdisagree.teledrive.presentation.applock.AuthBoundAliases
  import com.drdisagree.teledrive.presentation.applock.AuthBoundKeyStore
  import com.drdisagree.teledrive.presentation.applock.GochaoLock
  import java.io.File
@@ -31599,7 +31643,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
  import java.security.MessageDigest
  import java.security.SecureRandom
  import java.util.UUID
-@@ -54,18 +63,27 @@ import com.drdisagree.teledrive.presentation.pro.ShareLinks
+@@ -54,18 +65,27 @@ import com.drdisagree.teledrive.presentation.pro.ShareLinks
  import com.drdisagree.teledrive.presentation.platform.effectiveMimeType
  import kotlinx.coroutines.CancellationException
  import kotlinx.coroutines.CoroutineScope
@@ -31627,7 +31671,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
  
  /**
   * Hidden files encrypted vault.
-@@ -111,7 +129,8 @@ class HiddenVaultRepository(
+@@ -111,7 +131,8 @@ class HiddenVaultRepository(
      private val storagePaths: AppStoragePaths,
      private val gochaoLock: GochaoLock,
      private val shareLinks: ShareLinks,
@@ -31637,7 +31681,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
  ) {
      data class Entry(
          val record: HiddenEntryRecord,
-@@ -137,6 +156,14 @@ class HiddenVaultRepository(
+@@ -137,6 +158,14 @@ class HiddenVaultRepository(
          data class Blocked(val userId: Long, val message: String) : Status
      }
  
@@ -31652,13 +31696,16 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
      data class OpResult(
          val name: String,
          val ok: Boolean,
-@@ -175,6 +202,14 @@ class HiddenVaultRepository(
+@@ -175,6 +204,17 @@ class HiddenVaultRepository(
  
      // Decrypted image thumbs, memory only, cleared on lock: without this
      // every grid scroll re-downloaded and re-decrypted each photo.
 +    // Bounded concurrency for thumbnail decrypts: a fast grid
 +    // scroll must not start dozens of downloads/decrypts at once.
-+    private val thumbSemaphore = Semaphore(4)
++    // Adversarial re-check: 2, not 4 — each load holds the
++    // full plain photo in memory; on a 256 MB-heap phone
++    // four at once was an OOM path (see previewBytesLoad).
++    private val thumbSemaphore = Semaphore(2)
 +
 +    // One in-flight thumbnail load per entry: grid scroll/recompose
 +    // must not start the same full download+decrypt twice.
@@ -31667,7 +31714,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
      private val thumbCache = object : LinkedHashMap<String, ByteArray>(64, 0.75f, true) {
          override fun removeEldestEntry(
              eldest: MutableMap.MutableEntry<String, ByteArray>
-@@ -186,22 +221,123 @@ class HiddenVaultRepository(
+@@ -186,22 +226,123 @@ class HiddenVaultRepository(
      @Volatile private var entriesCache: List<Entry>? = null
      @Volatile private var entriesCacheUserId: Long? = null
      val cachedEntries: List<Entry>?
@@ -31687,9 +31734,9 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
 +        entriesCacheUserId = null
 +        _entriesState.value = null
 +    }
- 
-     private val warmScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
- 
++
++    private val warmScope = CoroutineScope(SupervisorJob() + Dispatchers.IO + safeCoroutineExceptionHandler("HiddenVault"))
++
 +    /**
 +     * Part7 item 33, truly app scope: a committed vault operation
 +     * (hide/unhide) runs as a child of this singleton's scope, not
@@ -31741,7 +31788,8 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
 +    @Volatile private var preScan: PreScan? = null
 +    @Volatile private var preScanInFlight = false
 +    @Volatile private var vaultWriteGeneration = 0L
-+
+ 
+-    private val warmScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 +    /**
 +     * Warm the sealed-document scan before unlock (PIN screen).
 +     * Best-effort and coalesced; never throws, never decrypts.
@@ -31773,7 +31821,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
 +            }
 +        }
 +    }
-+
+ 
      fun lock() {
          sessionPayload = null
          sessionUserId = null
@@ -31795,7 +31843,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
          }
      }
  
-@@ -214,6 +350,17 @@ class HiddenVaultRepository(
+@@ -214,6 +355,17 @@ class HiddenVaultRepository(
      @Volatile private var cachedCloudVaultUserId: Long? = null
  
      init {
@@ -31813,7 +31861,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
          // Account switch: the previous account's status/session must
          // never seed the next account's Hidden screen (wrong PIN pane
          // flash). Same signed-out set ProRepository clears on; a
-@@ -235,6 +382,12 @@ class HiddenVaultRepository(
+@@ -235,6 +387,12 @@ class HiddenVaultRepository(
                          cachedCloudVaultUserId = null
                          lock()
                      }
@@ -31826,7 +31874,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
                      else -> Unit
                  }
              }
-@@ -288,15 +441,28 @@ class HiddenVaultRepository(
+@@ -288,15 +446,28 @@ class HiddenVaultRepository(
          if (gochaoLock.hiddenHasPin(userId).first() ||
              prefs[privPinKey(userId)] != null
          ) return
@@ -31864,7 +31912,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
          dataStore.edit { it[publicKeyKey(userId)] = header.publicKey }
      }
  
-@@ -371,7 +537,13 @@ class HiddenVaultRepository(
+@@ -371,7 +542,13 @@ class HiddenVaultRepository(
              tr("A Hidden vault already exists for this Telegram account. Restore it with its recovery code.")
          }
          // Reuse the keypair generated during recovery setup (escrowed
@@ -31879,7 +31927,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
          val payload = pendingRecoveryPayload(userId) ?: run {
              val pair = vaultCrypto.generateKeyPair()
              HiddenKeyPayload(
-@@ -380,14 +552,15 @@ class HiddenVaultRepository(
+@@ -380,14 +557,15 @@ class HiddenVaultRepository(
                  vaultId = UUID.randomUUID().toString()
              )
          }
@@ -31897,7 +31945,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
              if (!pending.replaceExistingKeyDocs) {
                  val scan = scanVaultDocs()
                  check(!scan.truncated && !scan.incomplete) {
-@@ -396,11 +569,33 @@ class HiddenVaultRepository(
+@@ -396,11 +574,33 @@ class HiddenVaultRepository(
                  if (scan.docs.any { it.kind == DocKind.KEY }) {
                      setCloudVaultKnown(userId, true)
                  }
@@ -31933,7 +31981,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
              if (pending.replaceExistingKeyDocs) {
                  // Regenerate: old key docs go only after the new one verified.
                  deleteOtherKeyDocs(keepNewest = true)
-@@ -420,7 +615,7 @@ class HiddenVaultRepository(
+@@ -420,7 +620,7 @@ class HiddenVaultRepository(
      }
  
      /**
@@ -31942,7 +31990,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
       * Unlocked session wins. A set-up-but-locked vault fails (escrowing a
       * different key would brick recovery). No vault yet: generate the
       * keypair now, keep it device-wrapped as pending, and [prepareSetup]
-@@ -429,8 +624,17 @@ class HiddenVaultRepository(
+@@ -429,8 +629,17 @@ class HiddenVaultRepository(
       */
      suspend fun payloadForRecoveryEscrow(): Result<HiddenKeyPayload> = runCatching {
          val userId = requireUserId()
@@ -31961,7 +32009,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
          val hasLocalVault = gochaoLock.hiddenHasPin(userId).first() ||
              prefs[publicKeyKey(userId)] != null || prefs[privPinKey(userId)] != null
          check(!hasLocalVault) {
-@@ -448,6 +652,9 @@ class HiddenVaultRepository(
+@@ -448,6 +657,9 @@ class HiddenVaultRepository(
          check(scan.docs.none { it.kind == DocKind.KEY }) {
              tr("Hidden files already exist for this Telegram account. Restore them first, then set up recovery.")
          }
@@ -31971,7 +32019,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
          pendingRecoveryPayload(userId)?.let { return@runCatching it }
          val pair = vaultCrypto.generateKeyPair()
          val payload = HiddenKeyPayload(
-@@ -585,30 +792,45 @@ class HiddenVaultRepository(
+@@ -585,30 +797,45 @@ class HiddenVaultRepository(
          }.getOrNull()
      }
  
@@ -32021,7 +32069,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
                  Unit
              }
          }
-@@ -627,7 +849,7 @@ class HiddenVaultRepository(
+@@ -627,7 +854,7 @@ class HiddenVaultRepository(
       *   exist).
       * No positive proof either way (brand-new empty vault, scan
       * unreachable) does not block: the recovery release itself was
@@ -32030,7 +32078,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
       * 24-hour wait), and on a phone with no local key there is no
       * correct key to lose. A positive mismatch always blocks.
       */
-@@ -635,12 +857,13 @@ class HiddenVaultRepository(
+@@ -635,12 +862,13 @@ class HiddenVaultRepository(
          val mismatch = tr(
              "The recovered key doesn't match this Hidden vault, so nothing was changed. Your Hidden files stay as they were."
          )
@@ -32046,7 +32094,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
          val probe = ByteArray(32).also(random::nextBytes)
          val opened = runCatching {
              vaultCrypto.openWithPrivate(
-@@ -648,29 +871,46 @@ class HiddenVaultRepository(
+@@ -648,29 +876,46 @@ class HiddenVaultRepository(
                  vaultCrypto.sealToPublic(publicKey, "recovery-verify", probe)
              )
          }.getOrNull()
@@ -32101,7 +32149,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
                      val body = bytes?.let { envelopeBody(it, DocKind.HEADER) }
                      val header = body?.let {
                          runCatching {
-@@ -680,35 +920,63 @@ class HiddenVaultRepository(
+@@ -680,35 +925,63 @@ class HiddenVaultRepository(
                              )
                          }.getOrNull()
                      } ?: continue
@@ -32184,7 +32232,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
      }
  
      /**
-@@ -721,35 +989,128 @@ class HiddenVaultRepository(
+@@ -721,35 +994,128 @@ class HiddenVaultRepository(
       *   case (local key works, both work, no proof) the local key
       *   stays, so files readable now stay readable.
       */
@@ -32332,7 +32380,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
          fun opens(key: ByteArray): Boolean = captions.any { caption ->
              runCatching {
                  val blob = HiddenVaultCrypto.unb64(
-@@ -760,7 +1121,9 @@ class HiddenVaultRepository(
+@@ -760,7 +1126,9 @@ class HiddenVaultRepository(
          }
          if (opens(recovered) && !opens(existing)) {
              withContext(Dispatchers.IO) {
@@ -32343,7 +32391,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
              }
          }
      }
-@@ -803,13 +1166,20 @@ class HiddenVaultRepository(
+@@ -803,13 +1171,20 @@ class HiddenVaultRepository(
                      tr("That recovery code doesn't match this vault.")
                  }
              )
@@ -32366,7 +32414,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
              Unit
          }
      }
-@@ -840,8 +1210,15 @@ class HiddenVaultRepository(
+@@ -840,8 +1215,15 @@ class HiddenVaultRepository(
          runCatching {
              val payload = requireSession()
              check(sessionUserId == userId) { tr("Different Telegram account.") }
@@ -32384,7 +32432,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
              Unit
          }
      }
-@@ -880,6 +1257,13 @@ class HiddenVaultRepository(
+@@ -880,6 +1262,13 @@ class HiddenVaultRepository(
          val payload = runCatching {
              json.decodeFromString(HiddenKeyPayload.serializer(), String(plain, Charsets.UTF_8))
          }.getOrNull() ?: return false
@@ -32398,7 +32446,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
          startSession(userId, payload)
          return true
      }
-@@ -913,6 +1297,14 @@ class HiddenVaultRepository(
+@@ -913,6 +1302,14 @@ class HiddenVaultRepository(
      }
  
      private fun startSession(userId: Long, payload: HiddenKeyPayload) {
@@ -32413,7 +32461,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
          sessionUserId = userId
          sessionPayload = payload
          // Warm the entry list the moment the vault unlocks (PIN or
-@@ -923,7 +1315,8 @@ class HiddenVaultRepository(
+@@ -923,7 +1320,8 @@ class HiddenVaultRepository(
      private fun requireSession(): HiddenKeyPayload =
          sessionPayload ?: error(tr("Unlock Hidden files first."))
  
@@ -32423,7 +32471,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
          val plain = json.encodeToString(HiddenKeyPayload.serializer(), payload)
              .toByteArray(Charsets.UTF_8)
          val salt = ByteArray(16).also(random::nextBytes)
-@@ -935,10 +1328,20 @@ class HiddenVaultRepository(
+@@ -935,10 +1333,20 @@ class HiddenVaultRepository(
              wrappedKeyRepository.getOrCreate("hidden_vault_wrap_$userId")
          }
          val wrapped = streamCrypto.encryptBytes(outerKey, salt + sealed)
@@ -32444,7 +32492,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
          }
          cachedCloudVault = true
          cachedCloudVaultUserId = userId
-@@ -955,9 +1358,15 @@ class HiddenVaultRepository(
+@@ -955,9 +1363,15 @@ class HiddenVaultRepository(
          if (inner.size <= 16) return null
          val salt = inner.copyOfRange(0, 16)
          val sealed = inner.copyOfRange(16, inner.size)
@@ -32463,7 +32511,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
          return runCatching {
              json.decodeFromString(HiddenKeyPayload.serializer(), String(plain, Charsets.UTF_8))
          }.getOrNull()
-@@ -979,46 +1388,206 @@ class HiddenVaultRepository(
+@@ -979,46 +1393,206 @@ class HiddenVaultRepository(
      private class LoadResult(
          val merge: HiddenMergeResult,
          val entryDocIds: Map<String, Long>,
@@ -32697,7 +32745,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
              tr("Some Hidden files information couldn't be read from Telegram. Nothing was changed. Check your connection and try again.")
          }
          val locallyTombstoned = dataStore.data.first()[tombstonedKey(userId)].orEmpty()
-@@ -1030,7 +1599,37 @@ class HiddenVaultRepository(
+@@ -1030,7 +1604,37 @@ class HiddenVaultRepository(
          val entryDocIds = docs.filterIsInstance<HiddenVaultDoc.EntryDoc>()
              .groupBy { it.record.id }
              .mapValues { (_, group) -> group.minOf { it.docMessageId } }
@@ -32736,7 +32784,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
      }
  
      private fun decodeDoc(kind: DocKind, docMessageId: Long, plain: ByteArray): HiddenVaultDoc? =
-@@ -1053,6 +1652,66 @@ class HiddenVaultRepository(
+@@ -1053,6 +1657,66 @@ class HiddenVaultRepository(
              }
          }.getOrNull()
  
@@ -32803,7 +32851,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
      private fun infoFor(kind: DocKind): String = when (kind) {
          DocKind.ENTRY -> "entry"
          DocKind.TOMBSTONE -> "tombstone"
-@@ -1068,16 +1727,23 @@ class HiddenVaultRepository(
+@@ -1068,16 +1732,23 @@ class HiddenVaultRepository(
      private suspend fun cleanupAfterLoad(userId: Long, load: LoadResult) {
          if (load.truncated) return
          val merge = load.merge
@@ -32832,7 +32880,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
              }
              runCatching { deleteDoc(dead.docMessageId) }
          }
-@@ -1116,6 +1782,26 @@ class HiddenVaultRepository(
+@@ -1116,6 +1787,26 @@ class HiddenVaultRepository(
                  status.subscriptionOn && !status.checking && !status.isPro
          }
  
@@ -32859,7 +32907,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
      /**
       * A public share link must die before its file is hidden: hiding
       * first and failing to revoke would leave the file public while
-@@ -1134,13 +1820,118 @@ class HiddenVaultRepository(
+@@ -1134,13 +1825,118 @@ class HiddenVaultRepository(
          }
      }
  
@@ -32980,7 +33028,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
          val results = mutableListOf<OpResult>()
          for (file in files) {
              onProgress(file.name)
-@@ -1149,14 +1940,22 @@ class HiddenVaultRepository(
+@@ -1149,14 +1945,22 @@ class HiddenVaultRepository(
                      listOf(file.id) +
                          listOfNotNull(file.localPath?.let { "local:" + it })
                  )
@@ -33005,7 +33053,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
                      )
                  }
              )
-@@ -1168,7 +1967,17 @@ class HiddenVaultRepository(
+@@ -1168,7 +1972,17 @@ class HiddenVaultRepository(
       * Hide entry point for Files/Gallery/Preview. Plain flag-hiding no
       * longer exists: without a set-up vault nothing is hidden.
       */
@@ -33024,7 +33072,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
          when (val st = status()) {
              is Status.Ready -> Unit
              is Status.NotConnected ->
-@@ -1193,24 +2002,27 @@ class HiddenVaultRepository(
+@@ -1193,24 +2007,27 @@ class HiddenVaultRepository(
          }
      }
  
@@ -33059,7 +33107,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
              )
  
              // Vault copy + entry verified: now the plain original goes.
-@@ -1224,7 +2036,7 @@ class HiddenVaultRepository(
+@@ -1224,7 +2041,7 @@ class HiddenVaultRepository(
                  )
              }
              forgetPendingPlainDelete(userId, file.id)
@@ -33068,7 +33116,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
              purgeStaleUnhideCopies()
          } finally {
              plainTemp?.delete()
-@@ -1282,7 +2094,8 @@ class HiddenVaultRepository(
+@@ -1282,7 +2099,8 @@ class HiddenVaultRepository(
          folderId: String?,
          sourceFileId: String,
          origin: String,
@@ -33078,7 +33126,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
      ) {
              // Idempotent retry: if this exact entry already reached the
              // vault (previous attempt died after upload), just finish
-@@ -1296,7 +2109,16 @@ class HiddenVaultRepository(
+@@ -1296,7 +2114,16 @@ class HiddenVaultRepository(
              var alreadyThere = false
              val session = sessionPayload?.takeIf { sessionUserId == userId }
              if (session != null) {
@@ -33096,7 +33144,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
                  if (load != null) {
                      val sourceKey = if (origin == "phone") {
                          "phone:$originalPath"
-@@ -1306,7 +2128,12 @@ class HiddenVaultRepository(
+@@ -1306,7 +2133,12 @@ class HiddenVaultRepository(
                      effectiveEntryId = freshEntryId(
                          userId, sourceKey, plainHash, load.merge.tombstonedIds
                      )
@@ -33110,7 +33158,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
                          entry.id == effectiveEntryId ||
                              // A re-hide written by an older build under
                              // the tombstoned id (rescued by merge) is
-@@ -1324,24 +2151,73 @@ class HiddenVaultRepository(
+@@ -1324,24 +2156,73 @@ class HiddenVaultRepository(
              }
  
              if (!alreadyThere) {
@@ -33150,7 +33198,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
 +                                }
 +                            } else {
 +                                plainHash
-                             }
++                            }
 +                            withContext(Dispatchers.IO) {
 +                                plain.inputStream().use { raw ->
 +                                    skipFully(raw, offset)
@@ -33179,7 +33227,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
 +                                    plainSize = sliceSize,
 +                                    cipherSize = cipherFile.length()
 +                                )
-+                            }
+                             }
 +                        } finally {
 +                            cipherFile.delete()
                          }
@@ -33198,7 +33246,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
                      val record = HiddenEntryRecord(
                          id = effectiveEntryId,
                          name = name.take(255),
-@@ -1358,13 +2234,16 @@ class HiddenVaultRepository(
+@@ -1358,13 +2239,16 @@ class HiddenVaultRepository(
                          createdAt = now(),
                          sourceFileId = sourceFileId,
                          origin = origin,
@@ -33217,7 +33265,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
                      // Entry document read-back: exact bytes, full equality.
                      val readBack = downloadBytes(entryDoc)
                      check(
-@@ -1375,13 +2254,23 @@ class HiddenVaultRepository(
+@@ -1375,13 +2259,23 @@ class HiddenVaultRepository(
                          tr("Couldn't verify the Hidden files list in Telegram. The original is untouched — try again.")
                      }
                  } catch (e: Exception) {
@@ -33244,7 +33292,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
              }
  
      }
-@@ -1400,6 +2289,31 @@ class HiddenVaultRepository(
+@@ -1400,6 +2294,31 @@ class HiddenVaultRepository(
          // Share) is not a new Hidden file: it must always go back
          // into the vault, even after Pro ends.
          allowWhenProLocked: Boolean = false
@@ -33276,7 +33324,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
      ): List<OpResult> {
          when (val st = status()) {
              is Status.Ready -> Unit
-@@ -1418,13 +2332,16 @@ class HiddenVaultRepository(
+@@ -1418,13 +2337,16 @@ class HiddenVaultRepository(
          }
          return mutex.withLock {
              val userId = requireUserId()
@@ -33296,7 +33344,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
                  }
                      .fold(
                          onSuccess = { OpResult(file.name, true) },
-@@ -1432,7 +2349,10 @@ class HiddenVaultRepository(
+@@ -1432,7 +2354,10 @@ class HiddenVaultRepository(
                              if (it is CancellationException) throw it
                              OpResult(
                                  file.name, false,
@@ -33308,7 +33356,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
                              )
                          }
                      )
-@@ -1444,15 +2364,17 @@ class HiddenVaultRepository(
+@@ -1444,15 +2369,17 @@ class HiddenVaultRepository(
          userId: Long,
          publicKey: ByteArray,
          file: PhoneFile,
@@ -33331,7 +33379,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
          checkFreeSpace(plain.length())
          activeOps++
          try {
-@@ -1466,7 +2388,8 @@ class HiddenVaultRepository(
+@@ -1466,7 +2393,8 @@ class HiddenVaultRepository(
                  folderId = null,
                  sourceFileId = "",
                  origin = "phone",
@@ -33341,7 +33389,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
              )
              // Vault copy verified: now the phone original goes. If Android
              // refuses the delete, the file stays visible AND hidden safely;
-@@ -1476,7 +2399,12 @@ class HiddenVaultRepository(
+@@ -1476,7 +2404,12 @@ class HiddenVaultRepository(
                      tr("Hidden safely in your vault, but Android wouldn't remove the phone copy. It is still in your gallery — allow file access for Megh Drive, then hide it again to finish.")
                  )
              }
@@ -33355,7 +33403,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
          } finally {
              activeOps--
              maybeWipeTemp()
-@@ -1488,64 +2416,260 @@ class HiddenVaultRepository(
+@@ -1488,64 +2421,260 @@ class HiddenVaultRepository(
          doc: RemoteDocument,
          plainHash: String
      ): Boolean {
@@ -33643,7 +33691,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
          repeat(60 * 60) {
              val updated = fileRepository.getFile(file.id)
                  ?: error(tr("This file was removed before it could be hidden."))
-@@ -1556,24 +2680,142 @@ class HiddenVaultRepository(
+@@ -1556,24 +2685,142 @@ class HiddenVaultRepository(
                      if (expected == null ||
                          withContext(Dispatchers.IO) { sha256(local) } == expected
                      ) {
@@ -33792,7 +33840,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
          check(free > needed) {
              tr("Not enough free space on this phone to hide this file safely. Free some space and try again. The original is untouched.")
          }
-@@ -1583,18 +2825,35 @@ class HiddenVaultRepository(
+@@ -1583,18 +2830,35 @@ class HiddenVaultRepository(
      // B4: the vault copy is removed only after the plain copy is uploaded
      // to Telegram and verified there. Any failure keeps the entry hidden.
  
@@ -33830,7 +33878,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
              results += outcome.fold(
                  onSuccess = { restored ->
                      OpResult(
-@@ -1604,9 +2863,13 @@ class HiddenVaultRepository(
+@@ -1604,9 +2868,13 @@ class HiddenVaultRepository(
                      )
                  },
                  onFailure = {
@@ -33845,7 +33893,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
                      )
                  }
              )
-@@ -1619,7 +2882,8 @@ class HiddenVaultRepository(
+@@ -1619,7 +2887,8 @@ class HiddenVaultRepository(
          userId: Long,
          payload: HiddenKeyPayload,
          entry: Entry,
@@ -33855,7 +33903,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
      ): Pair<String?, String?> {
          activeOps++
          try {
-@@ -1629,48 +2893,96 @@ class HiddenVaultRepository(
+@@ -1629,48 +2898,96 @@ class HiddenVaultRepository(
                  privateKey, "file-key:${record.id}",
                  HiddenVaultCrypto.unb64(record.wrappedFileKey)
              ) ?: error(tr("This hidden file couldn't be opened. It stays hidden safely."))
@@ -33966,7 +34014,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
                  return null to restoredPath
              }
              val folderId = record.folderId?.takeIf { fileRepository.getFolder(it) != null }
-@@ -1681,20 +2993,50 @@ class HiddenVaultRepository(
+@@ -1681,20 +2998,50 @@ class HiddenVaultRepository(
                  is AppResult.Failure ->
                      error(tr("Couldn't bring this file back. It stays hidden safely."))
              }
@@ -34024,7 +34072,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
              return imported.id to null
          } finally {
              activeOps--
-@@ -1707,54 +3049,407 @@ class HiddenVaultRepository(
+@@ -1707,54 +3054,407 @@ class HiddenVaultRepository(
       * message id present, document readable, size sane for plain or
       * encrypt-uploads mode. Throws (entry stays hidden) on failure/timeout.
       */
@@ -34462,7 +34510,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
                  if (entry.docMessageId != 0L) {
                      runCatching { deleteDoc(entry.docMessageId) }
                  }
-@@ -1773,12 +3468,26 @@ class HiddenVaultRepository(
+@@ -1773,12 +3473,26 @@ class HiddenVaultRepository(
          userId: Long,
          payload: HiddenKeyPayload,
          entryId: String
@@ -34492,20 +34540,21 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
          val doc = uploadBytes(envelope(DocKind.TOMBSTONE, sealed), DocKind.TOMBSTONE)
          val readBack = downloadBytes(doc)
          check(
-@@ -1791,35 +3500,106 @@ class HiddenVaultRepository(
+@@ -1791,35 +3505,113 @@ class HiddenVaultRepository(
          }
      }
  
 -    /** Decrypted preview bytes for an image entry; hash-checked (M3). */
+-    suspend fun previewBytes(entry: Entry, maxBytes: Long = 12L * 1024 * 1024): ByteArray? {
 +    /**
 +     * Decrypted thumbnail bytes for an image entry; hash-checked
 +     * (M3) on the full plain file, then downscaled before caching
 +     * so the memory cache holds small thumbs, not whole photos.
 +     * Only caller is the vault grid cell. Memory only, cleared on
 +     * lock; never handed out after lock/account switch. At most
-+     * 4 downloads/decrypts run at once.
++     * 2 downloads/decrypts run at once.
 +     */
-     suspend fun previewBytes(entry: Entry, maxBytes: Long = 12L * 1024 * 1024): ByteArray? {
++    suspend fun previewBytes(entry: Entry, maxBytes: Long = 8L * 1024 * 1024): ByteArray? {
 +        // Dedupe: the same cell scrolling back in (or two cells for
 +        // one entry) joins the load already running instead of
 +        // downloading+decrypting the full photo again. The load
@@ -34522,6 +34571,10 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
 +        }
 +        try {
 +            return load.await()
++        } catch (_: OutOfMemoryError) {
++            // A thumb is never worth crashing the app for.
++            synchronized(thumbCache) { thumbCache.clear() }
++            return null
 +        } finally {
 +            synchronized(thumbInFlight) {
 +                if (thumbInFlight[entry.id] === load) {
@@ -34607,6 +34660,9 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
                  }
 -                if (sha256(plainFile) != record.plainHash) null else plainFile.readBytes()
 -                    .also { bytes -> synchronized(thumbCache) { thumbCache[entry.id] = bytes } }
++            } catch (_: OutOfMemoryError) {
++                synchronized(thumbCache) { thumbCache.clear() }
++                null
 +            } catch (_: Exception) {
 +                null
 +            } finally {
@@ -34622,7 +34678,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
          }
      }
  
-@@ -1842,23 +3622,20 @@ class HiddenVaultRepository(
+@@ -1842,23 +3634,20 @@ class HiddenVaultRepository(
                  HiddenVaultCrypto.unb64(record.wrappedFileKey)
              ) ?: return null
              try {
@@ -34656,7 +34712,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
                      target.parentFile?.deleteRecursively()
                      return null
                  }
-@@ -1878,34 +3655,206 @@ class HiddenVaultRepository(
+@@ -1878,34 +3667,206 @@ class HiddenVaultRepository(
          }
      }
  
@@ -34880,7 +34936,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
      /**
       * Old plain-hidden files (pre-vault) are secured into the encrypted
       * vault automatically when Hidden opens — no banner, no tap needed.
-@@ -1926,10 +3875,11 @@ class HiddenVaultRepository(
+@@ -1926,10 +3887,11 @@ class HiddenVaultRepository(
          rememberPendingOrphan(userId, messageId)
          // Also leave a sealed orphan document so another phone can clean up.
          runCatching {
@@ -34894,7 +34950,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
              uploadBytes(envelope(DocKind.ORPHAN, sealed), DocKind.ORPHAN)
          }
      }
-@@ -1946,6 +3896,10 @@ class HiddenVaultRepository(
+@@ -1946,6 +3908,10 @@ class HiddenVaultRepository(
      }
  
      private suspend fun retryPendingLocked(userId: Long) {
@@ -34905,7 +34961,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
          val pending = dataStore.data.first()[pendingPlainDeleteKey(userId)].orEmpty()
          for (fileId in pending) {
              val file = fileRepository.getFile(fileId)
-@@ -1973,7 +3927,7 @@ class HiddenVaultRepository(
+@@ -1973,7 +3939,7 @@ class HiddenVaultRepository(
       * (including the old hidden-unhide/ location) are purged. A staging
       * copy still referenced as a visible file's local copy is kept.
       */
@@ -34914,7 +34970,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
          runCatching {
              val referenced = fileRepository
                  .observeFiles(FileQuerySpec(showHidden = true, showArchived = true))
-@@ -1987,6 +3941,11 @@ class HiddenVaultRepository(
+@@ -1987,6 +3953,11 @@ class HiddenVaultRepository(
              for (root in roots) {
                  if (!root.exists()) continue
                  root.walkBottomUp().forEach { file ->
@@ -34926,7 +34982,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
                      if (file.isFile && file.absolutePath !in referenced) file.delete()
                      if (file.isDirectory && file != root &&
                          file.listFiles().isNullOrEmpty()
-@@ -2035,7 +3994,12 @@ class HiddenVaultRepository(
+@@ -2035,7 +4006,12 @@ class HiddenVaultRepository(
          }
      }
  
@@ -34940,7 +34996,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
  
      private class ScanResult(
          val docs: List<FoundDoc>,
-@@ -2081,17 +4045,23 @@ class HiddenVaultRepository(
+@@ -2081,17 +4057,23 @@ class HiddenVaultRepository(
          val chatId = storageChatId()
          val candidates = mutableListOf<RemoteDocument>()
          var fromMessageId = 0L
@@ -34971,7 +35027,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
              fromMessageId = page.nextFromMessageId
          }
          // Small index documents are sealed to the vault public key, so
-@@ -2102,49 +4072,136 @@ class HiddenVaultRepository(
+@@ -2102,49 +4084,136 @@ class HiddenVaultRepository(
          val small = candidates.filter { it.sizeBytes <= MAX_INDEX_BYTES }
          found += candidates.filter { it.sizeBytes > MAX_INDEX_BYTES }
              .map { FoundDoc(DocKind.CIPHERTEXT, it) }
@@ -35140,7 +35196,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
      }
  
      private fun classify(bytes: ByteArray): DocKind? {
-@@ -2152,7 +4209,15 @@ class HiddenVaultRepository(
+@@ -2152,7 +4221,15 @@ class HiddenVaultRepository(
              return DocKind.fromByte(bytes[MAGIC.size])
          }
          // StreamCrypto ciphertext starts with its own magic.
@@ -35157,7 +35213,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
      }
  
      private suspend fun findVaultDocs(): List<FoundDoc> = scanVaultDocs().docs
-@@ -2185,6 +4250,10 @@ class HiddenVaultRepository(
+@@ -2185,6 +4262,10 @@ class HiddenVaultRepository(
              .forEach { runCatching { deleteDoc(it.remote.messageId) } }
      }
  
@@ -35168,7 +35224,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
      private suspend fun uploadHeaderDoc(payload: HiddenKeyPayload) {
          val header = HiddenHeaderRecord(
              vaultId = payload.vaultId,
-@@ -2193,14 +4262,44 @@ class HiddenVaultRepository(
+@@ -2193,14 +4274,44 @@ class HiddenVaultRepository(
          )
          val plain = json.encodeToString(HiddenHeaderRecord.serializer(), header)
              .toByteArray(Charsets.UTF_8)
@@ -35215,7 +35271,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
  
      private suspend fun uploadBytes(bytes: ByteArray, kind: DocKind): RemoteDocument {
          val temp = File(vaultTempDir(), "up-${UUID.randomUUID()}")
-@@ -2213,6 +4312,7 @@ class HiddenVaultRepository(
+@@ -2213,6 +4324,7 @@ class HiddenVaultRepository(
      }
  
      private suspend fun uploadFile(file: File, kind: DocKind): RemoteDocument {
@@ -35223,7 +35279,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
          var uploaded: RemoteDocument? = null
          telegramClient.uploadDocument(
              chatId = storageChatId(),
-@@ -2236,16 +4336,104 @@ class HiddenVaultRepository(
+@@ -2236,16 +4348,104 @@ class HiddenVaultRepository(
          }
      }
  
@@ -35335,7 +35391,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..376bcece244e8330e084019a8a321177
      }
  
      // ------------------------------------------------------------------ misc
-@@ -2319,11 +4507,21 @@ class HiddenVaultRepository(
+@@ -2319,11 +4519,21 @@ class HiddenVaultRepository(
          /** ManifestCodec's encrypted-caption prefix (content-key proof). */
          private const val ENCRYPTED_MANIFEST_PREFIX = "tde1:"
          private val MAGIC = byteArrayOf(0x4D, 0x47, 0x56, 0x31) // "MGV1"
@@ -36562,7 +36618,7 @@ index 9584472f7b88c314ad89300c795ae33c37aee0ff..7ce8407f73a05e35f20adfe0a9857e82
 +
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/AppNavHost.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/AppNavHost.kt
-index ee6c34d0161b25d1df5da1c0b0bfd747a1e8fbeb..6422faecfa03ea89bf048aaadc8053d9a25ef605 100644
+index ee6c34d0161b25d1df5da1c0b0bfd747a1e8fbeb..3ea3a624d45ef74dec710743ee89028907b0eb63 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/AppNavHost.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/AppNavHost.kt
 @@ -1,10 +1,32 @@
@@ -36610,7 +36666,7 @@ index ee6c34d0161b25d1df5da1c0b0bfd747a1e8fbeb..6422faecfa03ea89bf048aaadc8053d9
  import com.drdisagree.teledrive.presentation.navigateTopLevel
  import com.drdisagree.teledrive.presentation.platform.LocalPlatformScreens
  import com.drdisagree.teledrive.presentation.navigation.NavigationTransitions.isPeerSwitch
-@@ -27,26 +52,214 @@ import com.drdisagree.teledrive.presentation.onboarding.OnboardingScreen
+@@ -27,26 +52,210 @@ import com.drdisagree.teledrive.presentation.onboarding.OnboardingScreen
  import com.drdisagree.teledrive.presentation.search.SearchScreen
  import com.drdisagree.teledrive.presentation.proxy.ProxyScreen
  import com.drdisagree.teledrive.presentation.settings.ExclusionsScreen
@@ -36691,16 +36747,12 @@ index ee6c34d0161b25d1df5da1c0b0bfd747a1e8fbeb..6422faecfa03ea89bf048aaadc8053d9
 +    val appUpdater = rememberAppUpdater()
 +    updaterForLifecycle.value = appUpdater
 +    // Panel force-update (Claude item 6): tell the updater at once,
-+    // including when the switch flips mid-entry. Play build: this
-+    // asks Play even with auto-check off and un-hides an update the
-+    // user already answered "Later" to this entry; the prompt then
-+    // shows without Later (below). Website build ignores this —
-+    // its forced dialog reads proStatus.forceUpdate directly.
++    // including when the switch flips mid-entry. Both builds
++    // trigger a check even with auto-check off; Later always
++    // shows and holds for this entry (fix29 approved card).
 +    LaunchedEffect(appUpdater, proStatus.forceUpdate) {
-+        if (proStatus.forceUpdate) {
-+            com.drdisagree.teledrive.presentation.update
-+                .UpdatePromptLater.playVersionCode.value = null
-+        }
++        // Fix29: forceUpdate still triggers checks, but never
++        // clears this entry's Later or hides the Later button.
 +        appUpdater.setForceUpdate(proStatus.forceUpdate)
 +    }
 +    // The auto update-check switch gates every automatic check
@@ -36826,7 +36878,7 @@ index ee6c34d0161b25d1df5da1c0b0bfd747a1e8fbeb..6422faecfa03ea89bf048aaadc8053d9
          enterTransition = {
              val tab = tabSwitch.forward
              when {
-@@ -85,70 +298,163 @@ fun AppNavHost(
+@@ -85,70 +294,163 @@ fun AppNavHost(
                  onOpenProxy = { navController.navigateOnce(Route.Proxy) },
                  onFinished = {
                      navController.navigateOnce(Route.Home) {
@@ -37016,7 +37068,7 @@ index ee6c34d0161b25d1df5da1c0b0bfd747a1e8fbeb..6422faecfa03ea89bf048aaadc8053d9
                      onReplaceFolder = { survivorId ->
                          navController.navigate(Route.Files(survivorId)) {
                              popUpTo(filesRoute) { inclusive = true }
-@@ -160,27 +466,33 @@ fun AppNavHost(
+@@ -160,27 +462,33 @@ fun AppNavHost(
          composable<Route.Gallery> {
              UnderBottomBar {
                  val unfiledAlbumName = stringResource(Res.string.album_not_in_folder)
@@ -37065,7 +37117,7 @@ index ee6c34d0161b25d1df5da1c0b0bfd747a1e8fbeb..6422faecfa03ea89bf048aaadc8053d9
          }
          composable<Route.Preview>(
              enterTransition = { NavigationTransitions.previewEnter() },
-@@ -220,6 +532,11 @@ fun AppNavHost(
+@@ -220,6 +528,11 @@ fun AppNavHost(
                  onOpenFolder = { navController.navigateOnce(Route.Files(it)) }
              )
          }
@@ -37077,7 +37129,7 @@ index ee6c34d0161b25d1df5da1c0b0bfd747a1e8fbeb..6422faecfa03ea89bf048aaadc8053d9
          composable<Route.NoteEditor> {
              NoteEditorScreen(onBack = { navController.popBackStackOnce() })
          }
-@@ -227,14 +544,107 @@ fun AppNavHost(
+@@ -227,14 +540,107 @@ fun AppNavHost(
              ChannelsScreen(onBack = { navController.popBackStackOnce() })
          }
          composable<Route.Trash> {
@@ -37187,7 +37239,7 @@ index ee6c34d0161b25d1df5da1c0b0bfd747a1e8fbeb..6422faecfa03ea89bf048aaadc8053d9
                      }
                  )
              }
-@@ -247,11 +657,13 @@ fun AppNavHost(
+@@ -247,11 +653,13 @@ fun AppNavHost(
              SettingsSectionScreen(
                  section = section,
                  onOpenChannels = { navController.navigateOnce(Route.Channels) },
@@ -37202,7 +37254,7 @@ index ee6c34d0161b25d1df5da1c0b0bfd747a1e8fbeb..6422faecfa03ea89bf048aaadc8053d9
                          popUpTo(0) { inclusive = true }
                      }
                  }
-@@ -263,16 +675,114 @@ fun AppNavHost(
+@@ -263,16 +671,112 @@ fun AppNavHost(
          composable<Route.Proxy> {
              ProxyScreen(onBack = { navController.popBackStackOnce() })
          }
@@ -37244,10 +37296,9 @@ index ee6c34d0161b25d1df5da1c0b0bfd747a1e8fbeb..6422faecfa03ea89bf048aaadc8053d9
 +            is com.drdisagree.teledrive.presentation.update.UpdaterState.Failed -> st.key
 +            else -> null
 +        }
-+        // "Later" (offered only when not forced, or when forced but
-+        // the download/install FAILED) hides this version for this
-+        // entry; a newer version or the next fresh entry prompts
-+        // again. Forced while the update can proceed is unchanged.
++        // "Later" (always offered, also while downloading)
++        // hides this version for this entry; a newer version
++        // or the next fresh entry prompts again.
 +        // Fix24 item 11: the switch gated the CHECKS but not the
 +        // dialog itself, so a retained Available state (manual
 +        // check, notification, switch turned off after a check,
@@ -37266,6 +37317,10 @@ index ee6c34d0161b25d1df5da1c0b0bfd747a1e8fbeb..6422faecfa03ea89bf048aaadc8053d9
 +                forced = proStatus.forceUpdate,
 +                onLater = {
 +                    laterVersion = offered ?: laterVersion
++                    // Tell the updater too: Later/Back during
++                    // the download suppresses the installer
++                    // auto-launch on completion.
++                    appUpdater.dismiss()
 +                    com.drdisagree.teledrive.presentation.update
 +                        .UpdatePromptLater.clearManualPrompt()
 +                }
@@ -37277,11 +37332,10 @@ index ee6c34d0161b25d1df5da1c0b0bfd747a1e8fbeb..6422faecfa03ea89bf048aaadc8053d9
 +        // entry after closing the app asks Play again.
 +        var laterPlayVersionCode by com.drdisagree.teledrive.presentation.update.UpdatePromptLater.playVersionCode
 +        val playOffered = playUpdateVersionCode
-+        // Forced (panel): an earlier "Later" this entry must not
-+        // keep the prompt hidden, and the dialog offers no Later.
++        // Later holds for this entry, forced or not.
 +        if (updatePromptAllowed &&
 +            playOffered != null &&
-+            (proStatus.forceUpdate || playOffered != laterPlayVersionCode)
++            playOffered != laterPlayVersionCode
 +        ) {
 +            com.drdisagree.teledrive.presentation.update.PlayUpdatePromptDialog(
 +                forced = proStatus.forceUpdate,
@@ -37293,14 +37347,10 @@ index ee6c34d0161b25d1df5da1c0b0bfd747a1e8fbeb..6422faecfa03ea89bf048aaadc8053d9
 +                    appUpdater.startPlayUpdate()
 +                },
 +                onLater = {
-+                    // Forced: no Later escape (the dialog hides the
-+                    // button and Back; this guard is the backstop).
-+                    if (!proStatus.forceUpdate) {
-+                        laterPlayVersionCode = playOffered
-+                        com.drdisagree.teledrive.presentation.update
-+                            .UpdatePromptLater.clearManualPrompt()
-+                        appUpdater.dismiss()
-+                    }
++                    laterPlayVersionCode = playOffered
++                    com.drdisagree.teledrive.presentation.update
++                        .UpdatePromptLater.clearManualPrompt()
++                    appUpdater.dismiss()
 +                }
 +            )
 +        }
@@ -41377,10 +41427,18 @@ index 0000000000000000000000000000000000000000..e8b36e1f3fe7d53255a653f98fbab997
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProRepository.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProRepository.kt
-index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c156143a8cc 100644
+index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..45f46b0e1c031216cf518483b1a7282c63077282 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProRepository.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ProRepository.kt
-@@ -99,6 +99,14 @@ data class ProStatus(
+@@ -1,5 +1,7 @@
+ package com.drdisagree.teledrive.presentation.pro
+ 
++import com.drdisagree.teledrive.core.common.safeCoroutineExceptionHandler
++
+ import com.drdisagree.teledrive.presentation.common.tr
+ import com.drdisagree.teledrive.presentation.common.trf
+ 
+@@ -99,6 +101,14 @@ data class ProStatus(
       * trial/paid/expired decision itself is unchanged.
       */
      val checking: Boolean = true,
@@ -41395,7 +41453,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
      /**
       * True once a Telegram account is signed in (or its cached snapshot
       * was restored), even while [checking] still waits for the server.
-@@ -132,11 +140,23 @@ data class ProStatus(
+@@ -132,11 +142,23 @@ data class ProStatus(
      val referralCodeDiscountPct: Int = 10,
      val referralRewardDiscountPct: Int = 50,
      val discountQueue: List<Int> = emptyList(),
@@ -41420,7 +41478,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
      /** Pro time earned from referrals (friend bonus and/or claimed rewards). */
      val referralUntil: Long? = null,
      /** True once a friend's code was applied to this account. */
-@@ -176,7 +196,18 @@ data class ProStatus(
+@@ -176,7 +198,18 @@ data class ProStatus(
       * answer and not the built-in default. Until then the plan state
       * is unknown and Pro features stay locked (see [locked]).
       */
@@ -41440,7 +41498,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
  ) {
      /** Where "Visit our website" goes right now. */
      val websiteUrl: String
-@@ -186,6 +217,39 @@ data class ProStatus(
+@@ -186,6 +219,39 @@ data class ProStatus(
      val referralActive: Boolean
          get() = referralUntil != null && referralUntil > ProClock.now()
  
@@ -41480,7 +41538,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
      /** Reward cycles ready to claim right now. */
      /** Discount for the next package purchase, or null when none is saved
       *  (or the panel switched discounts off; saved ones are kept). */
-@@ -193,12 +257,33 @@ data class ProStatus(
+@@ -193,12 +259,33 @@ data class ProStatus(
          get() = if (referralDiscountEnabled) discountQueue.firstOrNull() else null
  
      val referralClaimable: Int
@@ -41517,7 +41575,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
  
      val inTrial: Boolean
          get() = !hasPaidPlan && !freeForever && trialUntil != null && trialUntil > ProClock.now()
-@@ -231,9 +316,13 @@ data class ProStatus(
+@@ -231,9 +318,13 @@ data class ProStatus(
          // (checking is false then). A plan still being checked after
          // a fresh login does not count until the server answers.
          if (isPro && !checking) return false
@@ -41534,7 +41592,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
          // Subscription on and not verified Pro, or the panel state
          // was never verified on this phone: locked until it is.
          return true
-@@ -250,6 +339,10 @@ data class ProStatus(
+@@ -250,6 +341,10 @@ data class ProStatus(
              ).maxOrNull() ?: return null
              val now = ProClock.now()
              if (until <= now) return 0
@@ -41545,8 +41603,12 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
              val zone = java.time.ZoneId.systemDefault()
              val today = java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
              val end = java.time.Instant.ofEpochMilli(until).atZone(zone).toLocalDate()
-@@ -314,7 +407,37 @@ class ProRepository(
-     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+@@ -311,10 +406,40 @@ class ProRepository(
+         is TelegramAuthState.Closed -> true
+         else -> false
+     }
+-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
++    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + safeCoroutineExceptionHandler("Pro"))
      private val refreshLock = Mutex()
      private var lastRefreshAt = 0L
 +    /** Last refresh attempt, success or not (poll de-dupe, item 71). */
@@ -41583,13 +41645,13 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
  
      /** Set by the UI once, so the dashboard can show which build each user runs. */
      @Volatile
-@@ -332,8 +455,78 @@ class ProRepository(
+@@ -332,8 +457,78 @@ class ProRepository(
          runCatching {
              kotlinx.coroutines.withTimeoutOrNull(15_000L) { cacheEnforced.await() }
          }
 +        enforceExpiryNow()
-+    }
-+
+     }
+ 
 +    /**
 +     * Re-applies the stored limits for the plan as the clock says it
 +     * is NOW, with no network: a plan/trial/referral that ran out
@@ -41606,8 +41668,8 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
 +        runCatching {
 +            publishMutex.withLock { applyLimits(_status.value) }
 +        }
-     }
- 
++    }
++
 +    private var expiryJob: kotlinx.coroutines.Job? = null
 +
 +    /**
@@ -41662,7 +41724,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
      private val _status = MutableStateFlow(ProStatus())
      val status: StateFlow<ProStatus> = _status.asStateFlow()
  
-@@ -354,7 +547,12 @@ class ProRepository(
+@@ -354,7 +549,12 @@ class ProRepository(
          val code = referralCodeFor(telegramId)
          if (_cachedReferralCode.value == code) return
          _cachedReferralCode.value = code
@@ -41676,7 +41738,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
      }
  
      private suspend fun clearReferralCode() {
-@@ -362,8 +560,16 @@ class ProRepository(
+@@ -362,8 +562,16 @@ class ProRepository(
          runCatching { dataStore.edit { it.remove(CACHED_REF_CODE) } }
      }
  
@@ -41694,7 +41756,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
          _cachedReferralCode.value = null
          _cachedReferralFriends.value = emptyList()
          _status.value = _status.value.copy(
-@@ -371,8 +577,9 @@ class ProRepository(
+@@ -371,8 +579,9 @@ class ProRepository(
              lastPlan = null, lastExpiresAt = null,
              trialUntil = null, trialStartedAt = null, freeForever = false,
              referralCount = 0, referralClaimedCycles = 0,
@@ -41705,7 +41767,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
          )
          runCatching {
              dataStore.edit {
-@@ -385,29 +592,72 @@ class ProRepository(
+@@ -385,29 +594,72 @@ class ProRepository(
                  it.remove(CACHED_REF_APPLIED); it.remove(CACHED_REF_CODE)
                  it.remove(CACHED_DISCOUNT_QUEUE)
                  it.remove(CACHED_REF_FRIENDS); it.remove(CACHED_REF_OWNER)
@@ -41783,7 +41845,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
                      plan = plan,
                      expiresAt = expires,
                      startedAt = saved[CACHED_STARTED]?.takeIf { it > 0 },
-@@ -422,9 +672,9 @@ class ProRepository(
+@@ -422,9 +674,9 @@ class ProRepository(
                      proFeatures = saved[CACHED_FEATURES]?.let(::splitKeys) ?: ProFeature.BALANCED_KEYS,
                      freeMaxFileMb = saved[CACHED_FREE_MB] ?: 500,
                      freeTrashDays = saved[CACHED_FREE_TRASH] ?: 7,
@@ -41795,7 +41857,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
                      forceUpdate = saved[CACHED_FORCE_UPDATE] ?: false,
                      dismissedNotice = saved[DISMISSED_NOTICE].orEmpty(),
                      referralEnabled = saved[CACHED_REF_ENABLED] ?: false,
-@@ -438,8 +688,17 @@ class ProRepository(
+@@ -438,8 +690,17 @@ class ProRepository(
                          ?.split(",")?.mapNotNull { it.trim().toIntOrNull() }
                          ?.filter { it in 1..90 }.orEmpty(),
                      trialDays = saved[CACHED_TRIAL_DAYS] ?: 7,
@@ -41813,7 +41875,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
                      referralUntil = saved[CACHED_REF_UNTIL]?.takeIf { it > 0 },
                      referralCodeApplied = saved[CACHED_REF_APPLIED] ?: false,
                      phoneTransferEnabled = saved[CACHED_PHONE_TRANSFER] ?: true,
-@@ -465,20 +724,30 @@ class ProRepository(
+@@ -465,20 +726,30 @@ class ProRepository(
                      grafexoAgencyFacebook = saved[CACHED_AGENCY_FB].orEmpty(),
                      grafexoGlobalWebsite = saved[CACHED_GLOBAL_WEB].orEmpty(),
                      grafexoGlobalFacebook = saved[CACHED_GLOBAL_FB].orEmpty(),
@@ -41851,7 +41913,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
              }
              cacheEnforced.complete(Unit)
              refresh(force = true)
-@@ -495,7 +764,8 @@ class ProRepository(
+@@ -495,7 +766,8 @@ class ProRepository(
                      is TelegramAuthState.WaitingForPassword,
                      is TelegramAuthState.RegistrationRequired,
                      is TelegramAuthState.LoggingOut,
@@ -41861,7 +41923,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
                      is TelegramAuthState.Ready -> {
                          // Login just finished (or a signed-in start with
                          // no cached snapshot): mark signed-in now so the
-@@ -541,7 +811,16 @@ class ProRepository(
+@@ -541,7 +813,16 @@ class ProRepository(
          pollJob = scope.launch {
              while (true) {
                  kotlinx.coroutines.delay(FOREGROUND_POLL_MS)
@@ -41879,7 +41941,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
              }
          }
      }
-@@ -573,32 +852,182 @@ class ProRepository(
+@@ -573,32 +854,182 @@ class ProRepository(
          }
      }
  
@@ -42072,7 +42134,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
              // Trial start lives on the server per Telegram account
              // (users/{id}.trialStartedAt, set once, never reset), so a
              // reinstall or new sign-in cannot restart the free trial.
-@@ -606,24 +1035,66 @@ class ProRepository(
+@@ -606,24 +1037,66 @@ class ProRepository(
              // trial is invented locally.
              val cachedTrial = dataStore.data.first()[CACHED_TRIAL_START]
                  ?: dataStore.data.first()[CACHED_FIRST_SEEN]
@@ -42144,7 +42206,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
              }
              val referral = runCatching {
                  referralState(user.id, config, trialEnd, subscription?.expiresAt)
-@@ -647,15 +1118,20 @@ class ProRepository(
+@@ -647,15 +1120,20 @@ class ProRepository(
                      referralCodeApplied = referral?.codeApplied
                          ?: _status.value.referralCodeApplied,
                      discountQueue = referral?.discountQueue
@@ -42168,7 +42230,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
              false
          }
      }
-@@ -665,16 +1141,25 @@ class ProRepository(
+@@ -665,16 +1143,25 @@ class ProRepository(
          val active = subscription?.takeIf { it.isActive }
          publish(_status.value.copy(
              plan = active?.plan, expiresAt = active?.expiresAt, known = true, checking = false,
@@ -42199,7 +42261,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
          } else if (firstSeen == null) {
              // Config-only update (signed out / not connected yet): keep
              // the cached trial instead of wiping it from memory and
-@@ -692,9 +1177,9 @@ class ProRepository(
+@@ -692,9 +1179,9 @@ class ProRepository(
              proFeatures = config.proFeatures,
              freeMaxFileMb = config.freeMaxFileMb,
              freeTrashDays = config.freeTrashDays,
@@ -42211,7 +42273,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
              forceUpdate = config.forceUpdate,
              referralEnabled = config.referralEnabled,
              referralFriendDays = config.referralFriendDays,
-@@ -703,7 +1188,8 @@ class ProRepository(
+@@ -703,7 +1190,8 @@ class ProRepository(
              referralDiscountEnabled = config.referralDiscountEnabled,
              referralCodeDiscountPct = config.referralCodeDiscountPct,
              referralRewardDiscountPct = config.referralRewardDiscountPct,
@@ -42221,7 +42283,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
              phoneTransferEnabled = config.phoneTransferEnabled,
              tutorialEnabled = config.tutorialEnabled,
              tutorialBnUrl = config.tutorialBnUrl,
-@@ -728,12 +1214,30 @@ class ProRepository(
+@@ -728,12 +1216,30 @@ class ProRepository(
              grafexoGlobalWebsite = config.grafexoGlobalWebsite,
              grafexoGlobalFacebook = config.grafexoGlobalFacebook,
              configLoaded = true,
@@ -42254,7 +42316,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
          dataStore.edit {
              ProClock.floor().takeIf { it > 0L }?.let { floor -> it[CLOCK_FLOOR] = floor }
              it[CACHED_PLAN] = next.plan.orEmpty()
-@@ -757,6 +1261,8 @@ class ProRepository(
+@@ -757,6 +1263,8 @@ class ProRepository(
              it[CACHED_REF_REWARD_DAYS] = next.referralRewardDays
              it[CACHED_REF_COUNT] = next.referralCount
              it[CACHED_REF_CLAIMED] = next.referralClaimedCycles
@@ -42263,7 +42325,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
              it[CACHED_REF_UNTIL] = next.referralUntil ?: 0L
              it[CACHED_REF_APPLIED] = next.referralCodeApplied
              it[CACHED_REF_DISCOUNT_ON] = next.referralDiscountEnabled
-@@ -764,6 +1270,7 @@ class ProRepository(
+@@ -764,6 +1272,7 @@ class ProRepository(
              it[CACHED_REF_REWARD_PCT] = next.referralRewardDiscountPct
              it[CACHED_DISCOUNT_QUEUE] = next.discountQueue.joinToString(",")
              it[CACHED_TRIAL_DAYS] = next.trialDays
@@ -42271,7 +42333,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
              it[CACHED_PHONE_TRANSFER] = next.phoneTransferEnabled
              it[CACHED_TUTORIAL_ON] = next.tutorialEnabled
              it[CACHED_TUTORIAL_BN] = next.tutorialBnUrl
-@@ -788,6 +1295,7 @@ class ProRepository(
+@@ -788,6 +1297,7 @@ class ProRepository(
              it[CACHED_GLOBAL_WEB] = next.grafexoGlobalWebsite
              it[CACHED_GLOBAL_FB] = next.grafexoGlobalFacebook
              it[CACHED_CONFIG_KNOWN] = next.configKnown
@@ -42279,7 +42341,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
          }
          applyLimits(next)
      }
-@@ -829,6 +1337,26 @@ class ProRepository(
+@@ -829,6 +1339,26 @@ class ProRepository(
                  (status.configKnown &&
                      (!status.subscriptionOn ||
                          (status.isPro && !status.checking))))
@@ -42306,7 +42368,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
          return listOf(
              ProToggle(REMEMBER_AUTO_BACKUP, backupLocked, prefs.autoBackupEnabled) { p, v ->
                  p.copy(autoBackupEnabled = v)
-@@ -850,7 +1378,12 @@ class ProRepository(
+@@ -850,7 +1380,12 @@ class ProRepository(
                  REMEMBER_ENCRYPT_FILES,
                  encryptLocked, prefs.encryptFiles,
                  restoreAllowed = encryptRestoreAllowed
@@ -42320,7 +42382,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
          )
      }
  
-@@ -936,15 +1469,43 @@ class ProRepository(
+@@ -936,15 +1471,43 @@ class ProRepository(
                      dataStore.edit { it.remove(TRASH_PRO_DAYS) }
                  }
              } else if (status.isPro) {
@@ -42371,7 +42433,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
                  }
              } else if (saved != null) {
                  dataStore.edit {
-@@ -966,7 +1527,14 @@ class ProRepository(
+@@ -966,7 +1529,14 @@ class ProRepository(
          var next = prefs.copy(
              gochaoMaxUploadMb = if (status.locked(ProFeature.BIG_FILES)) status.freeMaxFileMb else 0,
              gochaoMaxConcurrency = if (status.locked(ProFeature.PARALLEL_TRANSFERS)) 1 else 0,
@@ -42387,7 +42449,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
              // encryptFiles is a ProToggle below: forced off only on
              // definitive Pro expiry, remembered and restored on
              // renewal / subscription off. Existing encrypted files
-@@ -995,7 +1563,9 @@ class ProRepository(
+@@ -995,7 +1565,9 @@ class ProRepository(
          val until: Long?,
          val codeApplied: Boolean,
          val friends: List<ReferralRow> = emptyList(),
@@ -42398,7 +42460,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
      )
  
      private suspend fun referralState(
-@@ -1004,9 +1574,36 @@ class ProRepository(
+@@ -1004,9 +1576,36 @@ class ProRepository(
          trialUntil: Long? = null,
          paidUntil: Long? = null
      ): ReferralState {
@@ -42436,7 +42498,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
          // Friend bonus stacks on what is still running: if the free trial
          // (or a paid plan) is still going when the code is applied, the
          // extra days start after it ends, so the total is trial + extra
-@@ -1017,27 +1614,49 @@ class ProRepository(
+@@ -1017,27 +1616,49 @@ class ProRepository(
                  trialUntil?.takeIf { it > appliedAt } ?: 0L,
                  paidUntil?.takeIf { it > appliedAt } ?: 0L
              )
@@ -42498,7 +42560,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
          honouredClaims.forEach { claim ->
              val at = claim.claimedAt ?: 0L
              val from = maxOf(
-@@ -1046,7 +1665,16 @@ class ProRepository(
+@@ -1046,7 +1667,16 @@ class ProRepository(
                  paidUntil?.takeIf { it > at } ?: 0L,
                  friendUntil?.takeIf { it > at } ?: 0L
              )
@@ -42516,7 +42578,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
          }
          // Saved discounts: grant anything earned but not yet stored (code
          // applied / reward cycles claimed). Failure (offline, rules not
-@@ -1072,7 +1700,9 @@ class ProRepository(
+@@ -1072,7 +1702,9 @@ class ProRepository(
              until = listOfNotNull(friendUntil, claimedUntil).maxOrNull(),
              codeApplied = mine != null,
              friends = friends,
@@ -42527,7 +42589,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
          )
      }
  
-@@ -1105,9 +1735,6 @@ class ProRepository(
+@@ -1105,9 +1737,6 @@ class ProRepository(
  
      /** Applies a friend's invite code to this account (once, never my own). */
      suspend fun redeemReferralCode(rawCode: String): ReferralResult {
@@ -42537,7 +42599,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
          val code = rawCode.trim().uppercase().replace(" ", "").replace("-", "")
          val referrerId = decodeReferralCode(code)
              ?: return ReferralResult.Failed(tr("That code doesn't look right. Please check and try again."))
-@@ -1116,13 +1743,25 @@ class ProRepository(
+@@ -1116,13 +1745,25 @@ class ProRepository(
          if (referrerId == user.id) {
              return ReferralResult.Failed(tr("You can't use your own code. Ask a friend for theirs."))
          }
@@ -42564,7 +42626,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
              refresh(force = true)
              runCatching {
                  com.drdisagree.teledrive.presentation.gochao.recordNotif(
-@@ -1134,11 +1773,11 @@ class ProRepository(
+@@ -1134,11 +1775,11 @@ class ProRepository(
                      ) {
                          trf(
                              "You got %1\$s extra days of Megh Drive Pro free, and %2\$s%% off is saved for your next package. Enjoy!",
@@ -42578,7 +42640,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
                      },
                      "referral"
                  )
-@@ -1156,6 +1795,13 @@ class ProRepository(
+@@ -1156,6 +1797,13 @@ class ProRepository(
  
      /** Claims the next ready reward cycle; Pro time stacks after current referral time. */
      suspend fun claimReferralReward(): ReferralResult {
@@ -42592,7 +42654,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
          val status = _status.value
          if (!status.referralEnabled) {
              return ReferralResult.Failed(tr("Refer & Earn is not available right now."))
-@@ -1163,11 +1809,9 @@ class ProRepository(
+@@ -1163,11 +1811,9 @@ class ProRepository(
          if (status.referralClaimable <= 0) {
              return ReferralResult.Failed(tr("No reward is ready to claim yet."))
          }
@@ -42605,7 +42667,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
              refresh(force = true)
              runCatching {
                  com.drdisagree.teledrive.presentation.gochao.recordNotif(
-@@ -1200,12 +1844,24 @@ class ProRepository(
+@@ -1200,12 +1846,24 @@ class ProRepository(
      suspend fun shouldShowDailyPromo(): Boolean {
          val status = _status.value
          if (!status.subscriptionOn || status.isPro) return false
@@ -42632,7 +42694,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
      }
  
      /** Hides the owner's notice until its text changes. */
-@@ -1235,6 +1891,7 @@ class ProRepository(
+@@ -1235,6 +1893,7 @@ class ProRepository(
          /** The Pro-days-left value we last wrote into trashAutoClearDays. */
          val TRASH_PRO_DAYS = intPreferencesKey("gochao_trash_pro_days")
          val CACHED_CONFIG_KNOWN = booleanPreferencesKey("gochao_config_known")
@@ -42640,7 +42702,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
          /** User toggles a Pro lock switched off, restored when it lifts. */
          val REMEMBER_AUTO_BACKUP = booleanPreferencesKey("gochao_remember_auto_backup")
          val REMEMBER_INSTANT_BACKUP = booleanPreferencesKey("gochao_remember_instant_backup")
-@@ -1244,6 +1901,8 @@ class ProRepository(
+@@ -1244,6 +1903,8 @@ class ProRepository(
              booleanPreferencesKey("gochao_remember_delete_after_upload")
          val REMEMBER_ENCRYPT_FILES =
              booleanPreferencesKey("gochao_remember_encrypt_files")
@@ -42649,7 +42711,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
          val CACHED_NOTICE = stringPreferencesKey("gochao_notice")
          val CACHED_FIRST_SEEN = longPreferencesKey("gochao_first_seen")
          val CACHED_TRIAL_START = longPreferencesKey("gochao_trial_started_at")
-@@ -1270,6 +1929,12 @@ class ProRepository(
+@@ -1270,6 +1931,12 @@ class ProRepository(
          val CACHED_TUTORIAL_EN_THUMB = stringPreferencesKey("gochao_tutorial_en_thumb")
          val CACHED_WEBSITE_TARGET = stringPreferencesKey("gochao_website_target")
          val CACHED_ACCOUNT = longPreferencesKey("gochao_pro_account")
@@ -42662,7 +42724,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
          val CLOCK_FLOOR = longPreferencesKey("gochao_clock_floor")
          val CACHED_REF_FRIENDS = stringPreferencesKey("gochao_ref_friends")
          val CACHED_REF_OWNER = longPreferencesKey("gochao_ref_owner")
-@@ -1304,6 +1969,7 @@ class ProRepository(
+@@ -1304,6 +1971,7 @@ class ProRepository(
          }.toString()
  
          fun decodeTutorials(raw: String?): List<TutorialItem> = runCatching {
@@ -42670,7 +42732,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
              val arr = cacheJson.parseToJsonElement(raw.orEmpty()) as? JsonArray
                  ?: return emptyList()
              arr.mapNotNull { e ->
-@@ -1316,7 +1982,7 @@ class ProRepository(
+@@ -1316,7 +1984,7 @@ class ProRepository(
                      enabled = str("enabled") != "false"
                  )
              }
@@ -42679,7 +42741,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
  
          fun encodeFaq(items: List<HelpFaqItem>): String = buildJsonArray {
              items.forEach { f ->
-@@ -1335,14 +2001,22 @@ class ProRepository(
+@@ -1335,14 +2003,22 @@ class ProRepository(
              }
          }.getOrDefault(emptyList())
          const val MIN_REFRESH_GAP_MS = 10_000L
@@ -42702,7 +42764,7 @@ index 1875eb8b588ba3bf2517afd01b1251efe4ebb187..c231453fb1fbb218e3cebd9de8945c15
  
          /** Telegram gives digits without "+": e.g. 8801XXXXXXXXX. */
          fun phoneDigits(phone: String): String {
-@@ -1370,8 +2044,10 @@ class ProGate(
+@@ -1370,8 +2046,10 @@ class ProGate(
      val status: ProStatus,
      val openPro: () -> Unit
  ) {
@@ -43951,18 +44013,20 @@ index 0000000000000000000000000000000000000000..4c1089c77f2ebc8e92e813aac5933750
 +    MessageDigest.getInstance("SHA-256").digest(text.toByteArray(Charsets.UTF_8))
 +        .joinToString("") { "%02x".format(it) }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ShareLinks.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ShareLinks.kt
-index e984493f3db26c3b34ad42dbda98da795c899e44..0c77560abaf798e229a9727427bb09f8bc5cc45f 100644
+index e984493f3db26c3b34ad42dbda98da795c899e44..3a4847bdb393d7c283d00d1ddb48289fbb4a61b8 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ShareLinks.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/pro/ShareLinks.kt
-@@ -1,6 +1,7 @@
+@@ -1,6 +1,9 @@
  package com.drdisagree.teledrive.presentation.pro
  
++import com.drdisagree.teledrive.core.common.safeCoroutineExceptionHandler
++
  import com.drdisagree.teledrive.presentation.common.tr
 +import com.drdisagree.teledrive.presentation.common.trError
  import com.drdisagree.teledrive.presentation.common.trf
  
  import androidx.datastore.core.DataStore
-@@ -11,12 +12,19 @@ import com.drdisagree.teledrive.core.telegram.TelegramAuthState
+@@ -11,12 +14,19 @@ import com.drdisagree.teledrive.core.telegram.TelegramAuthState
  import com.drdisagree.teledrive.core.telegram.TelegramClient
  import com.drdisagree.teledrive.core.telegram.TelegramException
  import com.drdisagree.teledrive.domain.model.DriveFile
@@ -43982,7 +44046,7 @@ index e984493f3db26c3b34ad42dbda98da795c899e44..0c77560abaf798e229a9727427bb09f8
  import kotlinx.coroutines.sync.Mutex
  import kotlinx.coroutines.sync.withLock
  import kotlinx.coroutines.withContext
-@@ -40,7 +48,10 @@ import kotlinx.serialization.json.Json
+@@ -40,7 +50,10 @@ import kotlinx.serialization.json.Json
   */
  class ShareLinks(
      private val telegramClient: TelegramClient,
@@ -43994,7 +44058,7 @@ index e984493f3db26c3b34ad42dbda98da795c899e44..0c77560abaf798e229a9727427bb09f8
  ) {
      @Serializable
      data class Link(val fileId: String, val chatId: Long, val messageId: Long, val url: String, val createdAt: Long, val previewOnly: Boolean = false, val code: String? = null,
-@@ -80,7 +91,33 @@ class ShareLinks(
+@@ -80,7 +93,33 @@ class ShareLinks(
          // re-sharing must revoke and recreate instead of reusing.
          val contentHash: String? = null,
          val sizeBytes: Long = 0,
@@ -44029,10 +44093,18 @@ index e984493f3db26c3b34ad42dbda98da795c899e44..0c77560abaf798e229a9727427bb09f8
          val hasPassword: Boolean get() = passwordHash != null
      }
  
-@@ -96,34 +133,362 @@ class ShareLinks(
+@@ -96,34 +135,368 @@ class ShareLinks(
      // the first link live forever with no way to revoke it.
      private val mutex = Mutex()
  
++    // Declared before init: init's authState collector can
++    // call schedulePendingTrashRetry() on an IO thread while
++    // the constructor is still running (property initializers
++    // run in textual order — the GochaoLock tryLock crash
++    // shape). A Boolean default is benign, but the flag must
++    // not be reset by a late initializer either.
++    @Volatile private var pendingTrashRetryRunning = false
++
 +    init {
 +        // Old password/expiry links (before byte-only) still have
 +        // a plain copy in a public channel: anyone finding that
@@ -44043,7 +44115,7 @@ index e984493f3db26c3b34ad42dbda98da795c899e44..0c77560abaf798e229a9727427bb09f8
 +        // yet (offline) keeps its record and is retried on the
 +        // next sign-in / app start; it is never shown or handed
 +        // out again in the meantime (see links flow + create).
-+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
++        CoroutineScope(SupervisorJob() + Dispatchers.IO + safeCoroutineExceptionHandler("ShareLinks")).launch {
 +            telegramClient.authState.collect { state ->
 +                if (state == TelegramAuthState.Ready) {
 +                    runCatching { cleanupOldProtectedLinks() }
@@ -44210,8 +44282,6 @@ index e984493f3db26c3b34ad42dbda98da795c899e44..0c77560abaf798e229a9727427bb09f8
 +        result
 +    }
 +
-+    @Volatile private var pendingTrashRetryRunning = false
-+
 +    /**
 +     * Drains legacy queued Bin revokes (item B records only; N2
 +     * queues nothing new) every few minutes while any remain, so
@@ -44222,7 +44292,7 @@ index e984493f3db26c3b34ad42dbda98da795c899e44..0c77560abaf798e229a9727427bb09f8
 +    private fun schedulePendingTrashRetry() {
 +        if (pendingTrashRetryRunning) return
 +        pendingTrashRetryRunning = true
-+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
++        CoroutineScope(SupervisorJob() + Dispatchers.IO + safeCoroutineExceptionHandler("ShareLinks")).launch {
 +            try {
 +                while (true) {
 +                    // Another account's queued record can only be
@@ -44409,7 +44479,7 @@ index e984493f3db26c3b34ad42dbda98da795c899e44..0c77560abaf798e229a9727427bb09f8
                      verifyLegacyOwner(link, owner) -> return link.copy(ownerId = owner)
              }
          }
-@@ -162,10 +527,16 @@ class ShareLinks(
+@@ -162,10 +535,16 @@ class ShareLinks(
          }.map { (prefs, auth) ->
              if (auth != TelegramAuthState.Ready) return@map emptyMap()
              val owner = currentOwnerId()
@@ -44429,7 +44499,7 @@ index e984493f3db26c3b34ad42dbda98da795c899e44..0c77560abaf798e229a9727427bb09f8
                  .associateBy { it.fileId }
          }
  
-@@ -230,6 +601,12 @@ class ShareLinks(
+@@ -230,6 +609,12 @@ class ShareLinks(
          onProgress: ((Int) -> Unit)?
      ): Result {
          blockReason(file)?.let { return Result.Error(it) }
@@ -44442,7 +44512,7 @@ index e984493f3db26c3b34ad42dbda98da795c899e44..0c77560abaf798e229a9727427bb09f8
          findLink(file.id)?.let { existing ->
              // ownChannel required: an old shared-channel link is not
              // handed out again (its channel shows the other old
-@@ -237,19 +614,49 @@ class ShareLinks(
+@@ -237,19 +622,49 @@ class ShareLinks(
              // channel. Untouched old links keep working as before.
              // Reuse also needs the same file version (stamp), the
              // same password and the same expiry choice, unexpired.
@@ -44495,7 +44565,7 @@ index e984493f3db26c3b34ad42dbda98da795c899e44..0c77560abaf798e229a9727427bb09f8
          var chatId: Long? = null
          var keepChannel = false
          return try {
-@@ -262,8 +669,10 @@ class ShareLinks(
+@@ -262,8 +677,10 @@ class ShareLinks(
                  ?: return Result.Error(
                      tr("This file isn't on this phone or in your cloud anymore, so a link can't be made.")
                  )
@@ -44508,7 +44578,7 @@ index e984493f3db26c3b34ad42dbda98da795c899e44..0c77560abaf798e229a9727427bb09f8
              // an honest error (retry), never a dead link; the public
              // copy just made is removed again.
              val fileUrl = directFileUrl(file, copy, previewOnly, onProgress)
-@@ -279,16 +688,14 @@ class ShareLinks(
+@@ -279,16 +696,14 @@ class ShareLinks(
              // an unsaved copy is a live link nobody can revoke.
              val url = try {
                  val link = telegramClient.publicMessageLink(id, copy.messageId)
@@ -44530,7 +44600,7 @@ index e984493f3db26c3b34ad42dbda98da795c899e44..0c77560abaf798e229a9727427bb09f8
                          contentHash = file.contentHash, sizeBytes = file.sizeBytes,
                          modifiedAt = file.modifiedAt) }
                  megh
-@@ -305,7 +712,7 @@ class ShareLinks(
+@@ -305,7 +720,7 @@ class ShareLinks(
          } catch (e: CancellationException) {
              throw e
          } catch (e: TelegramException) {
@@ -44539,7 +44609,7 @@ index e984493f3db26c3b34ad42dbda98da795c899e44..0c77560abaf798e229a9727427bb09f8
          } catch (e: Exception) {
              Result.Error(tr("Couldn't create the link. Check your internet and try again."))
          } finally {
-@@ -329,10 +736,16 @@ class ShareLinks(
+@@ -329,10 +744,16 @@ class ShareLinks(
      ): com.drdisagree.teledrive.core.telegram.RemoteDocument? {
          val caption = file.name + tr("\nShared with Megh Drive")
          if (file.hasRemoteCopy) {
@@ -44559,7 +44629,7 @@ index e984493f3db26c3b34ad42dbda98da795c899e44..0c77560abaf798e229a9727427bb09f8
              var failure: TelegramException? = null
              while (remoteFileId != null) {
                  try {
-@@ -345,9 +758,7 @@ class ShareLinks(
+@@ -345,9 +766,7 @@ class ShareLinks(
                      failure = e
                      // Stale remote id: refresh once from the cloud message
                      // and retry; a different id is the only useful retry.
@@ -44570,7 +44640,7 @@ index e984493f3db26c3b34ad42dbda98da795c899e44..0c77560abaf798e229a9727427bb09f8
                      remoteFileId = fresh?.takeIf { it != remoteFileId }
                  }
              }
-@@ -356,9 +767,7 @@ class ShareLinks(
+@@ -356,9 +775,7 @@ class ShareLinks(
                  // photo/video/audio. Download the cloud original once
                  // and upload it as native media instead of handing out
                  // a document link whose preview/download are dead.
@@ -44581,7 +44651,7 @@ index e984493f3db26c3b34ad42dbda98da795c899e44..0c77560abaf798e229a9727427bb09f8
                  if (remoteId != null && typeOf(file.name, file.mimeType) in
                      setOf("photo", "video", "audio")) {
                      val downloaded = downloadCloudCopy(remoteId, onProgress)
-@@ -448,12 +857,18 @@ class ShareLinks(
+@@ -448,12 +865,18 @@ class ShareLinks(
          mimeType: String,
          previewOnly: Boolean = false,
          linkKey: String? = null,
@@ -44601,7 +44671,7 @@ index e984493f3db26c3b34ad42dbda98da795c899e44..0c77560abaf798e229a9727427bb09f8
          )
      }
  
-@@ -463,6 +878,7 @@ class ShareLinks(
+@@ -463,6 +886,7 @@ class ShareLinks(
          mimeType: String,
          previewOnly: Boolean,
          linkKey: String?,
@@ -44609,7 +44679,7 @@ index e984493f3db26c3b34ad42dbda98da795c899e44..0c77560abaf798e229a9727427bb09f8
          password: String?,
          expiryDays: Int?,
          onProgress: ((Int) -> Unit)?
-@@ -477,18 +893,56 @@ class ShareLinks(
+@@ -477,18 +901,56 @@ class ShareLinks(
          val localHash by lazy {
              com.drdisagree.teledrive.core.files.Hashing.sha256(localFile)
          }
@@ -44669,7 +44739,7 @@ index e984493f3db26c3b34ad42dbda98da795c899e44..0c77560abaf798e229a9727427bb09f8
          var chatId: Long? = null
          var keepChannel = false
          return try {
-@@ -510,15 +964,13 @@ class ShareLinks(
+@@ -510,15 +972,13 @@ class ShareLinks(
              val url = try {
                  val link = telegramClient.publicMessageLink(id, doc.messageId)
                  val size = java.io.File(path).length()
@@ -44690,7 +44760,7 @@ index e984493f3db26c3b34ad42dbda98da795c899e44..0c77560abaf798e229a9727427bb09f8
                          contentHash = localHash, sizeBytes = size,
                          modifiedAt = localFile.lastModified()) }
                  megh
-@@ -535,7 +987,7 @@ class ShareLinks(
+@@ -535,7 +995,7 @@ class ShareLinks(
          } catch (e: CancellationException) {
              throw e
          } catch (e: TelegramException) {
@@ -44699,7 +44769,7 @@ index e984493f3db26c3b34ad42dbda98da795c899e44..0c77560abaf798e229a9727427bb09f8
          } catch (e: Exception) {
              Result.Error(tr("Couldn't create the link. Connect Telegram, check internet and try again."))
          } finally {
-@@ -543,16 +995,230 @@ class ShareLinks(
+@@ -543,16 +1003,230 @@ class ShareLinks(
          }
      }
  
@@ -44936,7 +45006,7 @@ index e984493f3db26c3b34ad42dbda98da795c899e44..0c77560abaf798e229a9727427bb09f8
              // Own-channel share: remove the channel too, freeing the
              // public-channel slot. Best-effort — the message is already
              // gone, so the link is dead either way. Old shared-channel
-@@ -560,27 +1226,84 @@ class ShareLinks(
+@@ -560,27 +1234,84 @@ class ShareLinks(
              if (link.ownChannel) {
                  runCatching { telegramClient.deleteStorageChannel(link.chatId) }
              }
@@ -45032,7 +45102,7 @@ index e984493f3db26c3b34ad42dbda98da795c899e44..0c77560abaf798e229a9727427bb09f8
      }
  
      /** Removes a just-made share channel whose share failed. */
-@@ -595,8 +1318,28 @@ class ShareLinks(
+@@ -595,8 +1326,28 @@ class ShareLinks(
          // verifyLegacyOwner, after Telegram confirms this account
          // created its share channel.
          dataStore.edit { prefs ->
@@ -45063,7 +45133,7 @@ index e984493f3db26c3b34ad42dbda98da795c899e44..0c77560abaf798e229a9727427bb09f8
          }
      }
  
-@@ -618,6 +1361,7 @@ class ShareLinks(
+@@ -618,6 +1369,7 @@ class ShareLinks(
       * Hidden/encrypted files never reach here (blockReason).
       */
      private suspend fun brandedUrl(
@@ -45071,7 +45141,7 @@ index e984493f3db26c3b34ad42dbda98da795c899e44..0c77560abaf798e229a9727427bb09f8
          telegramLink: String, name: String, mimeType: String,
          sizeBytes: Long, previewOnly: Boolean, fileUrl: String? = null,
          protection: Protection? = null
-@@ -633,7 +1377,7 @@ class ShareLinks(
+@@ -633,7 +1385,7 @@ class ShareLinks(
              return meghShareUrl(telegramLink, name, mimeType, sizeBytes, previewOnly, fileUrl) to null
          }
          val code = registerCode(
@@ -45080,7 +45150,7 @@ index e984493f3db26c3b34ad42dbda98da795c899e44..0c77560abaf798e229a9727427bb09f8
              sizeBytes, previewOnly, fileUrl, protection
          )
          return if (code != null) {
-@@ -659,10 +1403,14 @@ class ShareLinks(
+@@ -659,10 +1411,14 @@ class ShareLinks(
              ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }
          }
          return Protection(
@@ -45097,7 +45167,7 @@ index e984493f3db26c3b34ad42dbda98da795c899e44..0c77560abaf798e229a9727427bb09f8
              }
          )
      }
-@@ -682,7 +1430,7 @@ class ShareLinks(
+@@ -682,7 +1438,7 @@ class ShareLinks(
      ): Boolean {
          if (existing.expiryDays != expiryDays) return false
          val expiresAt = existing.expiresAt
@@ -45106,7 +45176,7 @@ index e984493f3db26c3b34ad42dbda98da795c899e44..0c77560abaf798e229a9727427bb09f8
          val pw = password?.takeIf { it.isNotBlank() }
          if (pw == null) return !existing.hasPassword
          val salt = existing.passwordSalt ?: return false
-@@ -703,7 +1451,14 @@ class ShareLinks(
+@@ -703,7 +1459,14 @@ class ShareLinks(
      private fun sameVersion(
          existing: Link, contentHash: String?, sizeBytes: Long, modifiedAt: Long
      ): Boolean {
@@ -45122,7 +45192,7 @@ index e984493f3db26c3b34ad42dbda98da795c899e44..0c77560abaf798e229a9727427bb09f8
          if (existing.sizeBytes != sizeBytes) return false
          if (existing.contentHash != null && contentHash != null) {
              return existing.contentHash == contentHash
-@@ -720,19 +1475,22 @@ class ShareLinks(
+@@ -720,19 +1483,22 @@ class ShareLinks(
          existing: Link, name: String, mimeType: String, sizeBytes: Long
      ): String {
          if (existing.code != null) return displayUrl(existing, name, mimeType, sizeBytes)
@@ -45149,7 +45219,7 @@ index e984493f3db26c3b34ad42dbda98da795c899e44..0c77560abaf798e229a9727427bb09f8
              } }
          }
          return url
-@@ -740,6 +1498,7 @@ class ShareLinks(
+@@ -740,6 +1506,7 @@ class ShareLinks(
  
      /** Tries a few random 6-char codes; null when registration is unavailable. */
      private suspend fun registerCode(
@@ -45157,7 +45227,7 @@ index e984493f3db26c3b34ad42dbda98da795c899e44..0c77560abaf798e229a9727427bb09f8
          channel: String, messageId: Long, name: String, mimeType: String,
          sizeBytes: Long, previewOnly: Boolean, fileUrl: String? = null,
          protection: Protection? = null
-@@ -747,6 +1506,7 @@ class ShareLinks(
+@@ -747,6 +1514,7 @@ class ShareLinks(
          repeat(6) {
              val code = randomCode()
              when (backend.createShareLink(
@@ -45165,7 +45235,7 @@ index e984493f3db26c3b34ad42dbda98da795c899e44..0c77560abaf798e229a9727427bb09f8
                  code, channel, messageId, name, typeOf(name, mimeType), sizeBytes, previewOnly,
                  fileUrl, protection?.hash, protection?.salt, protection?.expiresAt
              )) {
-@@ -834,7 +1594,6 @@ class ShareLinks(
+@@ -834,7 +1602,6 @@ class ShareLinks(
          // share page only streams inline through the website worker
          // (server-side download block; the byte store also refuses
          // direct reads of preview-only copies).
@@ -45173,7 +45243,7 @@ index e984493f3db26c3b34ad42dbda98da795c899e44..0c77560abaf798e229a9727427bb09f8
          val hash = buildString {
              append("n=").append(enc(name))
              append("&t=").append(typeOf(name, mimeType))
-@@ -843,32 +1602,77 @@ class ShareLinks(
+@@ -843,32 +1610,77 @@ class ShareLinks(
                  append("&u=").append(enc(telegramLink))
                  if (fileUrl != null) append("&pv=").append(enc(fileUrl))
              } else {
@@ -45265,7 +45335,7 @@ index e984493f3db26c3b34ad42dbda98da795c899e44..0c77560abaf798e229a9727427bb09f8
      private suspend fun directFileUrl(
          file: DriveFile,
          copy: com.drdisagree.teledrive.core.telegram.RemoteDocument,
-@@ -877,19 +1681,25 @@ class ShareLinks(
+@@ -877,19 +1689,25 @@ class ShareLinks(
      ): String? {
          if (!needsDirectFile(file.name, file.mimeType)) return null
          val path = file.localPath?.takeIf { java.io.File(it).isFile }
@@ -45294,10 +45364,10 @@ index e984493f3db26c3b34ad42dbda98da795c899e44..0c77560abaf798e229a9727427bb09f8
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/profile/ProfileSync.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/profile/ProfileSync.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..b8d407d62bb968a345ae4a3fa5dddc14e4896c6e
+index 0000000000000000000000000000000000000000..1cefaf99401a02fab94e6777b799755e00985bc5
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/profile/ProfileSync.kt
-@@ -0,0 +1,490 @@
+@@ -0,0 +1,498 @@
 +package com.drdisagree.teledrive.presentation.profile
 +
 +import androidx.datastore.core.DataStore
@@ -45370,6 +45440,16 @@ index 0000000000000000000000000000000000000000..b8d407d62bb968a345ae4a3fa5dddc14
 +) {
 +    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 +    private val syncLock = Mutex()
++    // Firebase token state, declared HERE before init: init's
++    // authState collector can reach token() on an IO thread while
++    // the constructor is still running, and property initializers
++    // run in textual order — when tokenLock sat at line ~371 the
++    // field could still be null (same init-order race as
++    // GochaoLock's savedDeleteMutex tryLock crash, build 1336).
++    private val tokenLock = Mutex()
++    private var idToken: String? = null
++    @Volatile private var authUid: String? = null
++    private var tokenValidUntil = 0L
 +    private val json = Json { ignoreUnknownKeys = true }
 +
 +    @Volatile private var lastSyncUserId: Long? = null
@@ -45668,10 +45748,8 @@ index 0000000000000000000000000000000000000000..b8d407d62bb968a345ae4a3fa5dddc14
 +    // every backend on this phone uses, so the uid the rules see is the
 +    // same uid that owns the users/{id} record. ----
 +
-+    private val tokenLock = Mutex()
-+    private var idToken: String? = null
-+    @Volatile private var authUid: String? = null
-+    private var tokenValidUntil = 0L
++    // (tokenLock/idToken/authUid/tokenValidUntil are declared at
++    // the top of the class, before init — see the note there.)
 +
 +    private val projectPath
 +        get() = "projects/${BrandConfig.firebaseProjectId}/databases/(default)/documents"
@@ -45957,6 +46035,63 @@ index 2bf6108ed113824dea76d1a3258cdb7c811cd11f..71b64774e0e6b8ce09ac7f237dc5820c
                          value = link,
                          onValueChange = { link = it },
                          label = { Text(stringResource(Res.string.proxy_link)) },
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/proxy/ProxyViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/proxy/ProxyViewModel.kt
+index 87ace604214862c496e894596b62be2e195d1c69..42d9a33aa771b92902d07b06323da480a064a96d 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/proxy/ProxyViewModel.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/proxy/ProxyViewModel.kt
+@@ -1,5 +1,7 @@
+ package com.drdisagree.teledrive.presentation.proxy
+ 
++import com.drdisagree.teledrive.core.common.launchSafe
++
+ import androidx.lifecycle.ViewModel
+ import androidx.lifecycle.viewModelScope
+ import com.drdisagree.teledrive.resources.Res
+@@ -58,7 +60,7 @@ class ProxyViewModel(
+ 
+     fun save(proxy: ProxyServer) {
+         testJobs.remove(proxy.id)?.cancel()
+-        viewModelScope.launch {
++        viewModelScope.launchSafe("ProxyViewModel") {
+             reachability.update { it - proxy.id }
+             report(proxyRepository.save(proxy))
+         }
+@@ -66,22 +68,22 @@ class ProxyViewModel(
+ 
+     fun delete(id: String) {
+         testJobs.remove(id)?.cancel()
+-        viewModelScope.launch {
++        viewModelScope.launchSafe("ProxyViewModel") {
+             reachability.update { it - id }
+             report(proxyRepository.delete(id))
+         }
+     }
+ 
+     fun select(id: String) {
+-        viewModelScope.launch { report(proxyRepository.select(id)) }
++        viewModelScope.launchSafe("ProxyViewModel") { report(proxyRepository.select(id)) }
+     }
+ 
+     fun setEnabled(enabled: Boolean) {
+-        viewModelScope.launch {
++        viewModelScope.launchSafe("ProxyViewModel") {
+             val result = proxyRepository.setEnabled(enabled)
+             if (result is AppResult.Failure && result.error is AppError.NotFound) {
+                 _messages.tryEmit(UiText.Resource(Res.string.proxy_add_one_first))
+-                return@launch
++                return@launchSafe
+             }
+             report(result)
+         }
+@@ -89,7 +91,7 @@ class ProxyViewModel(
+ 
+     fun test(proxy: ProxyServer) {
+         testJobs[proxy.id]?.cancel()
+-        testJobs[proxy.id] = viewModelScope.launch {
++        testJobs[proxy.id] = viewModelScope.launchSafe("ProxyViewModel", onError = { reachability.update { it - proxy.id } }) {
+             if (reachability.value.containsKey(proxy.id)) {
+                 reachability.update { it - proxy.id }
+                 delay(CLEAR_DELAY_MS.milliseconds)
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/search/SearchScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/search/SearchScreen.kt
 index c003c464c702a18245645fd03811069797b0e68a..2c24505ea10cb9aa3968fe03b7b0dc262ebb90df 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/search/SearchScreen.kt
@@ -49979,6 +50114,44 @@ index a6d05aa557dca9441a5fa54c22473fff5ee143b7..43a6a96a0b06d31b7501e247097210e7
                      onClick = onDismiss,
                      shapes = ButtonDefaults.shapes()
                  ) { Text(stringResource(Res.string.common_cancel)) }
+diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/ExclusionsViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/ExclusionsViewModel.kt
+index 223f0007445dcdc3bb0f70c8d39f78bb6789ef99..0135c864a71437f9016075542f49deaae01cbafd 100644
+--- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/ExclusionsViewModel.kt
++++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/ExclusionsViewModel.kt
+@@ -1,5 +1,7 @@
+ package com.drdisagree.teledrive.presentation.settings
+ 
++import com.drdisagree.teledrive.core.common.launchSafe
++
+ import androidx.lifecycle.ViewModel
+ import androidx.lifecycle.viewModelScope
+ import com.drdisagree.teledrive.domain.model.Exclusion
+@@ -8,7 +10,6 @@ import com.drdisagree.teledrive.domain.repository.ExclusionRepository
+ import kotlinx.coroutines.flow.SharingStarted
+ import kotlinx.coroutines.flow.StateFlow
+ import kotlinx.coroutines.flow.stateIn
+-import kotlinx.coroutines.launch
+ 
+ class ExclusionsViewModel(
+     private val exclusionRepository: ExclusionRepository
+@@ -19,14 +20,14 @@ class ExclusionsViewModel(
+ 
+     fun add(type: ExclusionType, value: String) {
+         if (value.isBlank()) return
+-        viewModelScope.launch { exclusionRepository.add(type, value) }
++        viewModelScope.launchSafe("ExclusionsViewModel") { exclusionRepository.add(type, value) }
+     }
+ 
+     fun setEnabled(id: String, enabled: Boolean) {
+-        viewModelScope.launch { exclusionRepository.setEnabled(id, enabled) }
++        viewModelScope.launchSafe("ExclusionsViewModel") { exclusionRepository.setEnabled(id, enabled) }
+     }
+ 
+     fun remove(id: String) {
+-        viewModelScope.launch { exclusionRepository.remove(id) }
++        viewModelScope.launchSafe("ExclusionsViewModel") { exclusionRepository.remove(id) }
+     }
+ }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/KeyBackupDialog.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/KeyBackupDialog.kt
 index 6a9b2d0924e797a767f514bb593ff9970a09932f..fc2d1d371d8bb7e9f33b69ed7cbd83293b59bdf8 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/settings/KeyBackupDialog.kt
@@ -56358,12 +56531,14 @@ index 772288008b4dac9c0f7347694d16aa8ed6ef96d6..1d0a26f8330354b063760a78f759790d
                              }
                          }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/trash/TrashViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/trash/TrashViewModel.kt
-index ca006a73a36e9ecff66a1db4a13a11a84038bfa6..41d04f3964ed12fa0661505b86d084f6b71097e9 100644
+index ca006a73a36e9ecff66a1db4a13a11a84038bfa6..e1694ce4fdb415986b976ef14f062b8f0310b445 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/trash/TrashViewModel.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/trash/TrashViewModel.kt
-@@ -1,5 +1,9 @@
+@@ -1,5 +1,11 @@
  package com.drdisagree.teledrive.presentation.trash
  
++import com.drdisagree.teledrive.core.common.launchSafe
++
 +import com.drdisagree.teledrive.presentation.common.trf
 +
 +import com.drdisagree.teledrive.presentation.common.tr
@@ -56371,7 +56546,7 @@ index ca006a73a36e9ecff66a1db4a13a11a84038bfa6..41d04f3964ed12fa0661505b86d084f6
  import androidx.lifecycle.ViewModel
  import androidx.lifecycle.viewModelScope
  import com.drdisagree.teledrive.resources.trash_emptying
-@@ -17,13 +21,16 @@ import com.drdisagree.teledrive.domain.repository.SettingsRepository
+@@ -17,13 +23,16 @@ import com.drdisagree.teledrive.domain.repository.SettingsRepository
  import com.drdisagree.teledrive.domain.repository.TrashRepository
  import com.drdisagree.teledrive.presentation.common.UiText
  import com.drdisagree.teledrive.presentation.common.toUiText
@@ -56388,7 +56563,7 @@ index ca006a73a36e9ecff66a1db4a13a11a84038bfa6..41d04f3964ed12fa0661505b86d084f6
  import kotlinx.coroutines.flow.map
  import kotlinx.coroutines.flow.stateIn
  import kotlinx.coroutines.flow.update
-@@ -32,7 +39,8 @@ import kotlinx.coroutines.withContext
+@@ -32,7 +41,8 @@ import kotlinx.coroutines.withContext
  
  class TrashViewModel(
      private val trashRepository: TrashRepository,
@@ -56398,7 +56573,7 @@ index ca006a73a36e9ecff66a1db4a13a11a84038bfa6..41d04f3964ed12fa0661505b86d084f6
  ) : ViewModel() {
  
      private val selection = MutableStateFlow<Set<String>>(emptySet())
-@@ -68,7 +76,8 @@ class TrashViewModel(
+@@ -68,14 +78,15 @@ class TrashViewModel(
              autoClearDays = prefs.trashAutoClearDays,
              loading = false
          )
@@ -56408,14 +56583,22 @@ index ca006a73a36e9ecff66a1db4a13a11a84038bfa6..41d04f3964ed12fa0661505b86d084f6
  
      fun toggleExpanded(folderId: String) {
          val opening = folderId !in expanded.value
-@@ -167,21 +176,74 @@ class TrashViewModel(
+         if (opening) {
+             expanded.update { it + folderId }
+             if (folderId !in cache.value.children) {
+-                viewModelScope.launch {
++                viewModelScope.launchSafe("TrashViewModel", onError = { working.value = null }) {
+                     val loaded = trashRepository.trashedChildren(folderId)
+                     val nestedFolderIds = loaded
+                         .filterIsInstance<TrashItem.Folder>()
+@@ -167,21 +178,74 @@ class TrashViewModel(
          rangeBase = null
      }
  
 +    /** Restore one item straight from its card, no selection needed. */
 +    fun restoreItem(item: TrashItem) {
 +        if (working.value != null) return
-+        viewModelScope.launch {
++        viewModelScope.launchSafe("TrashViewModel", onError = { working.value = null }) {
 +            working.value = UiText.PluralResource(Res.plurals.trash_restoring_items, 1, 1)
 +            val failed = withContext(NonCancellable) {
 +                // N2: restoring cancels any legacy queued Bin
@@ -56457,7 +56640,8 @@ index ca006a73a36e9ecff66a1db4a13a11a84038bfa6..41d04f3964ed12fa0661505b86d084f6
          val total = fileIds.size + folderIds.size
 +        if (total == 0) return
          clearSelection()
-         viewModelScope.launch {
+-        viewModelScope.launch {
++        viewModelScope.launchSafe("TrashViewModel", onError = { working.value = null }) {
              working.value = UiText.PluralResource(Res.plurals.trash_restoring_items, total, total)
              var failed = 0
              withContext(NonCancellable) {
@@ -56488,8 +56672,12 @@ index ca006a73a36e9ecff66a1db4a13a11a84038bfa6..41d04f3964ed12fa0661505b86d084f6
                  }
              }
              working.value = null
-@@ -202,16 +264,25 @@ class TrashViewModel(
-         viewModelScope.launch {
+@@ -199,19 +263,28 @@ class TrashViewModel(
+         val (fileIds, folderIds) = partitionSelection()
+         val total = fileIds.size + folderIds.size
+         clearSelection()
+-        viewModelScope.launch {
++        viewModelScope.launchSafe("TrashViewModel", onError = { working.value = null }) {
              working.value = UiText.PluralResource(Res.plurals.trash_deleting_items, total, total)
              var failed = 0
 +            var blocked = 0
@@ -56518,7 +56706,7 @@ index ca006a73a36e9ecff66a1db4a13a11a84038bfa6..41d04f3964ed12fa0661505b86d084f6
                      val result = trashRepository.deleteFolderPermanently(folderId)
                      if (result is AppResult.Failure) {
                          failed++
-@@ -223,6 +294,12 @@ class TrashViewModel(
+@@ -223,6 +296,12 @@ class TrashViewModel(
              _messages.tryEmit(
                  when {
                      failed == 0 -> UiText.Resource(Res.string.trash_deleted_permanently, total)
@@ -56531,9 +56719,12 @@ index ca006a73a36e9ecff66a1db4a13a11a84038bfa6..41d04f3964ed12fa0661505b86d084f6
                      else -> lastError
                          ?: UiText.Resource(Res.string.trash_delete_partial, failed, total)
                  }
-@@ -233,18 +310,118 @@ class TrashViewModel(
+@@ -231,20 +310,120 @@ class TrashViewModel(
+     }
+ 
      fun emptyTrash() {
-         viewModelScope.launch {
+-        viewModelScope.launch {
++        viewModelScope.launchSafe("TrashViewModel", onError = { working.value = null }) {
              working.value = UiText.Resource(Res.string.trash_emptying)
 -            val result = withContext(NonCancellable) { trashRepository.emptyTrash() }
 +            val items = uiState.value.items
@@ -56655,7 +56846,7 @@ index ca006a73a36e9ecff66a1db4a13a11a84038bfa6..41d04f3964ed12fa0661505b86d084f6
          val fileIds = items.filterIsInstance<TrashItem.File>()
              .map { it.file.id }
              .filter { it in selected }
-@@ -255,6 +432,8 @@ class TrashViewModel(
+@@ -255,6 +434,8 @@ class TrashViewModel(
      }
  
      private companion object {
@@ -56666,10 +56857,10 @@ index ca006a73a36e9ecff66a1db4a13a11a84038bfa6..41d04f3964ed12fa0661505b86d084f6
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/update/AppUpdater.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/update/AppUpdater.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..1652a9ea92a14b7cc7dce3408fcba94bf75a1e1b
+index 0000000000000000000000000000000000000000..c00d7ac9dbb76f024ecd8e2358cfb7e0fd3cb4e7
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/update/AppUpdater.kt
-@@ -0,0 +1,600 @@
+@@ -0,0 +1,619 @@
 +package com.drdisagree.teledrive.presentation.update
 +
 +import com.drdisagree.teledrive.presentation.common.tr
@@ -56800,11 +56991,11 @@ index 0000000000000000000000000000000000000000..1652a9ea92a14b7cc7dce3408fcba94b
 +    fun startPlayUpdate() = Unit
 +
 +    /**
-+     * Panel force-update switch. Play build: while forced, the
-+     * prompt has no "Later" escape, an earlier "Later" this entry
-+     * no longer hides the update, and Play is asked even when the
-+     * auto-check switch is off. Website build: its forced dialog
-+     * already reads the switch directly, so this stays a no-op.
++     * Panel force-update switch. Fix29 approved card: Later
++     * always shows and holds for this entry, forced or not;
++     * forcing only triggers a check/offer (Play is asked even
++     * when the auto-check switch is off; the website build
++     * runs its throttled check) so the prompt can exist.
 +     */
 +    fun setForceUpdate(forced: Boolean) = Unit
 +}
@@ -56953,11 +57144,21 @@ index 0000000000000000000000000000000000000000..1652a9ea92a14b7cc7dce3408fcba94b
 +                } else {
 +                    LinearProgressIndicator(color = MaterialTheme.colorScheme.onPrimaryContainer, trackColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.25f), modifier = Modifier.fillMaxWidth())
 +                }
-+                Text(
-+                    Formatters.percent(state.progress),
-+                    style = MaterialTheme.typography.labelMedium,
-+                    color = MaterialTheme.colorScheme.onPrimaryContainer
-+                )
++                Row(verticalAlignment = Alignment.CenterVertically) {
++                    Text(
++                        Formatters.percent(state.progress),
++                        style = MaterialTheme.typography.labelMedium,
++                        color = MaterialTheme.colorScheme.onPrimaryContainer,
++                        modifier = Modifier.weight(1f)
++                    )
++                    // Later during the download too: hides the
++                    // card for this entry and suppresses the
++                    // installer auto-launch on completion.
++                    TextButton(
++                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onPrimaryContainer),
++                        onClick = updater::dismiss
++                    ) { Text(stringResource(Res.string.gupd_later)) }
++                }
 +            } else {
 +                Row(verticalAlignment = Alignment.CenterVertically) {
 +                    Button(
@@ -57040,11 +57241,19 @@ index 0000000000000000000000000000000000000000..1652a9ea92a14b7cc7dce3408fcba94b
 +            color = cardColor,
 +            shadowElevation = 12.dp
 +        ) {
++            // Cap the card height and scroll only the body:
++            // the buttons below stay pinned, so Later can
++            // never sit below the fold on a short screen.
 +            Column(
 +                modifier = Modifier
-+                    .verticalScroll(rememberScrollState())
++                    .heightIn(max = 520.dp)
 +                    .padding(horizontal = 24.dp, vertical = 24.dp)
 +            ) {
++              Column(
++                modifier = Modifier
++                    .weight(1f, fill = false)
++                    .verticalScroll(rememberScrollState())
++              ) {
 +                Row(verticalAlignment = Alignment.CenterVertically) {
 +                    Box(
 +                        modifier = Modifier.size(56.dp)
@@ -57082,6 +57291,7 @@ index 0000000000000000000000000000000000000000..1652a9ea92a14b7cc7dce3408fcba94b
 +                        color = muted
 +                    )
 +                }
++              }
 +                Spacer(Modifier.height(22.dp))
 +                if (downloadingProgress != null) {
 +                    if (downloadingProgress > 0f) {
@@ -57143,9 +57353,10 @@ index 0000000000000000000000000000000000000000..1652a9ea92a14b7cc7dce3408fcba94b
 + * Website-build update popup: the same small card as the Play
 + * prompt (fix27). Shown whenever a newer build is found; download
 + * progress and opening Android's installer happen from here, and
-+ * Android itself still asks for one "Install" tap. Panel-forced
-+ * ([forced]): no "Later" and no Back escape while the update can
-+ * proceed, exactly as before.
++ * Android itself still asks for one "Install" tap. Later
++ * always shows (also while downloading) and Back = Later,
++ * forced or not (fix29 approved card); Later during the
++ * download suppresses the installer auto-launch.
 + */
 +@Composable
 +fun ForcedUpdateDialog(
@@ -57179,7 +57390,10 @@ index 0000000000000000000000000000000000000000..1652a9ea92a14b7cc7dce3408fcba94b
 +        else -> version
 +    }
 +    var installAttempted by rememberSaveable(key) { mutableStateOf(false) }
-+    val canLeave = !forced || state is UpdaterState.Failed || installAttempted
++    // Fix29: Ritom approved card always shows Later under
++    // Update now. Panel forceUpdate may prompt/check, but it
++    // must never hide Later (phone proof 1.8: Later missing).
++    val canLeave = true
 +    Dialog(
 +        onDismissRequest = { if (canLeave) onLater() },
 +        properties = DialogProperties(
@@ -57224,10 +57438,7 @@ index 0000000000000000000000000000000000000000..1652a9ea92a14b7cc7dce3408fcba94b
 +            },
 +            downloadingProgress =
 +                (state as? UpdaterState.Downloading)?.progress,
-+            // "Later" always shows in the normal (not forced) popup,
-+            // under the button; forced keeps its no-escape rule, and
-+            // the Failed / install-attempted escapes stay as before.
-+            laterVisible = canLeave && state !is UpdaterState.Downloading,
++            laterVisible = true,
 +            onLater = onLater
 +        )
 +    }
@@ -57238,9 +57449,8 @@ index 0000000000000000000000000000000000000000..1652a9ea92a14b7cc7dce3408fcba94b
 + * update-popup-small-1). Shown only when Play itself reports an
 + * update; "Later" always shows under "Update now" in the normal
 + * popup, dismisses for this entry, and the next fresh entry asks
-+ * Play again. Panel-forced ([forced]): no Later and no
-+ * Back/dismiss escape — the only way forward is Update now,
-+ * exactly as before. Play's API reports only a version code, not
++ * Play again. Later and Back always work, forced or not
++ * (fix29 approved card). Play's API reports only a version code, not
 + * the two-number display version, so the subtitle stays generic
 + * instead of guessing a version number.
 + */
@@ -57251,9 +57461,9 @@ index 0000000000000000000000000000000000000000..1652a9ea92a14b7cc7dce3408fcba94b
 +    forced: Boolean = false
 +) {
 +    Dialog(
-+        onDismissRequest = { if (!forced) onLater() },
++        onDismissRequest = { onLater() },
 +        properties = DialogProperties(
-+            dismissOnBackPress = !forced,
++            dismissOnBackPress = true,
 +            dismissOnClickOutside = false,
 +            usePlatformDefaultWidth = false
 +        )
@@ -57265,7 +57475,7 @@ index 0000000000000000000000000000000000000000..1652a9ea92a14b7cc7dce3408fcba94b
 +            primaryLabel = tr("Update now"),
 +            onPrimary = onUpdateNow,
 +            downloadingProgress = null,
-+            laterVisible = !forced,
++            laterVisible = true,
 +            onLater = onLater
 +        )
 +    }
