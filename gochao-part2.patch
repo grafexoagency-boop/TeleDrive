@@ -17092,7 +17092,7 @@ index 0000000000000000000000000000000000000000..0da1a6f38bbcaa2aae66fcde3a750cf1
 +
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
-index 82d6044db8e12ac776ffb57df675144e883dfd1c..f2fa040bf1d53c4fe407cfb9e917ceef54de7a01 100644
+index 82d6044db8e12ac776ffb57df675144e883dfd1c..f673a7a8b0105ea77ffaee638bdcc8faa0d839be 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
 @@ -1,22 +1,40 @@
@@ -17728,11 +17728,18 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..f2fa040bf1d53c4fe407cfb9e917ceef
 +                                                    Spacer(Modifier.width(3.dp))
 +                                                }
 +                                                IconButton(onClick = onOpenSearch, modifier = Modifier.size(37.dp)) {
++                                                    Icon(
++                                                        Icons.Filled.Search,
++                                                        contentDescription = stringResource(Res.string.files_search),
++                                                        modifier = Modifier.size(20.dp)
++                                                    )
++                                                }
++                                                IconButton(onClick = { onNewNote(state.folderId) }, modifier = Modifier.size(37.dp)) {
                                                      Icon(
 -                                                        Icons.AutoMirrored.Filled.Sort,
 -                                                        contentDescription = stringResource(Res.string.files_sort)
-+                                                        Icons.Filled.Search,
-+                                                        contentDescription = stringResource(Res.string.files_search),
++                                                        com.drdisagree.teledrive.presentation.gochao.GIcons.Note,
++                                                        contentDescription = stringResource(Res.string.note_new),
 +                                                        modifier = Modifier.size(20.dp)
                                                      )
                                                  }
@@ -17744,13 +17751,6 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..f2fa040bf1d53c4fe407cfb9e917ceef
 -                                                    onSelect = { field, direction ->
 -                                                        showSortMenu = false
 -                                                        viewModel.setSort(field, direction)
-+                                                IconButton(onClick = { onNewNote(state.folderId) }, modifier = Modifier.size(37.dp)) {
-+                                                    Icon(
-+                                                        com.drdisagree.teledrive.presentation.gochao.GIcons.Note,
-+                                                        contentDescription = stringResource(Res.string.note_new),
-+                                                        modifier = Modifier.size(20.dp)
-+                                                    )
-+                                                }
 +                                                Box {
 +                                                    IconButton(onClick = { showTopMenu = true }, modifier = Modifier.size(37.dp)) {
 +                                                        Icon(
@@ -17853,7 +17853,7 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..f2fa040bf1d53c4fe407cfb9e917ceef
                          if (state.breadcrumbs.size > 1) {
                              Breadcrumbs(
                                  crumbs = state.breadcrumbs,
-@@ -714,75 +1033,265 @@ fun FilesScreen(
+@@ -714,75 +1033,244 @@ fun FilesScreen(
                      }
                  },
                  floatingActionButton = {
@@ -17872,24 +17872,20 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..f2fa040bf1d53c4fe407cfb9e917ceef
                      ) {
 -                        FloatingActionButtonMenu(
 -                            expanded = showAddMenu,
-+                        // Fix27: approved plus-menu-glass-v2 —
-+                        // iPhone-style liquid glass: a soft
-+                        // translucent card and matching glass
-+                        // circular +/x button above the bottom
-+                        // bar at the right, same 5 options in the
++                        // Fix28: plus menu card and circular
++                        // +/x button are SOLID (no glass, no
++                        // translucency, no top highlight), so
++                        // text underneath never shows through.
++                        // Same colours as before at full opacity
++                        // (white in light, 0xFF1C1C1E in dark),
++                        // same size/gap, same 5 options in the
 +                        // same order, and no highlight anywhere:
 +                        // no coloured row and no press ripple on
-+                        // rows or the button. The card is smaller
-+                        // than 1.6 (220dp). No x-offset: the
-+                        // scaffold's own end padding is the gap
-+                        // from the right edge (the old +12dp
-+                        // offset pushed the button onto the edge).
-+                        // The app's backdrop-blur glass is forced
-+                        // off everywhere, so the glass is a soft
-+                        // translucent tint + bright rim + top
-+                        // highlight (v2 strength, not the rejected
-+                        // stronger v3); ink follows the theme, so
-+                        // light and dark both stay readable.
++                        // rows or the button. Card 220dp, button
++                        // 48dp, no x-offset: the scaffold's own
++                        // end padding is the gap from the right
++                        // edge. Ink follows the theme, so light
++                        // and dark both stay readable.
 +                        Column(
 +                            horizontalAlignment = Alignment.End,
                              modifier = Modifier.padding(
@@ -17922,34 +17918,19 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..f2fa040bf1d53c4fe407cfb9e917ceef
 +                                    com.drdisagree.teledrive.presentation.gochao.G.text
 +                                val menuDark =
 +                                    com.drdisagree.teledrive.presentation.gochao.G.isDark
-+                                val glassTint = if (menuDark) {
++                                // Solid, fully opaque (Fix28).
++                                val menuSolid = if (menuDark) {
 +                                    androidx.compose.ui.graphics.Color(0xFF1C1C1E)
-+                                        .copy(alpha = 0.82f)
 +                                } else {
 +                                    androidx.compose.ui.graphics.Color.White
-+                                        .copy(alpha = 0.80f)
 +                                }
-+                                val glassRim = if (menuDark) {
++                                val menuRim = if (menuDark) {
 +                                    androidx.compose.ui.graphics.Color.White
 +                                        .copy(alpha = 0.22f)
 +                                } else {
 +                                    androidx.compose.ui.graphics.Color.White
 +                                        .copy(alpha = 0.75f)
 +                                }
-+                                val glassHighlight =
-+                                    androidx.compose.ui.graphics.Brush
-+                                        .verticalGradient(
-+                                            0f to androidx.compose.ui.graphics
-+                                                .Color.White.copy(
-+                                                    alpha = if (menuDark) {
-+                                                        0.10f
-+                                                    } else {
-+                                                        0.35f
-+                                                    }
-+                                                ),
-+                                            0.4f to androidx.compose.ui.graphics
-+                                                .Color.Transparent
-+                                        )
 +                                // Landscape / short height: the full
 +                                // 5-row card + FAB is taller than the
 +                                // screen, so top rows were clipped
@@ -17983,11 +17964,10 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..f2fa040bf1d53c4fe407cfb9e917ceef
 +                                            androidx.compose.foundation.shape
 +                                                .RoundedCornerShape(26.dp)
 +                                        )
-+                                        .background(glassTint)
-+                                        .background(glassHighlight)
++                                        .background(menuSolid)
 +                                        .border(
 +                                            1.dp,
-+                                            glassRim,
++                                            menuRim,
 +                                            androidx.compose.foundation.shape
 +                                                .RoundedCornerShape(26.dp)
 +                                        )
@@ -18105,14 +18085,13 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..f2fa040bf1d53c4fe407cfb9e917ceef
 +                                    .shadow(12.dp, CircleShape)
 +                                    .clip(CircleShape)
 +                                    .background(
++                                        // Solid, fully opaque (Fix28).
 +                                        if (buttonDark) {
 +                                            androidx.compose.ui.graphics
 +                                                .Color(0xFF1C1C1E)
-+                                                .copy(alpha = 0.82f)
 +                                        } else {
 +                                            androidx.compose.ui.graphics
 +                                                .Color.White
-+                                                .copy(alpha = 0.80f)
 +                                        }
                                      )
 -                                },
@@ -18171,7 +18150,7 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..f2fa040bf1d53c4fe407cfb9e917ceef
                  val loadingNow = !state.loaded || files.isInitialLoad
                  LaunchedEffect(loadingNow) {
                      if (!loadingNow) everLoaded = true
-@@ -797,7 +1306,7 @@ fun FilesScreen(
+@@ -797,7 +1285,7 @@ fun FilesScreen(
                  ) {
                      RefreshableContent(
                          isRefreshing = refreshing,
@@ -18180,7 +18159,7 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..f2fa040bf1d53c4fe407cfb9e917ceef
                          modifier = Modifier.fillMaxSize(),
                          indicatorPadding = PaddingValues(top = contentTop)
                      ) {
-@@ -808,19 +1317,32 @@ fun FilesScreen(
+@@ -808,19 +1296,32 @@ fun FilesScreen(
                                      start = 12.dp,
                                      end = 12.dp,
                                      top = 12.dp + contentTop,
@@ -18221,7 +18200,7 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..f2fa040bf1d53c4fe407cfb9e917ceef
                          } else {
                              FilesContent(
                                  onContextMenu = { at, created ->
-@@ -834,12 +1356,14 @@ fun FilesScreen(
+@@ -834,12 +1335,14 @@ fun FilesScreen(
                                  files = files,
                                  padding = PaddingValues(
                                      top = contentTop,
@@ -18237,7 +18216,7 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..f2fa040bf1d53c4fe407cfb9e917ceef
                                  onBack = onBack,
                                  viewModel = viewModel
                              )
-@@ -1057,7 +1581,14 @@ fun FilesScreen(
+@@ -1057,7 +1560,14 @@ fun FilesScreen(
      }
  
      val sharedUris by viewModel.sharedUris.collectAsStateWithLifecycle()
@@ -18253,7 +18232,7 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..f2fa040bf1d53c4fe407cfb9e917ceef
          FolderPickerHost(
              title = stringResource(Res.string.files_share_destination_title),
              confirmLabel = stringResource(Res.string.files_share_destination_confirm),
-@@ -1076,6 +1607,13 @@ fun FilesScreen(
+@@ -1076,6 +1586,13 @@ fun FilesScreen(
      infoTarget?.let { file ->
          FileInfoSheet(file = file, onDismiss = viewModel::dismissInfo)
      }
@@ -18267,7 +18246,7 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..f2fa040bf1d53c4fe407cfb9e917ceef
  }
  
  /** Deep trees keep only the last three folders inline, so the row never grows past one line. */
-@@ -1191,7 +1729,7 @@ private fun CrumbLabel(
+@@ -1191,7 +1708,7 @@ private fun CrumbLabel(
          text = text,
          style = MaterialTheme.typography.labelLarge,
          color = if (current) {
@@ -18276,7 +18255,7 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..f2fa040bf1d53c4fe407cfb9e917ceef
          } else {
              MaterialTheme.colorScheme.primary
          },
-@@ -1200,7 +1738,7 @@ private fun CrumbLabel(
+@@ -1200,7 +1717,7 @@ private fun CrumbLabel(
          modifier = modifier
              .clip(MaterialTheme.shapes.small)
              .then(
@@ -18285,7 +18264,7 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..f2fa040bf1d53c4fe407cfb9e917ceef
              )
              .padding(horizontal = 6.dp, vertical = 4.dp)
      )
-@@ -1223,7 +1761,9 @@ private fun FilesContent(
+@@ -1223,7 +1740,9 @@ private fun FilesContent(
      onOpenFile: (String, PreviewSequence) -> Unit,
      onRequestTrash: () -> Unit,
      onBack: (() -> Unit)?,
@@ -18296,7 +18275,7 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..f2fa040bf1d53c4fe407cfb9e917ceef
  ) {
      val columns = if (state.viewMode == ViewMode.GRID) state.gridSize else 1
      val keyboard = rememberKeyboardCollection(gridState, columns)
-@@ -1343,8 +1883,11 @@ private fun FilesContent(
+@@ -1343,8 +1862,11 @@ private fun FilesContent(
          onEnd = viewModel::endRangeSelection
      )
      Box(modifier = Modifier.fillMaxSize()) {
@@ -18308,7 +18287,7 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..f2fa040bf1d53c4fe407cfb9e917ceef
              columns = GridCells.Fixed(columns),
              modifier = Modifier
                  .fillMaxSize()
-@@ -1365,7 +1908,7 @@ private fun FilesContent(
+@@ -1365,7 +1887,7 @@ private fun FilesContent(
              contentPadding = padding.add(
                  horizontal = 12.dp,
                  top = 12.dp,
@@ -18317,7 +18296,7 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..f2fa040bf1d53c4fe407cfb9e917ceef
                  end = if (pointer) FastScrollerGutter - 8.dp else 0.dp
              ),
              horizontalArrangement = Arrangement.spacedBy(10.dp),
-@@ -1384,6 +1927,7 @@ private fun FilesContent(
+@@ -1384,6 +1906,7 @@ private fun FilesContent(
                  if (state.viewMode == ViewMode.GRID) {
                      FolderGridItem(
                          folder = folder,
@@ -18325,7 +18304,7 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..f2fa040bf1d53c4fe407cfb9e917ceef
                          selected = folderSelected,
                          checked = folderSelected && ticks,
                          onClick = {
-@@ -1398,11 +1942,12 @@ private fun FilesContent(
+@@ -1398,11 +1921,12 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(index))
                              .keyboardCollectionItem(keyboard, index)
@@ -18339,7 +18318,7 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..f2fa040bf1d53c4fe407cfb9e917ceef
                          selected = folderSelected,
                          checked = folderSelected && ticks,
                          onClick = {
-@@ -1417,7 +1962,7 @@ private fun FilesContent(
+@@ -1417,7 +1941,7 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(index))
                              .keyboardCollectionItem(keyboard, index)
@@ -18348,7 +18327,7 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..f2fa040bf1d53c4fe407cfb9e917ceef
                      )
                  }
              }
-@@ -1441,7 +1986,7 @@ private fun FilesContent(
+@@ -1441,7 +1965,7 @@ private fun FilesContent(
                      FileGridItem(
                          file = file,
                          selected = selected,
@@ -18357,7 +18336,7 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..f2fa040bf1d53c4fe407cfb9e917ceef
                          onClick = {
                              if (state.selectionMode && !pointer) viewModel.toggleSelection(file.id)
                              else onOpenFile(
-@@ -1458,7 +2003,7 @@ private fun FilesContent(
+@@ -1458,7 +1982,7 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(state.folders.size + index))
                              .keyboardCollectionItem(keyboard, state.folders.size + index)
@@ -18366,7 +18345,7 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..f2fa040bf1d53c4fe407cfb9e917ceef
                              .focusHighlight(highlighted)
                      )
                  } else {
-@@ -1483,12 +2028,41 @@ private fun FilesContent(
+@@ -1483,12 +2007,41 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(state.folders.size + index))
                              .keyboardCollectionItem(keyboard, state.folders.size + index)
@@ -18409,7 +18388,7 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..f2fa040bf1d53c4fe407cfb9e917ceef
          FastScroller(
              state = gridState,
              modifier = Modifier
-@@ -1593,3 +2167,284 @@ private const val FOCUS_TINT_ALPHA = 0.9f
+@@ -1593,3 +2146,284 @@ private const val FOCUS_TINT_ALPHA = 0.9f
  private const val FOCUS_FILL_SCALE = 0.25f
  private val FOCUS_OUTLINE_WIDTH = 3.dp
  private val FOCUS_TINT_RADIUS = 18.dp
