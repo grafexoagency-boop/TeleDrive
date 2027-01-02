@@ -12181,7 +12181,7 @@ index 1fac3338dad947a64a52419793e8357e41646ed5..46449e1fd1b440d3f552eeba40c543f9
  
      private const val MAX_BADGE_COUNT = 99
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Tr.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Tr.kt
-index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..e35ced248c8c14af1e7d6c4fb611feeeb409ec00 100644
+index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..d343935f1d5bf304c814a66395b4172e11d9ef37 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Tr.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Tr.kt
 @@ -11,17 +11,347 @@ import com.drdisagree.teledrive.domain.model.AppLanguageState
@@ -12680,16 +12680,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..e35ced248c8c14af1e7d6c4fb611feee
          "Wi-Fi only, charging & more" to "শুধু ওয়াই-ফাই, চার্জ ও আরও",
          "These rules are for Auto backup only" to "এই নিয়ম শুধু নিজে নিজে ব্যাকআপের জন্য",
          "Wi-Fi only" to "শুধু ওয়াই-ফাই",
-@@ -430,6 +835,8 @@ private val BANGLA: Map<String, String> = mapOf(
-         "Free vs Pro" to "ফ্রি বনাম প্রো",
-         "Free" to "ফ্রি",
-         "Account ID" to "অ্যাকাউন্ট আইডি",
-+        "Show my name and photo for my Account ID" to "আমার অ্যাকাউন্ট আইডির জন্য নাম ও ছবি দেখান",
-+        "Anyone who knows your Account ID can see your Telegram name and photo. Off unless you turn it on. Turning this off deletes it." to "যে কেউ আপনার অ্যাকাউন্ট আইডি জানলে আপনার টেলিগ্রাম নাম ও ছবি দেখতে পারবে। আপনি চালু না করলে এটি বন্ধ থাকে। বন্ধ করলে এটি মুছে যাবে।",
-         "Account settings" to "অ্যাকাউন্ট সেটিংস",
-         "This usually takes a few seconds." to "এতে সাধারণত কয়েক সেকেন্ড লাগে।",
-         "Storage access" to "সংরক্ষণে পৌঁছানো",
-@@ -439,6 +846,16 @@ private val BANGLA: Map<String, String> = mapOf(
+@@ -439,6 +844,16 @@ private val BANGLA: Map<String, String> = mapOf(
          "Syncing your drive…" to "আপনার ড্রাইভ মিলানো হচ্ছে…",
          "Finish setup" to "ব্যবস্থা শেষ করুন",
          "Share link" to "শেয়ার লিংক",
@@ -12706,7 +12697,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..e35ced248c8c14af1e7d6c4fb611feee
          "Preview only (download off)" to "শুধু ঝলক (ডাউনলোড বন্ধ)",
          "They can watch or view, but cannot download or forward." to "তারা দেখতে পারবে, কিন্তু ডাউনলোড বা এগিয়ে পাঠাতে পারবে না।",
          "Waiting" to "অপেক্ষা হচ্ছে",
-@@ -489,6 +906,7 @@ private val BANGLA: Map<String, String> = mapOf(
+@@ -489,6 +904,7 @@ private val BANGLA: Map<String, String> = mapOf(
          "Cancel transfer" to "স্থানান্তর বাতিল করুন",
          "That address is not on your Wi-Fi. Both phones must be on the same Wi-Fi." to "ওই ঠিকানা আপনার ওয়াই-ফাইয়ে নেই। দুই ফোন একই ওয়াই-ফাইয়ে থাকতে হবে।",
          "Too many wrong PIN tries. Receiving stopped — start again for a new PIN." to "ভুল পিন অনেকবার দেওয়া হয়েছে। নেওয়া থেমেছে — নতুন পিনের জন্য আবার শুরু করুন।",
@@ -12714,7 +12705,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..e35ced248c8c14af1e7d6c4fb611feee
          "You declined the transfer. Still waiting if they try again." to "আপনি স্থানান্তর না করেছেন। তারা আবার চেষ্টা করলে এখনো অপেক্ষা হচ্ছে।",
          "Checking Refer & Earn…" to "আমন্ত্রণ ও আয় দেখা হচ্ছে…",
          "One moment — loading your invite details." to "এক মুহূর্ত — আপনার আমন্ত্রণের তথ্য লোড হচ্ছে।",
-@@ -676,7 +1094,7 @@ private val BANGLA: Map<String, String> = mapOf(
+@@ -676,7 +1092,7 @@ private val BANGLA: Map<String, String> = mapOf(
          "%1\$s days of Megh Drive Pro were added to your account." to "আপনার অ্যাকাউন্টে %1\$s দিনের মেঘ ড্রাইভ প্রো যোগ হয়েছে।",
          "Rewards claimed so far: %1\$s " to "এখন পর্যন্ত নেওয়া পুরস্কার: %1\$s ",
          "Referral Pro is active until %1\$s." to "আমন্ত্রণের প্রো %1\$s পর্যন্ত চালু।",
@@ -12723,7 +12714,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..e35ced248c8c14af1e7d6c4fb611feee
          "%1\$s file(s) · %2\$s total" to "%1\$sটি ফাইল · মোট %2\$s",
          "password" to "পাসওয়ার্ড",
          "now" to "এখন",
-@@ -699,6 +1117,7 @@ private val BANGLA: Map<String, String> = mapOf(
+@@ -699,6 +1115,7 @@ private val BANGLA: Map<String, String> = mapOf(
          "Block screenshots also hides the app in recent apps." to "স্ক্রিনশট বন্ধ করলে সাম্প্রতিক অ্যাপেও অ্যাপ লুকিয়ে থাকে।",
          "Use it if other people can touch your phone." to "অন্যরা আপনার ফোন ধরতে পারলে এটি ব্যবহার করুন।",
          "PIN or fingerprint" to "পিন বা আঙুলের ছাপ",
@@ -12731,7 +12722,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..e35ced248c8c14af1e7d6c4fb611feee
          "Also hidden in recent apps" to "সাম্প্রতিক অ্যাপেও লুকানো",
          "Needed before Hidden files or Encrypt." to "লুকানো ফাইল বা এনক্রিপ্টের আগে দরকার।",
          "Lose Gmail, Telegram or Authenticator = no recovery." to "জিমেইল, টেলিগ্রাম বা অথেনটিকেটর হারালে = ফিরিয়ে আনা যাবে না।",
-@@ -830,7 +1249,7 @@ private val BANGLA: Map<String, String> = mapOf(
+@@ -830,7 +1247,7 @@ private val BANGLA: Map<String, String> = mapOf(
          "Restore with recovery code" to "ফিরিয়ে আনার কোড দিয়ে ফিরিয়ে আনুন",
          "Hidden files need the one-time Gmail, Telegram and Authenticator recovery setup before they can be turned on. Open More → Security to check recovery setup. Existing Hidden files are not changed." to "লুকানো ফাইল চালু করার আগে একবারের জিমেইল, টেলিগ্রাম ও অথেনটিকেটর ফিরিয়ে আনার ব্যবস্থা দরকার। ব্যবস্থা দেখতে আরও → সুরক্ষা খুলুন। আগের লুকানো ফাইল বদলাবে না।",
          "Preparing your encrypted vault…" to "আপনার এনক্রিপ্ট করা ভল্ট তৈরি হচ্ছে…",
@@ -12740,7 +12731,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..e35ced248c8c14af1e7d6c4fb611feee
          "Create a 6-digit Hidden PIN" to "৬ সংখ্যার লুকানোর পিন তৈরি করুন",
          "Only for Hidden files" to "শুধু লুকানো ফাইলের জন্য",
          "Enter it again" to "আবার দিন",
-@@ -915,6 +1334,8 @@ private val BANGLA: Map<String, String> = mapOf(
+@@ -915,6 +1332,8 @@ private val BANGLA: Map<String, String> = mapOf(
          "Couldn't download this file to hide it. The original is untouched." to "লুকানোর জন্য এই ফাইল নামানো যায়নি। মূলটি অক্ষত আছে।",
          "Downloading took too long. The original is untouched — try again." to "নামাতে অনেক সময় লেগেছে। মূলটি অক্ষত আছে — আবার চেষ্টা করুন।",
          "Not enough free space on this phone to hide this file safely. Free some space and try again. The original is untouched." to "নিরাপদে এই ফাইল লুকাতে ফোনে যথেষ্ট খালি জায়গা নেই। কিছু জায়গা খালি করে আবার চেষ্টা করুন। মূলটি অক্ষত আছে।",
@@ -12749,7 +12740,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..e35ced248c8c14af1e7d6c4fb611feee
          "Couldn't unhide this file. It stays hidden safely." to "এই ফাইল লুকানো থেকে বের করা যায়নি। এটি নিরাপদে লুকানো আছে।",
          "This hidden file couldn't be opened. It stays hidden safely." to "এই লুকানো ফাইল খোলা যায়নি। এটি নিরাপদে লুকানো আছে।",
          "The encrypted copy couldn't be found in Telegram. It stays hidden." to "টেলিগ্রামে এনক্রিপ্ট করা কপি পাওয়া যায়নি। এটি লুকানো আছে।",
-@@ -944,6 +1365,7 @@ private val BANGLA: Map<String, String> = mapOf(
+@@ -944,6 +1363,7 @@ private val BANGLA: Map<String, String> = mapOf(
          "Send a code to my Telegram" to "আমার টেলিগ্রামে কোড পাঠান",
          "We'll send a 6-digit code to your Saved Messages" to "আমরা আপনার সংরক্ষিত বার্তায় ৬ সংখ্যার কোড পাঠাব",
          "Use my recovery code" to "আমার ফিরিয়ে আনার কোড ব্যবহার করুন",
@@ -12757,7 +12748,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..e35ced248c8c14af1e7d6c4fb611feee
          "Find your recovery code in Telegram → Saved Messages" to "টেলিগ্রাম → সংরক্ষিত বার্তায় ফিরিয়ে আনার কোড পাবেন",
          "Enter the code" to "কোড দিন",
          "Enter recovery code" to "ফিরিয়ে আনার কোড দিন",
-@@ -973,7 +1395,7 @@ private val BANGLA: Map<String, String> = mapOf(
+@@ -973,7 +1393,7 @@ private val BANGLA: Map<String, String> = mapOf(
          "Your recovery code is in Telegram → Saved Messages and the key backup is saved. Anyone with your Telegram can read that message, so keep your Telegram account safe." to "আপনার ফিরিয়ে আনার কোড টেলিগ্রাম → সংরক্ষিত বার্তায় আছে, চাবির ব্যাকআপও সংরক্ষিত। টেলিগ্রাম যার হাতে যাবে সে ওই বার্তা পড়তে পারবে, তাই টেলিগ্রাম অ্যাকাউন্ট নিরাপদ রাখুন।",
          "Copy the code and keep it somewhere safe. If this phone and the code are both lost, encrypted files cannot be opened again." to "কোড কপি করে নিরাপদ জায়গায় রাখুন। এই ফোন ও কোড দুটোই হারালে এনক্রিপ্ট করা ফাইল আর খোলা যাবে না।",
          "Sending…" to "পাঠানো হচ্ছে…",
@@ -12766,7 +12757,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..e35ced248c8c14af1e7d6c4fb611feee
          "Your code is ready above, but saving it to your cloud did not finish. Encryption stays off until the save is verified — tap retry below." to "আপনার কোড উপরে তৈরি, কিন্তু ক্লাউডে সংরক্ষণ শেষ হয়নি। সংরক্ষণ যাচাই না হওয়া পর্যন্ত এনক্রিপশন বন্ধ থাকবে — নিচে আবার চেষ্টা চাপুন।",
          "Saving your recovery code to your cloud… encryption turns on only after that save is verified." to "আপনার ফিরিয়ে আনার কোড ক্লাউডে সংরক্ষণ হচ্ছে… সংরক্ষণ যাচাই হওয়ার পরই এনক্রিপশন চালু হবে।",
          "Please wait for the cloud save to finish, or tap retry if it failed. Encryption is still off." to "ক্লাউডে সংরক্ষণ শেষ হওয়ার অপেক্ষা করুন, বা ব্যর্থ হলে আবার চেষ্টা চাপুন। এনক্রিপশন এখনো বন্ধ।",
-@@ -1353,6 +1775,13 @@ private val BANGLA: Map<String, String> = mapOf(
+@@ -1353,6 +1773,13 @@ private val BANGLA: Map<String, String> = mapOf(
          "Opening…" to "খুলছে…",
          "Downloading for offline…" to "অফলাইনের জন্য ডাউনলোড হচ্ছে…",
          "Could not open this file." to "এই ফাইল খোলা যায়নি।",
@@ -12780,7 +12771,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..e35ced248c8c14af1e7d6c4fb611feee
          "Added to backup queue — see Queue above." to "ব্যাকআপের সারিতে যোগ হয়েছে — উপরে সারি দেখুন।",
          "then tap \"Backup to my cloud\"." to "তারপর \"আমার ক্লাউডে ব্যাকআপ করুন\" চাপুন।",
          "from where they stopped." to "যেখানে থেমেছিল সেখান থেকে।",
-@@ -1368,7 +1797,7 @@ private val BANGLA: Map<String, String> = mapOf(
+@@ -1368,7 +1795,7 @@ private val BANGLA: Map<String, String> = mapOf(
          " · %1\$s members" to " · %1\$s জন সদস্য",
          " · Protected" to " · সুরক্ষিত",
          "%1\$s selected · %2\$s" to "%1\$sটি বেছে নেওয়া হয়েছে · %2\$s",
@@ -12789,7 +12780,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..e35ced248c8c14af1e7d6c4fb611feee
          " · Premium (4 GB uploads)" to " · প্রিমিয়াম (৪ জিবি আপলোড)",
          "Not connected" to "যুক্ত নয়",
          "Checking files…" to "ফাইল দেখা হচ্ছে…",
-@@ -1394,6 +1823,18 @@ private val BANGLA: Map<String, String> = mapOf(
+@@ -1394,6 +1821,18 @@ private val BANGLA: Map<String, String> = mapOf(
          "Tap to see your recovery code" to "আপনার ফিরিয়ে আনার কোড দেখতে চাপুন",
          "%1\$s files left" to "%1\$sটি ফাইল বাকি",
          "%1\$s of %2\$s files backed up" to "%1\$s / %2\$s ফাইল ব্যাকআপ হয়েছে",
@@ -12808,7 +12799,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..e35ced248c8c14af1e7d6c4fb611feee
          "%1\$s h" to "%1\$s ঘণ্টা",
          "%1\$s min" to "%1\$s মিনিট",
          "%1\$s d" to "%1\$s দিন",
-@@ -1514,6 +1955,7 @@ private val BANGLA: Map<String, String> = mapOf(
+@@ -1514,6 +1953,7 @@ private val BANGLA: Map<String, String> = mapOf(
          "Your payment was approved. Megh Drive Pro is now active." to "আপনার পরিশোধ অনুমোদিত হয়েছে। মেঘ ড্রাইভ প্রো এখন চালু।",
          "Payment not approved" to "পরিশোধ অনুমোদিত হয়নি",
          "Your Pro plan ends in 3 days" to "আপনার প্রো পরিকল্পনা ৩ দিনে শেষ হবে",
@@ -12816,7 +12807,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..e35ced248c8c14af1e7d6c4fb611feee
          "Renew now to keep Pro — new time is added after your current expiry." to "প্রো রাখতে এখনই নবায়ন করুন — নতুন সময় বর্তমান মেয়াদের পরে যোগ হবে।",
          "Your Pro plan ends tomorrow" to "আপনার প্রো পরিকল্পনা আগামীকাল শেষ হবে",
          "Your Pro plan has expired" to "আপনার প্রো পরিকল্পনার মেয়াদ শেষ হয়েছে",
-@@ -1575,6 +2017,7 @@ private val BANGLA: Map<String, String> = mapOf(
+@@ -1575,6 +2015,7 @@ private val BANGLA: Map<String, String> = mapOf(
          "%1\$s · Coming soon" to "%1\$s · শীঘ্রই আসছে",
          "Megh Drive v%1\$s · Grafexo Global App Development" to "মেঘ ড্রাইভ সংস্করণ %1\$s · গ্রাফেক্সো গ্লোবাল অ্যাপ ডেভেলপমেন্ট",
          "Automatic backup is off." to "নিজে নিজে ব্যাকআপ বন্ধ আছে।",
@@ -12824,7 +12815,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..e35ced248c8c14af1e7d6c4fb611feee
          "No backup folders selected. Pick folders in Settings, or upload files from Files." to "কোনো ব্যাকআপ ফোল্ডার বেছে নেওয়া হয়নি। সেটিংসে ফোল্ডার বেছে নিন, বা ফাইল থেকে আপলোড করুন।",
          "This channel already holds a key backup, and this device has no key yet. Restore the existing backup with its passphrase first, or files encrypted with the old key can never be decrypted." to "এই চ্যানেলে আগেই চাবির ব্যাকআপ আছে, আর এই ডিভাইসে এখনো চাবি নেই। আগে পাসফ্রেজ দিয়ে থাকা ব্যাকআপ ফিরিয়ে আনুন, নইলে পুরনো চাবিতে এনক্রিপ্ট করা ফাইল কখনো খোলা যাবে না।",
          "Key backup upload did not complete" to "চাবির ব্যাকআপ আপলোড শেষ হয়নি",
-@@ -1596,6 +2039,20 @@ private val BANGLA: Map<String, String> = mapOf(
+@@ -1596,6 +2037,20 @@ private val BANGLA: Map<String, String> = mapOf(
          "Waiting for approval" to "অনুমোদনের অপেক্ষায়",
          "FREE" to "ফ্রি",
          "Download" to "নামানো",
@@ -12845,7 +12836,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..e35ced248c8c14af1e7d6c4fb611feee
          "Pro" to "প্রো",
          "Background music" to "পেছনের গান",
          "Recovery setup is not available yet. Hidden files and encrypted uploads cannot be turned on until it is ready." to "ফিরিয়ে আনার ব্যবস্থা এখনো পাওয়া যাচ্ছে না। তৈরি না হওয়া পর্যন্ত লুকানো ফাইল ও এনক্রিপ্ট করা আপলোড চালু করা যাবে না।",
-@@ -1606,7 +2063,7 @@ private val BANGLA: Map<String, String> = mapOf(
+@@ -1606,7 +2061,7 @@ private val BANGLA: Map<String, String> = mapOf(
          "Recovery setup is not available yet. Please try again later." to "ফিরিয়ে আনার ব্যবস্থা এখনো পাওয়া যাচ্ছে না। পরে আবার চেষ্টা করুন।",
          "That code is not correct. Check and try again." to "ওই কোড ঠিক নয়। দেখে আবার চেষ্টা করুন।",
          "That code has expired. Send a new code." to "ওই কোডের মেয়াদ শেষ। নতুন কোড পাঠান।",
@@ -12854,7 +12845,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..e35ced248c8c14af1e7d6c4fb611feee
          "Too many wrong tries. Wait a while, then start again." to "অনেকবার ভুল চেষ্টা হয়েছে। কিছুক্ষণ অপেক্ষা করে আবার শুরু করুন।",
          "Please wait a minute before sending another code." to "আরেকটি কোড পাঠানোর আগে এক মিনিট অপেক্ষা করুন।",
          "Open the Megh Drive bot in Telegram and tap Start first, then come back." to "টেলিগ্রামে মেঘ ড্রাইভ বট খুলে আগে Start চাপুন, তারপর ফিরে আসুন।",
-@@ -1626,6 +2083,7 @@ private val BANGLA: Map<String, String> = mapOf(
+@@ -1626,6 +2081,7 @@ private val BANGLA: Map<String, String> = mapOf(
          "Enter your Gmail address." to "আপনার জিমেইল ঠিকানা দিন।",
          "Enter the new Gmail address." to "নতুন জিমেইল ঠিকানা দিন।",
          "Send the Gmail code first." to "আগে জিমেইল কোড পাঠান।",
@@ -12862,7 +12853,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..e35ced248c8c14af1e7d6c4fb611feee
          "Verify your Gmail first." to "আগে জিমেইল যাচাই করুন।",
          "Enter the Telegram code and continue." to "টেলিগ্রাম কোড দিয়ে চালিয়ে যান।",
          "Verify Gmail and Telegram first." to "আগে জিমেইল ও টেলিগ্রাম যাচাই করুন।",
-@@ -1695,6 +2153,16 @@ private val BANGLA: Map<String, String> = mapOf(
+@@ -1695,6 +2151,16 @@ private val BANGLA: Map<String, String> = mapOf(
          "Telegram sent a code to your other devices. It will fill in by itself." to "টেলিগ্রাম আপনার অন্য ডিভাইসে একটি কোড পাঠিয়েছে। এটি নিজে নিজে বসে যাবে।",
          "Telegram sent a code to your other devices." to "টেলিগ্রাম আপনার অন্য ডিভাইসে একটি কোড পাঠিয়েছে।",
          "Checking your plan…" to "আপনার প্ল্যান যাচাই করা হচ্ছে…",
@@ -12879,7 +12870,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..e35ced248c8c14af1e7d6c4fb611feee
          "One moment — checking with the server." to "একটু অপেক্ষা করুন — সার্ভারে যাচাই করা হচ্ছে।",
          // Fix 3 (2026-12-19): one-time Authenticator re-setup in recovery.
          "Set up Authenticator again" to "অথেনটিকেটর আবার সেটআপ করুন",
-@@ -1702,9 +2170,119 @@ private val BANGLA: Map<String, String> = mapOf(
+@@ -1702,9 +2168,121 @@ private val BANGLA: Map<String, String> = mapOf(
          "After the 24-hour wait, only this new Authenticator entry will work. Keep it safe." to "২৪ ঘণ্টার অপেক্ষার পর শুধু এই নতুন অথেনটিকেটর এন্ট্রিই কাজ করবে। এটি নিরাপদে রাখুন।",
          "Confirm and start recovery" to "নিশ্চিত করে ফিরিয়ে আনা শুরু করুন",
          "Authenticator was already set up again once. It cannot be changed again." to "অথেনটিকেটর আগেই একবার আবার সেটআপ করা হয়েছে। এটি আর বদলানো যাবে না।",
@@ -12891,6 +12882,8 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..e35ced248c8c14af1e7d6c4fb611feee
 +        "NEW VERSION" to "নতুন সংস্করণ",
 +        "A new version of Megh Drive is ready for you." to "মেঘ ড্রাইভের নতুন সংস্করণ আপনার জন্য তৈরি।",
 +        "Update now" to "এখন আপডেট করুন",
++        "Megh Drive %1\$s is ready" to "মেঘ ড্রাইভ %1\$s তৈরি",
++        "Megh Drive update is ready" to "মেঘ ড্রাইভের আপডেট তৈরি",
 +        // Group C fix (2026-12-21): Security/Hidden share + recovery safety.
 +        "Enter your Hidden PIN to decrypt and share." to "ডিক্রিপ্ট করে শেয়ার করতে আপনার লুকানোর পিন দিন।",
 +        "Enter your App lock %1\$s to decrypt and share." to "ডিক্রিপ্ট করে শেয়ার করতে আপনার অ্যাপ লকের %1\$s দিন।",
@@ -13160,16 +13153,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..e35ced248c8c14af1e7d6c4fb611feee
          "Wi-Fi only, charging & more" to "सिर्फ़ वाई-फ़ाई, चार्ज और बहुत कुछ",
          "These rules are for Auto backup only" to "ये नियम सिर्फ़ अपने-आप बैकअप के लिए हैं",
          "Wi-Fi only" to "सिर्फ़ वाई-फ़ाई",
-@@ -2115,6 +2766,8 @@ private val HINDI: Map<String, String> = mapOf(
-         "Free vs Pro" to "मुफ़्त बनाम प्रो",
-         "Free" to "मुफ़्त",
-         "Account ID" to "खाता आईडी",
-+        "Show my name and photo for my Account ID" to "मेरी खाता आईडी के लिए नाम और फोटो दिखाएँ",
-+        "Anyone who knows your Account ID can see your Telegram name and photo. Off unless you turn it on. Turning this off deletes it." to "जो कोई आपकी खाता आईडी जानता है, वह आपका टेलीग्राम नाम और फोटो देख सकता है। आप चालू न करें तो यह बंद रहता है। बंद करने से यह मिट जाएगा।",
-         "Account settings" to "खाता सेटिंग",
-         "This usually takes a few seconds." to "इसमें आमतौर पर कुछ सेकंड लगते हैं।",
-         "Storage access" to "भंडारण तक पहुँच",
-@@ -2124,6 +2777,16 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -2124,6 +2775,16 @@ private val HINDI: Map<String, String> = mapOf(
          "Syncing your drive…" to "आपकी ड्राइव मिलाई जा रही है…",
          "Finish setup" to "व्यवस्था खत्म करें",
          "Share link" to "साझा लिंक",
@@ -13186,7 +13170,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..e35ced248c8c14af1e7d6c4fb611feee
          "Preview only (download off)" to "सिर्फ़ झलक (डाउनलोड बंद)",
          "They can watch or view, but cannot download or forward." to "वे देख सकेंगे, पर डाउनलोड या आगे नहीं भेज सकेंगे।",
          "Waiting" to "इंतज़ार हो रहा है",
-@@ -2174,6 +2837,7 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -2174,6 +2835,7 @@ private val HINDI: Map<String, String> = mapOf(
          "Cancel transfer" to "स्थानांतरण रद्द करें",
          "That address is not on your Wi-Fi. Both phones must be on the same Wi-Fi." to "वह पता आपके वाई-फ़ाई पर नहीं है। दोनों फ़ोन एक ही वाई-फ़ाई पर होने चाहिए।",
          "Too many wrong PIN tries. Receiving stopped — start again for a new PIN." to "गलत पिन बहुत बार दिया गया। लेना रुका — नए पिन के लिए फिर शुरू करें।",
@@ -13194,7 +13178,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..e35ced248c8c14af1e7d6c4fb611feee
          "You declined the transfer. Still waiting if they try again." to "आपने स्थानांतरण मना किया। वे फिर कोशिश करें तो अभी भी इंतज़ार हो रहा है।",
          "Checking Refer & Earn…" to "बुलाएँ और कमाएँ देखा जा रहा है…",
          "One moment — loading your invite details." to "एक पल — आपके बुलावे की जानकारी लोड हो रही है।",
-@@ -2361,7 +3025,7 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -2361,7 +3023,7 @@ private val HINDI: Map<String, String> = mapOf(
          "%1\$s days of Megh Drive Pro were added to your account." to "आपके खाते में %1\$s दिन का मेघ ड्राइव प्रो जोड़ा गया।",
          "Rewards claimed so far: %1\$s " to "अब तक लिए इनाम: %1\$s ",
          "Referral Pro is active until %1\$s." to "बुलावे का प्रो %1\$s तक चालू है।",
@@ -13203,7 +13187,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..e35ced248c8c14af1e7d6c4fb611feee
          "%1\$s file(s) · %2\$s total" to "%1\$s फ़ाइलें · कुल %2\$s",
          "password" to "पासवर्ड",
          "now" to "अभी",
-@@ -2384,6 +3048,7 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -2384,6 +3046,7 @@ private val HINDI: Map<String, String> = mapOf(
          "Block screenshots also hides the app in recent apps." to "स्क्रीनशॉट रोकने से हाल के ऐप में भी ऐप छिपा रहता है।",
          "Use it if other people can touch your phone." to "दूसरे आपका फ़ोन छू सकें तो इसका इस्तेमाल करें।",
          "PIN or fingerprint" to "पिन या उँगली का निशान",
@@ -13211,7 +13195,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..e35ced248c8c14af1e7d6c4fb611feee
          "Also hidden in recent apps" to "हाल के ऐप में भी छिपा",
          "Needed before Hidden files or Encrypt." to "छिपी फ़ाइलों या एन्क्रिप्ट से पहले ज़रूरी है।",
          "Lose Gmail, Telegram or Authenticator = no recovery." to "जीमेल, टेलीग्राम या ऑथेंटिकेटर खोया = वापसी नहीं होगी।",
-@@ -2515,7 +3180,7 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -2515,7 +3178,7 @@ private val HINDI: Map<String, String> = mapOf(
          "Restore with recovery code" to "वापसी कोड से वापस लाएँ",
          "Hidden files need the one-time Gmail, Telegram and Authenticator recovery setup before they can be turned on. Open More → Security to check recovery setup. Existing Hidden files are not changed." to "छिपी फ़ाइलें चालू करने से पहले एक बार की जीमेल, टेलीग्राम और ऑथेंटिकेटर वापसी व्यवस्था चाहिए। व्यवस्था देखने के लिए और → सुरक्षा खोलें। पुरानी छिपी फ़ाइलें नहीं बदलेंगी।",
          "Preparing your encrypted vault…" to "आपकी एन्क्रिप्ट तिजोरी तैयार हो रही है…",
@@ -13220,7 +13204,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..e35ced248c8c14af1e7d6c4fb611feee
          "Create a 6-digit Hidden PIN" to "6 अंकों का छिपाने का पिन बनाएँ",
          "Only for Hidden files" to "सिर्फ़ छिपी फ़ाइलों के लिए",
          "Enter it again" to "फिर दें",
-@@ -2600,6 +3265,8 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -2600,6 +3263,8 @@ private val HINDI: Map<String, String> = mapOf(
          "Couldn't download this file to hide it. The original is untouched." to "छिपाने के लिए यह फ़ाइल नहीं उतर सकी। मूल अछूता है।",
          "Downloading took too long. The original is untouched — try again." to "उतारने में बहुत समय लगा। मूल अछूता है — फिर कोशिश करें।",
          "Not enough free space on this phone to hide this file safely. Free some space and try again. The original is untouched." to "सुरक्षित रूप से यह फ़ाइल छिपाने के लिए फ़ोन में पर्याप्त खाली जगह नहीं है। कुछ जगह खाली करके फिर कोशिश करें। मूल अछूता है।",
@@ -13229,7 +13213,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..e35ced248c8c14af1e7d6c4fb611feee
          "Couldn't unhide this file. It stays hidden safely." to "यह फ़ाइल छिपाने से नहीं निकल सकी। यह सुरक्षित छिपी है।",
          "This hidden file couldn't be opened. It stays hidden safely." to "यह छिपी फ़ाइल नहीं खुल सकी। यह सुरक्षित छिपी है।",
          "The encrypted copy couldn't be found in Telegram. It stays hidden." to "टेलीग्राम में एन्क्रिप्ट प्रति नहीं मिली। यह छिपी है।",
-@@ -2629,6 +3296,7 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -2629,6 +3294,7 @@ private val HINDI: Map<String, String> = mapOf(
          "Send a code to my Telegram" to "मेरे टेलीग्राम पर कोड भेजें",
          "We'll send a 6-digit code to your Saved Messages" to "हम आपके सहेजे संदेशों में 6 अंकों का कोड भेजेंगे",
          "Use my recovery code" to "मेरा वापसी कोड इस्तेमाल करें",
@@ -13237,7 +13221,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..e35ced248c8c14af1e7d6c4fb611feee
          "Find your recovery code in Telegram → Saved Messages" to "टेलीग्राम → सहेजे संदेशों में वापसी कोड मिलेगा",
          "Enter the code" to "कोड दें",
          "Enter recovery code" to "वापसी कोड दें",
-@@ -2658,7 +3326,7 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -2658,7 +3324,7 @@ private val HINDI: Map<String, String> = mapOf(
          "Your recovery code is in Telegram → Saved Messages and the key backup is saved. Anyone with your Telegram can read that message, so keep your Telegram account safe." to "आपका वापसी कोड टेलीग्राम → सहेजे संदेशों में है, चाबी का बैकअप भी सहेजा गया। जिसके पास आपका टेलीग्राम होगा वह वह संदेश पढ़ सकेगा, इसलिए टेलीग्राम खाता सुरक्षित रखें।",
          "Copy the code and keep it somewhere safe. If this phone and the code are both lost, encrypted files cannot be opened again." to "कोड कॉपी करके सुरक्षित जगह रखें। यह फ़ोन और कोड दोनों खो गए तो एन्क्रिप्ट फ़ाइलें फिर नहीं खुलेंगी।",
          "Sending…" to "भेजा जा रहा है…",
@@ -13246,7 +13230,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..e35ced248c8c14af1e7d6c4fb611feee
          "Your code is ready above, but saving it to your cloud did not finish. Encryption stays off until the save is verified — tap retry below." to "आपका कोड ऊपर तैयार है, पर क्लाउड में सहेजना पूरा नहीं हुआ। सहेजना जाँचा न जाए तब तक एन्क्रिप्शन बंद रहेगा — नीचे फिर कोशिश दबाएँ।",
          "Saving your recovery code to your cloud… encryption turns on only after that save is verified." to "आपका वापसी कोड क्लाउड में सहेजा जा रहा है… सहेजना जाँचने के बाद ही एन्क्रिप्शन चालू होगा।",
          "Please wait for the cloud save to finish, or tap retry if it failed. Encryption is still off." to "क्लाउड में सहेजना पूरा होने की प्रतीक्षा करें, या असफल हो तो फिर कोशिश दबाएँ। एन्क्रिप्शन अभी बंद है।",
-@@ -3038,6 +3706,13 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -3038,6 +3704,13 @@ private val HINDI: Map<String, String> = mapOf(
          "Opening…" to "खुल रहा है…",
          "Downloading for offline…" to "ऑफ़लाइन के लिए डाउनलोड हो रहा है…",
          "Could not open this file." to "यह फ़ाइल नहीं खुल सकी।",
@@ -13260,7 +13244,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..e35ced248c8c14af1e7d6c4fb611feee
          "Added to backup queue — see Queue above." to "बैकअप कतार में जुड़ गया — ऊपर कतार देखें।",
          "then tap \"Backup to my cloud\"." to "फिर \"मेरे क्लाउड में बैकअप करें\" दबाएँ।",
          "from where they stopped." to "जहाँ रुके थे वहाँ से।",
-@@ -3053,7 +3728,7 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -3053,7 +3726,7 @@ private val HINDI: Map<String, String> = mapOf(
          " · %1\$s members" to " · %1\$s सदस्य",
          " · Protected" to " · सुरक्षित",
          "%1\$s selected · %2\$s" to "%1\$s चुनी गईं · %2\$s",
@@ -13269,7 +13253,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..e35ced248c8c14af1e7d6c4fb611feee
          " · Premium (4 GB uploads)" to " · प्रीमियम (4 जीबी अपलोड)",
          "Not connected" to "जुड़ा नहीं है",
          "Checking files…" to "फ़ाइलें देखी जा रही हैं…",
-@@ -3079,6 +3754,18 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -3079,6 +3752,18 @@ private val HINDI: Map<String, String> = mapOf(
          "Tap to see your recovery code" to "अपना वापसी कोड देखने के लिए दबाएँ",
          "%1\$s files left" to "%1\$s फ़ाइलें बाकी",
          "%1\$s of %2\$s files backed up" to "%1\$s / %2\$s फ़ाइलें बैकअप हुईं",
@@ -13288,7 +13272,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..e35ced248c8c14af1e7d6c4fb611feee
          "%1\$s h" to "%1\$s घंटे",
          "%1\$s min" to "%1\$s मिनट",
          "%1\$s d" to "%1\$s दिन",
-@@ -3199,6 +3886,7 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -3199,6 +3884,7 @@ private val HINDI: Map<String, String> = mapOf(
          "Your payment was approved. Megh Drive Pro is now active." to "आपका भुगतान मंज़ूर हो गया। मेघ ड्राइव प्रो अब चालू है।",
          "Payment not approved" to "भुगतान मंज़ूर नहीं हुआ",
          "Your Pro plan ends in 3 days" to "आपकी प्रो योजना 3 दिन में ख़त्म होगी",
@@ -13296,7 +13280,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..e35ced248c8c14af1e7d6c4fb611feee
          "Renew now to keep Pro — new time is added after your current expiry." to "प्रो रखने के लिए अभी नवीनीकरण करें — नया समय मौजूदा समय-सीमा के बाद जुड़ेगा।",
          "Your Pro plan ends tomorrow" to "आपकी प्रो योजना कल ख़त्म होगी",
          "Your Pro plan has expired" to "आपकी प्रो योजना का समय ख़त्म हो गया",
-@@ -3260,6 +3948,7 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -3260,6 +3946,7 @@ private val HINDI: Map<String, String> = mapOf(
          "%1\$s · Coming soon" to "%1\$s · जल्द आ रहा है",
          "Megh Drive v%1\$s · Grafexo Global App Development" to "मेघ ड्राइव संस्करण %1\$s · ग्राफ़ेक्सो ग्लोबल ऐप डेवलपमेंट",
          "Automatic backup is off." to "अपने आप बैकअप बंद है।",
@@ -13304,7 +13288,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..e35ced248c8c14af1e7d6c4fb611feee
          "No backup folders selected. Pick folders in Settings, or upload files from Files." to "कोई बैकअप फ़ोल्डर नहीं चुना गया। सेटिंग्स में फ़ोल्डर चुनें, या फ़ाइलों से अपलोड करें।",
          "This channel already holds a key backup, and this device has no key yet. Restore the existing backup with its passphrase first, or files encrypted with the old key can never be decrypted." to "इस चैनल में पहले से चाबी का बैकअप है, और इस डिवाइस में अभी चाबी नहीं है। पहले पासफ़्रेज़ से मौजूद बैकअप वापस लाएँ, वरना पुरानी चाबी से एन्क्रिप्ट फ़ाइलें कभी नहीं खुलेंगी।",
          "Key backup upload did not complete" to "चाबी के बैकअप का अपलोड पूरा नहीं हुआ",
-@@ -3281,6 +3970,20 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -3281,6 +3968,20 @@ private val HINDI: Map<String, String> = mapOf(
          "Waiting for approval" to "मंज़ूरी की प्रतीक्षा में",
          "FREE" to "मुफ़्त",
          "Download" to "उतारना",
@@ -13325,7 +13309,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..e35ced248c8c14af1e7d6c4fb611feee
          "Pro" to "प्रो",
          "Background music" to "पीछे का गाना",
          "Recovery setup is not available yet. Hidden files and encrypted uploads cannot be turned on until it is ready." to "वापसी की व्यवस्था अभी उपलब्ध नहीं है। तैयार होने तक छिपी फ़ाइलें और एन्क्रिप्ट अपलोड चालू नहीं हो सकते।",
-@@ -3291,7 +3994,7 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -3291,7 +3992,7 @@ private val HINDI: Map<String, String> = mapOf(
          "Recovery setup is not available yet. Please try again later." to "वापसी की व्यवस्था अभी उपलब्ध नहीं है। बाद में फिर कोशिश करें।",
          "That code is not correct. Check and try again." to "वह कोड सही नहीं है। देखकर फिर कोशिश करें।",
          "That code has expired. Send a new code." to "उस कोड का समय ख़त्म हो गया। नया कोड भेजें।",
@@ -13334,7 +13318,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..e35ced248c8c14af1e7d6c4fb611feee
          "Too many wrong tries. Wait a while, then start again." to "बहुत बार गलत कोशिश हुई। कुछ देर प्रतीक्षा करके फिर शुरू करें।",
          "Please wait a minute before sending another code." to "एक और कोड भेजने से पहले एक मिनट प्रतीक्षा करें।",
          "Open the Megh Drive bot in Telegram and tap Start first, then come back." to "टेलीग्राम में मेघ ड्राइव बॉट खोलकर पहले Start दबाएँ, फिर लौट आएँ।",
-@@ -3311,6 +4014,7 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -3311,6 +4012,7 @@ private val HINDI: Map<String, String> = mapOf(
          "Enter your Gmail address." to "अपना जीमेल पता दें।",
          "Enter the new Gmail address." to "नया जीमेल पता दें।",
          "Send the Gmail code first." to "पहले जीमेल कोड भेजें।",
@@ -13342,7 +13326,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..e35ced248c8c14af1e7d6c4fb611feee
          "Verify your Gmail first." to "पहले जीमेल जाँचें।",
          "Enter the Telegram code and continue." to "टेलीग्राम कोड देकर आगे बढ़ें।",
          "Verify Gmail and Telegram first." to "पहले जीमेल और टेलीग्राम जाँचें।",
-@@ -3380,6 +4084,16 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -3380,6 +4082,16 @@ private val HINDI: Map<String, String> = mapOf(
          "Telegram sent a code to your other devices. It will fill in by itself." to "टेलीग्राम ने आपके दूसरे डिवाइस पर कोड भेजा है। वह अपने आप भर जाएगा।",
          "Telegram sent a code to your other devices." to "टेलीग्राम ने आपके दूसरे डिवाइस पर कोड भेजा है।",
          "Checking your plan…" to "आपका प्लान जाँचा जा रहा है…",
@@ -13359,7 +13343,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..e35ced248c8c14af1e7d6c4fb611feee
          "One moment — checking with the server." to "एक पल — सर्वर से जाँच हो रही है।",
          // Fix 3 (2026-12-19): one-time Authenticator re-setup in recovery.
          "Set up Authenticator again" to "ऑथेंटिकेटर फिर से सेटअप करें",
-@@ -3387,4 +4101,70 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -3387,4 +4099,72 @@ private val HINDI: Map<String, String> = mapOf(
          "After the 24-hour wait, only this new Authenticator entry will work. Keep it safe." to "24 घंटे की प्रतीक्षा के बाद सिर्फ़ यही नई ऑथेंटिकेटर एंट्री काम करेगी। इसे सुरक्षित रखें।",
          "Confirm and start recovery" to "पक्का करके वापसी शुरू करें",
          "Authenticator was already set up again once. It cannot be changed again." to "ऑथेंटिकेटर पहले ही एक बार फिर से सेटअप किया जा चुका है। इसे फिर नहीं बदला जा सकता।",
@@ -13371,6 +13355,8 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..e35ced248c8c14af1e7d6c4fb611feee
 +        "NEW VERSION" to "नया संस्करण",
 +        "A new version of Megh Drive is ready for you." to "मेघ ड्राइव का नया संस्करण आपके लिए तैयार है।",
 +        "Update now" to "अभी अपडेट करें",
++        "Megh Drive %1\$s is ready" to "मेघ ड्राइव %1\$s तैयार है",
++        "Megh Drive update is ready" to "मेघ ड्राइव का अपडेट तैयार है",
 +        // Group C fix (2026-12-21): Security/Hidden share + recovery safety.
 +        "Enter your Hidden PIN to decrypt and share." to "डिक्रिप्ट करके शेयर करने के लिए अपना छिपाने का पिन दें।",
 +        "Enter your App lock %1\$s to decrypt and share." to "डिक्रिप्ट करके शेयर करने के लिए अपने ऐप लॉक का %1\$s दें।",
@@ -17106,7 +17092,7 @@ index 0000000000000000000000000000000000000000..0da1a6f38bbcaa2aae66fcde3a750cf1
 +
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
-index 82d6044db8e12ac776ffb57df675144e883dfd1c..801ef6f2ad28b0f88ee3f4007001fa8aeeac715c 100644
+index 82d6044db8e12ac776ffb57df675144e883dfd1c..f2fa040bf1d53c4fe407cfb9e917ceef54de7a01 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesScreen.kt
 @@ -1,22 +1,40 @@
@@ -17867,7 +17853,7 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..801ef6f2ad28b0f88ee3f4007001fa8a
                          if (state.breadcrumbs.size > 1) {
                              Breadcrumbs(
                                  crumbs = state.breadcrumbs,
-@@ -714,75 +1033,212 @@ fun FilesScreen(
+@@ -714,75 +1033,265 @@ fun FilesScreen(
                      }
                  },
                  floatingActionButton = {
@@ -17886,20 +17872,27 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..801ef6f2ad28b0f88ee3f4007001fa8a
                      ) {
 -                        FloatingActionButtonMenu(
 -                            expanded = showAddMenu,
--                            modifier = Modifier.padding(
-+                        // Fix26 item 5: approved plus-menu-slim-v5
-+                        // — smaller black circular +/x button and a
-+                        // smaller slim card above it at the right,
-+                        // same 5 options in the same order, and no
-+                        // highlight anywhere: no coloured row and
-+                        // no press ripple on rows or the button.
-+                        // Card/ink/border come from G, so light and
-+                        // dark both follow the theme (white card +
-+                        // black button in light, dark card + white
-+                        // button in dark).
++                        // Fix27: approved plus-menu-glass-v2 —
++                        // iPhone-style liquid glass: a soft
++                        // translucent card and matching glass
++                        // circular +/x button above the bottom
++                        // bar at the right, same 5 options in the
++                        // same order, and no highlight anywhere:
++                        // no coloured row and no press ripple on
++                        // rows or the button. The card is smaller
++                        // than 1.6 (220dp). No x-offset: the
++                        // scaffold's own end padding is the gap
++                        // from the right edge (the old +12dp
++                        // offset pushed the button onto the edge).
++                        // The app's backdrop-blur glass is forced
++                        // off everywhere, so the glass is a soft
++                        // translucent tint + bright rim + top
++                        // highlight (v2 strength, not the rejected
++                        // stronger v3); ink follows the theme, so
++                        // light and dark both stay readable.
 +                        Column(
 +                            horizontalAlignment = Alignment.End,
-+                            modifier = Modifier.offset(x = 12.dp).padding(
+                             modifier = Modifier.padding(
                                  bottom = fabLift + if (LocalBottomBarInset.current > 0.dp) {
                                      FabBottomBarInset
                                  } else {
@@ -17927,6 +17920,36 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..801ef6f2ad28b0f88ee3f4007001fa8a
 +                            ) {
 +                                val menuInk =
 +                                    com.drdisagree.teledrive.presentation.gochao.G.text
++                                val menuDark =
++                                    com.drdisagree.teledrive.presentation.gochao.G.isDark
++                                val glassTint = if (menuDark) {
++                                    androidx.compose.ui.graphics.Color(0xFF1C1C1E)
++                                        .copy(alpha = 0.82f)
++                                } else {
++                                    androidx.compose.ui.graphics.Color.White
++                                        .copy(alpha = 0.80f)
++                                }
++                                val glassRim = if (menuDark) {
++                                    androidx.compose.ui.graphics.Color.White
++                                        .copy(alpha = 0.22f)
++                                } else {
++                                    androidx.compose.ui.graphics.Color.White
++                                        .copy(alpha = 0.75f)
++                                }
++                                val glassHighlight =
++                                    androidx.compose.ui.graphics.Brush
++                                        .verticalGradient(
++                                            0f to androidx.compose.ui.graphics
++                                                .Color.White.copy(
++                                                    alpha = if (menuDark) {
++                                                        0.10f
++                                                    } else {
++                                                        0.35f
++                                                    }
++                                                ),
++                                            0.4f to androidx.compose.ui.graphics
++                                                .Color.Transparent
++                                        )
 +                                // Landscape / short height: the full
 +                                // 5-row card + FAB is taller than the
 +                                // screen, so top rows were clipped
@@ -17950,26 +17973,23 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..801ef6f2ad28b0f88ee3f4007001fa8a
 +                                Column(
 +                                    modifier = Modifier
 +                                        .padding(bottom = 10.dp)
-+                                        .width(232.dp)
++                                        .width(220.dp)
 +                                        .shadow(
-+                                            14.dp,
++                                            18.dp,
 +                                            androidx.compose.foundation.shape
-+                                                .RoundedCornerShape(18.dp)
++                                                .RoundedCornerShape(26.dp)
 +                                        )
 +                                        .clip(
 +                                            androidx.compose.foundation.shape
-+                                                .RoundedCornerShape(18.dp)
++                                                .RoundedCornerShape(26.dp)
 +                                        )
-+                                        .background(
-+                                            com.drdisagree.teledrive.presentation
-+                                                .gochao.G.card.copy(alpha = 0.96f)
-+                                        )
++                                        .background(glassTint)
++                                        .background(glassHighlight)
 +                                        .border(
 +                                            1.dp,
-+                                            com.drdisagree.teledrive.presentation
-+                                                .gochao.G.border.copy(alpha = 0.55f),
++                                            glassRim,
 +                                            androidx.compose.foundation.shape
-+                                                .RoundedCornerShape(18.dp)
++                                                .RoundedCornerShape(26.dp)
 +                                        )
 +                                        .heightIn(max = menuMaxHeight)
 +                                        .verticalScroll(rememberScrollState())
@@ -18042,9 +18062,7 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..801ef6f2ad28b0f88ee3f4007001fa8a
 +                                                    .padding(horizontal = 16.dp)
 +                                                    .height(1.dp)
 +                                                    .background(
-+                                                        com.drdisagree.teledrive
-+                                                            .presentation.gochao.G.border
-+                                                            .copy(alpha = 0.45f)
++                                                        menuInk.copy(alpha = 0.14f)
 +                                                    )
 +                                            )
 +                                        }
@@ -18078,15 +18096,24 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..801ef6f2ad28b0f88ee3f4007001fa8a
 -                                    Icon(
 -                                        Icons.Filled.DriveFolderUpload,
 -                                        contentDescription = null
++                            val buttonDark =
++                                com.drdisagree.teledrive.presentation.gochao.G.isDark
 +                            Box(
 +                                contentAlignment = Alignment.Center,
 +                                modifier = Modifier
 +                                    .size(48.dp)
-+                                    .shadow(10.dp, CircleShape)
++                                    .shadow(12.dp, CircleShape)
 +                                    .clip(CircleShape)
 +                                    .background(
-+                                        com.drdisagree.teledrive.presentation
-+                                            .gochao.G.inverseBox
++                                        if (buttonDark) {
++                                            androidx.compose.ui.graphics
++                                                .Color(0xFF1C1C1E)
++                                                .copy(alpha = 0.82f)
++                                        } else {
++                                            androidx.compose.ui.graphics
++                                                .Color.White
++                                                .copy(alpha = 0.80f)
++                                        }
                                      )
 -                                },
 -                                text = { Text(stringResource(Res.string.files_add_folder)) }
@@ -18099,6 +18126,17 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..801ef6f2ad28b0f88ee3f4007001fa8a
 -                                icon = { Icon(Icons.Filled.EditNote, contentDescription = null) },
 -                                text = { Text(stringResource(Res.string.note_new)) }
 -                            )
++                                    .border(
++                                        1.dp,
++                                        if (buttonDark) {
++                                            androidx.compose.ui.graphics
++                                                .Color.White.copy(alpha = 0.22f)
++                                        } else {
++                                            androidx.compose.ui.graphics
++                                                .Color.White.copy(alpha = 0.75f)
++                                        },
++                                        CircleShape
++                                    )
 +                                    .clickable(
 +                                        interactionSource = remember {
 +                                            MutableInteractionSource()
@@ -18118,7 +18156,7 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..801ef6f2ad28b0f88ee3f4007001fa8a
 +                                    contentDescription =
 +                                        stringResource(Res.string.common_add),
 +                                    tint = com.drdisagree.teledrive.presentation
-+                                        .gochao.G.inverseOnBox,
++                                        .gochao.G.text,
 +                                    modifier = Modifier.size(24.dp)
 +                                )
 +                            }
@@ -18133,7 +18171,7 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..801ef6f2ad28b0f88ee3f4007001fa8a
                  val loadingNow = !state.loaded || files.isInitialLoad
                  LaunchedEffect(loadingNow) {
                      if (!loadingNow) everLoaded = true
-@@ -797,7 +1253,7 @@ fun FilesScreen(
+@@ -797,7 +1306,7 @@ fun FilesScreen(
                  ) {
                      RefreshableContent(
                          isRefreshing = refreshing,
@@ -18142,7 +18180,7 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..801ef6f2ad28b0f88ee3f4007001fa8a
                          modifier = Modifier.fillMaxSize(),
                          indicatorPadding = PaddingValues(top = contentTop)
                      ) {
-@@ -808,19 +1264,32 @@ fun FilesScreen(
+@@ -808,19 +1317,32 @@ fun FilesScreen(
                                      start = 12.dp,
                                      end = 12.dp,
                                      top = 12.dp + contentTop,
@@ -18183,7 +18221,7 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..801ef6f2ad28b0f88ee3f4007001fa8a
                          } else {
                              FilesContent(
                                  onContextMenu = { at, created ->
-@@ -834,12 +1303,14 @@ fun FilesScreen(
+@@ -834,12 +1356,14 @@ fun FilesScreen(
                                  files = files,
                                  padding = PaddingValues(
                                      top = contentTop,
@@ -18199,7 +18237,7 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..801ef6f2ad28b0f88ee3f4007001fa8a
                                  onBack = onBack,
                                  viewModel = viewModel
                              )
-@@ -1057,7 +1528,14 @@ fun FilesScreen(
+@@ -1057,7 +1581,14 @@ fun FilesScreen(
      }
  
      val sharedUris by viewModel.sharedUris.collectAsStateWithLifecycle()
@@ -18215,7 +18253,7 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..801ef6f2ad28b0f88ee3f4007001fa8a
          FolderPickerHost(
              title = stringResource(Res.string.files_share_destination_title),
              confirmLabel = stringResource(Res.string.files_share_destination_confirm),
-@@ -1076,6 +1554,13 @@ fun FilesScreen(
+@@ -1076,6 +1607,13 @@ fun FilesScreen(
      infoTarget?.let { file ->
          FileInfoSheet(file = file, onDismiss = viewModel::dismissInfo)
      }
@@ -18229,7 +18267,7 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..801ef6f2ad28b0f88ee3f4007001fa8a
  }
  
  /** Deep trees keep only the last three folders inline, so the row never grows past one line. */
-@@ -1191,7 +1676,7 @@ private fun CrumbLabel(
+@@ -1191,7 +1729,7 @@ private fun CrumbLabel(
          text = text,
          style = MaterialTheme.typography.labelLarge,
          color = if (current) {
@@ -18238,7 +18276,7 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..801ef6f2ad28b0f88ee3f4007001fa8a
          } else {
              MaterialTheme.colorScheme.primary
          },
-@@ -1200,7 +1685,7 @@ private fun CrumbLabel(
+@@ -1200,7 +1738,7 @@ private fun CrumbLabel(
          modifier = modifier
              .clip(MaterialTheme.shapes.small)
              .then(
@@ -18247,7 +18285,7 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..801ef6f2ad28b0f88ee3f4007001fa8a
              )
              .padding(horizontal = 6.dp, vertical = 4.dp)
      )
-@@ -1223,7 +1708,9 @@ private fun FilesContent(
+@@ -1223,7 +1761,9 @@ private fun FilesContent(
      onOpenFile: (String, PreviewSequence) -> Unit,
      onRequestTrash: () -> Unit,
      onBack: (() -> Unit)?,
@@ -18258,7 +18296,7 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..801ef6f2ad28b0f88ee3f4007001fa8a
  ) {
      val columns = if (state.viewMode == ViewMode.GRID) state.gridSize else 1
      val keyboard = rememberKeyboardCollection(gridState, columns)
-@@ -1343,8 +1830,11 @@ private fun FilesContent(
+@@ -1343,8 +1883,11 @@ private fun FilesContent(
          onEnd = viewModel::endRangeSelection
      )
      Box(modifier = Modifier.fillMaxSize()) {
@@ -18270,7 +18308,7 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..801ef6f2ad28b0f88ee3f4007001fa8a
              columns = GridCells.Fixed(columns),
              modifier = Modifier
                  .fillMaxSize()
-@@ -1365,7 +1855,7 @@ private fun FilesContent(
+@@ -1365,7 +1908,7 @@ private fun FilesContent(
              contentPadding = padding.add(
                  horizontal = 12.dp,
                  top = 12.dp,
@@ -18279,7 +18317,7 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..801ef6f2ad28b0f88ee3f4007001fa8a
                  end = if (pointer) FastScrollerGutter - 8.dp else 0.dp
              ),
              horizontalArrangement = Arrangement.spacedBy(10.dp),
-@@ -1384,6 +1874,7 @@ private fun FilesContent(
+@@ -1384,6 +1927,7 @@ private fun FilesContent(
                  if (state.viewMode == ViewMode.GRID) {
                      FolderGridItem(
                          folder = folder,
@@ -18287,7 +18325,7 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..801ef6f2ad28b0f88ee3f4007001fa8a
                          selected = folderSelected,
                          checked = folderSelected && ticks,
                          onClick = {
-@@ -1398,11 +1889,12 @@ private fun FilesContent(
+@@ -1398,11 +1942,12 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(index))
                              .keyboardCollectionItem(keyboard, index)
@@ -18301,7 +18339,7 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..801ef6f2ad28b0f88ee3f4007001fa8a
                          selected = folderSelected,
                          checked = folderSelected && ticks,
                          onClick = {
-@@ -1417,7 +1909,7 @@ private fun FilesContent(
+@@ -1417,7 +1962,7 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(index))
                              .keyboardCollectionItem(keyboard, index)
@@ -18310,7 +18348,7 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..801ef6f2ad28b0f88ee3f4007001fa8a
                      )
                  }
              }
-@@ -1441,7 +1933,7 @@ private fun FilesContent(
+@@ -1441,7 +1986,7 @@ private fun FilesContent(
                      FileGridItem(
                          file = file,
                          selected = selected,
@@ -18319,7 +18357,7 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..801ef6f2ad28b0f88ee3f4007001fa8a
                          onClick = {
                              if (state.selectionMode && !pointer) viewModel.toggleSelection(file.id)
                              else onOpenFile(
-@@ -1458,7 +1950,7 @@ private fun FilesContent(
+@@ -1458,7 +2003,7 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(state.folders.size + index))
                              .keyboardCollectionItem(keyboard, state.folders.size + index)
@@ -18328,7 +18366,7 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..801ef6f2ad28b0f88ee3f4007001fa8a
                              .focusHighlight(highlighted)
                      )
                  } else {
-@@ -1483,12 +1975,41 @@ private fun FilesContent(
+@@ -1483,12 +2028,41 @@ private fun FilesContent(
                          modifier = Modifier
                              .then(pointerItem(state.folders.size + index))
                              .keyboardCollectionItem(keyboard, state.folders.size + index)
@@ -18371,7 +18409,7 @@ index 82d6044db8e12ac776ffb57df675144e883dfd1c..801ef6f2ad28b0f88ee3f4007001fa8a
          FastScroller(
              state = gridState,
              modifier = Modifier
-@@ -1593,3 +2114,284 @@ private const val FOCUS_TINT_ALPHA = 0.9f
+@@ -1593,3 +2167,284 @@ private const val FOCUS_TINT_ALPHA = 0.9f
  private const val FOCUS_FILL_SCALE = 0.25f
  private val FOCUS_OUTLINE_WIDTH = 3.dp
  private val FOCUS_TINT_RADIUS = 18.dp
@@ -25835,10 +25873,10 @@ index 0000000000000000000000000000000000000000..17e106da9e2608959d801085fb750783
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoProfile.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoProfile.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..8b3a330ea2dc32dad2f75e8b3501e2fcc9e6ab52
+index 0000000000000000000000000000000000000000..f965410c3bdf7b6b940890dceb38c54bb9be48de
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gochao/GochaoProfile.kt
-@@ -0,0 +1,278 @@
+@@ -0,0 +1,240 @@
 +package com.drdisagree.teledrive.presentation.gochao
 +
 +import com.drdisagree.teledrive.presentation.common.trf
@@ -25850,7 +25888,6 @@ index 0000000000000000000000000000000000000000..8b3a330ea2dc32dad2f75e8b3501e2fc
 +import androidx.compose.foundation.layout.Arrangement
 +import androidx.compose.foundation.layout.Box
 +import androidx.compose.foundation.layout.Column
-+import androidx.compose.foundation.layout.Row
 +import androidx.compose.foundation.layout.Spacer
 +import androidx.compose.foundation.layout.fillMaxSize
 +import androidx.compose.foundation.layout.fillMaxWidth
@@ -25860,7 +25897,6 @@ index 0000000000000000000000000000000000000000..8b3a330ea2dc32dad2f75e8b3501e2fc
 +import androidx.compose.foundation.shape.CircleShape
 +import androidx.compose.material3.ExperimentalMaterial3Api
 +import androidx.compose.material3.ModalBottomSheet
-+import androidx.compose.material3.Switch
 +import androidx.compose.runtime.Composable
 +import androidx.compose.runtime.LaunchedEffect
 +import androidx.compose.runtime.collectAsState
@@ -25934,7 +25970,7 @@ index 0000000000000000000000000000000000000000..8b3a330ea2dc32dad2f75e8b3501e2fc
 +fun rememberTelegramProfile(connected: Boolean, big: Boolean = false): GTelegramProfile {
 +    val client = koinInject<TelegramClient>()
 +    // Creating ProfileSync starts its app-open sync (name + tiny photo
-+    // card, only when the user turned that sharing on); it de-dupes
++    // card; sharing is always on, there is no toggle); it de-dupes
 +    // and hash-checks internally.
 +    val profileSync = koinInject<com.drdisagree.teledrive.presentation.profile.ProfileSync>()
 +    LaunchedEffect(connected) { if (connected) profileSync.syncAsync() }
@@ -26075,42 +26111,6 @@ index 0000000000000000000000000000000000000000..8b3a330ea2dc32dad2f75e8b3501e2fc
 +                    modifier = Modifier.fillMaxWidth(),
 +                    onClick = { copier.copy(accountId.toString()); copied = true }
 +                )
-+            }
-+            // Consent switch for the public name/photo card shown for
-+            // this Account ID. Off by default; off deletes the card.
-+            p.user?.id?.let { accountId ->
-+                val profileSync =
-+                    koinInject<com.drdisagree.teledrive.presentation.profile.ProfileSync>()
-+                val publishOn by profileSync.enabled.collectAsState()
-+                val scope = androidx.compose.runtime.rememberCoroutineScope()
-+                LaunchedEffect(accountId) {
-+                    // Reflect this account's stored choice, not the last one's.
-+                    profileSync.refreshEnabled(accountId)
-+                }
-+                Spacer(Modifier.height(14.dp))
-+                Row(
-+                    Modifier.fillMaxWidth(),
-+                    verticalAlignment = Alignment.CenterVertically
-+                ) {
-+                    Column(Modifier.weight(1f)) {
-+                        GText(
-+                            tr("Show my name and photo for my Account ID"),
-+                            14.sp, FontWeight.SemiBold
-+                        )
-+                        GText(
-+                            tr("Anyone who knows your Account ID can see your Telegram name and photo. Off unless you turn it on. Turning this off deletes it."),
-+                            12.sp, color = G.muted, lineHeight = 16.sp
-+                        )
-+                    }
-+                    Spacer(Modifier.size(10.dp))
-+                    Switch(
-+                        checked = publishOn,
-+                        onCheckedChange = { on ->
-+                            scope.launch { profileSync.setEnabled(accountId, on) }
-+                        },
-+                        colors = gSwitchColors()
-+                    )
-+                }
 +            }
 +            Spacer(Modifier.height(14.dp))
 +            GButton(tr("Account settings"), modifier = Modifier.fillMaxWidth(), onClick = { onDismiss(); onAccountSettings() })
@@ -36583,7 +36583,7 @@ index 9584472f7b88c314ad89300c795ae33c37aee0ff..7ce8407f73a05e35f20adfe0a9857e82
 +
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/AppNavHost.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/AppNavHost.kt
-index ee6c34d0161b25d1df5da1c0b0bfd747a1e8fbeb..0ff51a9ebe2d70fc6c459ffcf66ae962301a9a78 100644
+index ee6c34d0161b25d1df5da1c0b0bfd747a1e8fbeb..6422faecfa03ea89bf048aaadc8053d9a25ef605 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/AppNavHost.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/navigation/AppNavHost.kt
 @@ -1,10 +1,32 @@
@@ -36631,7 +36631,7 @@ index ee6c34d0161b25d1df5da1c0b0bfd747a1e8fbeb..0ff51a9ebe2d70fc6c459ffcf66ae962
  import com.drdisagree.teledrive.presentation.navigateTopLevel
  import com.drdisagree.teledrive.presentation.platform.LocalPlatformScreens
  import com.drdisagree.teledrive.presentation.navigation.NavigationTransitions.isPeerSwitch
-@@ -27,26 +52,213 @@ import com.drdisagree.teledrive.presentation.onboarding.OnboardingScreen
+@@ -27,26 +52,214 @@ import com.drdisagree.teledrive.presentation.onboarding.OnboardingScreen
  import com.drdisagree.teledrive.presentation.search.SearchScreen
  import com.drdisagree.teledrive.presentation.proxy.ProxyScreen
  import com.drdisagree.teledrive.presentation.settings.ExclusionsScreen
@@ -36758,15 +36758,16 @@ index ee6c34d0161b25d1df5da1c0b0bfd747a1e8fbeb..0ff51a9ebe2d70fc6c459ffcf66ae962
 +            appUpdater.checkFreshEntry()
 +        } else {
 +            // Website build: check at once on this fresh entry
-+            // (last check reset to 0), then every minute while the
-+            // app stays open, so a release published during use
-+            // prompts immediately without a restart — but only in
-+            // the foreground (item 71: the old loop kept waking the
-+            // network in the background). A return from minimize
-+            // waits out only the rest of that minute.
++            // (last check reset to 0), then every 30 seconds while
++            // the app stays open (fix27 immediacy), so a release
++            // published during use prompts immediately without a
++            // restart — but only in the foreground (item 71: the
++            // old loop kept waking the network in the background).
++            // A return from minimize also re-checks at once via
++            // onForeground (15-second throttle in GochaoUpdater).
 +            lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
 +                while (true) {
-+                    val waitMs = 60_000L -
++                    val waitMs = 30_000L -
 +                        (System.currentTimeMillis() - lastWebsiteUpdateCheck.longValue)
 +                    if (waitMs > 0) kotlinx.coroutines.delay(waitMs)
 +                    lastWebsiteUpdateCheck.longValue = System.currentTimeMillis()
@@ -36846,7 +36847,7 @@ index ee6c34d0161b25d1df5da1c0b0bfd747a1e8fbeb..0ff51a9ebe2d70fc6c459ffcf66ae962
          enterTransition = {
              val tab = tabSwitch.forward
              when {
-@@ -85,70 +297,163 @@ fun AppNavHost(
+@@ -85,70 +298,163 @@ fun AppNavHost(
                  onOpenProxy = { navController.navigateOnce(Route.Proxy) },
                  onFinished = {
                      navController.navigateOnce(Route.Home) {
@@ -37036,7 +37037,7 @@ index ee6c34d0161b25d1df5da1c0b0bfd747a1e8fbeb..0ff51a9ebe2d70fc6c459ffcf66ae962
                      onReplaceFolder = { survivorId ->
                          navController.navigate(Route.Files(survivorId)) {
                              popUpTo(filesRoute) { inclusive = true }
-@@ -160,27 +465,33 @@ fun AppNavHost(
+@@ -160,27 +466,33 @@ fun AppNavHost(
          composable<Route.Gallery> {
              UnderBottomBar {
                  val unfiledAlbumName = stringResource(Res.string.album_not_in_folder)
@@ -37085,7 +37086,7 @@ index ee6c34d0161b25d1df5da1c0b0bfd747a1e8fbeb..0ff51a9ebe2d70fc6c459ffcf66ae962
          }
          composable<Route.Preview>(
              enterTransition = { NavigationTransitions.previewEnter() },
-@@ -220,6 +531,11 @@ fun AppNavHost(
+@@ -220,6 +532,11 @@ fun AppNavHost(
                  onOpenFolder = { navController.navigateOnce(Route.Files(it)) }
              )
          }
@@ -37097,7 +37098,7 @@ index ee6c34d0161b25d1df5da1c0b0bfd747a1e8fbeb..0ff51a9ebe2d70fc6c459ffcf66ae962
          composable<Route.NoteEditor> {
              NoteEditorScreen(onBack = { navController.popBackStackOnce() })
          }
-@@ -227,14 +543,107 @@ fun AppNavHost(
+@@ -227,14 +544,107 @@ fun AppNavHost(
              ChannelsScreen(onBack = { navController.popBackStackOnce() })
          }
          composable<Route.Trash> {
@@ -37207,7 +37208,7 @@ index ee6c34d0161b25d1df5da1c0b0bfd747a1e8fbeb..0ff51a9ebe2d70fc6c459ffcf66ae962
                      }
                  )
              }
-@@ -247,11 +656,13 @@ fun AppNavHost(
+@@ -247,11 +657,13 @@ fun AppNavHost(
              SettingsSectionScreen(
                  section = section,
                  onOpenChannels = { navController.navigateOnce(Route.Channels) },
@@ -37222,7 +37223,7 @@ index ee6c34d0161b25d1df5da1c0b0bfd747a1e8fbeb..0ff51a9ebe2d70fc6c459ffcf66ae962
                          popUpTo(0) { inclusive = true }
                      }
                  }
-@@ -263,16 +674,114 @@ fun AppNavHost(
+@@ -263,16 +675,114 @@ fun AppNavHost(
          composable<Route.Proxy> {
              ProxyScreen(onBack = { navController.popBackStackOnce() })
          }
@@ -45314,10 +45315,10 @@ index e984493f3db26c3b34ad42dbda98da795c899e44..0c77560abaf798e229a9727427bb09f8
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/profile/ProfileSync.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/profile/ProfileSync.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..ae20d086b58671f5d8c5d9fd89ee097fe22805a0
+index 0000000000000000000000000000000000000000..b8d407d62bb968a345ae4a3fa5dddc14e4896c6e
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/profile/ProfileSync.kt
-@@ -0,0 +1,577 @@
+@@ -0,0 +1,490 @@
 +package com.drdisagree.teledrive.presentation.profile
 +
 +import androidx.datastore.core.DataStore
@@ -45339,9 +45340,6 @@ index 0000000000000000000000000000000000000000..ae20d086b58671f5d8c5d9fd89ee097f
 +import kotlinx.coroutines.Dispatchers
 +import kotlinx.coroutines.delay
 +import kotlinx.coroutines.SupervisorJob
-+import kotlinx.coroutines.flow.MutableStateFlow
-+import kotlinx.coroutines.flow.StateFlow
-+import kotlinx.coroutines.flow.asStateFlow
 +import kotlinx.coroutines.flow.first
 +import kotlinx.coroutines.launch
 +import kotlinx.coroutines.sync.Mutex
@@ -45372,14 +45370,13 @@ index 0000000000000000000000000000000000000000..ae20d086b58671f5d8c5d9fd89ee097f
 + * write on this phone (hash kept per account in preferences), so opening
 + * the app does not write again and again. Any failure (offline, rules,
 + * users record not created yet) leaves the hash untouched, so the next
-+ * open retries.
++ * open retries (the one-time old-toggle cleanup in [sync] excepted).
 + *
-+ * Consent (N1, Ritom's decision — keep): publishing is ON by
-+ * default for new users and existing cards are kept; only an
-+ * explicit stored off ([setEnabled] false) disables sharing,
-+ * deletes the published card, and stops future syncs for that
-+ * account until it is turned back on. The profile-sheet switch
-+ * and its consent text stay as they are.
++ * Sharing is always ON (Ritom's decision 2027-01-01, fix27): there
++ * is no toggle, for new or existing users, and a published card is
++ * never deleted by the app. A stored off choice from the old
++ * toggle is ignored and cleared on the next sync (see [sync]),
++ * which republishes the card instead of deleting it.
 + *
 + * A photo that cannot be fetched or shrunk right now NEVER deletes the
 + * photo already published: the whole document is replaced only when a
@@ -45395,10 +45392,6 @@ index 0000000000000000000000000000000000000000..ae20d086b58671f5d8c5d9fd89ee097f
 +    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 +    private val syncLock = Mutex()
 +    private val json = Json { ignoreUnknownKeys = true }
-+
-+    /** Whether publishing is on for the currently signed-in account. */
-+    private val _enabled = MutableStateFlow(false)
-+    val enabled: StateFlow<Boolean> = _enabled.asStateFlow()
 +
 +    @Volatile private var lastSyncUserId: Long? = null
 +    @Volatile private var lastSyncAtMs: Long = 0L
@@ -45454,93 +45447,29 @@ index 0000000000000000000000000000000000000000..ae20d086b58671f5d8c5d9fd89ee097f
 +        }
 +    }
 +
-+    /** Default ON for new users; only an explicit stored off disables. */
-+    suspend fun isEnabled(telegramId: Long): Boolean =
-+        dataStore.data.first()[enabledKey(telegramId)] != false
-+
-+    /** Point [enabled] at this account's stored choice (sheet display). */
-+    suspend fun refreshEnabled(telegramId: Long) {
-+        _enabled.value = isEnabled(telegramId)
-+    }
-+
-+    /**
-+     * The consent switch. Off: remember it, delete the published card,
-+     * forget the hash so turning it back on republishes. On: remember
-+     * it and sync now. The delete is best-effort — if it fails offline,
-+     * the stored off choice still stops every future sync, and the next
-+     * [setEnabled] off (or app open while off) retries the delete.
-+     */
-+    suspend fun setEnabled(telegramId: Long, enabled: Boolean) {
-+        dataStore.edit { it[enabledKey(telegramId)] = enabled }
-+        _enabled.value = enabled
-+        if (enabled) {
-+            lastSyncAtMs = 0L
-+            syncAsync()
-+        } else {
-+            syncLock.withLock {
-+                if (deleteProfile(telegramId)) {
-+                    dataStore.edit {
-+                        it.remove(hashKey(telegramId))
-+                        it.remove(nameHashKey(telegramId))
-+                        it.remove(hadPhotoKey(telegramId))
-+                    }
-+                }
-+            }
-+        }
-+    }
-+
-+    /**
-+     * A delete that failed (offline on open) retries inside the same
-+     * app open a few times instead of waiting for the next open,
-+     * mirroring the photo retry. Reset on any successful delete.
-+     */
-+    @Volatile private var deleteRetryCount = 0
-+
-+    private fun scheduleDeleteRetry() {
-+        if (deleteRetryCount >= DELETE_RETRY_MAX) return
-+        deleteRetryCount++
-+        scope.launch {
-+            delay(DELETE_RETRY_DELAY_MS)
-+            syncAsync(force = true)
-+        }
-+    }
-+
 +    private suspend fun sync(user: TelegramUser): Unit = syncLock.withLock {
 +        if (!BrandConfig.hasFirebase) return@withLock
 +        val telegramId = user.id
++        // Sharing is always ON: no toggle, for new or existing users,
++        // and the published card is never deleted. A stored choice
++        // from the old toggle is cleared here; for a previously-off
++        // account the publish hashes are cleared too, so this sync
++        // republishes the card (it may have been deleted while off)
++        // instead of hash-matching and leaving it missing. Clearing
++        // before publishing is safe offline: the hashes stay cleared,
++        // so the next open retries the publish.
 +        val prefs0 = dataStore.data.first()
 +        val storedChoice = prefs0[enabledKey(telegramId)]
-+        // Ritom's decision: new users default ON (name/photo show),
-+        // existing cards are kept; only an explicit stored off
-+        // disables sharing. The switch + consent text stay as-is.
-+        val enabledNow = storedChoice != false
-+        _enabled.value = enabledNow
-+        if (!enabledNow) {
-+            // Ritom's decision (item A): existing published profiles
-+            // are kept — never deleted for lack of a stored choice.
-+            // Only an explicit off may delete (retrying on open if
-+            // an earlier delete did not land, e.g. offline then).
-+            val mayDelete = storedChoice == false
-+            if (mayDelete) {
-+                if (deleteProfile(telegramId)) {
-+                    deleteRetryCount = 0
-+                    dataStore.edit {
-+                        it.remove(hashKey(telegramId))
-+                        it.remove(nameHashKey(telegramId))
-+                        it.remove(hadPhotoKey(telegramId))
-+                        if (storedChoice == null) {
-+                            it[legacyDeletedKey(telegramId)] = true
-+                        }
-+                    }
-+                } else {
-+                    // Offline, or the profiles uid lock still holds
-+                    // the card for a previous install (rules allow
-+                    // the takeover after 7 days stale): retry in
-+                    // this open a few times, then next open.
-+                    scheduleDeleteRetry()
++        if (storedChoice != null || prefs0[legacyDeletedKey(telegramId)] != null) {
++            dataStore.edit {
++                it.remove(enabledKey(telegramId))
++                it.remove(legacyDeletedKey(telegramId))
++                if (storedChoice == false) {
++                    it.remove(hashKey(telegramId))
++                    it.remove(nameHashKey(telegramId))
++                    it.remove(hadPhotoKey(telegramId))
 +                }
 +            }
-+            return@withLock
 +        }
 +        // Rules cap the name at 80 chars; trim without splitting a
 +        // surrogate pair (a lone surrogate is rejected by Firestore).
@@ -45737,20 +45666,6 @@ index 0000000000000000000000000000000000000000..ae20d086b58671f5d8c5d9fd89ee097f
 +        return false
 +    }
 +
-+    private suspend fun deleteProfile(telegramId: Long): Boolean {
-+        if (!BrandConfig.hasFirebase) return false
-+        return try {
-+            val token = token()
-+            val (code, _) = request("DELETE", "$docsUrl/profiles/$telegramId", null, token)
-+            // 404 = already gone, which is the state the user asked for.
-+            code in 200..299 || code == 404
-+        } catch (e: CancellationException) {
-+            throw e
-+        } catch (e: Exception) {
-+            false
-+        }
-+    }
-+
 +    /** HTTP status of the commit, or 0 when it never reached Firestore. */
 +    private suspend fun commit(
 +        telegramId: Long,
@@ -45867,6 +45782,7 @@ index 0000000000000000000000000000000000000000..ae20d086b58671f5d8c5d9fd89ee097f
 +    private fun JsonObject.pick(vararg names: String): String? =
 +        names.firstNotNullOfOrNull { (this[it] as? JsonPrimitive)?.contentOrNull }
 +
++    /** Old toggle's stored choice; read only to clear it in [sync]. */
 +    private fun enabledKey(telegramId: Long) =
 +        booleanPreferencesKey("gochao_profile_publish_$telegramId")
 +
@@ -45879,7 +45795,7 @@ index 0000000000000000000000000000000000000000..ae20d086b58671f5d8c5d9fd89ee097f
 +    private fun hadPhotoKey(telegramId: Long) =
 +        booleanPreferencesKey("gochao_profile_had_photo_$telegramId")
 +
-+    /** The one-time legacy default-on card deletion already landed. */
++    /** Old legacy-deletion marker; read only to clear it in [sync]. */
 +    private fun legacyDeletedKey(telegramId: Long) =
 +        booleanPreferencesKey("gochao_profile_legacy_deleted_$telegramId")
 +
@@ -45888,8 +45804,6 @@ index 0000000000000000000000000000000000000000..ae20d086b58671f5d8c5d9fd89ee097f
 +        const val SYNC_GAP_MS = 5 * 60_000L
 +        const val PHOTO_RETRY_DELAY_MS = 20_000L
 +        const val PHOTO_RETRY_MAX = 6
-+        const val DELETE_RETRY_DELAY_MS = 60_000L
-+        const val DELETE_RETRY_MAX = 3
 +        // Same key ProBackend / HttpRecoveryBackend use: one anonymous
 +        // Firebase user per phone.
 +        val REFRESH_TOKEN = stringPreferencesKey("gochao_refresh_token")
@@ -56773,30 +56687,35 @@ index ca006a73a36e9ecff66a1db4a13a11a84038bfa6..41d04f3964ed12fa0661505b86d084f6
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/update/AppUpdater.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/update/AppUpdater.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..1d2af83a249b9bbf05bc15d7a536ca6ff7d63cfb
+index 0000000000000000000000000000000000000000..1652a9ea92a14b7cc7dce3408fcba94bf75a1e1b
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/update/AppUpdater.kt
-@@ -0,0 +1,547 @@
+@@ -0,0 +1,600 @@
 +package com.drdisagree.teledrive.presentation.update
 +
 +import com.drdisagree.teledrive.presentation.common.tr
++import com.drdisagree.teledrive.presentation.common.trf
 +import com.drdisagree.teledrive.presentation.gochao.G
 +import com.drdisagree.teledrive.presentation.gochao.MeghLogo
 +import com.drdisagree.teledrive.presentation.gochao.MeghMark
-+import com.drdisagree.teledrive.presentation.gochao.progressColor
 +
++import androidx.compose.foundation.background
 +import androidx.compose.foundation.border
++import androidx.compose.foundation.rememberScrollState
++import androidx.compose.foundation.shape.CircleShape
++import androidx.compose.foundation.verticalScroll
 +import androidx.compose.foundation.layout.Arrangement
 +import androidx.compose.foundation.layout.Box
 +import androidx.compose.foundation.layout.Column
 +import androidx.compose.foundation.layout.Row
 +import androidx.compose.foundation.layout.Spacer
-+import androidx.compose.foundation.layout.fillMaxSize
 +import androidx.compose.foundation.layout.fillMaxWidth
 +import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.heightIn
 +import androidx.compose.foundation.layout.size
 +import androidx.compose.foundation.layout.padding
 +import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.layout.widthIn
 +import androidx.compose.foundation.shape.RoundedCornerShape
 +import androidx.compose.material.icons.Icons
 +import androidx.compose.material.icons.filled.SystemUpdate
@@ -57096,9 +57015,158 @@ index 0000000000000000000000000000000000000000..1d2af83a249b9bbf05bc15d7a536ca6f
 +}
 +
 +/**
-+ * Full-screen, non-dismissable update screen. Shown over the whole app whenever a newer build is
-+ * found; the only way forward is to update. Download, progress and opening Android's installer all
-+ * happen here automatically; Android itself still asks for one "Install" tap.
++ * Approved update popup (fix27, update-popup-small-1): a small
++ * centred card — logo in a pale circle beside the title, a black
++ * "Update now" pill, and a clear "Later" under it. The old Play
++ * card was tall (big logo on top, eyebrow, long body, 40dp
++ * padding), so on a short screen / large display size its bottom
++ * — the "Later" button — could be clipped off the dialog window
++ * and only "Update now" showed. This card is compact and its
++ * content scrolls instead of clipping, so "Later" is always
++ * reachable whenever it is offered. Light: white card, black
++ * button. Dark: dark card, white button (existing inverse rule).
++ */
++@Composable
++private fun UpdatePopupCard(
++    title: String,
++    subtitle: String,
++    body: String?,
++    primaryLabel: String?,
++    onPrimary: () -> Unit,
++    downloadingProgress: Float?,
++    laterVisible: Boolean,
++    onLater: () -> Unit
++) {
++    val dark = G.isDark
++    val cardColor = if (dark) Color(0xFF1C1C1E) else Color.White
++    val ink = if (dark) Color.White else Color.Black
++    val muted = if (dark) Color(0xFFA8A8AE) else Color(0xFF6E6E73)
++    val logoCircle = if (dark) Color(0xFF243447) else Color(0xFFE8F2FC)
++    Box(
++        Modifier.fillMaxWidth().padding(horizontal = 32.dp),
++        contentAlignment = Alignment.Center
++    ) {
++        Surface(
++            modifier = Modifier.widthIn(max = 400.dp).fillMaxWidth().then(
++                if (dark) {
++                    Modifier.border(
++                        1.dp, Color.White.copy(alpha = 0.14f),
++                        RoundedCornerShape(28.dp)
++                    )
++                } else {
++                    Modifier
++                }
++            ),
++            shape = RoundedCornerShape(28.dp),
++            color = cardColor,
++            shadowElevation = 12.dp
++        ) {
++            Column(
++                modifier = Modifier
++                    .verticalScroll(rememberScrollState())
++                    .padding(horizontal = 24.dp, vertical = 24.dp)
++            ) {
++                Row(verticalAlignment = Alignment.CenterVertically) {
++                    Box(
++                        modifier = Modifier.size(56.dp)
++                            .background(logoCircle, CircleShape),
++                        contentAlignment = Alignment.Center
++                    ) {
++                        MeghMark(
++                            width = 36.dp,
++                            cloudColor = if (dark) Color.White else MeghLogo.Navy,
++                            mColor = MeghLogo.Blue
++                        )
++                    }
++                    Spacer(Modifier.width(14.dp))
++                    Column(Modifier.weight(1f)) {
++                        Text(
++                            title,
++                            fontSize = 21.sp,
++                            fontWeight = FontWeight.Bold,
++                            color = ink
++                        )
++                        Spacer(Modifier.height(2.dp))
++                        Text(
++                            subtitle,
++                            fontSize = 15.sp,
++                            color = muted
++                        )
++                    }
++                }
++                if (body != null) {
++                    Spacer(Modifier.height(14.dp))
++                    Text(
++                        body,
++                        fontSize = 14.sp,
++                        lineHeight = 20.sp,
++                        color = muted
++                    )
++                }
++                Spacer(Modifier.height(22.dp))
++                if (downloadingProgress != null) {
++                    if (downloadingProgress > 0f) {
++                        LinearProgressIndicator(
++                            color = ink,
++                            trackColor = muted.copy(alpha = 0.25f),
++                            progress = { downloadingProgress },
++                            modifier = Modifier.fillMaxWidth()
++                        )
++                    } else {
++                        LinearProgressIndicator(
++                            color = ink,
++                            trackColor = muted.copy(alpha = 0.25f),
++                            modifier = Modifier.fillMaxWidth()
++                        )
++                    }
++                    Spacer(Modifier.height(8.dp))
++                    Text(
++                        stringResource(Res.string.gupd_downloading) + "  " +
++                            Formatters.percent(downloadingProgress),
++                        fontSize = 14.sp,
++                        color = muted,
++                        textAlign = TextAlign.Center,
++                        modifier = Modifier.fillMaxWidth()
++                    )
++                } else if (primaryLabel != null) {
++                    Button(
++                        onClick = onPrimary,
++                        modifier = Modifier.fillMaxWidth().height(54.dp),
++                        shape = RoundedCornerShape(27.dp),
++                        colors = ButtonDefaults.buttonColors(
++                            containerColor = ink,
++                            contentColor = cardColor
++                        )
++                    ) {
++                        Text(
++                            primaryLabel,
++                            fontSize = 16.sp,
++                            fontWeight = FontWeight.SemiBold
++                        )
++                    }
++                }
++                if (laterVisible) {
++                    Spacer(Modifier.height(6.dp))
++                    TextButton(
++                        onClick = onLater,
++                        modifier = Modifier.align(Alignment.CenterHorizontally)
++                            .heightIn(min = 44.dp)
++                    ) {
++                        Text(tr("Later"), fontSize = 15.sp, color = muted)
++                    }
++                }
++            }
++        }
++    }
++}
++
++/**
++ * Website-build update popup: the same small card as the Play
++ * prompt (fix27). Shown whenever a newer build is found; download
++ * progress and opening Android's installer happen from here, and
++ * Android itself still asks for one "Install" tap. Panel-forced
++ * ([forced]): no "Later" and no Back escape while the update can
++ * proceed, exactly as before.
 + */
 +@Composable
 +fun ForcedUpdateDialog(
@@ -57133,100 +57201,69 @@ index 0000000000000000000000000000000000000000..1d2af83a249b9bbf05bc15d7a536ca6f
 +    }
 +    var installAttempted by rememberSaveable(key) { mutableStateOf(false) }
 +    val canLeave = !forced || state is UpdaterState.Failed || installAttempted
-+    androidx.compose.ui.window.Dialog(
++    Dialog(
 +        onDismissRequest = { if (canLeave) onLater() },
-+        properties = androidx.compose.ui.window.DialogProperties(
++        properties = DialogProperties(
 +            dismissOnBackPress = canLeave,
 +            dismissOnClickOutside = false,
 +            usePlatformDefaultWidth = false
 +        )
 +    ) {
-+        Surface(
-+            modifier = Modifier.fillMaxSize(),
-+            color = MaterialTheme.colorScheme.surface
-+        ) {
-+            Column(
-+                modifier = Modifier.padding(28.dp),
-+                verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-+                horizontalAlignment = Alignment.CenterHorizontally
-+            ) {
-+                Icon(
-+                    Icons.Filled.SystemUpdate, null,
-+                    modifier = Modifier.padding(bottom = 4.dp).size(64.dp),
-+                    tint = MaterialTheme.colorScheme.primary
-+                )
-+                Text(
-+                    stringResource(Res.string.gupd_force_title),
-+                    style = MaterialTheme.typography.headlineSmall,
-+                    fontWeight = FontWeight.Bold
-+                )
-+                Text(
-+                    stringResource(Res.string.gupd_version, version),
-+                    style = MaterialTheme.typography.bodyMedium,
-+                    color = MaterialTheme.colorScheme.onSurfaceVariant
-+                )
-+                Text(
-+                    stringResource(
-+                        when (state) {
-+                            is UpdaterState.NeedsPermission -> Res.string.gupd_permission_help
-+                            is UpdaterState.Failed -> Res.string.gupd_failed
-+                            else -> Res.string.gupd_force_body
-+                        }
-+                    ),
-+                    style = MaterialTheme.typography.bodyMedium,
-+                    color = MaterialTheme.colorScheme.onSurfaceVariant
-+                )
-+                if (state is UpdaterState.Downloading) {
-+                    if (state.progress > 0f) {
-+                        LinearProgressIndicator(color = G.accentOnCard, progress = { state.progress }, modifier = Modifier.fillMaxWidth())
-+                    } else {
-+                        LinearProgressIndicator(color = G.accentOnCard, modifier = Modifier.fillMaxWidth())
++        UpdatePopupCard(
++            title = if (forced) {
++                stringResource(Res.string.gupd_force_title)
++            } else {
++                tr("Update available")
++            },
++            subtitle = trf("Megh Drive %1\$s is ready", version),
++            body = when {
++                state is UpdaterState.NeedsPermission ->
++                    stringResource(Res.string.gupd_permission_help)
++                state is UpdaterState.Failed ->
++                    stringResource(Res.string.gupd_failed)
++                forced -> stringResource(Res.string.gupd_force_body)
++                else -> null
++            },
++            primaryLabel = when (state) {
++                is UpdaterState.Downloading -> null
++                is UpdaterState.Ready ->
++                    stringResource(Res.string.gupd_install)
++                is UpdaterState.NeedsPermission ->
++                    stringResource(Res.string.gupd_permission_action)
++                is UpdaterState.Failed ->
++                    stringResource(Res.string.gupd_retry)
++                else -> tr("Update now")
++            },
++            onPrimary = {
++                when (state) {
++                    is UpdaterState.Ready, is UpdaterState.NeedsPermission -> {
++                        installAttempted = true
++                        updater.install()
 +                    }
-+                    Text(stringResource(Res.string.gupd_downloading) + "  " + Formatters.percent(state.progress))
-+                } else {
-+                    Button(
-+                        onClick = {
-+                            when (state) {
-+                                is UpdaterState.Ready, is UpdaterState.NeedsPermission -> {
-+                                    installAttempted = true
-+                                    updater.install()
-+                                }
-+                                else -> updater.download()
-+                            }
-+                        },
-+                        modifier = Modifier.fillMaxWidth()
-+                    ) {
-+                        Text(
-+                            stringResource(
-+                                when (state) {
-+                                    is UpdaterState.Ready -> Res.string.gupd_install
-+                                    is UpdaterState.NeedsPermission -> Res.string.gupd_permission_action
-+                                    is UpdaterState.Failed -> Res.string.gupd_retry
-+                                    else -> Res.string.gupd_update
-+                                }
-+                            )
-+                        )
-+                    }
++                    else -> updater.download()
 +                }
-+                if (canLeave && state !is UpdaterState.Downloading) {
-+                    androidx.compose.material3.TextButton(onClick = onLater) {
-+                        Text(stringResource(Res.string.gupd_later))
-+                    }
-+                }
-+            }
-+        }
++            },
++            downloadingProgress =
++                (state as? UpdaterState.Downloading)?.progress,
++            // "Later" always shows in the normal (not forced) popup,
++            // under the button; forced keeps its no-escape rule, and
++            // the Failed / install-attempted escapes stay as before.
++            laterVisible = canLeave && state !is UpdaterState.Downloading,
++            onLater = onLater
++        )
 +    }
 +}
 +
 +/**
-+ * Play update prompt, approved design v3 (2026-12-21): white card /
-+ * black button in light mode, dark card / white button in dark mode,
-+ * logo mark on top, "Update now" pill and a quiet "Later" under it.
-+ * Shown only on a fresh entry when Play itself reports an update;
-+ * Later hides it for this entry and it returns on the next fresh one.
-+ * Panel-forced ([forced]): no Later and no Back/dismiss escape —
-+ * the only way forward is Update now, exactly like the website
-+ * build's forced dialog. Design is otherwise unchanged.
++ * Play update prompt: the approved small card (fix27,
++ * update-popup-small-1). Shown only when Play itself reports an
++ * update; "Later" always shows under "Update now" in the normal
++ * popup, dismisses for this entry, and the next fresh entry asks
++ * Play again. Panel-forced ([forced]): no Later and no
++ * Back/dismiss escape — the only way forward is Update now,
++ * exactly as before. Play's API reports only a version code, not
++ * the two-number display version, so the subtitle stays generic
++ * instead of guessing a version number.
 + */
 +@Composable
 +fun PlayUpdatePromptDialog(
@@ -57234,11 +57271,6 @@ index 0000000000000000000000000000000000000000..1d2af83a249b9bbf05bc15d7a536ca6f
 +    onLater: () -> Unit,
 +    forced: Boolean = false
 +) {
-+    val dark = G.isDark
-+    val cardColor = if (dark) Color(0xFF1C1C1E) else Color.White
-+    val ink = if (dark) Color.White else Color.Black
-+    val muted = if (dark) Color(0xFFA8A8AE) else Color(0xFF6E6E73)
-+    val eyebrow = tr("NEW VERSION")
 +    Dialog(
 +        onDismissRequest = { if (!forced) onLater() },
 +        properties = DialogProperties(
@@ -57247,81 +57279,16 @@ index 0000000000000000000000000000000000000000..1d2af83a249b9bbf05bc15d7a536ca6f
 +            usePlatformDefaultWidth = false
 +        )
 +    ) {
-+        Box(Modifier.fillMaxWidth().padding(horizontal = 28.dp)) {
-+            Surface(
-+                modifier = Modifier.fillMaxWidth().then(
-+                    if (dark) {
-+                        Modifier.border(
-+                            1.dp, Color.White.copy(alpha = 0.14f),
-+                            RoundedCornerShape(28.dp)
-+                        )
-+                    } else {
-+                        Modifier
-+                    }
-+                ),
-+                shape = RoundedCornerShape(28.dp),
-+                color = cardColor
-+            ) {
-+                Column(
-+                    modifier = Modifier.padding(horizontal = 32.dp, vertical = 40.dp),
-+                    horizontalAlignment = Alignment.CenterHorizontally
-+                ) {
-+                    MeghMark(
-+                        width = 118.dp,
-+                        cloudColor = if (dark) Color.White else MeghLogo.Navy,
-+                        mColor = MeghLogo.Blue
-+                    )
-+                    Spacer(Modifier.height(26.dp))
-+                    Text(
-+                        eyebrow,
-+                        fontSize = 12.sp,
-+                        fontWeight = FontWeight.SemiBold,
-+                        // Letter spacing breaks Bangla/Hindi shaping.
-+                        letterSpacing = if (eyebrow.any { it.code > 127 }) 0.sp else 3.sp,
-+                        color = muted,
-+                        textAlign = TextAlign.Center
-+                    )
-+                    Spacer(Modifier.height(10.dp))
-+                    Text(
-+                        tr("Update available"),
-+                        fontSize = 28.sp,
-+                        fontWeight = FontWeight.Bold,
-+                        color = ink,
-+                        textAlign = TextAlign.Center
-+                    )
-+                    Spacer(Modifier.height(10.dp))
-+                    Text(
-+                        tr("A new version of Megh Drive is ready for you."),
-+                        fontSize = 16.sp,
-+                        lineHeight = 23.sp,
-+                        color = muted,
-+                        textAlign = TextAlign.Center
-+                    )
-+                    Spacer(Modifier.height(28.dp))
-+                    Button(
-+                        onClick = onUpdateNow,
-+                        modifier = Modifier.fillMaxWidth().height(56.dp),
-+                        shape = RoundedCornerShape(28.dp),
-+                        colors = ButtonDefaults.buttonColors(
-+                            containerColor = ink,
-+                            contentColor = cardColor
-+                        )
-+                    ) {
-+                        Text(
-+                            tr("Update now"),
-+                            fontSize = 17.sp,
-+                            fontWeight = FontWeight.SemiBold
-+                        )
-+                    }
-+                    if (!forced) {
-+                        Spacer(Modifier.height(8.dp))
-+                        TextButton(onClick = onLater) {
-+                            Text(tr("Later"), fontSize = 16.sp, color = muted)
-+                        }
-+                    }
-+                }
-+            }
-+        }
++        UpdatePopupCard(
++            title = tr("Update available"),
++            subtitle = tr("Megh Drive update is ready"),
++            body = null,
++            primaryLabel = tr("Update now"),
++            onPrimary = onUpdateNow,
++            downloadingProgress = null,
++            laterVisible = !forced,
++            onLater = onLater
++        )
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/update/MaintenanceScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/update/MaintenanceScreen.kt
