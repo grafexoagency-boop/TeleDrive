@@ -45,10 +45,10 @@ jobs:
       - name: Play Store AAB বানানো (শুধু হাতে চালালে)
         if: github.event_name == 'workflow_dispatch'
         env:
-          EXPECT_VN: "1.6"
+          EXPECT_VN: "1.7"
         run: |
           VC=$((1000 + ${{ github.run_number }}))
-          VN="1.6"
+          VN="1.7"
           echo "Forcing Play versionCode=$VC versionName=$VN"
           grep -rn "versionCode\|versionName" android/build.gradle.kts || true
           sed -i -E "s/versionCode[[:space:]]*=[[:space:]]*[0-9]+/versionCode = $VC/g" android/build.gradle.kts
