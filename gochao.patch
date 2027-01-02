@@ -10,7 +10,7 @@ index 0000000000000000000000000000000000000000..c8bd12d1014e90591100ccec8246a620
 +supplied at build time, upstream update check switched off, Inter font (SIL OFL 1.1),
 +Bangla language, redesigned home header.
 diff --git a/android/build.gradle.kts b/android/build.gradle.kts
-index 8562ea82a24b5f247cf5b9f6bfcb34209b1f38ec..0b140b31f945a9efd018a6b06b73f5a5bcca25ff 100644
+index 8562ea82a24b5f247cf5b9f6bfcb34209b1f38ec..93c88f66a16dd13f5eda81410d2dc0fd17199bb6 100644
 --- a/android/build.gradle.kts
 +++ b/android/build.gradle.kts
 @@ -12,12 +12,37 @@ android {
@@ -36,15 +36,15 @@ index 8562ea82a24b5f247cf5b9f6bfcb34209b1f38ec..0b140b31f945a9efd018a6b06b73f5a5
 +        versionCode = ciRun?.let { 1000 + it } ?: libs.versions.appVersionCode.get().toInt()
 +        // Display version (Ritom, 2026-12-31): two numbers only, bumped by
 +        // hand per release: 1.1 -> 1.2 -> ... -> 1.9 -> 2.0 -> ... -> 9.9
-+        // -> 10.0 -> 10.1. Override per release with -PdisplayVersion=1.9
++        // -> 10.0 -> 10.1. Override per release with -PdisplayVersion=2.0
 +        // (or DISPLAY_VERSION env in CI). The internal build number
 +        // (versionCode / GOCHAO_BUILD) keeps increasing as before and is
-+        // never shown. Release notes must carry a "version: 1.9" line so
++        // never shown. Release notes must carry a "version: 2.0" line so
 +        // the updater popup can show the two-number version.
 +        val displayVersion = providers.gradleProperty("displayVersion").orNull
 +            ?.takeIf { it.isNotBlank() }
 +            ?: System.getenv("DISPLAY_VERSION")?.takeIf { it.isNotBlank() }
-+            ?: "1.9"
++            ?: "2.0"
 +        versionName = displayVersion
 +        buildConfigField("int", "GOCHAO_BUILD", (ciRun ?: 0).toString())
 +        buildConfigField("String", "DISPLAY_VERSION", "\"$displayVersion\"")
@@ -1874,7 +1874,7 @@ index c746cd47e4a4ba7dd06d43fecc5f0bfb2a3f6428..bef18614ee3c1f5f12ee6d33119ff767
      }
  }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/files/FreeUpSpaceWorker.kt b/android/src/main/java/com/drdisagree/teledrive/core/files/FreeUpSpaceWorker.kt
-index eac0c6013886ea4ce5e1f47bf8ecea528fdfc2c7..a1295f849f5b99cc78a2101ebd1190c41c5dd5c3 100644
+index eac0c6013886ea4ce5e1f47bf8ecea528fdfc2c7..d6d3f6e52398c31de203527422f36069c0c4058a 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/files/FreeUpSpaceWorker.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/files/FreeUpSpaceWorker.kt
 @@ -1,5 +1,7 @@
@@ -1893,7 +1893,24 @@ index eac0c6013886ea4ce5e1f47bf8ecea528fdfc2c7..a1295f849f5b99cc78a2101ebd1190c4
  import com.drdisagree.teledrive.core.common.AppResult
  import com.drdisagree.teledrive.domain.repository.FileRepository
  
-@@ -37,10 +40,13 @@ class FreeUpSpaceWorker(
+@@ -19,7 +22,15 @@ class FreeUpSpaceWorker(
+     private val appNotifications: AppNotifications
+ ) : CoroutineWorker(appContext, params) {
+ 
+-    override suspend fun doWork(): Result {
++    override suspend fun doWork(): Result = try {
++        doWorkGuarded()
++    } catch (e: kotlinx.coroutines.CancellationException) {
++        throw e
++    } catch (e: Exception) {
++        Result.retry()
++    }
++
++    private suspend fun doWorkGuarded(): Result {
+         appNotifications.createChannels()
+         runCatching { setForeground(foregroundInfo()) }
+         while (!isStopped) {
+@@ -37,10 +48,13 @@ class FreeUpSpaceWorker(
              applicationContext,
              AppNotifications.CHANNEL_TRANSFERS
          )
@@ -4626,7 +4643,7 @@ index b80ec7885f76e91d4a316a2dccbed13fe998a6a2..ef5343fbc78602ee328d8b0d4c6f83d1
          }
  }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/publish/PublishOutboxWorker.kt b/android/src/main/java/com/drdisagree/teledrive/core/publish/PublishOutboxWorker.kt
-index 0ec5d2b07dd9b07f16719a68d6f914a367faa323..10d71213262d0726224d5acaef24266000dadf57 100644
+index 0ec5d2b07dd9b07f16719a68d6f914a367faa323..a17b187529a162de49d4ee764e1fe4b8e397ba06 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/publish/PublishOutboxWorker.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/publish/PublishOutboxWorker.kt
 @@ -1,5 +1,7 @@
@@ -4645,7 +4662,24 @@ index 0ec5d2b07dd9b07f16719a68d6f914a367faa323..10d71213262d0726224d5acaef242660
  import com.drdisagree.teledrive.core.telegram.TelegramSession
  
  class PublishOutboxWorker(
-@@ -50,13 +53,13 @@ class PublishOutboxWorker(
+@@ -19,7 +22,15 @@ class PublishOutboxWorker(
+     private val telegramSession: TelegramSession
+ ) : CoroutineWorker(appContext, params) {
+ 
+-    override suspend fun doWork(): Result {
++    override suspend fun doWork(): Result = try {
++        doWorkGuarded()
++    } catch (e: kotlinx.coroutines.CancellationException) {
++        throw e
++    } catch (e: Exception) {
++        Result.retry()
++    }
++
++    private suspend fun doWorkGuarded(): Result {
+         if (!telegramSession.ensureReady()) return Result.retry()
+         var channelsReady = false
+         var lastPublished = 0
+@@ -50,13 +61,13 @@ class PublishOutboxWorker(
          total: Int,
          waitSeconds: Int? = null
      ): ForegroundInfo {
@@ -4661,7 +4695,7 @@ index 0ec5d2b07dd9b07f16719a68d6f914a367faa323..10d71213262d0726224d5acaef242660
                  R.string.notification_publish_waiting,
                  "%d:%02d".format(it / 60, it % 60)
              )
-@@ -65,8 +68,11 @@ class PublishOutboxWorker(
+@@ -65,8 +76,11 @@ class PublishOutboxWorker(
              applicationContext,
              AppNotifications.CHANNEL_TRANSFERS
          )
@@ -4675,7 +4709,7 @@ index 0ec5d2b07dd9b07f16719a68d6f914a367faa323..10d71213262d0726224d5acaef242660
              .setContentText(text)
              .setSubText(if (waitSeconds != null && total > 0) progressText else null)
              .setProgress(total, published, total == 0)
-@@ -88,6 +94,6 @@ class PublishOutboxWorker(
+@@ -88,6 +102,6 @@ class PublishOutboxWorker(
      companion object {
          const val UNIQUE_NAME = "publish-outbox"
          private const val FOREGROUND_MIN_FILES = 10
@@ -5433,7 +5467,7 @@ index 0000000000000000000000000000000000000000..1a774dba196fffe9cb80d816a026bdd7
 +    override fun onNewToken(token: String) = Unit
 +}
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/telegram/TdLibTelegramClient.kt b/android/src/main/java/com/drdisagree/teledrive/core/telegram/TdLibTelegramClient.kt
-index 86eb36e01cd0ec30bf254ae7863af9b8fe02d3a4..cd6e5c74107eaf4d95a2769986092dc257038c52 100644
+index 86eb36e01cd0ec30bf254ae7863af9b8fe02d3a4..15e8aa5c16cdec63960937a967005f2be918389f 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/telegram/TdLibTelegramClient.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/telegram/TdLibTelegramClient.kt
 @@ -1,5 +1,7 @@
@@ -6345,7 +6379,22 @@ index 86eb36e01cd0ec30bf254ae7863af9b8fe02d3a4..cd6e5c74107eaf4d95a2769986092dc2
          val subscribed = CompletableDeferred<Unit>()
          val pendingMessageId = CompletableDeferred<Long>()
  
-@@ -1003,6 +1512,8 @@ class TdLibTelegramClient(
+@@ -989,8 +1498,12 @@ class TdLibTelegramClient(
+             is TdApi.UpdateMessageSendFailed ->
+                 throw TelegramException.from(sent.error.code, sent.error.message)
+ 
+-            is TdApi.Message -> sent.toRemoteDocument()
+-                ?: throw TelegramException(500, "Copy did not complete")
++            // Timeout: never store the temporary pending
++            // message id as a permanent remote address. The
++            // landed copy is adopted later by manifest sync.
++            is TdApi.Message -> throw TelegramException(
++                408, "Copy did not complete in time"
++            )
+ 
+             else -> throw TelegramException(500, "Copy did not complete")
+         }
+@@ -1003,6 +1516,8 @@ class TdLibTelegramClient(
              val downloadedFileId = CompletableDeferred<Int>()
  
              val job = launch {
@@ -6354,7 +6403,7 @@ index 86eb36e01cd0ec30bf254ae7863af9b8fe02d3a4..cd6e5c74107eaf4d95a2769986092dc2
                  updates.onSubscription { subscribed.complete(Unit) }
                      .filterIsInstance<TdApi.UpdateFile>()
                      .filter { it.file.id == downloadedFileId.await() }
-@@ -1015,13 +1526,27 @@ class TdLibTelegramClient(
+@@ -1015,13 +1530,27 @@ class TdLibTelegramClient(
                              )
                              close()
                          } else {
@@ -6388,7 +6437,7 @@ index 86eb36e01cd0ec30bf254ae7863af9b8fe02d3a4..cd6e5c74107eaf4d95a2769986092dc2
                          }
                      }
              }
-@@ -1049,22 +1574,50 @@ class TdLibTelegramClient(
+@@ -1049,22 +1578,50 @@ class TdLibTelegramClient(
              }
  
              val resumer = launch {
@@ -6441,7 +6490,7 @@ index 86eb36e01cd0ec30bf254ae7863af9b8fe02d3a4..cd6e5c74107eaf4d95a2769986092dc2
                      }
                  }
              }
-@@ -1074,7 +1627,8 @@ class TdLibTelegramClient(
+@@ -1074,7 +1631,8 @@ class TdLibTelegramClient(
                  job.cancel()
                  client?.send(TdApi.CancelDownloadFile(fileId, true)) { }
              }
@@ -6451,7 +6500,7 @@ index 86eb36e01cd0ec30bf254ae7863af9b8fe02d3a4..cd6e5c74107eaf4d95a2769986092dc2
  
      override suspend fun fetchThumbnail(chatId: Long, messageId: Long): ByteArray? {
          val message = runCatching { send(TdApi.GetMessage(chatId, messageId)) }.getOrNull()
-@@ -1093,14 +1647,30 @@ class TdLibTelegramClient(
+@@ -1093,14 +1651,30 @@ class TdLibTelegramClient(
          return document.minithumbnail?.data
      }
  
@@ -6489,7 +6538,7 @@ index 86eb36e01cd0ec30bf254ae7863af9b8fe02d3a4..cd6e5c74107eaf4d95a2769986092dc2
      }
  
      override suspend fun resolveFile(remoteFileId: String): TelegramFileInfo =
-@@ -1170,15 +1740,42 @@ class TdLibTelegramClient(
+@@ -1170,15 +1744,42 @@ class TdLibTelegramClient(
          )
      }
  
@@ -6534,7 +6583,23 @@ index 86eb36e01cd0ec30bf254ae7863af9b8fe02d3a4..cd6e5c74107eaf4d95a2769986092dc2
              null,
              fromMessageId,
              0,
-@@ -1251,7 +1848,292 @@ class TdLibTelegramClient(
+@@ -1191,6 +1792,15 @@ class TdLibTelegramClient(
+         runCatching { send(TdApi.GetMessage(chatId, messageId)).toRemoteDocument() }
+             .getOrNull()
+ 
++    override suspend fun getDocumentStrict(
++        chatId: Long,
++        messageId: Long
++    ): RemoteDocument? = try {
++        send(TdApi.GetMessage(chatId, messageId)).toRemoteDocument()
++    } catch (e: TelegramException) {
++        if (e.code == 404) null else throw e
++    }
++
+     override suspend fun editCaption(chatId: Long, messageId: Long, caption: String) {
+         ownWrites.wroteCaption(messageId, caption)
+         paced {
+@@ -1251,7 +1861,292 @@ class TdLibTelegramClient(
          send<TdApi.Ok>(TdApi.CloseChat(chatId))
      }
  
@@ -6828,7 +6893,7 @@ index 86eb36e01cd0ec30bf254ae7863af9b8fe02d3a4..cd6e5c74107eaf4d95a2769986092dc2
          is TdApi.MessageDocument -> caption?.text
          is TdApi.MessageAudio -> caption?.text
          is TdApi.MessageVideo -> caption?.text
-@@ -1273,11 +2155,18 @@ class TdLibTelegramClient(
+@@ -1273,11 +2168,18 @@ class TdLibTelegramClient(
              try {
                  return block()
              } catch (e: TelegramException) {
@@ -6852,7 +6917,7 @@ index 86eb36e01cd0ec30bf254ae7863af9b8fe02d3a4..cd6e5c74107eaf4d95a2769986092dc2
              }
          }
      }
-@@ -1317,6 +2206,14 @@ class TdLibTelegramClient(
+@@ -1317,6 +2219,14 @@ class TdLibTelegramClient(
              miniThumbnail = body.video.minithumbnail?.data
          )
  
@@ -6867,7 +6932,7 @@ index 86eb36e01cd0ec30bf254ae7863af9b8fe02d3a4..cd6e5c74107eaf4d95a2769986092dc2
          is TdApi.MessagePhoto -> body.photo.sizes.maxByOrNull { it.photo.size }?.let { size ->
              remoteDocument(
                  file = size.photo,
-@@ -1390,17 +2287,22 @@ class TdLibTelegramClient(
+@@ -1390,17 +2300,22 @@ class TdLibTelegramClient(
          private const val CLIENT_WAIT_STEP_MS = 10L
          private const val DOWNLOAD_PRIORITY = 16
          const val DOWNLOAD_RESUME_INTERVAL_MS = 15_000L
@@ -6890,7 +6955,7 @@ index 86eb36e01cd0ec30bf254ae7863af9b8fe02d3a4..cd6e5c74107eaf4d95a2769986092dc2
          private const val CHAT_LIST_SETTLE_MS = 150L
          private const val CHAT_LIST_PAGE = 100
          private const val CHAT_LIST_LIMIT = 1_000
-@@ -1415,10 +2317,18 @@ class TdLibTelegramClient(
+@@ -1415,10 +2330,18 @@ class TdLibTelegramClient(
          private const val PHOTO_UPDATE_WAIT_MS = 15_000L
          private const val PHOTO_UPDATE_POLL_MS = 500L
          private const val MAX_LABEL_LENGTH = 48
@@ -6933,19 +6998,29 @@ index 230dfbb761dede344d6efe6bac04b5ba01190f70..7ddb8fe509754f07b95d04f6f536fc6a
              )
          }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/transfer/BackupResumeWorker.kt b/android/src/main/java/com/drdisagree/teledrive/core/transfer/BackupResumeWorker.kt
-index 351359ca64ce7819aab1f7e11ee1bcbb3daa6dee..86503368cd4389f78ec9509d644e1f99f764380c 100644
+index 351359ca64ce7819aab1f7e11ee1bcbb3daa6dee..7320397dd8c95f4041b061dc7fb20b46c6a5ba8c 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/transfer/BackupResumeWorker.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/transfer/BackupResumeWorker.kt
-@@ -14,6 +14,7 @@ class BackupResumeWorker(
+@@ -13,7 +13,16 @@ class BackupResumeWorker(
+     private val settingsRepository: SettingsRepository
  ) : CoroutineWorker(appContext, params) {
  
-     override suspend fun doWork(): Result {
+-    override suspend fun doWork(): Result {
++    override suspend fun doWork(): Result = try {
++        doWorkGuarded()
++    } catch (e: kotlinx.coroutines.CancellationException) {
++        throw e
++    } catch (e: Exception) {
++        Result.retry()
++    }
++
++    private suspend fun doWorkGuarded(): Result {
 +        awaitProExpiryEnforced()
          transferScheduler.kick(settingsRepository.preferences.first().allowMeteredTransfers)
          return Result.success()
      }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/transfer/CacheCleanupWorker.kt b/android/src/main/java/com/drdisagree/teledrive/core/transfer/CacheCleanupWorker.kt
-index 6ed677ef00315f8b525ee85f272f5d953a743635..9b4caf394189114c38dae9d528b0a4ad6ce406f3 100644
+index 6ed677ef00315f8b525ee85f272f5d953a743635..3e2cd2321776767c591e36ef55c4e55b5cb4c762 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/transfer/CacheCleanupWorker.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/transfer/CacheCleanupWorker.kt
 @@ -5,7 +5,10 @@ import androidx.work.CoroutineWorker
@@ -6959,12 +7034,22 @@ index 6ed677ef00315f8b525ee85f272f5d953a743635..9b4caf394189114c38dae9d528b0a4ad
  
  class CacheCleanupWorker(
      appContext: Context,
-@@ -15,12 +18,77 @@ class CacheCleanupWorker(
+@@ -14,13 +17,86 @@ class CacheCleanupWorker(
+     private val settingsRepository: SettingsRepository
  ) : CoroutineWorker(appContext, params) {
  
-     override suspend fun doWork(): Result {
+-    override suspend fun doWork(): Result {
 -        val maxBytes = settingsRepository.preferences.first().maxCacheSizeMb.toLong() * 1024 * 1024
 -        cacheRepository.enforceLimit(maxBytes)
++    override suspend fun doWork(): Result = try {
++        doWorkGuarded()
++    } catch (e: kotlinx.coroutines.CancellationException) {
++        throw e
++    } catch (e: Exception) {
++        Result.retry()
++    }
++
++    private suspend fun doWorkGuarded(): Result {
 +        // Hourly/startup runs sweep only the sensitive plain dirs
 +        // (P19/N26/N41); the daily run also enforces the cache cap.
 +        val sensitiveOnly = inputData.getBoolean(KEY_SENSITIVE_ONLY, false)
@@ -7075,13 +7160,23 @@ index 5c77a971d3ac20ec096c66d8c00ac32c2fdc4e90..5a3b802ffd0b5893d00a9d89f24a4e22
          if (!prefs.autoBackupEnabled || !prefs.instantBackupEnabled) return
          SafeLog.d(TAG, "New media seen while running, scanning")
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/transfer/MediaSweepWorker.kt b/android/src/main/java/com/drdisagree/teledrive/core/transfer/MediaSweepWorker.kt
-index b4f731754d8589d3c7a6b42e549f9b9cae0bc3e8..b8512791022c5af624747b77f8af6c2d98814122 100644
+index b4f731754d8589d3c7a6b42e549f9b9cae0bc3e8..1c07f172594ffbccad2340346200e1c731f758ab 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/transfer/MediaSweepWorker.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/transfer/MediaSweepWorker.kt
-@@ -28,8 +28,12 @@ class MediaSweepWorker(
+@@ -27,9 +27,21 @@ class MediaSweepWorker(
+     private val mediaTriggerScheduler: MediaTriggerScheduler
  ) : CoroutineWorker(appContext, params) {
  
-     override suspend fun doWork(): Result {
+-    override suspend fun doWork(): Result {
++    override suspend fun doWork(): Result = try {
++        doWorkGuarded()
++    } catch (e: kotlinx.coroutines.CancellationException) {
++        throw e
++    } catch (e: Exception) {
++        Result.retry()
++    }
++
++    private suspend fun doWorkGuarded(): Result {
 +        awaitProExpiryEnforced()
          val prefs = settingsRepository.preferences.first()
 -        if (!prefs.autoBackupEnabled) return Result.success()
@@ -7093,10 +7188,10 @@ index b4f731754d8589d3c7a6b42e549f9b9cae0bc3e8..b8512791022c5af624747b77f8af6c2d
          if (prefs.instantBackupEnabled) mediaTriggerScheduler.schedule()
  
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/transfer/MediaWatchWorker.kt b/android/src/main/java/com/drdisagree/teledrive/core/transfer/MediaWatchWorker.kt
-index db7c8b36dc5a8f7a2138646b00dcc7b0c4eefc6e..a93a57406d3d5760e749009e4671d7e64ddb698c 100644
+index db7c8b36dc5a8f7a2138646b00dcc7b0c4eefc6e..a3b8e92723745b6fe994007468e028b6827a2189 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/transfer/MediaWatchWorker.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/transfer/MediaWatchWorker.kt
-@@ -23,10 +23,12 @@ class MediaWatchWorker(
+@@ -23,10 +23,20 @@ class MediaWatchWorker(
      params: WorkerParameters,
      private val backupRepository: BackupRepository,
      private val telegramAuthRepository: TelegramAuthRepository,
@@ -7105,12 +7200,21 @@ index db7c8b36dc5a8f7a2138646b00dcc7b0c4eefc6e..a93a57406d3d5760e749009e4671d7e6
 +    private val mediaTriggerScheduler: MediaTriggerScheduler
  ) : CoroutineWorker(appContext, params) {
  
-     override suspend fun doWork(): Result {
+-    override suspend fun doWork(): Result {
++    override suspend fun doWork(): Result = try {
++        doWorkGuarded()
++    } catch (e: kotlinx.coroutines.CancellationException) {
++        throw e
++    } catch (e: Exception) {
++        Result.retry()
++    }
++
++    private suspend fun doWorkGuarded(): Result {
 +        awaitProExpiryEnforced()
          val prefs = settingsRepository.preferences.first()
          SafeLog.d(
              TAG,
-@@ -34,6 +36,9 @@ class MediaWatchWorker(
+@@ -34,6 +44,9 @@ class MediaWatchWorker(
                      "instant=${prefs.instantBackupEnabled} wifiOnly=${prefs.backupWifiOnly}"
          )
          if (!prefs.autoBackupEnabled || !prefs.instantBackupEnabled) {
@@ -7350,10 +7454,10 @@ index b909afd0511ee83d17c1c0d17b9a7cc898d50de3..4eef4b0835ee5bdd8b323b947ef6606a
          Formatter.formatFileSize(context, neededBytes)
      )
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/transfer/ScheduledBackupWorker.kt b/android/src/main/java/com/drdisagree/teledrive/core/transfer/ScheduledBackupWorker.kt
-index b77d62cf20f5b4afdb0df34bf3291e5b180c0d88..e481dc877762b397f25da89b7424a92e567179ca 100644
+index b77d62cf20f5b4afdb0df34bf3291e5b180c0d88..dbc78f6202fe1f66bbe33eec90129b36ca4563ec 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/transfer/ScheduledBackupWorker.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/transfer/ScheduledBackupWorker.kt
-@@ -3,10 +3,12 @@ package com.drdisagree.teledrive.core.transfer
+@@ -3,30 +3,60 @@ package com.drdisagree.teledrive.core.transfer
  import android.content.Context
  import androidx.work.CoroutineWorker
  import androidx.work.WorkerParameters
@@ -7365,8 +7469,10 @@ index b77d62cf20f5b4afdb0df34bf3291e5b180c0d88..e481dc877762b397f25da89b7424a92e
 +import com.drdisagree.teledrive.domain.repository.SettingsRepository
  import com.drdisagree.teledrive.domain.repository.TelegramAuthRepository
  import kotlinx.coroutines.flow.first
++import kotlinx.coroutines.withTimeoutOrNull
++import kotlin.time.Duration.Companion.milliseconds
  
-@@ -14,19 +16,33 @@ class ScheduledBackupWorker(
+ class ScheduledBackupWorker(
      appContext: Context,
      params: WorkerParameters,
      private val backupRepository: BackupRepository,
@@ -7375,7 +7481,16 @@ index b77d62cf20f5b4afdb0df34bf3291e5b180c0d88..e481dc877762b397f25da89b7424a92e
 +    private val settingsRepository: SettingsRepository
  ) : CoroutineWorker(appContext, params) {
  
-     override suspend fun doWork(): Result {
+-    override suspend fun doWork(): Result {
++    override suspend fun doWork(): Result = try {
++        doWorkGuarded()
++    } catch (e: kotlinx.coroutines.CancellationException) {
++        throw e
++    } catch (e: Exception) {
++        Result.retry()
++    }
++
++    private suspend fun doWorkGuarded(): Result {
 +        // Pro expired while the app was closed: stored auto-backup must
 +        // be switched off by cached-plan enforcement before we read it.
 +        awaitProExpiryEnforced()
@@ -7387,7 +7502,12 @@ index b77d62cf20f5b4afdb0df34bf3291e5b180c0d88..e481dc877762b397f25da89b7424a92e
          val started = telegramAuthRepository.startFromStoredCredentials()
          if (started is AppResult.Failure || started.getOrNull() != true) return Result.retry()
  
-         val state = telegramAuthRepository.authState.first { it != TelegramAuthState.Initializing }
+-        val state = telegramAuthRepository.authState.first { it != TelegramAuthState.Initializing }
++        val state = withTimeoutOrNull(45_000.milliseconds) {
++            telegramAuthRepository.authState.first {
++                it != TelegramAuthState.Initializing
++            }
++        } ?: return Result.retry()
          if (state != TelegramAuthState.Ready) return Result.retry()
  
 -        return when (backupRepository.startBackup(BackupTrigger.SCHEDULED)) {
@@ -7404,7 +7524,7 @@ index b77d62cf20f5b4afdb0df34bf3291e5b180c0d88..e481dc877762b397f25da89b7424a92e
      }
  
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/transfer/TransferQueueWorker.kt b/android/src/main/java/com/drdisagree/teledrive/core/transfer/TransferQueueWorker.kt
-index b7c4d2e210d05cd14402ffb85ca93fcb40a575f7..25cb6e8313325f6bb5638fe00a1e7df5d812bd58 100644
+index b7c4d2e210d05cd14402ffb85ca93fcb40a575f7..a046f667e8eb4acbd3320a5afedfa1bfd03c26f6 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/transfer/TransferQueueWorker.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/transfer/TransferQueueWorker.kt
 @@ -1,5 +1,7 @@
@@ -7415,7 +7535,7 @@ index b7c4d2e210d05cd14402ffb85ca93fcb40a575f7..25cb6e8313325f6bb5638fe00a1e7df5
  import android.app.Notification
  import android.content.Context
  import android.content.pm.ServiceInfo
-@@ -9,13 +11,18 @@ import androidx.work.CoroutineWorker
+@@ -9,15 +11,20 @@ import androidx.work.CoroutineWorker
  import androidx.work.ForegroundInfo
  import androidx.work.WorkerParameters
  import com.drdisagree.teledrive.R
@@ -7432,9 +7552,12 @@ index b7c4d2e210d05cd14402ffb85ca93fcb40a575f7..25cb6e8313325f6bb5638fe00a1e7df5
  import com.drdisagree.teledrive.domain.repository.SettingsRepository
 +import com.drdisagree.teledrive.presentation.common.tr
  import kotlin.time.Duration.Companion.milliseconds
- import kotlinx.coroutines.coroutineScope
+-import kotlinx.coroutines.coroutineScope
++import kotlinx.coroutines.supervisorScope
  import kotlinx.coroutines.delay
-@@ -28,36 +35,58 @@ class TransferQueueWorker(
+ import kotlinx.coroutines.flow.conflate
+ import kotlinx.coroutines.flow.first
+@@ -28,36 +35,67 @@ class TransferQueueWorker(
      appContext: Context,
      params: WorkerParameters,
      private val drainer: TransferQueueDrainer,
@@ -7447,7 +7570,17 @@ index b7c4d2e210d05cd14402ffb85ca93fcb40a575f7..25cb6e8313325f6bb5638fe00a1e7df5
 +    private val settingsRepository: SettingsRepository
  ) : CoroutineWorker(appContext, params) {
  
-     override suspend fun doWork(): Result {
+-    override suspend fun doWork(): Result {
++    override suspend fun doWork(): Result = try {
++        doWorkGuarded()
++    } catch (e: kotlinx.coroutines.CancellationException) {
++        throw e
++    } catch (e: Exception) {
++        SafeLog.e(TAG, "Transfer worker failed", e)
++        Result.retry()
++    }
++
++    private suspend fun doWorkGuarded(): Result {
 +        // Pro may have expired while the app was closed/background:
 +        // enforce the cached/local plan before claiming anything, so
 +        // stored Pro switches/limits never run stale (item P3).
@@ -7459,7 +7592,8 @@ index b7c4d2e210d05cd14402ffb85ca93fcb40a575f7..25cb6e8313325f6bb5638fe00a1e7df5
 +        foregroundFailed = false
 +        showForeground(getForegroundInfo().notification)
  
-         val result = coroutineScope {
+-        val result = coroutineScope {
++        val result = supervisorScope {
              val progress = launch { showProgress() }
              drainer.drain(
                  isStopped = { isStopped },
@@ -7505,7 +7639,7 @@ index b7c4d2e210d05cd14402ffb85ca93fcb40a575f7..25cb6e8313325f6bb5638fe00a1e7df5
                      }
                  }
              ).also { progress.cancel() }
-@@ -65,22 +94,93 @@ class TransferQueueWorker(
+@@ -65,30 +103,107 @@ class TransferQueueWorker(
          return when (result) {
              TransferDrainResult.COMPLETED -> Result.success()
              TransferDrainResult.INTERRUPTED -> Result.retry()
@@ -7590,19 +7724,28 @@ index b7c4d2e210d05cd14402ffb85ca93fcb40a575f7..25cb6e8313325f6bb5638fe00a1e7df5
 +    }
 +
      private suspend fun showProgress() {
-         val seen = mutableMapOf<String, TransferEntity>()
-         transferDao.observeActive(PROGRESS_ROW_LIMIT).conflate().collect { active ->
-             active.forEach { seen[it.id] = it }
+-        val seen = mutableMapOf<String, TransferEntity>()
+-        transferDao.observeActive(PROGRESS_ROW_LIMIT).conflate().collect { active ->
+-            active.forEach { seen[it.id] = it }
 -            progressNotification(active, seen.values)?.let { notification ->
 -                runCatching { setForeground(foregroundInfo(notification)) }
-+            // Same file-count numbers as the Backup page / Home card.
-+            val backupSession = backupDao.activeSession()
-+            progressNotification(active, seen.values, backupSession)?.let { notification ->
-+                showForeground(notification)
++        // Progress is cosmetic: it must never cancel transfers.
++        try {
++            val seen = mutableMapOf<String, TransferEntity>()
++            transferDao.observeActive(PROGRESS_ROW_LIMIT).conflate().collect { active ->
++                active.forEach { seen[it.id] = it }
++                val backupSession = backupDao.activeSession()
++                progressNotification(active, seen.values, backupSession)
++                    ?.let { notification -> showForeground(notification) }
++                delay(PROGRESS_INTERVAL_MS.milliseconds)
              }
-             delay(PROGRESS_INTERVAL_MS.milliseconds)
+-            delay(PROGRESS_INTERVAL_MS.milliseconds)
++        } catch (e: kotlinx.coroutines.CancellationException) {
++            throw e
++        } catch (e: Exception) {
++            SafeLog.w(TAG, "Transfer progress notification failed", e)
          }
-@@ -88,7 +188,8 @@ class TransferQueueWorker(
+     }
  
      private fun progressNotification(
          active: List<TransferEntity>,
@@ -7612,7 +7755,7 @@ index b7c4d2e210d05cd14402ffb85ca93fcb40a575f7..25cb6e8313325f6bb5638fe00a1e7df5
      ): Notification? {
          val running = active.filter { it.state == TransferState.RUNNING }
          if (running.isEmpty()) return null
-@@ -100,25 +201,25 @@ class TransferQueueWorker(
+@@ -100,25 +215,25 @@ class TransferQueueWorker(
          val downloading = active.any { !it.type.isUpload }
  
          val title = when {
@@ -7644,7 +7787,7 @@ index b7c4d2e210d05cd14402ffb85ca93fcb40a575f7..25cb6e8313325f6bb5638fe00a1e7df5
                  R.string.notification_transfer_and_more, current, running.size - 1
              )
          } else {
-@@ -128,10 +229,29 @@ class TransferQueueWorker(
+@@ -128,10 +243,29 @@ class TransferQueueWorker(
          val totalBytes = seen.sumOf { it.sizeBytes }
          val doneBytes = finished.sumOf { it.sizeBytes } +
                  running.sumOf { it.transferredBytes.coerceAtMost(it.sizeBytes) }
@@ -7676,7 +7819,7 @@ index b7c4d2e210d05cd14402ffb85ca93fcb40a575f7..25cb6e8313325f6bb5638fe00a1e7df5
              .setContentText(text)
              .setSubText("$percent%")
              .setProgress(100, percent, false)
-@@ -140,7 +260,10 @@ class TransferQueueWorker(
+@@ -140,7 +274,10 @@ class TransferQueueWorker(
  
      private fun baseNotification(): NotificationCompat.Builder =
          NotificationCompat.Builder(applicationContext, AppNotifications.CHANNEL_TRANSFERS)
@@ -7688,7 +7831,7 @@ index b7c4d2e210d05cd14402ffb85ca93fcb40a575f7..25cb6e8313325f6bb5638fe00a1e7df5
              .setOngoing(true)
              .setOnlyAlertOnce(true)
              .setContentIntent(
-@@ -164,6 +287,7 @@ class TransferQueueWorker(
+@@ -164,6 +301,7 @@ class TransferQueueWorker(
          get() = this == TransferType.UPLOAD || this == TransferType.BACKUP
  
      companion object {
@@ -7697,10 +7840,10 @@ index b7c4d2e210d05cd14402ffb85ca93fcb40a575f7..25cb6e8313325f6bb5638fe00a1e7df5
          private const val QUEUE_REQUEST_CODE = 3
          private const val PROGRESS_ROW_LIMIT = 1000
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/transfer/TrashCleanupWorker.kt b/android/src/main/java/com/drdisagree/teledrive/core/transfer/TrashCleanupWorker.kt
-index 275e92722590256cc5c1e5f3b5a9f4b4f735ff0a..9223b641049b4393c1346ac521b08fc569d4d0f0 100644
+index 275e92722590256cc5c1e5f3b5a9f4b4f735ff0a..d4007b113057cc368632a573f2afaede34222526 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/transfer/TrashCleanupWorker.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/transfer/TrashCleanupWorker.kt
-@@ -4,27 +4,83 @@ import android.content.Context
+@@ -4,27 +4,91 @@ import android.content.Context
  import androidx.work.CoroutineWorker
  import androidx.work.WorkerParameters
  import com.drdisagree.teledrive.core.common.AppResult
@@ -7719,8 +7862,17 @@ index 275e92722590256cc5c1e5f3b5a9f4b4f735ff0a..9223b641049b4393c1346ac521b08fc5
 +    private val shareLinks: ShareLinks
  ) : CoroutineWorker(appContext, params) {
  
-     override suspend fun doWork(): Result {
+-    override suspend fun doWork(): Result {
 -        val days = settingsRepository.preferences.first().trashAutoClearDays
++    override suspend fun doWork(): Result = try {
++        doWorkGuarded()
++    } catch (e: kotlinx.coroutines.CancellationException) {
++        throw e
++    } catch (e: Exception) {
++        Result.retry()
++    }
++
++    private suspend fun doWorkGuarded(): Result {
 +        // Pro may have expired while the app was closed: enforce the
 +        // cached plan first so stale Pro-days-left (e.g. 5) becomes the
 +        // Free days (7) instead of clearing early.
@@ -7982,10 +8134,10 @@ index 007ce60cbe225955f031a79ce1347e1cc095ecea..8626c01eda274059156d66c4b8baf8a0
  }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/update/GochaoUpdater.kt b/android/src/main/java/com/drdisagree/teledrive/core/update/GochaoUpdater.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..616ec5987d5c2f8d4a4ca1a736f7bc5825defb37
+index 0000000000000000000000000000000000000000..3b1f47385a6956ba3e1ab7507bd5f0f38967dcf8
 --- /dev/null
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/update/GochaoUpdater.kt
-@@ -0,0 +1,580 @@
+@@ -0,0 +1,599 @@
 +package com.drdisagree.teledrive.core.update
 +
 +import com.drdisagree.teledrive.core.common.safeCoroutineExceptionHandler
@@ -8045,6 +8197,7 @@ index 0000000000000000000000000000000000000000..616ec5987d5c2f8d4a4ca1a736f7bc58
 +    @Volatile private var lastApiFetchMs = 0L
 +    private var checkedThisRun = false
 +    private var job: Job? = null
++    @Volatile private var downloadWhenCheckEnds = false
 +    // Adversarial re-check: Later/Back during the download
 +    // suppresses the installer auto-launch on completion.
 +    // The download itself finishes silently (safest existing
@@ -8072,12 +8225,20 @@ index 0000000000000000000000000000000000000000..616ec5987d5c2f8d4a4ca1a736f7bc58
 +                .getOrNull()
 +            if (found != null) prefs.edit().putLong(KEY_LAST_CHECK, now).apply()
 +            if (found == null) {
-+                _state.value = if (manual) UpdaterState.Failed(null) else UpdaterState.Idle
++                // A periodic network blip must not erase a live
++                // Available/Ready/NeedsPermission offer.
++                if (manual) _state.value = UpdaterState.Failed(null)
++                downloadWhenCheckEnds = false
 +                return@launch
 +            }
 +            if (isNewer(found)) {
 +                remote = found
-+                _state.value = if (isReadyApk(found)) {
++                val current = _state.value
++                _state.value = if (current is UpdaterState.NeedsPermission &&
++                    current.key == found.key
++                ) {
++                    current
++                } else if (isReadyApk(found)) {
 +                    UpdaterState.Ready(found.version, found.key)
 +                } else {
 +                    // A downloaded APK for any other build is stale: never
@@ -8094,12 +8255,22 @@ index 0000000000000000000000000000000000000000..616ec5987d5c2f8d4a4ca1a736f7bc58
 +                apkFile.delete()
 +                _state.value = if (manual) UpdaterState.UpToDate else UpdaterState.Idle
 +            }
++            if (downloadWhenCheckEnds) {
++                downloadWhenCheckEnds = false
++                if (remote != null) download()
++            }
 +        }
 +    }
 +
 +    override fun download() {
++        if (job?.isActive == true) {
++            // Tap during a periodic check: remember it instead
++            // of silently doing nothing.
++            downloadWhenCheckEnds = true
++            suppressAutoInstallKey = null
++            return
++        }
 +        val target = remote ?: return check(manual = true)
-+        if (job?.isActive == true) return
 +        suppressAutoInstallKey = null
 +        job = scope.launch {
 +            _state.value = UpdaterState.Downloading(target.version, 0f, target.key)
@@ -12427,10 +12598,10 @@ index df1f15f7db4ffe32b516204d75df6fc8a2671926..65d0dc184596d21c2419d28be2c93987
  }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/platform/ScannerCamera.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/platform/ScannerCamera.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..df684815384df5cca9175cf875f849709698b1d6
+index 0000000000000000000000000000000000000000..4e2e82e197031c62078b0cbda0581ad80a71a15c
 --- /dev/null
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/platform/ScannerCamera.kt
-@@ -0,0 +1,5390 @@
+@@ -0,0 +1,5393 @@
 +package com.drdisagree.teledrive.presentation.platform
 +
 +import android.Manifest
@@ -13780,13 +13951,17 @@ index 0000000000000000000000000000000000000000..df684815384df5cca9175cf875f84970
 +        // slow detection simply skips the ticks it overruns.
 +        // Fix29: first detection tick waits for the preview
 +        // to appear; competing for CPU/main thread during
-+        // camera open made opening feel slow.
-+        var tickDelayMs = 900L
++        // camera open made opening feel slow. Fix30: 350 ms
++        // is enough for the preview to land; 900 ms left the
++        // user staring at no quad, then the old 450-900 ms
++        // cadence + fractional smoothing made the quad creep
++        // onto the page over seconds (Ritom video).
++        var tickDelayMs = 350L
++        var stableTicks = 0
 +        while (true) {
-+            // Fix26: smaller frame copy (144x192 — detection never
-+            // upscales it now) a little more often, so the blue
-+            // frame tracks the page smoothly without the main
-+            // thread copy stalling the preview (fotfot).
++            // Fix30: smaller frame copy (120x160) much more
++            // often — detection never upscales it, and the
++            // quad must snap onto the page, not grow slowly.
 +            delay(tickDelayMs)
 +            val tickStartedAt = System.nanoTime()
 +            // Never compete with the camera capture/import for
@@ -13795,13 +13970,13 @@ index 0000000000000000000000000000000000000000..df684815384df5cca9175cf875f84970
 +            // so the frame/hint stay fresh for the next shot.
 +            if (busyNow.value) continue
 +            val found = try {
-+                val small = runCatching { view.getBitmap(144, 192) }.getOrNull()
++                val small = runCatching { view.getBitmap(120, 160) }.getOrNull()
 +                try {
 +                    if (small == null) {
 +                        null
 +                    } else {
 +                        withContext(Dispatchers.Default) {
-+                            runCatching { detectDocumentCorners(small) }.getOrNull()
++                            runCatching { detectDocumentCorners(small, livePreview = true) }.getOrNull()
 +                        }
 +                    }
 +                } finally {
@@ -13813,26 +13988,28 @@ index 0000000000000000000000000000000000000000..df684815384df5cca9175cf875f84970
 +                null
 +            }
 +            val tickMs = (System.nanoTime() - tickStartedAt) / 1_000_000
-+            tickDelayMs = when {
-+                tickMs > 600 -> 900L
-+                tickMs > 300 -> 650L
-+                tickMs > 150 -> 450L
-+                else -> (450L - tickMs).coerceAtLeast(250L)
++            val stableNow = found != null && previousRaw != null &&
++                (0..7).all {
++                    abs(previousRaw!!.points[it] - found.points[it]) < 0.02f
++                }
++            stableTicks = if (stableNow) stableTicks + 1 else 0
++            // Fix30 cadence: target-period formula, no cliffs.
++            // ~200 ms while settling; slower detection backs
++            // off smoothly but period stays under the 1000 ms
++            // capture-hint TTL; stable page reuses at ~450 ms.
++            val targetPeriodMs = when {
++                stableTicks >= 3 -> 450L
++                tickMs > 500 -> 850L
++                tickMs > 250 -> 550L
++                else -> 200L
 +            }
++            tickDelayMs = (targetPeriodMs - tickMs).coerceAtLeast(60L)
 +            if (found != null) {
 +                misses = 0
 +                val old = liveCorners
-+                // Smooth towards the new quad instead of jumping:
-+                // a steady frame the user can trust at shutter time.
-+                val shown = if (old == null) {
-+                    found
-+                } else {
-+                    ScanCorners(
-+                        FloatArray(8) {
-+                            old.points[it] * 0.45f + found.points[it] * 0.55f
-+                        }
-+                    )
-+                }
++                // Fix30: snap on a real move, smooth only
++                // jitter (see smoothLiveQuad).
++                val shown = smoothLiveQuad(old, found)
 +                val moved = old == null || (0..7).any {
 +                    abs(old.points[it] - shown.points[it]) > 0.004f
 +                }
@@ -13842,10 +14019,7 @@ index 0000000000000000000000000000000000000000..df684815384df5cca9175cf875f84970
 +                // where preview and JPEG coordinates line up. A
 +                // moving phone reports no hint and the captured
 +                // photo is detected on its own.
-+                val previous = previousRaw
-+                val stable = previous != null && (0..7).all {
-+                    abs(previous.points[it] - found.points[it]) < 0.02f
-+                }
++                val stable = stableNow
 +                previousRaw = found
 +                val portrait = view.display?.rotation == Surface.ROTATION_0
 +                // Audit fix: report the raw detection, not the
@@ -17823,10 +17997,10 @@ index 0000000000000000000000000000000000000000..df684815384df5cca9175cf875f84970
 +}
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/platform/ScannerCrop.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/platform/ScannerCrop.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..6cf00371476d4450c915e102b6cef8c55b7d9d88
+index 0000000000000000000000000000000000000000..5df362cb927f6164fd5647b68c9eef7bfef6cfe5
 --- /dev/null
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/platform/ScannerCrop.kt
-@@ -0,0 +1,1351 @@
+@@ -0,0 +1,1446 @@
 +package com.drdisagree.teledrive.presentation.platform
 +
 +import android.graphics.Bitmap
@@ -17970,7 +18144,10 @@ index 0000000000000000000000000000000000000000..6cf00371476d4450c915e102b6cef8c5
 + * shadow), a full two-page spread, curved/shaded spine, low
 + * contrast, plain, rotated, light-background and blank scenes.
 + */
-+internal fun detectDocumentCorners(source: Bitmap): ScanCorners? {
++internal fun detectDocumentCorners(
++    source: Bitmap,
++    livePreview: Boolean = false,
++): ScanCorners? {
 +    if (source.width < 64 || source.height < 64) return null
 +    val scale = min(1f, 384f / max(source.width, source.height))
 +    val w = max(32, (source.width * scale).roundToInt())
@@ -18002,10 +18179,33 @@ index 0000000000000000000000000000000000000000..6cf00371476d4450c915e102b6cef8c5
 +            gray[i] = 0.299f * r + 0.587f * g + 0.114f * b
 +            saturation[i] = (maxOf(r, g, b) - minOf(r, g, b)).toFloat()
 +        }
-+        return detectCornersFromPlanes(gray, saturation, w, h)
++        return detectCornersFromPlanes(gray, saturation, w, h, livePreview)
 +    } finally {
 +        if (small !== source) small.recycle()
 +    }
++}
++
++/**
++ * Fix30 live-quad smoothing: a real page move / first good
++ * detection snaps straight to the detected quad instead of
++ * creeping towards it a fraction per tick (Ritom video
++ * 2027-01-02: the quad took seconds to grow onto the page).
++ * Only small jitter (<2.5% of frame) is smoothed, and even
++ * then most of the way, so the frame feels live, not laggy.
++ */
++internal fun smoothLiveQuad(
++    old: ScanCorners?,
++    found: ScanCorners,
++): ScanCorners {
++    if (old == null) return found
++    var maxDelta = 0f
++    for (i in 0..7) {
++        maxDelta = max(maxDelta, abs(old.points[i] - found.points[i]))
++    }
++    if (maxDelta > 0.025f) return found
++    return ScanCorners(
++        FloatArray(8) { old.points[it] * 0.25f + found.points[it] * 0.75f }
++    )
 +}
 +
 +/** Gray + colourfulness planes, better whole-object quad wins. */
@@ -18014,11 +18214,48 @@ index 0000000000000000000000000000000000000000..6cf00371476d4450c915e102b6cef8c5
 +    saturation: FloatArray,
 +    w: Int,
 +    h: Int,
++    livePreview: Boolean = false,
 +): ScanCorners? {
 +    val byGray = detectCornersFromGrayScored(gray, w, h)
-+    val byColor = detectCornersFromGrayScored(
-+        saturation, w, h, fillHoles = true
-+    )
++    // Fix30 re-check: colour-plane skipping is live-preview
++    // only; capture/import/manual always run both planes, as
++    // in fix29, so a live speed gate can never change the
++    // saved crop. Live sampling is whole-frame at a lower
++    // saturation bar: a white centre label, muted cover, or
++    // off-centre packet still has saturated pixels somewhere
++    // in frame, while a white page on a brown blanket
++    // (saturation ~40) still skips the second detector.
++    var sampledTotal = 0
++    var sampledSaturated = 0
++    if (livePreview && byGray != null) {
++        var yy = 0
++        while (yy < h) {
++            var xx = 0
++            while (xx < w) {
++                sampledTotal++
++                if (saturation[yy * w + xx] >= 60f) {
++                    sampledSaturated++
++                }
++                xx += 2
++            }
++            yy += 2
++        }
++    }
++    val saturatedFrame = sampledTotal > 0 &&
++        sampledSaturated.toFloat() / sampledTotal > 0.06f
++    val byColor = if (livePreview && byGray != null && !saturatedFrame) {
++        null
++    } else {
++        detectCornersFromGrayScored(
++            saturation, w, h, fillHoles = true,
++            // Centre is often a white label (low saturation)
++            // while the object rim is saturated: the bright
++            // polarity needs the full sweep even though the
++            // centre reads dark on this plane, or a muted
++            // packet falls between the few bright thresholds.
++            fullBothPolarities = true,
++        )
++    }
 +    return when {
 +        byGray == null -> byColor?.first
 +        byColor == null -> byGray.first
@@ -18027,6 +18264,13 @@ index 0000000000000000000000000000000000000000..6cf00371476d4450c915e102b6cef8c5
 +        byColor.second >= byGray.second - 0.35f &&
 +            quadAreaFrac(byColor.first) >
 +            quadAreaFrac(byGray.first) * 1.25f -> byColor.first
++        // Muted whole object: colour edge step is weaker than
++        // a bright inner label's, so its score trails more,
++        // but a much larger colour quad containing the gray
++        // quad is still the whole packet/cover/photo.
++        byColor.second >= byGray.second - 1.0f &&
++            quadAreaFrac(byColor.first) >
++            quadAreaFrac(byGray.first) * 1.6f -> byColor.first
 +        byColor.second > byGray.second -> byColor.first
 +        else -> byGray.first
 +    }
@@ -18081,6 +18325,7 @@ index 0000000000000000000000000000000000000000..6cf00371476d4450c915e102b6cef8c5
 +    // Colour plane only: fill interior holes of each mask
 +    // component (see fillMaskHoles).
 +    fillHoles: Boolean = false,
++    fullBothPolarities: Boolean = false,
 +): Pair<ScanCorners, Float>? {
 +    if (w < 32 || h < 32 || grayIn.size < w * h) return null
 +    var gray = blurSeparable(grayIn, w, h)
@@ -18134,7 +18379,7 @@ index 0000000000000000000000000000000000000000..6cf00371476d4450c915e102b6cef8c5
 +    val seenQuads = HashSet<String>()
 +    val inMask = BooleanArray(w * h)
 +    for (bright in booleanArrayOf(centerBright, !centerBright)) {
-+        val thresholds = if (bright == centerBright) {
++        val thresholds = if (fullBothPolarities || bright == centerBright) {
 +            fullThresholds
 +        } else {
 +            fewThresholds
@@ -18247,7 +18492,12 @@ index 0000000000000000000000000000000000000000..6cf00371476d4450c915e102b6cef8c5
 +                        // have acute/obtuse corners; a whole
 +                        // packet/book/photo is near-rectangular.
 +                        0.9f * quadAngleScore(quad)
-+                    candidates.add(Candidate(quad, bright, mask, preScore))
++                    // Copy: morph() returns a shared scratch buffer
++                    // that later thresholds overwrite, which
++                    // corrupted earlier candidates' fill checks.
++                    candidates.add(
++                        Candidate(quad, bright, mask.copyOf(), preScore)
++                    )
 +                }
 +            }
 +        }
@@ -18257,6 +18507,7 @@ index 0000000000000000000000000000000000000000..6cf00371476d4450c915e102b6cef8c5
 +
 +    var best: ScanCorners? = null
 +    var bestScore = -1f
++    val fittedResults = ArrayList<Pair<ScanCorners, Float>>()
 +    // Edge fitting is the expensive part; only the best few
 +    // distinct candidates earn it (Fix27 speed: five, deduped
 +    // on a 5px grid, is enough — neighbours snap to the same page).
@@ -18322,7 +18573,7 @@ index 0000000000000000000000000000000000000000..6cf00371476d4450c915e102b6cef8c5
 +            0.7f * areaScore + 0.35f * ratioScore -
 +            0.5f * centerDist - touchPenalty +
 +            0.9f * angleScore
-+        if (score <= bestScore) continue
++        if (!fillHoles && score <= bestScore) continue
 +        // Expand a hair (0.4% of the diagonal) from the centroid
 +        // so the crop keeps the page edge itself instead of
 +        // shaving the outer line of text.
@@ -18338,8 +18589,26 @@ index 0000000000000000000000000000000000000000..6cf00371476d4450c915e102b6cef8c5
 +                .toFloat().coerceIn(0f, 1f)
 +        }
 +        if (!isValidScanQuad(points, relaxed = true)) continue
-+        bestScore = score
-+        best = ScanCorners(points)
++        val result = ScanCorners(points)
++        fittedResults.add(result to score)
++        if (score > bestScore) {
++            bestScore = score
++            best = result
++        }
++    }
++    if (fillHoles && best != null) {
++        // Colour plane: a bright inner label can outscore the
++        // muted whole packet/cover. Prefer a much larger
++        // fitted quad whose score is close: it is the whole
++        // object containing that label.
++        val larger = fittedResults
++            .filter {
++                it.second >= bestScore - 1.0f &&
++                    quadAreaFrac(it.first) >
++                    quadAreaFrac(best!!) * 1.6f
++            }
++            .maxByOrNull { quadAreaFrac(it.first) }
++        if (larger != null) return larger
 +    }
 +    return best?.let { it to bestScore }
 +}
@@ -20061,11 +20330,12 @@ index 90ef72ddfffa2329254fe4a161b1d25b41698366..0c8f8fc71fed72c7e777c8305a302b52
  private const val ZOOM_ANIMATION_MS = 250
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PhoneFileViewer.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PhoneFileViewer.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..f090969284164bd26df1b03458daf904484caf5a
+index 0000000000000000000000000000000000000000..b6dc2942cf1c48b1c76d8d516572429249417730
 --- /dev/null
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PhoneFileViewer.kt
-@@ -0,0 +1,669 @@
+@@ -0,0 +1,664 @@
 +package com.drdisagree.teledrive.presentation.preview
++import com.drdisagree.teledrive.presentation.common.openLink
 +
 +import android.content.Intent
 +import android.widget.Toast
@@ -20431,13 +20701,7 @@ index 0000000000000000000000000000000000000000..f090969284164bd26df1b03458daf904
 +                        contentPadding = PaddingValues(
 +                            start = 16.dp, end = 16.dp, top = 80.dp, bottom = 16.dp
 +                        ),
-+                        onOpenUrl = { url ->
-+                            runCatching {
-+                                context.startActivity(
-+                                    Intent(Intent.ACTION_VIEW, url.toUri())
-+                                )
-+                            }
-+                        }
++                        onOpenUrl = { url -> openLink(context, url) }
 +                    )
 +
 +                    is PreviewContent.Spreadsheet -> SpreadsheetPreview(
@@ -21623,10 +21887,17 @@ index ac18941f0e771bfcb9e979dc4afa0afe03f6d57e..e9ba2520b743c7b12e52c73b2b7cb9fb
 +    val queueTrackSignatures = mutableMapOf<String, String>()
  }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt
-index 1a908550a06f87bfd8c9faf37291590491834f98..ccb3c0abfc40330e7f46dd9e36742aa01832ba27 100644
+index 1a908550a06f87bfd8c9faf37291590491834f98..4b856daa92929304e56137f1c381b7edcd9937f2 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/PreviewScreen.kt
-@@ -109,6 +109,7 @@ import androidx.compose.runtime.DisposableEffect
+@@ -1,5 +1,6 @@
+ package com.drdisagree.teledrive.presentation.preview
+ 
++import com.drdisagree.teledrive.presentation.common.openLink
+ import com.drdisagree.teledrive.presentation.common.trf
+ 
+ import com.drdisagree.teledrive.presentation.common.tr
+@@ -109,6 +110,7 @@ import androidx.compose.runtime.DisposableEffect
  import androidx.compose.runtime.LaunchedEffect
  import androidx.compose.runtime.getValue
  import androidx.compose.runtime.mutableFloatStateOf
@@ -21634,7 +21905,7 @@ index 1a908550a06f87bfd8c9faf37291590491834f98..ccb3c0abfc40330e7f46dd9e36742aa0
  import androidx.compose.runtime.mutableStateOf
  import androidx.compose.runtime.remember
  import androidx.compose.runtime.rememberCoroutineScope
-@@ -255,11 +256,23 @@ fun PreviewScreen(
+@@ -255,11 +257,23 @@ fun PreviewScreen(
      var deleteTarget by remember { mutableStateOf<DriveFile?>(null) }
      var showOverflow by remember { mutableStateOf(false) }
      // Cloud photo viewer state: same chrome and panel as Phone Gallery.
@@ -21660,7 +21931,18 @@ index 1a908550a06f87bfd8c9faf37291590491834f98..ccb3c0abfc40330e7f46dd9e36742aa0
      // Recycle Bin viewer: permanent-delete warning + busy guard so a
      // double tap can never restore/delete twice.
      var confirmPermanentDelete by remember { mutableStateOf(false) }
-@@ -283,20 +296,45 @@ fun PreviewScreen(
+@@ -277,26 +291,55 @@ fun PreviewScreen(
+     CollectSnackbarMessages(viewModel.messages, snackbarHostState)
+     LaunchedEffect(Unit) {
+         viewModel.deleteConsentRequests.collect { request ->
+-            deleteConsentLauncher.launch(IntentSenderRequest.Builder(request).build())
++            runCatching {
++                deleteConsentLauncher.launch(
++                    IntentSenderRequest.Builder(request).build()
++                )
++            }
+         }
+     }
      LaunchedEffect(state.closed) {
          if (state.closed) onBack()
      }
@@ -21711,7 +21993,7 @@ index 1a908550a06f87bfd8c9faf37291590491834f98..ccb3c0abfc40330e7f46dd9e36742aa0
      val pagedFile = state.files[pagerState.currentPage.coerceAtMost(state.files.lastIndex)]
      // The pager holds a snapshot, so the open row is read live and edits made elsewhere show at
      // once.
-@@ -316,10 +354,12 @@ fun PreviewScreen(
+@@ -316,10 +359,12 @@ fun PreviewScreen(
      var pdfPages by remember(currentFile.id) { mutableStateOf<Int?>(null) }
      var chromeVisible by remember { mutableStateOf(true) }
      LaunchedEffect(currentFile.id) {
@@ -21727,7 +22009,7 @@ index 1a908550a06f87bfd8c9faf37291590491834f98..ccb3c0abfc40330e7f46dd9e36742aa0
          confirmPermanentDelete = false
          trashActionBusy = false
          chromeVisible = true
-@@ -380,23 +420,41 @@ fun PreviewScreen(
+@@ -380,23 +425,41 @@ fun PreviewScreen(
              MimeTypes.isAudio(MimeTypes.effective(candidate.mimeType, candidate.name))
      }
      // The player holds the cloud queue itself (like phone songs), so
@@ -21782,7 +22064,7 @@ index 1a908550a06f87bfd8c9faf37291590491834f98..ccb3c0abfc40330e7f46dd9e36742aa0
                  )
              }
          }
-@@ -442,10 +500,11 @@ fun PreviewScreen(
+@@ -442,10 +505,11 @@ fun PreviewScreen(
      // first; the percentage bar + "Link copied" fade confirms it.
      fun copyShareLink() {
          if (viewerLinkBusy) return
@@ -21795,7 +22077,7 @@ index 1a908550a06f87bfd8c9faf37291590491834f98..ccb3c0abfc40330e7f46dd9e36742aa0
              when (val r = shareLinks.create(target) { percent ->
                  if (percent in 1..99 && percent % 25 == 0) {
                      android.os.Handler(android.os.Looper.getMainLooper()).post {
-@@ -458,12 +517,23 @@ fun PreviewScreen(
+@@ -458,12 +522,23 @@ fun PreviewScreen(
              }) {
                  is com.drdisagree.teledrive.presentation.pro.ShareLinks.Result.Ok -> {
                      textCopier.copy(r.url)
@@ -21821,7 +22103,7 @@ index 1a908550a06f87bfd8c9faf37291590491834f98..ccb3c0abfc40330e7f46dd9e36742aa0
          }
      }
      Scaffold(
-@@ -553,7 +623,8 @@ fun PreviewScreen(
+@@ -553,7 +628,8 @@ fun PreviewScreen(
                      onTextScaleChange = viewModel::setTextScale,
                      file = file,
                      content = content,
@@ -21831,7 +22113,7 @@ index 1a908550a06f87bfd8c9faf37291590491834f98..ccb3c0abfc40330e7f46dd9e36742aa0
                      dataSourceFactory = dataSourceFactory,
                      onDownload = { viewModel.download(file) },
                      chromeVisible = chromeVisible,
-@@ -576,16 +647,18 @@ fun PreviewScreen(
+@@ -576,16 +652,18 @@ fun PreviewScreen(
                          if (file.hasLocalCopy) {
                              shareFile(context, file, shareChooserTitle)
                          } else {
@@ -21857,7 +22139,7 @@ index 1a908550a06f87bfd8c9faf37291590491834f98..ccb3c0abfc40330e7f46dd9e36742aa0
                      onPdfPageCount = { count ->
                          if (file.id == currentFile.id) pdfPages = count
                      },
-@@ -656,7 +729,14 @@ fun PreviewScreen(
+@@ -656,7 +734,14 @@ fun PreviewScreen(
                                      tr("Now playing").uppercase(),
                                      maxLines = 1,
                                      fontSize = 12.sp,
@@ -21873,7 +22155,7 @@ index 1a908550a06f87bfd8c9faf37291590491834f98..ccb3c0abfc40330e7f46dd9e36742aa0
                                      fontWeight = FontWeight.SemiBold,
                                      color = MaterialTheme.colorScheme.onSurfaceVariant,
                                      textAlign = TextAlign.Center,
-@@ -788,12 +868,13 @@ fun PreviewScreen(
+@@ -788,12 +873,13 @@ fun PreviewScreen(
                                                              if (currentFile.hasLocalCopy) {
                                                                  shareFile(context, currentFile, shareChooserTitle)
                                                              } else {
@@ -21893,7 +22175,7 @@ index 1a908550a06f87bfd8c9faf37291590491834f98..ccb3c0abfc40330e7f46dd9e36742aa0
                                                              }
                                                          },
                                                          onFavorite = {
-@@ -895,7 +976,7 @@ fun PreviewScreen(
+@@ -895,7 +981,7 @@ fun PreviewScreen(
                                                          }
                                                      )
                                                  }
@@ -21902,7 +22184,7 @@ index 1a908550a06f87bfd8c9faf37291590491834f98..ccb3c0abfc40330e7f46dd9e36742aa0
                                                      DropdownMenuItem(
                                                          text = { Text(stringResource(Res.string.common_download)) },
                                                          onClick = {
-@@ -904,7 +985,7 @@ fun PreviewScreen(
+@@ -904,7 +990,7 @@ fun PreviewScreen(
                                                          }
                                                      )
                                                  }
@@ -21911,7 +22193,7 @@ index 1a908550a06f87bfd8c9faf37291590491834f98..ccb3c0abfc40330e7f46dd9e36742aa0
                                                      DropdownMenuItem(
                                                          text = { Text(stringResource(Res.string.common_upload)) },
                                                          onClick = {
-@@ -988,9 +1069,12 @@ fun PreviewScreen(
+@@ -988,9 +1074,12 @@ fun PreviewScreen(
                          title = currentFile.name,
                          onBack = onBack,
                          onInfo = {
@@ -21927,7 +22209,7 @@ index 1a908550a06f87bfd8c9faf37291590491834f98..ccb3c0abfc40330e7f46dd9e36742aa0
                          },
                          // Recycle Bin: permanent delete lives ONLY in
                          // this top menu, behind a warning dialog.
-@@ -1025,33 +1109,50 @@ fun PreviewScreen(
+@@ -1025,33 +1114,50 @@ fun PreviewScreen(
                      // "upload/download first" dead end.
                      fun makeViewerLink(share: Boolean) {
                          if (viewerLinkBusy) return
@@ -21994,7 +22276,7 @@ index 1a908550a06f87bfd8c9faf37291590491834f98..ccb3c0abfc40330e7f46dd9e36742aa0
                              busy = trashActionBusy,
                              onRestore = {
                                  trashActionBusy = true
-@@ -1060,23 +1161,28 @@ fun PreviewScreen(
+@@ -1060,23 +1166,28 @@ fun PreviewScreen(
                          )
                      } else com.drdisagree.teledrive.presentation.gallery.GPhotoViewerBottomPanel(
                          message = viewerMessage,
@@ -22030,7 +22312,7 @@ index 1a908550a06f87bfd8c9faf37291590491834f98..ccb3c0abfc40330e7f46dd9e36742aa0
                                  }
                              }
                              if (currentFile.hasRemoteCopy && currentFile.hasLocalCopy) {
-@@ -1091,10 +1197,12 @@ fun PreviewScreen(
+@@ -1091,10 +1202,12 @@ fun PreviewScreen(
                                      stringResource(Res.string.common_make_available_offline)
                                  }
                              ) {
@@ -22047,7 +22329,7 @@ index 1a908550a06f87bfd8c9faf37291590491834f98..ccb3c0abfc40330e7f46dd9e36742aa0
                              }
                              com.drdisagree.teledrive.presentation.gallery.GViewerMoreRow(
                                  if (currentFile.isHidden) tr("Unhide") else tr("Hide")
-@@ -1107,12 +1215,8 @@ fun PreviewScreen(
+@@ -1107,12 +1220,8 @@ fun PreviewScreen(
                          onShare = { makeViewerLink(share = true) },
                          favorite = currentFile.isFavorite,
                          onFavorite = {
@@ -22061,7 +22343,7 @@ index 1a908550a06f87bfd8c9faf37291590491834f98..ccb3c0abfc40330e7f46dd9e36742aa0
                          },
                          onDelete = { deleteTarget = currentFile }
                      )
-@@ -1163,7 +1267,13 @@ fun PreviewScreen(
+@@ -1163,7 +1272,13 @@ fun PreviewScreen(
                      playScope.launch {
                          // Public share copies must die with the file;
                          // if a link cannot be revoked, nothing deletes.
@@ -22076,7 +22358,7 @@ index 1a908550a06f87bfd8c9faf37291590491834f98..ccb3c0abfc40330e7f46dd9e36742aa0
                              is com.drdisagree.teledrive.presentation.pro.ShareLinks.Result.Ok ->
                                  viewModel.deletePermanently(target)
                              is com.drdisagree.teledrive.presentation.pro.ShareLinks.Result.Error -> {
-@@ -1172,7 +1282,7 @@ fun PreviewScreen(
+@@ -1172,7 +1287,7 @@ fun PreviewScreen(
                                      "Share link could not be removed, so nothing was deleted. %1\$s",
                                      revoked.message
                                  )
@@ -22085,7 +22367,7 @@ index 1a908550a06f87bfd8c9faf37291590491834f98..ccb3c0abfc40330e7f46dd9e36742aa0
                                  Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                              }
                          }
-@@ -1187,7 +1297,7 @@ fun PreviewScreen(
+@@ -1187,7 +1302,7 @@ fun PreviewScreen(
      if (shareMenuType && !inTrash) {
          Box(Modifier.fillMaxSize()) {
              com.drdisagree.teledrive.presentation.gochao.GLinkCopiedBar(
@@ -22094,7 +22376,7 @@ index 1a908550a06f87bfd8c9faf37291590491834f98..ccb3c0abfc40330e7f46dd9e36742aa0
                  Modifier.align(Alignment.BottomCenter)
                      .padding(horizontal = 24.dp)
                      .padding(bottom = 88.dp),
-@@ -1743,7 +1853,19 @@ private suspend fun playInAnotherApp(
+@@ -1743,7 +1858,19 @@ private suspend fun playInAnotherApp(
  ): PlayFailure? {
      val local = file.localPath?.let(::File)?.takeIf { it.isFile }
      val uri = if (local != null) {
@@ -22115,7 +22397,7 @@ index 1a908550a06f87bfd8c9faf37291590491834f98..ccb3c0abfc40330e7f46dd9e36742aa0
      } else {
          val url = viewModel.externalStreamUrl(file) ?: return PlayFailure.NO_STREAM
          StreamingService.start(context, file.name)
-@@ -1757,27 +1879,37 @@ private suspend fun playInAnotherApp(
+@@ -1757,35 +1884,43 @@ private suspend fun playInAnotherApp(
          null
      } catch (_: ActivityNotFoundException) {
          PlayFailure.NO_APP
@@ -22163,6 +22445,15 @@ index 1a908550a06f87bfd8c9faf37291590491834f98..ccb3c0abfc40330e7f46dd9e36742aa0
  }
  
  val PreviewTopBarHeight = 64.dp
+ 
+ private fun openUrl(context: Context, url: String) {
+-    runCatching {
+-        context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+-    }
++    openLink(context, url)
+ }
+ 
+ private const val TEXT_SCALE_MIN = 0.7f
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/TrackPicker.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/preview/TrackPicker.kt
 index 6150d6c2e1880463a76b11d66914ed931f518744..e538d0c53232479cb66d403aec1f98d9f85a534e 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/presentation/preview/TrackPicker.kt
@@ -31686,10 +31977,10 @@ index aa953d3f88449c631d2f0e51a5e73e9151271c4c..d440137b5b87df58c2ed4f0e381dc375
  }
 diff --git a/android/src/test/java/com/drdisagree/teledrive/presentation/platform/ScannerCropTest.kt b/android/src/test/java/com/drdisagree/teledrive/presentation/platform/ScannerCropTest.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..81529ab25875867cadfe963ea344095b796e88e1
+index 0000000000000000000000000000000000000000..442a672ac3f873ae719b33467b11165164014dc2
 --- /dev/null
 +++ b/android/src/test/java/com/drdisagree/teledrive/presentation/platform/ScannerCropTest.kt
-@@ -0,0 +1,109 @@
+@@ -0,0 +1,186 @@
 +package com.drdisagree.teledrive.presentation.platform
 +
 +import org.junit.Assert.assertNotNull
@@ -31710,12 +32001,13 @@ index 0000000000000000000000000000000000000000..81529ab25875867cadfe963ea344095b
 +    private fun scene(
 +        bgGray: Float,
 +        bgSat: Float,
++        livePreview: Boolean = false,
 +        draw: (gray: FloatArray, sat: FloatArray) -> Unit
 +    ): ScanCorners? {
 +        val gray = FloatArray(w * h) { bgGray }
 +        val sat = FloatArray(w * h) { bgSat }
 +        draw(gray, sat)
-+        return detectCornersFromPlanes(gray, sat, w, h)
++        return detectCornersFromPlanes(gray, sat, w, h, livePreview)
 +    }
 +
 +    private fun rect(
@@ -31763,6 +32055,33 @@ index 0000000000000000000000000000000000000000..81529ab25875867cadfe963ea344095b
 +    }
 +
 +    @Test
++    fun `live white centre label packet still gives whole packet`() {
++        val corners = scene(bgGray = 90f, bgSat = 40f, livePreview = true) { gray, sat ->
++            rect(gray, sat, 60, 40, 260, 200, g = 95f, s = 180f)
++            rect(gray, sat, 95, 65, 225, 175, g = 240f, s = 5f)
++        }
++        assertQuadNear(corners, 60f / w, 40f / h, 260f / w, 200f / h)
++    }
++
++    @Test
++    fun `live muted packet still gives whole packet`() {
++        val corners = scene(bgGray = 90f, bgSat = 40f, livePreview = true) { gray, sat ->
++            rect(gray, sat, 60, 40, 260, 200, g = 95f, s = 85f)
++            rect(gray, sat, 95, 65, 225, 175, g = 240f, s = 5f)
++        }
++        assertQuadNear(corners, 60f / w, 40f / h, 260f / w, 200f / h)
++    }
++
++    @Test
++    fun `live off centre packet still gives whole packet`() {
++        val corners = scene(bgGray = 90f, bgSat = 40f, livePreview = true) { gray, sat ->
++            rect(gray, sat, 35, 115, 205, 225, g = 95f, s = 180f)
++            rect(gray, sat, 65, 140, 175, 205, g = 240f, s = 5f)
++        }
++        assertQuadNear(corners, 35f / w, 115f / h, 205f / w, 225f / h)
++    }
++
++    @Test
 +    fun `white page on dark table still detected`() {
 +        val corners = scene(bgGray = 70f, bgSat = 30f) { gray, sat ->
 +            rect(gray, sat, 70, 30, 250, 215, g = 235f, s = 10f)
@@ -31778,6 +32097,55 @@ index 0000000000000000000000000000000000000000..81529ab25875867cadfe963ea344095b
 +            corners,
 +            70f / w, 30f / h, 250f / w, 215f / h
 +        )
++    }
++
++    @Test
++    fun `live quad snaps on a real move and smooths only jitter`() {
++        val old = ScanCorners(
++            floatArrayOf(0.3f, 0.3f, 0.7f, 0.3f, 0.7f, 0.7f, 0.3f, 0.7f)
++        )
++        val page = ScanCorners(
++            floatArrayOf(0.1f, 0.1f, 0.9f, 0.1f, 0.9f, 0.9f, 0.1f, 0.9f)
++        )
++        // Big move: exact detected quad, no creeping.
++        val snapped = smoothLiveQuad(old, page)
++        for (i in 0..7) {
++            assertTrue(abs(snapped.points[i] - page.points[i]) < 0.0001f)
++        }
++        // Jitter: most of the way there in one tick.
++        val jitter = ScanCorners(
++            FloatArray(8) { page.points[it] + 0.01f }
++        )
++        val smoothed = smoothLiveQuad(page, jitter)
++        for (i in 0..7) {
++            assertTrue(abs(smoothed.points[i] - jitter.points[i]) < 0.003f)
++        }
++    }
++
++    @Test
++    fun `detector cost on live-size frame is measured`() {
++        // 120x160 live frame, red-packet-like scene. Print the
++        // mean cost so the report carries a real number; the
++        // bound is generous (CI variance), the cadence logic
++        // adapts on the phone either way.
++        val lw = 120
++        val lh = 160
++        val gray = FloatArray(lw * lh) { 90f }
++        val sat = FloatArray(lw * lh) { 40f }
++        for (y in 20 until 140) for (x in 15 until 105) {
++            gray[y * lw + x] = 95f
++            sat[y * lw + x] = 180f
++        }
++        for (y in 45 until 95) for (x in 35 until 85) {
++            gray[y * lw + x] = 240f
++            sat[y * lw + x] = 5f
++        }
++        detectCornersFromPlanes(gray, sat, lw, lh) // warm up
++        val started = System.nanoTime()
++        repeat(20) { detectCornersFromPlanes(gray, sat, lw, lh) }
++        val meanMs = (System.nanoTime() - started) / 1_000_000.0 / 20
++        println("ScannerCrop live-frame detector mean: $meanMs ms")
++        assertTrue("detector too slow: $meanMs ms", meanMs < 250.0)
 +    }
 +
 +    @Test
@@ -37515,7 +37883,7 @@ index 99e4afea8f91e88cfde64938f9c90807c3e19cc6..dc7f0cb23f2bda08b560dcb96908fcf1
 +    }
  }
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/telegram/TelegramClient.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/telegram/TelegramClient.kt
-index ac2e77acb77063d3ef1a5a40956a3f6678bf7856..27c2cdd04ce57144acaf9dac33f6af534a3f55c4 100644
+index ac2e77acb77063d3ef1a5a40956a3f6678bf7856..9397981e6ecbfbb90668db547360b90669f6e9f2 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/telegram/TelegramClient.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/core/telegram/TelegramClient.kt
 @@ -73,6 +73,18 @@ interface TelegramClient {
@@ -37569,7 +37937,7 @@ index ac2e77acb77063d3ef1a5a40956a3f6678bf7856..27c2cdd04ce57144acaf9dac33f6af53
      /** Cancelling the collection cancels the download. */
      fun downloadDocument(remoteFileId: String): Flow<TelegramDownloadEvent>
  
-@@ -138,6 +175,34 @@ interface TelegramClient {
+@@ -138,8 +175,46 @@ interface TelegramClient {
  
      suspend fun fetchDocuments(chatId: Long, fromMessageId: Long, limit: Int): RemoteDocumentPage
  
@@ -37603,8 +37971,20 @@ index ac2e77acb77063d3ef1a5a40956a3f6678bf7856..27c2cdd04ce57144acaf9dac33f6af53
 +
      suspend fun getDocument(chatId: Long, messageId: Long): RemoteDocument?
  
++    /**
++     * Like [getDocument], but only a confirmed not-found is
++     * null. Network/timeout/other failures throw, so a caller
++     * deciding a row is orphaned never deletes on a blip.
++     */
++    suspend fun getDocumentStrict(
++        chatId: Long,
++        messageId: Long
++    ): RemoteDocument? = getDocument(chatId, messageId)
++
      suspend fun editCaption(chatId: Long, messageId: Long, caption: String)
-@@ -154,4 +219,76 @@ interface TelegramClient {
+ 
+     suspend fun deleteMessages(chatId: Long, messageIds: List<Long>)
+@@ -154,4 +229,76 @@ interface TelegramClient {
      suspend fun openChat(chatId: Long)
  
      suspend fun closeChat(chatId: Long)
@@ -38853,7 +39233,7 @@ index 6b88ed721e77f4e5dd33b9f98ed1d4b57f0a3c98..768a74e80a412929fb5256e9d84ad720
  
      @Query("SELECT COUNT(*) FROM folders WHERE parentId = :id OR preTrashParentId = :id")
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/TransferDao.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/TransferDao.kt
-index 8803b8e3469386cccd68bf3c05aab5c1dab720a4..b4d1442eb5400ad430050f1dd06586fe9ce5fbca 100644
+index 8803b8e3469386cccd68bf3c05aab5c1dab720a4..1c86f3bdff861b636945a7b2b97aa55dc9134513 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/TransferDao.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/local/dao/TransferDao.kt
 @@ -5,6 +5,7 @@ import androidx.room.Insert
@@ -38999,7 +39379,7 @@ index 8803b8e3469386cccd68bf3c05aab5c1dab720a4..b4d1442eb5400ad430050f1dd06586fe
      @Query("SELECT * FROM transfers WHERE state = 'QUEUED' ORDER BY priority DESC, createdAt ASC LIMIT :limit")
      suspend fun nextQueued(limit: Int): List<TransferEntity>
  
-@@ -105,12 +202,96 @@ interface TransferDao {
+@@ -105,38 +202,187 @@ interface TransferDao {
      @Query("SELECT EXISTS(SELECT 1 FROM transfers WHERE state = 'QUEUED' AND type = :type)")
      suspend fun hasQueued(type: TransferType): Boolean
  
@@ -39097,8 +39477,11 @@ index 8803b8e3469386cccd68bf3c05aab5c1dab720a4..b4d1442eb5400ad430050f1dd06586fe
      )
      fun observeActiveDownloads(): Flow<List<TransferEntity>>
  
-@@ -120,21 +301,86 @@ interface TransferDao {
-     @Query("UPDATE transfers SET stage = :stage, updatedAt = :updatedAt WHERE id = :id")
+     @Query("UPDATE transfers SET localPath = :localPath WHERE id = :id")
+     suspend fun setLocalPath(id: String, localPath: String?)
+ 
+-    @Query("UPDATE transfers SET stage = :stage, updatedAt = :updatedAt WHERE id = :id")
++    @Query("UPDATE transfers SET stage = :stage, updatedAt = :updatedAt WHERE id = :id AND state = 'RUNNING'")
      suspend fun setStage(id: String, stage: TransferStage?, updatedAt: Long)
  
 +    /** Progress only while RUNNING: a pause/cancel that landed first
@@ -39106,11 +39489,12 @@ index 8803b8e3469386cccd68bf3c05aab5c1dab720a4..b4d1442eb5400ad430050f1dd06586fe
      @Query(
          """UPDATE transfers SET transferredBytes = :transferred, speedBytesPerSecond = :speed,
 -           updatedAt = :updatedAt WHERE id = :id"""
-+           updatedAt = :updatedAt WHERE id = :id AND state = 'RUNNING'"""
++           stage = NULL, updatedAt = :updatedAt WHERE id = :id AND state = 'RUNNING'"""
      )
      suspend fun updateProgress(id: String, transferred: Long, speed: Long, updatedAt: Long)
  
-     @Query("UPDATE transfers SET state = :state, updatedAt = :updatedAt WHERE id = :id")
+-    @Query("UPDATE transfers SET state = :state, updatedAt = :updatedAt WHERE id = :id")
++    @Query("UPDATE transfers SET state = :state, stage = NULL, updatedAt = :updatedAt WHERE id = :id")
      suspend fun setState(id: String, state: TransferState, updatedAt: Long)
  
 +    /**
@@ -39118,8 +39502,9 @@ index 8803b8e3469386cccd68bf3c05aab5c1dab720a4..b4d1442eb5400ad430050f1dd06586fe
 +     * or resume that landed first wins; a stale caller can never
 +     * resurrect or overwrite it. Returns rows changed.
 +     */
-+    @Query(
-+        "UPDATE transfers SET state = :to, updatedAt = :updatedAt, " +
+     @Query(
+-        """UPDATE transfers SET state = :state, errorMessage = :error, updatedAt = :updatedAt
++        "UPDATE transfers SET state = :to, stage = NULL, updatedAt = :updatedAt, " +
 +            "errorMessage = CASE WHEN :to = 'QUEUED' " +
 +            "AND errorMessage LIKE 'paused:%' THEN NULL " +
 +            "ELSE errorMessage END " +
@@ -39134,7 +39519,7 @@ index 8803b8e3469386cccd68bf3c05aab5c1dab720a4..b4d1442eb5400ad430050f1dd06586fe
 +
 +    /** Retry reset, only while the row is still failed/cancelled. */
 +    @Query(
-+        """UPDATE transfers SET state = 'QUEUED', transferredBytes = 0,
++        """UPDATE transfers SET state = 'QUEUED', transferredBytes = 0, stage = NULL,
 +           errorMessage = NULL, retryNotBeforeAt = NULL, retryAttempts = 0,
 +           updatedAt = :updatedAt
 +           WHERE id = :id AND state IN ('FAILED', 'CANCELLED')"""
@@ -39156,7 +39541,7 @@ index 8803b8e3469386cccd68bf3c05aab5c1dab720a4..b4d1442eb5400ad430050f1dd06586fe
 +
 +    /** One statement for a whole session: pausing 699 files row-by-row was slow. */
 +    @Query(
-+        "UPDATE transfers SET state = :to, updatedAt = :updatedAt, " +
++        "UPDATE transfers SET state = :to, stage = NULL, updatedAt = :updatedAt, " +
 +            "errorMessage = CASE WHEN :to = 'QUEUED' " +
 +            "AND errorMessage LIKE 'paused:%' THEN NULL " +
 +            "ELSE errorMessage END " +
@@ -39166,8 +39551,8 @@ index 8803b8e3469386cccd68bf3c05aab5c1dab720a4..b4d1442eb5400ad430050f1dd06586fe
 +        sessionId: String, from: TransferState, to: TransferState, updatedAt: Long
 +    )
 +
-     @Query(
-         """UPDATE transfers SET state = :state, errorMessage = :error, updatedAt = :updatedAt
++    @Query(
++        """UPDATE transfers SET state = :state, stage = NULL, errorMessage = :error, updatedAt = :updatedAt
             WHERE id = :id"""
      )
      suspend fun setFailed(id: String, state: TransferState, error: String?, updatedAt: Long)
@@ -39175,7 +39560,7 @@ index 8803b8e3469386cccd68bf3c05aab5c1dab720a4..b4d1442eb5400ad430050f1dd06586fe
 +    /** Failure only while RUNNING: a pause/cancel during the failure
 +     *  handling must not be overwritten with FAILED. */
 +    @Query(
-+        """UPDATE transfers SET state = :state, errorMessage = :error, updatedAt = :updatedAt
++        """UPDATE transfers SET state = :state, stage = NULL, errorMessage = :error, updatedAt = :updatedAt
 +           WHERE id = :id AND state = 'RUNNING'"""
 +    )
 +    suspend fun setFailedIfRunning(
@@ -39183,22 +39568,26 @@ index 8803b8e3469386cccd68bf3c05aab5c1dab720a4..b4d1442eb5400ad430050f1dd06586fe
 +    ): Int
 +
      @Query(
-         """UPDATE transfers SET state = :completed, transferredBytes = sizeBytes,
+-        """UPDATE transfers SET state = :completed, transferredBytes = sizeBytes,
++        """UPDATE transfers SET state = :completed, stage = NULL, transferredBytes = sizeBytes,
             completedAt = :completedAt, updatedAt = :completedAt WHERE id = :id"""
+     )
+     suspend fun setCompleted(
 @@ -145,9 +391,132 @@ interface TransferDao {
          completed: TransferState = TransferState.COMPLETED
      )
  
+-    @Query("UPDATE transfers SET state = 'QUEUED', telegramFileId = NULL WHERE state = 'RUNNING'")
 +    /** Completion only while RUNNING, so a pause/cancel pressed while
 +     *  the copy was being written is never overwritten. */
 +    @Query(
-+        """UPDATE transfers SET state = 'COMPLETED', transferredBytes = sizeBytes,
++        """UPDATE transfers SET state = 'COMPLETED', stage = NULL, transferredBytes = sizeBytes,
 +           completedAt = :completedAt, updatedAt = :completedAt
 +           WHERE id = :id AND state = 'RUNNING'"""
 +    )
 +    suspend fun setCompletedIfRunning(id: String, completedAt: Long): Int
 +
-     @Query("UPDATE transfers SET state = 'QUEUED', telegramFileId = NULL WHERE state = 'RUNNING'")
++    @Query("UPDATE transfers SET state = 'QUEUED', stage = NULL, telegramFileId = NULL WHERE state = 'RUNNING'")
      suspend fun requeueRunning()
  
 +    /**
@@ -39749,7 +40138,7 @@ index d7d06cc1e89ff4254ea75377ea72a40fb898f165..15a3b2e30c8a57facae8070ce91457b9
      modifiedAt = modifiedAt
  )
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/repository/SettingsRepositoryImpl.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/repository/SettingsRepositoryImpl.kt
-index 8e27773e83188ac0678df00bbf28cd3184d91cca..554c2728184aaa5d748ba856dff6ffee98d04262 100644
+index 8e27773e83188ac0678df00bbf28cd3184d91cca..b994b3d3654fe3145c03e758678aa72e42de3532 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/repository/SettingsRepositoryImpl.kt
 +++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/data/repository/SettingsRepositoryImpl.kt
 @@ -1,5 +1,7 @@
@@ -39760,7 +40149,7 @@ index 8e27773e83188ac0678df00bbf28cd3184d91cca..554c2728184aaa5d748ba856dff6ffee
  import androidx.datastore.core.DataStore
  import androidx.datastore.preferences.core.Preferences
  import androidx.datastore.preferences.core.edit
-@@ -8,20 +10,65 @@ import kotlin.io.encoding.Base64
+@@ -8,20 +10,84 @@ import kotlin.io.encoding.Base64
  import com.drdisagree.teledrive.core.telegram.TelegramCredentials
  import com.drdisagree.teledrive.data.local.preferences.PreferenceKeys
  import com.drdisagree.teledrive.domain.model.AppLanguage
@@ -39779,7 +40168,9 @@ index 8e27773e83188ac0678df00bbf28cd3184d91cca..554c2728184aaa5d748ba856dff6ffee
 +import kotlinx.coroutines.flow.SharingStarted
 +import kotlinx.coroutines.flow.distinctUntilChanged
  import kotlinx.coroutines.flow.first
++import kotlinx.coroutines.delay
  import kotlinx.coroutines.flow.map
++import kotlinx.coroutines.flow.retryWhen
 +import kotlinx.coroutines.flow.shareIn
  
  class SettingsRepositoryImpl(
@@ -39804,7 +40195,24 @@ index 8e27773e83188ac0678df00bbf28cd3184d91cca..554c2728184aaa5d748ba856dff6ffee
 +
 +    override val preferences: Flow<UserPreferences> =
 +        dataStore.data
-+            .map { it.toUserPreferences() }
++            .map { prefs ->
++                runCatching { prefs.toUserPreferences() }
++                    .getOrElse { error ->
++                        SafeLog.e(
++                            "Settings", "Settings mapping failed; defaults", error
++                        )
++                        UserPreferences()
++                    }
++            }
++            .retryWhen { error, _ ->
++                if (error is IOException) {
++                    SafeLog.e("Settings", "Settings read failed; retrying", error)
++                    delay(1_000)
++                    true
++                } else {
++                    false
++                }
++            }
 +            // Adversarial re-check: an IO/corruption failure
 +            // reading settings emits defaults instead of
 +            // killing every collector (and the app) with it.
@@ -39827,7 +40235,7 @@ index 8e27773e83188ac0678df00bbf28cd3184d91cca..554c2728184aaa5d748ba856dff6ffee
  
      override suspend fun update(transform: (UserPreferences) -> UserPreferences) {
          dataStore.edit { mutable ->
-@@ -66,11 +113,53 @@ class SettingsRepositoryImpl(
+@@ -66,11 +132,53 @@ class SettingsRepositoryImpl(
          }
      }
  
@@ -39881,7 +40289,7 @@ index 8e27773e83188ac0678df00bbf28cd3184d91cca..554c2728184aaa5d748ba856dff6ffee
              storageChatId = this[PreferenceKeys.STORAGE_CHAT_ID],
              autoBackupEnabled = this[PreferenceKeys.AUTO_BACKUP_ENABLED]
                  ?: defaults.autoBackupEnabled,
-@@ -106,17 +195,38 @@ class SettingsRepositoryImpl(
+@@ -106,17 +214,38 @@ class SettingsRepositoryImpl(
                  ?: defaults.folderOwnershipRepaired,
              keyBackupCreated = this[PreferenceKeys.KEY_BACKUP_CREATED]
                  ?: defaults.keyBackupCreated,
@@ -39924,7 +40332,7 @@ index 8e27773e83188ac0678df00bbf28cd3184d91cca..554c2728184aaa5d748ba856dff6ffee
              viewMode = enumOrDefault(this[PreferenceKeys.VIEW_MODE], defaults.viewMode),
              galleryViewMode = enumOrDefault(
                  this[PreferenceKeys.GALLERY_VIEW_MODE],
-@@ -163,28 +273,37 @@ class SettingsRepositoryImpl(
+@@ -163,28 +292,37 @@ class SettingsRepositoryImpl(
              ),
              backgroundPlayback = this[PreferenceKeys.BACKGROUND_PLAYBACK]
                  ?: defaults.backgroundPlayback,
@@ -39967,7 +40375,7 @@ index 8e27773e83188ac0678df00bbf28cd3184d91cca..554c2728184aaa5d748ba856dff6ffee
          prefs.storageChatId?.let { this[PreferenceKeys.STORAGE_CHAT_ID] = it }
              ?: remove(PreferenceKeys.STORAGE_CHAT_ID)
          this[PreferenceKeys.AUTO_BACKUP_ENABLED] = prefs.autoBackupEnabled
-@@ -207,8 +326,13 @@ class SettingsRepositoryImpl(
+@@ -207,8 +345,13 @@ class SettingsRepositoryImpl(
          this[PreferenceKeys.DELETE_AFTER_UPLOAD] = prefs.deleteAfterUpload
          this[PreferenceKeys.ENCRYPT_THUMBNAILS] = prefs.encryptThumbnails
          this[PreferenceKeys.KEY_BACKUP_CREATED] = prefs.keyBackupCreated
@@ -39981,7 +40389,7 @@ index 8e27773e83188ac0678df00bbf28cd3184d91cca..554c2728184aaa5d748ba856dff6ffee
          this[PreferenceKeys.LANGUAGE] = prefs.language.code
          this[PreferenceKeys.LAUNCHER_ICON] = prefs.launcherIcon.name
          val themeColor = prefs.themeColor
-@@ -221,7 +345,6 @@ class SettingsRepositoryImpl(
+@@ -221,7 +364,6 @@ class SettingsRepositoryImpl(
          this[PreferenceKeys.THEME_STYLE] = prefs.themeStyle.name
          this[PreferenceKeys.PURE_BLACK] = prefs.pureBlack
          this[PreferenceKeys.LIQUID_GLASS] = prefs.liquidGlass
@@ -39989,7 +40397,7 @@ index 8e27773e83188ac0678df00bbf28cd3184d91cca..554c2728184aaa5d748ba856dff6ffee
          this[PreferenceKeys.VIEW_MODE] = prefs.viewMode.name
          this[PreferenceKeys.GALLERY_VIEW_MODE] = prefs.galleryViewMode.name
          this[PreferenceKeys.GALLERY_GRID_SIZE] = prefs.galleryGridSize
-@@ -244,15 +367,18 @@ class SettingsRepositoryImpl(
+@@ -244,15 +386,18 @@ class SettingsRepositoryImpl(
          this[PreferenceKeys.GALLERY_SORT_FIELD] = prefs.gallerySortField.name
          this[PreferenceKeys.GALLERY_SORT_DIRECTION] = prefs.gallerySortDirection.name
          this[PreferenceKeys.BACKGROUND_PLAYBACK] = prefs.backgroundPlayback
@@ -40468,6 +40876,19 @@ index 42cffac3044b2951c4826f953bba7efb26941aec..1c5d340e6d8f94f5a73c5a4e0ba9ea49
 +    /** The Megh Drive default colour combination (blue/violet on a soft light background). */
 +    AUTO
  }
+diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/TransferStage.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/TransferStage.kt
+index 68df0537ad2a1c07b49d97ce774678ab659a3244..575495fe0185a9ddad9ecf237dc04a0a099e8b89 100644
+--- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/TransferStage.kt
++++ b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/TransferStage.kt
+@@ -2,6 +2,8 @@ package com.drdisagree.teledrive.domain.model
+ 
+ /** No bytes move during these, so a speed reading would be stale rather than idle. */
+ enum class TransferStage {
++    PREPARING,
++    SAVING,
+     SEALING,
+     JOINING,
+     VERIFYING
 diff --git a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/TransferTask.kt b/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/TransferTask.kt
 index d05417a2f64646399e3d9acbcff3eaa1558d7441..fc401aaeae61e009d5ed8860dd3569149ffc82da 100644
 --- a/shared/src/commonMain/kotlin/com/drdisagree/teledrive/domain/model/TransferTask.kt
@@ -41268,7 +41689,7 @@ index 86e902f1d3d2d057665ba5311a628f63eb7049a6..82e9dc58728913b4f7bc5efc87b11256
 + */
 +private val pinLock = Mutex()
 diff --git a/shared/src/desktopMain/kotlin/com/drdisagree/teledrive/core/telegram/DesktopTelegramClient.kt b/shared/src/desktopMain/kotlin/com/drdisagree/teledrive/core/telegram/DesktopTelegramClient.kt
-index 4a560a57ebaaf4f56dade15ff639c2a145248e3f..d68fc82b9951466cd83a4fae730c9c831e8cafe3 100644
+index 4a560a57ebaaf4f56dade15ff639c2a145248e3f..7adc5663671e70d1047b1faab7f1aa9032be5ffd 100644
 --- a/shared/src/desktopMain/kotlin/com/drdisagree/teledrive/core/telegram/DesktopTelegramClient.kt
 +++ b/shared/src/desktopMain/kotlin/com/drdisagree/teledrive/core/telegram/DesktopTelegramClient.kt
 @@ -226,6 +226,23 @@ class DesktopTelegramClient(
@@ -41314,7 +41735,19 @@ index 4a560a57ebaaf4f56dade15ff639c2a145248e3f..d68fc82b9951466cd83a4fae730c9c83
              TdApi.FormattedText(caption, emptyArray())
          )
          val subscribed = CompletableDeferred<Unit>()
-@@ -1048,23 +1066,48 @@ class DesktopTelegramClient(
+@@ -987,8 +1005,9 @@ class DesktopTelegramClient(
+             is TdApi.UpdateMessageSendFailed ->
+                 throw TelegramException.from(sent.error.code, sent.error.message)
+ 
+-            is TdApi.Message -> sent.toRemoteDocument()
+-                ?: throw TelegramException(500, "Copy did not complete")
++            is TdApi.Message -> throw TelegramException(
++                408, "Copy did not complete in time"
++            )
+ 
+             else -> throw TelegramException(500, "Copy did not complete")
+         }
+@@ -1048,23 +1067,48 @@ class DesktopTelegramClient(
                  }
  
                  val resumer = launch {
@@ -41365,7 +41798,7 @@ index 4a560a57ebaaf4f56dade15ff639c2a145248e3f..d68fc82b9951466cd83a4fae730c9c83
                          }
                      }
                  }
-@@ -1077,7 +1120,8 @@ class DesktopTelegramClient(
+@@ -1077,7 +1121,8 @@ class DesktopTelegramClient(
              } finally {
                  releaseFile(fileId)
              }
@@ -41375,7 +41808,7 @@ index 4a560a57ebaaf4f56dade15ff639c2a145248e3f..d68fc82b9951466cd83a4fae730c9c83
  
      override suspend fun fetchThumbnail(chatId: Long, messageId: Long): ByteArray? {
          val message = runCatching { send(TdApi.GetMessage(chatId, messageId)) }.getOrNull()
-@@ -1186,15 +1230,42 @@ class DesktopTelegramClient(
+@@ -1186,15 +1231,42 @@ class DesktopTelegramClient(
          )
      }
  
@@ -41420,7 +41853,23 @@ index 4a560a57ebaaf4f56dade15ff639c2a145248e3f..d68fc82b9951466cd83a4fae730c9c83
              null,
              fromMessageId,
              0,
-@@ -1289,11 +1360,18 @@ class DesktopTelegramClient(
+@@ -1207,6 +1279,15 @@ class DesktopTelegramClient(
+         runCatching { send(TdApi.GetMessage(chatId, messageId)).toRemoteDocument() }
+             .getOrNull()
+ 
++    override suspend fun getDocumentStrict(
++        chatId: Long,
++        messageId: Long
++    ): RemoteDocument? = try {
++        send(TdApi.GetMessage(chatId, messageId)).toRemoteDocument()
++    } catch (e: TelegramException) {
++        if (e.code == 404) null else throw e
++    }
++
+     override suspend fun editCaption(chatId: Long, messageId: Long, caption: String) {
+         ownWrites.wroteCaption(messageId, caption)
+         paced {
+@@ -1289,11 +1370,18 @@ class DesktopTelegramClient(
              try {
                  return block()
              } catch (e: TelegramException) {
@@ -41444,7 +41893,7 @@ index 4a560a57ebaaf4f56dade15ff639c2a145248e3f..d68fc82b9951466cd83a4fae730c9c83
              }
          }
      }
-@@ -1405,11 +1483,13 @@ class DesktopTelegramClient(
+@@ -1405,11 +1493,13 @@ class DesktopTelegramClient(
          private const val CLIENT_WAIT_STEP_MS = 10L
          private const val DOWNLOAD_PRIORITY = 16
          const val DOWNLOAD_RESUME_INTERVAL_MS = 15_000L
@@ -41459,7 +41908,7 @@ index 4a560a57ebaaf4f56dade15ff639c2a145248e3f..d68fc82b9951466cd83a4fae730c9c83
          private val MARKER_SEPARATOR = System.lineSeparator()
          private const val DISCOVERY_ATTEMPTS = 8
 diff --git a/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/core/crypto/FileWrappedKeyRepositoryTest.kt b/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/core/crypto/FileWrappedKeyRepositoryTest.kt
-index 964033f0e6122b987e060459721b0c0d9a6eb2b8..9c214c20bf13bde1b2df9e6d1ded19fa03166754 100644
+index 964033f0e6122b987e060459721b0c0d9a6eb2b8..29db0349148e90913cc9f64e5a26a72b7616a3ae 100644
 --- a/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/core/crypto/FileWrappedKeyRepositoryTest.kt
 +++ b/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/core/crypto/FileWrappedKeyRepositoryTest.kt
 @@ -6,6 +6,7 @@ import org.junit.Assert.assertArrayEquals
@@ -41470,7 +41919,7 @@ index 964033f0e6122b987e060459721b0c0d9a6eb2b8..9c214c20bf13bde1b2df9e6d1ded19fa
  import org.junit.Test
  
  class FileWrappedKeyRepositoryTest {
-@@ -48,6 +49,112 @@ class FileWrappedKeyRepositoryTest {
+@@ -48,6 +49,127 @@ class FileWrappedKeyRepositoryTest {
          assertFalse(keyFile(CryptoKeys.TDLIB_DATABASE).exists())
      }
  
@@ -41578,6 +42027,21 @@ index 964033f0e6122b987e060459721b0c0d9a6eb2b8..9c214c20bf13bde1b2df9e6d1ded19fa
 +        assertFalse(repository.bindAccountForOperation(111L))
 +        assertTrue(repository.boundAccountId() == 222L)
 +        assertTrue(repository.bindAccountForOperation(222L))
++    }
++
++    @Test
++    fun `zeroing a returned key does not poison the cache`() {
++        val repository = FileWrappedKeyRepository(paths, cipher)
++        val first = repository.getOrCreate(CryptoKeys.CONTENT)
++        val expected = first.copyOf()
++        first.fill(0)
++        assertArrayEquals(expected, repository.get(CryptoKeys.CONTENT))
++        val stored = ByteArray(32) { 11 }
++        repository.store(CryptoKeys.CONTENT, stored)
++        stored.fill(0)
++        assertArrayEquals(
++            ByteArray(32) { 11 }, repository.get(CryptoKeys.CONTENT)
++        )
 +    }
 +
      private fun createTempDir(): File =
@@ -43434,7 +43898,7 @@ index dc01c5145c0c74e89877801b2ec4d23b76d1a62b..4ce5d437a276b6bd9b4b4823ad1d5caa
      )
      val activeChannel = ActiveChannel(settings)
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/crypto/FileWrappedKeyRepository.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/crypto/FileWrappedKeyRepository.kt
-index 8c160e22fd63509ed3c8b69ea4f7055a1d2ac401..0ce5a9829ec1939e2c939b6cd9cebb09040d42ba 100644
+index 8c160e22fd63509ed3c8b69ea4f7055a1d2ac401..d1bca4e9d2f807e89d7c1089b3fb8965940fbe54 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/crypto/FileWrappedKeyRepository.kt
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/crypto/FileWrappedKeyRepository.kt
 @@ -14,18 +14,205 @@ class FileWrappedKeyRepository(
@@ -43624,6 +44088,7 @@ index 8c160e22fd63509ed3c8b69ea4f7055a1d2ac401..0ce5a9829ec1939e2c939b6cd9cebb09
       */
      @Synchronized
      override fun getOrCreate(name: String, sizeBytes: Int): ByteArray {
+-        cachedOrNull(name)?.let { return it }
 +        // Fail-safe (P4): if this account still owes a legacy-key
 +        // adoption that has not finished, minting a fresh content
 +        // key would strand every legacy-encrypted file. Retry the
@@ -43634,13 +44099,13 @@ index 8c160e22fd63509ed3c8b69ea4f7055a1d2ac401..0ce5a9829ec1939e2c939b6cd9cebb09
 +        ) {
 +            throw KeyUnavailableException(name)
 +        }
-         cachedOrNull(name)?.let { return it }
++        cachedOrNull(name)?.let { return it.copyOf() }
          val file = keyFile(name)
          if (file.exists()) {
              val stored = runCatching { cipher.decrypt(file.readBytes()) }.getOrNull()
              if (stored != null) {
 -                cache[name] = stored
-+                cache[file.name] = stored
++                cache[file.name] = stored.copyOf()
                  return stored
              }
              SafeLog.w(TAG, "Wrapped key $name cannot be unwrapped on this device")
@@ -43651,7 +44116,7 @@ index 8c160e22fd63509ed3c8b69ea4f7055a1d2ac401..0ce5a9829ec1939e2c939b6cd9cebb09
 -        file.writeBytes(cipher.encrypt(fresh))
 -        cache[name] = fresh
 +        writeAtomically(file, cipher.encrypt(fresh))
-+        cache[file.name] = fresh
++        cache[file.name] = fresh.copyOf()
          return fresh
      }
  
@@ -43659,18 +44124,19 @@ index 8c160e22fd63509ed3c8b69ea4f7055a1d2ac401..0ce5a9829ec1939e2c939b6cd9cebb09
       */
      @Synchronized
      override fun get(name: String): ByteArray? {
+-        cachedOrNull(name)?.let { return it }
 +        val account = boundAccount
 +        if (name == CryptoKeys.CONTENT && account != null) {
 +            ensureLegacyAdoption(account)
 +        }
-         cachedOrNull(name)?.let { return it }
++        cachedOrNull(name)?.let { return it.copyOf() }
          val file = keyFile(name)
          if (!file.exists()) return null
          return runCatching { cipher.decrypt(file.readBytes()) }
              .onFailure { SafeLog.w(TAG, "Wrapped key $name cannot be unwrapped") }
              .getOrNull()
 -            ?.also { cache[name] = it }
-+            ?.also { cache[file.name] = it }
++            ?.also { cache[file.name] = it.copyOf() }
      }
  
      /**
@@ -43697,7 +44163,7 @@ index 8c160e22fd63509ed3c8b69ea4f7055a1d2ac401..0ce5a9829ec1939e2c939b6cd9cebb09
 -        file.writeBytes(cipher.encrypt(key))
 -        cache[name] = key
 +        writeAtomically(file, cipher.encrypt(key))
-+        cache[file.name] = key
++        cache[file.name] = key.copyOf()
 +        // Recovered key IS the legacy key: claim it for this
 +        // account so a second account can never adopt it (P4).
 +        val account = boundAccount
@@ -46583,6 +47049,39 @@ index 0e28f56476c0e7a599ac89451aa6f0d423115dc8..56e0826f63915db27beddcd0301593ff
          const val ICON_CAPTION = "#teledrive-icon"
  
          fun messageIdOf(iconFileId: String): Long? =
+diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/ProgressTicker.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/ProgressTicker.kt
+index cc51e78f56a6a6d4dd65a48168936eb61514963c..290cb82aefeda3bee7cbe9cdc849b4731fc8d2d2 100644
+--- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/ProgressTicker.kt
++++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/ProgressTicker.kt
+@@ -1,7 +1,7 @@
+ package com.drdisagree.teledrive.core.transfer
+ 
+ /**
+- * Averages each one-second interval and eases into the last reading, so speed and time left stop
++ * Averages each short interval and eases into the last reading, so speed and time left stop
+  * jumping.
+  */
+ class ProgressTicker(
+@@ -15,7 +15,9 @@ class ProgressTicker(
+ 
+     fun start(bytes: Long, now: Long) {
+         lastBytes = bytes
+-        lastTick = now
++        // Fix30: first progress event writes immediately
++        // instead of after a full interval of static 0%.
++        lastTick = now - intervalMs
+         speed = 0
+     }
+ 
+@@ -36,7 +38,7 @@ class ProgressTicker(
+     }
+ 
+     private companion object {
+-        const val INTERVAL_MS = 1_000L
++        const val INTERVAL_MS = 300L
+         const val SMOOTHING = 0.35
+     }
+ }
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/RemoteCopyResolver.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/RemoteCopyResolver.kt
 new file mode 100644
 index 0000000000000000000000000000000000000000..e3671425efa56e306dec493e4d640dd100bbff93
@@ -48502,7 +49001,7 @@ index ba8156b8ef6122972696a23c7e4c2f487de77a27..f8f14f1a714608593d32fa5fe448a776
 +    singleOf(::DecryptOldFilesService)
  }
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferExecutor.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferExecutor.kt
-index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..f4febd56dfed667df7cb4048ae3521cba8c52a27 100644
+index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..e6e669b53da495731fa62e31a6bfa32c8da00325 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferExecutor.kt
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferExecutor.kt
 @@ -11,6 +11,7 @@ import com.drdisagree.teledrive.core.files.FileImporter
@@ -49017,10 +49516,9 @@ index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..f4febd56dfed667df7cb4048ae3521cb
 +            // the plain thumbnail sitting in upload-thumbs.
 +            deleteUploadThumb(rawIconPath)
 +            deleteUploadThumb(previewPath)
-         }
-     }
- 
--    private suspend fun finishPreview(preview: PendingPreview, messageId: Long?) {
++        }
++    }
++
 +    /**
 +     * Upload confirmed and the caption carries the favorite: the phone
 +     * entry has handed over, so it goes (exact path, or the same
@@ -49053,9 +49551,10 @@ index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..f4febd56dfed667df7cb4048ae3521cb
 +        }
 +        if (handedOver.isNotEmpty()) {
 +            settingsRepository.removePhoneFavoritePaths(handedOver)
-+        }
-+    }
-+
+         }
+     }
+ 
+-    private suspend fun finishPreview(preview: PendingPreview, messageId: Long?) {
 +    private suspend fun finishPreview(
 +        preview: PendingPreview,
 +        messageId: Long?,
@@ -49262,7 +49761,7 @@ index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..f4febd56dfed667df7cb4048ae3521cb
                              outcome = TransferOutcome.Completed
                          }
                      }
-@@ -468,67 +877,395 @@ class TransferExecutor(
+@@ -468,67 +877,405 @@ class TransferExecutor(
              if (e.paused) TransferOutcome.Paused else TransferOutcome.Canceled
          } catch (e: TelegramException) {
              fileDao.setBackupStateIfLocalOnly(entity.id, BackupState.FAILED)
@@ -49271,10 +49770,9 @@ index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..f4febd56dfed667df7cb4048ae3521cb
 +        } finally {
 +            deleteUploadThumb(preview.thumbnailPath)
 +            deleteUploadThumb(previewPath)
-         }
-     }
- 
--    private suspend fun executeDownload(transfer: TransferEntity): TransferOutcome {
++        }
++    }
++
 +    /** Deletes a plain staging thumbnail in upload-thumbs, if any. */
 +    private fun deleteUploadThumb(path: String?) {
 +        val file = path?.let(::File) ?: return
@@ -49301,9 +49799,10 @@ index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..f4febd56dfed667df7cb4048ae3521cb
 +                RestorePresenceCache.Key(path, entity.sizeBytes, mtime, hash),
 +                present = true
 +            )
-+        }
-+    }
-+
+         }
+     }
+ 
+-    private suspend fun executeDownload(transfer: TransferEntity): TransferOutcome {
 +    /**
 +     * Plain-copy guard, re-checked at execution and again before the
 +     * copy lands (P2/N1): a restore queued while the file was plain
@@ -49335,6 +49834,11 @@ index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..f4febd56dfed667df7cb4048ae3521cb
              ?: return TransferOutcome.Failed(messages.noFileReference)
          val entity = fileDao.byId(fileId)
              ?: return TransferOutcome.Failed(messages.fileRecordMissing)
++        // Fix30: resolving/reuse/hash phases move no bytes;
++        // say so in the sheet instead of a static %.
++        transferDao.setStage(
++            transfer.id, TransferStage.PREPARING, System.currentTimeMillis()
++        )
 +        // Protected state stamped at queue time wins: a file hidden
 +        // only after this download was queued must not land plain
 +        // just because it is already hidden when execution starts.
@@ -49383,8 +49887,7 @@ index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..f4febd56dfed667df7cb4048ae3521cb
 +        if (transfer.localPath == null && transfer.priority <= 0) {
 +            reuseExistingCopy(transfer, entity, startedProtected)?.let { return it }
 +        }
- 
--        val remoteFileId = entity.remoteFileId
++
 +        // Resolve the cloud copy however it is addressed —
 +        // stored remote id, complete parts, the cloud message,
 +        // or a cloud twin — instead of failing a download that
@@ -49426,7 +49929,8 @@ index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..f4febd56dfed667df7cb4048ae3521cb
 +                }
 +            }
 +        }
-+
+ 
+-        val remoteFileId = entity.remoteFileId
 +        if (filePartDao.countOf(resolvedEntity.id) > 1) {
 +            val partsOutcome = downloadInParts(
 +                transfer, resolvedEntity, startedProtected, accountId
@@ -49592,9 +50096,9 @@ index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..f4febd56dfed667df7cb4048ae3521cb
 +            }
 +            return failedOf(e)
 +        }
-+        }
-+    }
-+
+         }
+     }
+ 
 +    /**
 +     * Exact phone copy into Downloads, or null when there is
 +     * none usable. Encrypted rows: the copy lands plain
@@ -49619,7 +50123,7 @@ index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..f4febd56dfed667df7cb4048ae3521cb
 +                    hash != null && Hashing.sha256(local)
 +                        ?.equals(hash, ignoreCase = true) == true
 +                })
-         }
++        }
 +        if (!usable) return null
 +        return finalizeDownload(
 +            transfer, entity.id, local.absolutePath,
@@ -49671,9 +50175,14 @@ index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..f4febd56dfed667df7cb4048ae3521cb
 +            "TransferExecutor",
 +            "Verify failed; address excluded, re-resolving once"
 +        )
++        // Do not show the wrong copy's full bar while the
++        // replacement is resolved/downloaded.
++        transferDao.updateProgress(
++            transfer.id, 0, 0, System.currentTimeMillis()
++        )
 +        return executeDownload(transfer, accountId, verifyRetried = true)
-     }
- 
++    }
++
      private suspend fun downloadInParts(
          transfer: TransferEntity,
 -        entity: FileEntity
@@ -49686,7 +50195,7 @@ index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..f4febd56dfed667df7cb4048ae3521cb
          val target = downloadWriter.openPartial(
              fileName = entity.name,
              mimeType = entity.mimeType,
-@@ -536,6 +1273,17 @@ class TransferExecutor(
+@@ -536,6 +1283,17 @@ class TransferExecutor(
              token = transfer.localPath
          ) ?: return TransferOutcome.Failed(messages.saveFailed)
          transferDao.setLocalPath(transfer.id, target.token)
@@ -49704,7 +50213,7 @@ index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..f4febd56dfed667df7cb4048ae3521cb
  
          val needed = entity.sizeBytes - target.length()
          val free = downloadWriter.freeBytes(folderPath)
-@@ -551,37 +1299,59 @@ class TransferExecutor(
+@@ -551,37 +1309,58 @@ class TransferExecutor(
          var outcome: TransferOutcome =
              TransferOutcome.Failed(messages.downloadEnded)
  
@@ -49751,7 +50260,6 @@ index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..f4febd56dfed667df7cb4048ae3521cb
 +                when (event) {
 +                    is PartDownloadEvent.Progress -> {
 +                        val now = System.currentTimeMillis()
-+                        transferDao.setStage(transfer.id, null, now)
 +                        ticker.tick(event.transferredBytes, now)?.let { speed ->
 +                            transferDao.updateProgress(
 +                                transfer.id, event.transferredBytes, speed, now
@@ -49788,7 +50296,7 @@ index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..f4febd56dfed667df7cb4048ae3521cb
              outcome
          } catch (e: TransferControlException) {
              if (!e.paused) {
-@@ -590,12 +1360,20 @@ class TransferExecutor(
+@@ -590,12 +1369,20 @@ class TransferExecutor(
              }
              if (e.paused) TransferOutcome.Paused else TransferOutcome.Canceled
          } catch (e: TelegramException) {
@@ -49812,7 +50320,7 @@ index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..f4febd56dfed667df7cb4048ae3521cb
              folderPathResolver.pathOf(entity.folderId)
          } else {
              null
-@@ -603,28 +1381,209 @@ class TransferExecutor(
+@@ -603,40 +1390,254 @@ class TransferExecutor(
  
      private suspend fun reuseExistingCopy(
          transfer: TransferEntity,
@@ -50029,8 +50537,19 @@ index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..f4febd56dfed667df7cb4048ae3521cb
 +                                ?.equals(entity.contentHash, ignoreCase = true) == true
                      )
          }
-         transferDao.setStage(transfer.id, null, System.currentTimeMillis())
-@@ -633,10 +1592,34 @@ class TransferExecutor(
+-        transferDao.setStage(transfer.id, null, System.currentTimeMillis())
++        if (intact) {
++            transferDao.updateProgress(
++                transfer.id, entity.sizeBytes, 0,
++                System.currentTimeMillis()
++            )
++            transferDao.setStage(
++                transfer.id, TransferStage.SAVING,
++                System.currentTimeMillis()
++            )
++        }
+         if (!intact) {
+             target.discard()
              transferDao.setLocalPath(transfer.id, null)
              return TransferOutcome.Failed(messages.verifyFailed)
          }
@@ -50069,7 +50588,7 @@ index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..f4febd56dfed667df7cb4048ae3521cb
          return TransferOutcome.Completed
      }
  
-@@ -644,15 +1627,21 @@ class TransferExecutor(
+@@ -644,15 +1645,30 @@ class TransferExecutor(
          transfer: TransferEntity,
          fileId: String,
          tdlibPath: String,
@@ -50083,6 +50602,15 @@ index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..f4febd56dfed667df7cb4048ae3521cb
 +        if (plainCopyBlocked(transfer, startedProtected, entity)) {
 +            return TransferOutcome.Failed(messages.downloadEnded)
 +        }
++        // Fix30: bytes are here; the copy/decrypt/hash into
++        // Downloads/Gallery is the long static-bar phase.
++        // Show full bytes + Saving instead of frozen progress.
++        transferDao.updateProgress(
++            transfer.id, entity.sizeBytes, 0, System.currentTimeMillis()
++        )
++        transferDao.setStage(
++            transfer.id, TransferStage.SAVING, System.currentTimeMillis()
++        )
          val source = File(tdlibPath)
          if (!source.exists()) return TransferOutcome.Failed(messages.downloadedMissing)
  
@@ -50093,7 +50621,7 @@ index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..f4febd56dfed667df7cb4048ae3521cb
                  ?: return TransferOutcome.Failed(messages.keyMissing)
          } else {
              null
-@@ -662,7 +1651,7 @@ class TransferExecutor(
+@@ -662,7 +1678,7 @@ class TransferExecutor(
          var writtenBytes = 0L
          var verificationFailed = false
  
@@ -50102,7 +50630,7 @@ index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..f4febd56dfed667df7cb4048ae3521cb
          val savedPath = downloadWriter.write(
              fileName = entity.name,
              mimeType = entity.mimeType,
-@@ -691,7 +1680,12 @@ class TransferExecutor(
+@@ -691,7 +1707,12 @@ class TransferExecutor(
                  }
              }
              tracked.flush()
@@ -50116,7 +50644,7 @@ index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..f4febd56dfed667df7cb4048ae3521cb
              val hashMismatch = digest != null && !digest.digest()
                  .joinToString("") { "%02x".format(it) }
                  .equals(entity.contentHash, ignoreCase = true)
-@@ -707,11 +1701,33 @@ class TransferExecutor(
+@@ -707,11 +1728,33 @@ class TransferExecutor(
              }
          )
  
@@ -50152,7 +50680,7 @@ index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..f4febd56dfed667df7cb4048ae3521cb
      /**
       * The user's own file only goes when the setting asks, it is not kept offline, and it still
       * hashes to what was uploaded.
-@@ -733,11 +1749,9 @@ class TransferExecutor(
+@@ -733,11 +1776,9 @@ class TransferExecutor(
  
          val source = File(localPath)
          if (!source.isFile || source.length() != entity.sizeBytes) return
@@ -50167,7 +50695,7 @@ index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..f4febd56dfed667df7cb4048ae3521cb
          val cleanup = localCopyDeleter.delete(listOf(localPath))
          if (cleanup.deletedCount > 0) fileDao.setLocalPath(entity.id, null)
      }
-@@ -746,12 +1760,15 @@ class TransferExecutor(
+@@ -746,12 +1787,15 @@ class TransferExecutor(
          document: RemoteDocument,
          source: File,
          plainSize: Long,
@@ -50185,7 +50713,7 @@ index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..f4febd56dfed667df7cb4048ae3521cb
      }
  
      private fun piecesOf(parts: List<FilePartEntity>): List<UploadedPiece>? = parts.map { part ->
-@@ -764,12 +1781,141 @@ class TransferExecutor(
+@@ -764,12 +1808,141 @@ class TransferExecutor(
          )
      }
  
@@ -50329,7 +50857,7 @@ index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..f4febd56dfed667df7cb4048ae3521cb
      }
  
      private fun stagingDir(): File =
-@@ -777,9 +1923,13 @@ class TransferExecutor(
+@@ -777,9 +1950,13 @@ class TransferExecutor(
  
      companion object {
          private const val TAG = "TransferExecutor"
@@ -50364,7 +50892,7 @@ index e2e3d3863195582ecb804df7dbef739a3ca5243a..5179e06295d457c4d7117b3cd9ad41e8
      ) : TransferOutcome
  }
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferQueueDrainer.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferQueueDrainer.kt
-index 3162a94f11c66fb4f94cc5d8a836a13e93416729..4598b4229df68fb0e1d6cf3e6af723a3dc1227c5 100644
+index 3162a94f11c66fb4f94cc5d8a836a13e93416729..9c4fd5cd8d8988721a5b439105732686e6f27701 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferQueueDrainer.kt
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferQueueDrainer.kt
 @@ -39,14 +39,17 @@ class TransferQueueDrainer(
@@ -50462,10 +50990,12 @@ index 3162a94f11c66fb4f94cc5d8a836a13e93416729..4598b4229df68fb0e1d6cf3e6af723a3
                              } finally {
                                  withContext(NonCancellable) {
                                      claimLock.withLock { executing.remove(next) }
-@@ -100,6 +155,15 @@ class TransferQueueDrainer(
+@@ -99,11 +154,20 @@ class TransferQueueDrainer(
+             SafeLog.w(TAG, "Draining the transfer queue failed", e)
              interrupted = true
          }
-         if (backupsHeld) scheduleResume()
+-        if (backupsHeld) scheduleResume()
++        if (backupsHeld) runCatching { scheduleResume() }
 +        // Delayed rows still waiting (a long flood wait past the
 +        // in-drain limit) keep the worker in its retry loop; a drain
 +        // that ran nothing must never report COMPLETED over them.
@@ -50478,6 +51008,11 @@ index 3162a94f11c66fb4f94cc5d8a836a13e93416729..4598b4229df68fb0e1d6cf3e6af723a3
          if (interrupted) {
              withContext(NonCancellable) {
                  claimLock.withLock { executing.clear() }
+-                transferDao.requeueRunning()
++                runCatching { transferDao.requeueRunning() }
+             }
+             return TransferDrainResult.INTERRUPTED
+         }
 @@ -113,9 +177,23 @@ class TransferQueueDrainer(
      suspend fun hasRunnableWork(): Boolean {
          val prefs = settingsRepository.preferences.first()
@@ -50540,7 +51075,7 @@ index 3162a94f11c66fb4f94cc5d8a836a13e93416729..4598b4229df68fb0e1d6cf3e6af723a3
          skip: Set<String> = emptySet(),
          includeUploads: Boolean = true
      ): TransferEntity? {
-@@ -152,58 +241,145 @@ class TransferQueueDrainer(
+@@ -152,71 +241,181 @@ class TransferQueueDrainer(
                      (includeUploads || type.isIncoming)
          }
          if (types.isEmpty()) return null
@@ -50706,7 +51241,10 @@ index 3162a94f11c66fb4f94cc5d8a836a13e93416729..4598b4229df68fb0e1d6cf3e6af723a3
                                  fileDao.setBackupStateIfLocalOnly(fileId, BackupState.FAILED)
                              }
                              if (outcome.damaged) {
-@@ -213,10 +389,33 @@ class TransferQueueDrainer(
+                                 damagedUploadNotifier.report(current.displayName)
+                             } else {
+-                                onTerminalFailure(current)
++                                runCatching { onTerminalFailure(current) }
                              }
                          }
                          refreshSession(current.backupSessionId)
@@ -53807,7 +54345,7 @@ index a50e52576df4e49e72a828a815f83aa80656ca02..91ad1aca1a22ae1cd79c6fb651c9f303
                  pendingPublish = existing?.pendingPublish == true,
                  createdAt = entry.createdAt,
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/KeyBackupRepositoryImpl.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/KeyBackupRepositoryImpl.kt
-index bf78890c501826c5b29f70e608f57636ad701702..7f812a6874d904df6c7ac547a867322b52344acd 100644
+index bf78890c501826c5b29f70e608f57636ad701702..cd5062e66afd2661f320b9d0245080a80e8d5f03 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/KeyBackupRepositoryImpl.kt
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/KeyBackupRepositoryImpl.kt
 @@ -6,6 +6,7 @@ import com.drdisagree.teledrive.core.common.AppResult
@@ -53886,7 +54424,7 @@ index bf78890c501826c5b29f70e608f57636ad701702..7f812a6874d904df6c7ac547a867322b
          val staging = File(storagePaths.cacheDir, KeyBackupCodec.BACKUP_FILE_NAME)
          staging.writeBytes(blob)
          try {
-@@ -54,36 +91,141 @@ class KeyBackupRepositoryImpl(
+@@ -54,41 +91,151 @@ class KeyBackupRepositoryImpl(
                  mimeType = "application/octet-stream",
                  caption = BACKUP_MARKER
              ).collect { event ->
@@ -54030,22 +54568,68 @@ index bf78890c501826c5b29f70e608f57636ad701702..7f812a6874d904df6c7ac547a867322b
 +    }
 +
 +    private suspend fun downloadBlob(document: RemoteDocument): ByteArray? {
++        // Real backup blob is a few hundred bytes. A same-named
++        // large user file must never be loaded whole into RAM.
++        if (document.sizeBytes !in 1..MAX_BACKUP_BYTES) return null
          var localPath: String? = null
          telegramClient.downloadDocument(document.remoteFileId).collect { event ->
              if (event is TelegramDownloadEvent.Completed) localPath = event.localPath
-@@ -132,5 +274,7 @@ class KeyBackupRepositoryImpl(
+         }
+-        val bytes = localPath?.let(::File)?.takeIf { it.exists() }?.readBytes()
++        val bytes = localPath?.let(::File)
++            ?.takeIf { it.exists() && it.length() in 1..MAX_BACKUP_BYTES }
++            ?.readBytes()
+         runCatching { telegramClient.deleteLocalCopy(document.remoteFileId) }
+         return bytes
+     }
+@@ -99,8 +246,9 @@ class KeyBackupRepositoryImpl(
+         while (pages++ < MAX_PAGES) {
+             val page = telegramClient.fetchDocuments(chatId, fromMessageId, PAGE_SIZE)
+             page.documents.firstOrNull {
+-                it.fileName == KeyBackupCodec.BACKUP_FILE_NAME ||
+-                        it.caption.startsWith(BACKUP_MARKER)
++                it.sizeBytes in 1..MAX_BACKUP_BYTES &&
++                    (it.fileName == KeyBackupCodec.BACKUP_FILE_NAME ||
++                        it.caption.startsWith(BACKUP_MARKER))
+             }?.let { return it }
+             if (page.nextFromMessageId == 0L) return null
+             fromMessageId = page.nextFromMessageId
+@@ -126,11 +274,18 @@ class KeyBackupRepositoryImpl(
+         )
+     } catch (_: KeyUnavailableException) {
+         AppResult.Failure(AppError.KeyUnreadable)
++    } catch (e: kotlinx.coroutines.CancellationException) {
++        throw e
++    } catch (e: Exception) {
++        AppResult.Failure(AppError.Unknown(e.message))
+     }
+ 
+     companion object {
          private const val BACKUP_MARKER = "#teledrive-keybackup"
          private const val PAGE_SIZE = 100
          private const val MAX_PAGES = 200
 +        private const val MAX_CAPTIONS = 40
++        private const val MAX_BACKUP_BYTES = 64L * 1024L
 +        private const val ENCRYPTED_MANIFEST_PREFIX = "tde1:"
      }
  }
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/SyncRepositoryImpl.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/SyncRepositoryImpl.kt
-index b5a3c570befa8e64ab2d39d58f35c691ee57d906..208c2b472ea23a65d40c2eabd13dfb3474315721 100644
+index b5a3c570befa8e64ab2d39d58f35c691ee57d906..558a4ab731a215801e5c1058e73d7c8ccd66ebfe 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/SyncRepositoryImpl.kt
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/SyncRepositoryImpl.kt
-@@ -136,6 +136,13 @@ class SyncRepositoryImpl(
+@@ -121,6 +121,11 @@ class SyncRepositoryImpl(
+                     if (e.isRateLimit) AppError.RateLimited(e.retryAfterSeconds ?: 0)
+                     else AppError.TelegramError(e.code, e.message)
+                 )
++            } catch (e: kotlinx.coroutines.CancellationException) {
++                throw e
++            } catch (e: Exception) {
++                SafeLog.e(TAG, "Sync failed", e)
++                AppResult.Failure(AppError.Unknown(e.message))
+             } finally {
+                 if (!quiet) _syncing.value = false
+             }
+@@ -136,6 +141,13 @@ class SyncRepositoryImpl(
          incremental: Boolean,
          quiet: Boolean
      ): AppResult<SyncStats> {
@@ -54059,7 +54643,7 @@ index b5a3c570befa8e64ab2d39d58f35c691ee57d906..208c2b472ea23a65d40c2eabd13dfb34
          val prefs = settingsRepository.preferences.first()
          val chatId = telegramClient.ensureStorageChat(prefs.storageChatId)
          channelOwnership.claimUnowned(chatId)
-@@ -151,7 +158,7 @@ class SyncRepositoryImpl(
+@@ -151,7 +163,7 @@ class SyncRepositoryImpl(
                  .onFailure { SafeLog.w(TAG, "Folder state pull failed", it) }
              folderMerger.mergeDuplicates(chatId)
              if (folderDao.pendingPublishCount() > 0) publishScheduler.kick()
@@ -54068,7 +54652,7 @@ index b5a3c570befa8e64ab2d39d58f35c691ee57d906..208c2b472ea23a65d40c2eabd13dfb34
          }
  
          val pendingDeletes = pendingDeleteDao.messageIdsIn(chatId).toSet()
-@@ -171,6 +178,12 @@ class SyncRepositoryImpl(
+@@ -171,22 +183,35 @@ class SyncRepositoryImpl(
          val snapshots = mutableListOf<RemoteDocument>()
          var fromMessageId = 0L
          var pages = 0
@@ -54081,7 +54665,17 @@ index b5a3c570befa8e64ab2d39d58f35c691ee57d906..208c2b472ea23a65d40c2eabd13dfb34
  
          while (pages++ < MAX_PAGES) {
              val page = try {
-@@ -183,10 +196,13 @@ class SyncRepositoryImpl(
+                 telegramClient.fetchDocuments(chatId, fromMessageId, PAGE_SIZE)
+             } catch (e: TelegramException) {
+                 if (e.isRateLimit) {
+-                    delay((((e.retryAfterSeconds ?: 5) + 1) * 1000L).milliseconds)
++                    val waitSeconds = (e.retryAfterSeconds ?: 5) + 1
++                    // Never hold the sync mutex through a long
++                    // flood wait; surface RateLimited instead.
++                    if (waitSeconds > 60) throw e
++                    delay((waitSeconds * 1000L).milliseconds)
+                     continue
+                 }
                  throw e
              }
              SafeLog.d(TAG, "Sync page ${page.documents.size} documents")
@@ -54097,7 +54691,7 @@ index b5a3c570befa8e64ab2d39d58f35c691ee57d906..208c2b472ea23a65d40c2eabd13dfb34
              database.inImmediateTransaction {
                  for (document in page.documents) {
                      seenMessageIds.add(document.messageId)
-@@ -195,7 +211,7 @@ class SyncRepositoryImpl(
+@@ -195,7 +220,7 @@ class SyncRepositoryImpl(
                      if (indexSnapshot.isSnapshot(document)) snapshots += document
                      if (isInternalDocument(document)) continue
                      channelDocuments += document
@@ -54106,7 +54700,7 @@ index b5a3c570befa8e64ab2d39d58f35c691ee57d906..208c2b472ea23a65d40c2eabd13dfb34
                          locked++
                          continue
                      }
-@@ -221,33 +237,49 @@ class SyncRepositoryImpl(
+@@ -221,33 +246,49 @@ class SyncRepositoryImpl(
                      partial = true
                  )
              }
@@ -54162,7 +54756,7 @@ index b5a3c570befa8e64ab2d39d58f35c691ee57d906..208c2b472ea23a65d40c2eabd13dfb34
              database.inImmediateTransaction {
                  for (document in page) {
                      if (reconcile(document, folderCache, known) == ReconcileResult.INSERTED) {
-@@ -276,10 +308,15 @@ class SyncRepositoryImpl(
+@@ -276,10 +317,15 @@ class SyncRepositoryImpl(
          if (!partial) {
              val stale = fileDao.filesWithRemote().filter { entity ->
                  val messageId = entity.messageId
@@ -54180,7 +54774,7 @@ index b5a3c570befa8e64ab2d39d58f35c691ee57d906..208c2b472ea23a65d40c2eabd13dfb34
          }
          _lockedFileCounts.update { counts ->
              val known = if (partial) maxOf(counts[chatId] ?: 0, locked) else locked
-@@ -291,14 +328,67 @@ class SyncRepositoryImpl(
+@@ -291,22 +337,87 @@ class SyncRepositoryImpl(
          )
      }
  
@@ -54224,7 +54818,7 @@ index b5a3c570befa8e64ab2d39d58f35c691ee57d906..208c2b472ea23a65d40c2eabd13dfb34
 +        val confirmedGone = stale.filter { entity ->
 +            val messageId = entity.messageId ?: return@filter false
 +            try {
-+                telegramClient.getDocument(chatId, messageId) == null
++                telegramClient.getDocumentStrict(chatId, messageId) == null
 +            } catch (e: kotlinx.coroutines.CancellationException) {
 +                throw e
 +            } catch (e: Exception) {
@@ -54252,7 +54846,29 @@ index b5a3c570befa8e64ab2d39d58f35c691ee57d906..208c2b472ea23a65d40c2eabd13dfb34
      }
  
      override suspend fun followRemoteChanges() {
-@@ -323,6 +413,8 @@ class SyncRepositoryImpl(
+         activeChannel.observe().filterNotNull().collectLatest { chatId ->
+             runCatching { telegramClient.openChat(chatId) }
+             try {
+-                ChangeBatcher(LIVE_BATCH_MS).run(telegramClient.messageChanges(chatId)) { updated, deleted ->
+-                    applyRemoteChanges(chatId, updated, deleted)
++                while (true) {
++                    try {
++                        ChangeBatcher(LIVE_BATCH_MS).run(
++                            telegramClient.messageChanges(chatId)
++                        ) { updated, deleted ->
++                            applyRemoteChanges(chatId, updated, deleted)
++                        }
++                        break
++                    } catch (e: kotlinx.coroutines.CancellationException) {
++                        throw e
++                    } catch (e: Exception) {
++                        SafeLog.e(TAG, "Live change following failed; restarting", e)
++                        delay(5_000.milliseconds)
++                    }
+                 }
+             } finally {
+                 withContext(NonCancellable) { runCatching { telegramClient.closeChat(chatId) } }
+@@ -323,6 +434,8 @@ class SyncRepositoryImpl(
          deleted: Set<Long>
      ) = syncMutex.withLock {
          try {
@@ -54261,7 +54877,7 @@ index b5a3c570befa8e64ab2d39d58f35c691ee57d906..208c2b472ea23a65d40c2eabd13dfb34
              val pendingDeletes = pendingDeleteDao.messageIdsIn(chatId).toSet()
              val documents = updated.sortedDescending()
                  .filter { it !in pendingDeletes }
-@@ -335,11 +427,12 @@ class SyncRepositoryImpl(
+@@ -335,11 +448,12 @@ class SyncRepositoryImpl(
              }
  
              val files = documents.filter {
@@ -54276,7 +54892,7 @@ index b5a3c570befa8e64ab2d39d58f35c691ee57d906..208c2b472ea23a65d40c2eabd13dfb34
                  val folderCache = mutableMapOf<String, String?>()
                  database.inImmediateTransaction {
                      files.forEach { reconcile(it, folderCache, known) }
-@@ -349,7 +442,12 @@ class SyncRepositoryImpl(
+@@ -349,10 +463,19 @@ class SyncRepositoryImpl(
  
              val gone = deleted - pendingDeletes
              if (gone.isNotEmpty()) {
@@ -54290,7 +54906,14 @@ index b5a3c570befa8e64ab2d39d58f35c691ee57d906..208c2b472ea23a65d40c2eabd13dfb34
              }
          } catch (e: TelegramException) {
              SafeLog.w(TAG, "Applying remote changes failed: ${e.code}")
-@@ -367,14 +465,25 @@ class SyncRepositoryImpl(
++        } catch (e: kotlinx.coroutines.CancellationException) {
++            throw e
++        } catch (e: Exception) {
++            SafeLog.e(TAG, "Applying remote changes failed", e)
+         }
+     }
+ 
+@@ -367,14 +490,25 @@ class SyncRepositoryImpl(
                  document.caption.startsWith(RemoteFolderState.MARKER) ||
                  document.caption.startsWith(IndexSnapshotFile.MARKER) ||
                  document.caption.startsWith(KEY_BACKUP_MARKER) ||
@@ -54319,7 +54942,7 @@ index b5a3c570befa8e64ab2d39d58f35c691ee57d906..208c2b472ea23a65d40c2eabd13dfb34
          val fileIds = manifests.values.mapNotNull { it?.fileId }.distinct()
          val uniqueIds = documents.map { it.uniqueFileId }.distinct()
          val byId = if (fileIds.isEmpty()) {
-@@ -512,8 +621,22 @@ class SyncRepositoryImpl(
+@@ -512,8 +646,22 @@ class SyncRepositoryImpl(
              ?: document.fileName.ifBlank { "file-${document.messageId}" }
          val mime = MimeTypes.effective(manifest?.mimeType ?: document.mimeType, name)
  
@@ -54343,7 +54966,7 @@ index b5a3c570befa8e64ab2d39d58f35c691ee57d906..208c2b472ea23a65d40c2eabd13dfb34
                      manifest.contentHash != existing.contentHash &&
                      noteStore.holds(path) && !transferDao.hasPendingUpload(existing.id)
          }
-@@ -529,17 +652,20 @@ class SyncRepositoryImpl(
+@@ -529,17 +677,20 @@ class SyncRepositoryImpl(
          val entity = FileEntity(
              id = manifest?.fileId ?: existing?.id ?: UUID.randomUUID().toString(),
              folderId = if (trashedAt != null) null else folderId,
@@ -54369,7 +54992,7 @@ index b5a3c570befa8e64ab2d39d58f35c691ee57d906..208c2b472ea23a65d40c2eabd13dfb34
              isHidden = local?.isHidden?.takeIf { choice.keepsLocal { it.hidden } }
                  ?: manifest?.hidden ?: existing?.isHidden ?: false,
              isArchived = local?.isArchived?.takeIf { choice.keepsLocal { it.archived } }
-@@ -558,10 +684,15 @@ class SyncRepositoryImpl(
+@@ -558,10 +709,15 @@ class SyncRepositoryImpl(
              } else {
                  existing?.preTrashFolderId
              },
@@ -54387,7 +55010,7 @@ index b5a3c570befa8e64ab2d39d58f35c691ee57d906..208c2b472ea23a65d40c2eabd13dfb34
                  local?.modifiedAt ?: Long.MIN_VALUE,
                  manifest?.modifiedAt ?: existing?.modifiedAt ?: (document.dateSeconds * 1000L)
              ),
-@@ -644,6 +775,10 @@ class SyncRepositoryImpl(
+@@ -644,6 +800,10 @@ class SyncRepositoryImpl(
          private const val TAG = "SyncRepository"
          private const val KEY_BACKUP_MARKER = "#teledrive-keybackup"
          private const val ICON_MARKER = "#teledrive-icon"
