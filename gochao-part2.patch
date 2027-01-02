@@ -4006,7 +4006,7 @@ literal 0
 HcmV?d00001
 
 diff --git a/ui/src/commonMain/composeResources/values-bn/strings.xml b/ui/src/commonMain/composeResources/values-bn/strings.xml
-index b16221ab9fbb8587df4b91a3880e88b115e29126..7bd5442e63cebc89f340a653a4b28710821de2c7 100644
+index b16221ab9fbb8587df4b91a3880e88b115e29126..b8c60ac816c2fcff0b1bf49b2d8712c79f0ebeb1 100644
 --- a/ui/src/commonMain/composeResources/values-bn/strings.xml
 +++ b/ui/src/commonMain/composeResources/values-bn/strings.xml
 @@ -144,7 +144,6 @@
@@ -4034,7 +4034,16 @@ index b16221ab9fbb8587df4b91a3880e88b115e29126..7bd5442e63cebc89f340a653a4b28710
      <string name="files_add_folder">ফোল্ডার আপলোড করুন</string>
      <string name="files_back_import_appear">যেসব ফাইলের ব্যাকআপ বা আমদানি করবেন, সেগুলো এখানে দেখা যাবে।</string>
      <string name="files_copy">কপি করুন…</string>
-@@ -1070,11 +1070,6 @@
+@@ -743,6 +743,8 @@
+     <string name="transfer_stage_joining">অংশ জোড়া হচ্ছে</string>
+     <string name="transfer_stage_sealing">অংশ এনক্রিপ্ট হচ্ছে</string>
+     <string name="transfer_stage_verifying">ফাইল যাচাই হচ্ছে</string>
++    <string name="transfer_stage_preparing">ডাউনলোড তৈরি হচ্ছে</string>
++    <string name="transfer_stage_saving">ফোনে সংরক্ষণ হচ্ছে</string>
+     <string name="transfer_type_backup">ব্যাকআপ</string>
+     <string name="transfer_type_download">ডাউনলোড</string>
+     <string name="transfer_type_restore">ফিরিয়ে আনা</string>
+@@ -1070,11 +1072,6 @@
          <item>৩ মাস পর</item>
          <item>এক বছর পর</item>
      </string-array>
@@ -4046,7 +4055,7 @@ index b16221ab9fbb8587df4b91a3880e88b115e29126..7bd5442e63cebc89f340a653a4b28710
      <string-array name="language_labels">
          <item>English</item>
          <item>বাংলা</item>
-@@ -1147,10 +1142,6 @@
+@@ -1147,10 +1144,6 @@
      <string name="settings_shows_archived_collection_home">হোম স্ক্রিনে আর্কাইভ সংগ্রহ দেখায়</string>
      <string name="settings_shows_hidden_collection_home">হোম স্ক্রিনে লুকানো সংগ্রহ দেখায়</string>
      <string name="settings_app_icon">অ্যাপের আইকন</string>
@@ -4057,7 +4066,7 @@ index b16221ab9fbb8587df4b91a3880e88b115e29126..7bd5442e63cebc89f340a653a4b28710
      <string name="settings_app_icon_note_desktop">মেঘ ড্রাইভ চলার সময় জানালা ও টাস্কবারের আইকন বদলায়।</string>
      <string name="language_system">সিস্টেমের মূল</string>
      <string name="language_russian">রুশ</string>
-@@ -1197,28 +1188,4 @@
+@@ -1197,28 +1190,4 @@
          <item>সোনা</item>
          <item>মোনেট</item>
      </string-array>
@@ -4087,7 +4096,7 @@ index b16221ab9fbb8587df4b91a3880e88b115e29126..7bd5442e63cebc89f340a653a4b28710
 -    </string-array>
  </resources>
 diff --git a/ui/src/commonMain/composeResources/values-es/strings.xml b/ui/src/commonMain/composeResources/values-es/strings.xml
-index 05ce95cdeb329df85ec975e44bfbb151a7564ac1..04e0b3f396af024db0f054c047e4aa5e44318376 100644
+index 05ce95cdeb329df85ec975e44bfbb151a7564ac1..9b91e7b8f8704e5ca13a7ac24bfd0b885123a928 100644
 --- a/ui/src/commonMain/composeResources/values-es/strings.xml
 +++ b/ui/src/commonMain/composeResources/values-es/strings.xml
 @@ -310,6 +310,7 @@
@@ -4098,7 +4107,16 @@ index 05ce95cdeb329df85ec975e44bfbb151a7564ac1..04e0b3f396af024db0f054c047e4aa5e
      <string name="files_add_folder">Subir carpeta</string>
      <string name="files_archive">Archivar</string>
      <string name="files_back_import_appear">Los archivos que respaldes o importes aparecerán aquí.</string>
-@@ -627,8 +628,6 @@
+@@ -565,6 +566,8 @@
+     <string name="transfer_stage_joining">Uniendo partes</string>
+     <string name="transfer_stage_sealing">Cifrando parte</string>
+     <string name="transfer_stage_verifying">Comprobando el archivo</string>
++    <string name="transfer_stage_preparing">Preparing download</string>
++    <string name="transfer_stage_saving">Saving to phone</string>
+     <string name="transfer_type_backup">Respaldo</string>
+     <string name="transfer_type_download">Descarga</string>
+     <string name="transfer_type_restore">Restauración</string>
+@@ -627,8 +630,6 @@
      <string name="settings_section_appearance_title">Apariencia</string>
      <string name="settings_section_backup_subtitle">Carpetas, programación, red</string>
      <string name="settings_section_backup_title">Respaldo</string>
@@ -4107,7 +4125,7 @@ index 05ce95cdeb329df85ec975e44bfbb151a7564ac1..04e0b3f396af024db0f054c047e4aa5e
      <string name="settings_section_permissions_subtitle">Acceso a multimedia, notificaciones</string>
      <string name="settings_section_permissions_title">Permisos</string>
      <string name="settings_section_playback_subtitle">Transmisión, audio en segundo plano</string>
-@@ -753,8 +752,6 @@
+@@ -753,8 +754,6 @@
      <string name="settings_tighter_list_rows_without">Filas de lista más compactas, sin la línea de tamaño y fecha</string>
      <string name="settings_liquid_glass">Vidrio líquido</string>
      <string name="settings_liquid_glass_summary">Efecto de vidrio en la barra de navegación y las barras superiores.</string>
@@ -4116,7 +4134,7 @@ index 05ce95cdeb329df85ec975e44bfbb151a7564ac1..04e0b3f396af024db0f054c047e4aa5e
      <string name="settings_gallery_grid_columns">Columnas de la cuadrícula de la galería</string>
      <string name="settings_gallery_grid_view">Vista de cuadrícula en la galería</string>
      <string name="settings_grid_columns">Columnas de la cuadrícula de archivos</string>
-@@ -767,11 +764,6 @@
+@@ -767,11 +766,6 @@
      <string name="settings_theme">Tema</string>
      <string name="settings_language">Idioma</string>
      <string name="settings_app_icon">Icono de la app</string>
@@ -4128,7 +4146,7 @@ index 05ce95cdeb329df85ec975e44bfbb151a7564ac1..04e0b3f396af024db0f054c047e4aa5e
      <string name="settings_app_icon_note_android">Algunos launchers eliminan el acceso directo de la pantalla de inicio al cambiar el icono.</string>
      <string name="settings_app_icon_note_desktop">Cambia el icono de la ventana y de la barra de tareas mientras TeleDrive está en ejecución.</string>
      <string name="language_system">Predeterminado del sistema</string>
-@@ -792,8 +784,6 @@
+@@ -792,8 +786,6 @@
      <string name="settings_stream_downloading">Transmitir antes de descargar</string>
  
      <!-- Settings: notifications -->
@@ -4137,7 +4155,7 @@ index 05ce95cdeb329df85ec975e44bfbb151a7564ac1..04e0b3f396af024db0f054c047e4aa5e
  
      <!-- Settings: advanced -->
      <string name="settings_debug_logging">Registro de depuración</string>
-@@ -1019,11 +1009,6 @@
+@@ -1019,11 +1011,6 @@
          <item>Después de 3 meses</item>
          <item>Después de un año</item>
      </string-array>
@@ -4149,7 +4167,7 @@ index 05ce95cdeb329df85ec975e44bfbb151a7564ac1..04e0b3f396af024db0f054c047e4aa5e
      <string-array name="language_labels">
          <item>Predeterminado del sistema</item>
          <item>English</item>
-@@ -1049,28 +1034,4 @@
+@@ -1049,28 +1036,4 @@
          <item>Oro</item>
          <item>Monet</item>
      </string-array>
@@ -4179,7 +4197,7 @@ index 05ce95cdeb329df85ec975e44bfbb151a7564ac1..04e0b3f396af024db0f054c047e4aa5e
 -    </string-array>
  </resources>
 diff --git a/ui/src/commonMain/composeResources/values-hi/strings.xml b/ui/src/commonMain/composeResources/values-hi/strings.xml
-index e5c335d87c42502a694e73011c303830a3448079..19b711eb2c78cc1400377e63a33359ff12bde296 100644
+index e5c335d87c42502a694e73011c303830a3448079..c7925ab88b14f010645c9d637a3ec0cb83cd8353 100644
 --- a/ui/src/commonMain/composeResources/values-hi/strings.xml
 +++ b/ui/src/commonMain/composeResources/values-hi/strings.xml
 @@ -253,6 +253,7 @@
@@ -4190,7 +4208,16 @@ index e5c335d87c42502a694e73011c303830a3448079..19b711eb2c78cc1400377e63a33359ff
      <string name="files_add_folder">फ़ोल्डर अपलोड करें</string>
      <string name="files_back_import_appear">जिन फ़ाइलों का बैकअप या आयात करेंगे, वे यहाँ दिखेंगी।</string>
      <string name="files_copy">कॉपी करें…</string>
-@@ -835,11 +836,6 @@
+@@ -485,6 +486,8 @@
+     <string name="transfer_stage_joining">हिस्से जोड़े जा रहे हैं</string>
+     <string name="transfer_stage_sealing">हिस्सा एन्क्रिप्ट हो रहा है</string>
+     <string name="transfer_stage_verifying">फ़ाइल जाँची जा रही है</string>
++    <string name="transfer_stage_preparing">डाउनलोड तैयार हो रहा है</string>
++    <string name="transfer_stage_saving">फ़ोन में सहेजा जा रहा है</string>
+     <string name="transfer_type_backup">बैकअप</string>
+     <string name="transfer_type_download">डाउनलोड</string>
+     <string name="transfer_type_restore">वापस लाना</string>
+@@ -835,11 +838,6 @@
          <item>3 महीने बाद</item>
          <item>एक साल बाद</item>
      </string-array>
@@ -4202,7 +4229,7 @@ index e5c335d87c42502a694e73011c303830a3448079..19b711eb2c78cc1400377e63a33359ff
      <string-array name="language_labels">
          <item>English</item>
          <item>বাংলা</item>
-@@ -887,7 +883,7 @@
+@@ -887,7 +885,7 @@
      <string name="dupes_empty">कोई दोहरी फ़ाइल नहीं मिली</string>
      <string name="dupes_locked">दोहरी फ़ाइल खोज प्रो सुविधा है</string>
      <string name="dupes_unlock">प्रो लें</string>
@@ -4211,7 +4238,7 @@ index e5c335d87c42502a694e73011c303830a3448079..19b711eb2c78cc1400377e63a33359ff
      <string name="settings_auto_play_next">अगला अपने-आप चलाएँ</string>
      <string name="settings_auto_play_next_summary">गाना या वीडियो खत्म होने पर सूची का अगला शुरू होता है — आसान सूची</string>
      <string name="plan_chip_pro_days">प्रो · %1$d दिन</string>
-@@ -997,7 +993,7 @@
+@@ -997,7 +995,7 @@
      <string name="gset_grp_backup">बैकअप</string>
      <string name="gset_grp_storage">भंडारण</string>
      <string name="gset_grp_other">उन्नत</string>
@@ -4220,7 +4247,7 @@ index e5c335d87c42502a694e73011c303830a3448079..19b711eb2c78cc1400377e63a33359ff
      <string name="gset_on">चालू</string>
      <string name="gset_off">बंद</string>
      <string name="gset_vault">छिपी फ़ाइलें</string>
-@@ -1088,11 +1084,6 @@
+@@ -1088,11 +1086,6 @@
      <string name="settings_shows_archived_collection_home">होम स्क्रीन पर आर्काइव संग्रह दिखाता है</string>
      <string name="settings_shows_hidden_collection_home">होम स्क्रीन पर छिपा संग्रह दिखाता है</string>
      <string name="settings_app_icon">ऐप का आइकन</string>
@@ -4232,7 +4259,7 @@ index e5c335d87c42502a694e73011c303830a3448079..19b711eb2c78cc1400377e63a33359ff
      <string name="settings_app_icon_note_desktop">मेघ ड्राइव चलते समय विंडो और टास्कबार का आइकन बदलता है।</string>
      <string name="language_system">सिस्टम का मूल</string>
      <string name="language_russian">रूसी</string>
-@@ -1197,28 +1188,4 @@
+@@ -1197,28 +1190,4 @@
          <item>सोना</item>
          <item>मोने</item>
      </string-array>
@@ -4262,10 +4289,19 @@ index e5c335d87c42502a694e73011c303830a3448079..19b711eb2c78cc1400377e63a33359ff
 -    </string-array>
  </resources>
 diff --git a/ui/src/commonMain/composeResources/values-id/strings.xml b/ui/src/commonMain/composeResources/values-id/strings.xml
-index 359271982d763b034e87b3c0520f5b0b43094ccb..81e8f05427e2b5e56f234f8f654a54416ac41a83 100644
+index 359271982d763b034e87b3c0520f5b0b43094ccb..242818c563037803ab78bce7ebe740f7a36b6774 100644
 --- a/ui/src/commonMain/composeResources/values-id/strings.xml
 +++ b/ui/src/commonMain/composeResources/values-id/strings.xml
-@@ -622,8 +622,6 @@
+@@ -560,6 +560,8 @@
+     <string name="transfer_stage_joining">Menggabungkan bagian file</string>
+     <string name="transfer_stage_sealing">Mengenktripsi bagian file</string>
+     <string name="transfer_stage_verifying">Memeriksa file</string>
++    <string name="transfer_stage_preparing">Preparing download</string>
++    <string name="transfer_stage_saving">Saving to phone</string>
+     <string name="transfer_type_backup">Cadangan</string>
+     <string name="transfer_type_download">Unduhan</string>
+     <string name="transfer_type_restore">Pemulihan</string>
+@@ -622,8 +624,6 @@
      <string name="settings_section_appearance_title">Penampilan</string>
      <string name="settings_section_backup_subtitle">Folder, jadwal pencadangan, jaringan</string>
      <string name="settings_section_backup_title">Cadangan</string>
@@ -4274,7 +4310,7 @@ index 359271982d763b034e87b3c0520f5b0b43094ccb..81e8f05427e2b5e56f234f8f654a5441
      <string name="settings_section_permissions_subtitle">Akses media, pemberitahuan</string>
      <string name="settings_section_permissions_title">Izin</string>
      <string name="settings_section_playback_subtitle">Streaming, audio latar belakang</string>
-@@ -748,8 +746,6 @@
+@@ -748,8 +748,6 @@
      <string name="settings_tighter_list_rows_without">Baris daftar lebih rapat, tanpa informasi ukuran dan tanggal</string>
      <string name="settings_liquid_glass">Kaca cair</string>
      <string name="settings_liquid_glass_summary">Efek kaca pada bilah navigasi dan bilah atas.</string>
@@ -4283,7 +4319,7 @@ index 359271982d763b034e87b3c0520f5b0b43094ccb..81e8f05427e2b5e56f234f8f654a5441
      <string name="settings_gallery_grid_columns">Kolom grid galeri</string>
      <string name="settings_gallery_grid_view">Tampilan grid Galeri</string>
      <string name="settings_grid_columns">Kolom grid file</string>
-@@ -762,11 +758,6 @@
+@@ -762,11 +760,6 @@
      <string name="settings_theme">Tema</string>
      <string name="settings_language">Bahasa</string>
      <string name="settings_app_icon">Ikon aplikasi</string>
@@ -4295,7 +4331,7 @@ index 359271982d763b034e87b3c0520f5b0b43094ccb..81e8f05427e2b5e56f234f8f654a5441
      <string name="settings_app_icon_note_android">Beberapa launcher menghapus pintasan layar utama saat ikon diganti.</string>
      <string name="settings_app_icon_note_desktop">Mengganti ikon jendela dan taskbar selama TeleDrive berjalan.</string>
      <string name="language_system">Sistem Default</string>
-@@ -787,8 +778,6 @@
+@@ -787,8 +780,6 @@
      <string name="settings_stream_downloading">Streaming sebelum mengunduh penuh</string>
  
      <!-- Settings: notifications -->
@@ -4304,7 +4340,7 @@ index 359271982d763b034e87b3c0520f5b0b43094ccb..81e8f05427e2b5e56f234f8f654a5441
  
      <!-- Settings: advanced -->
      <string name="settings_debug_logging">Log proses debugging</string>
-@@ -1014,11 +1003,6 @@
+@@ -1014,11 +1005,6 @@
          <item>Setelah 3 Bulan</item>
          <item>Setelah 1 Tahun</item>
      </string-array>
@@ -4316,7 +4352,7 @@ index 359271982d763b034e87b3c0520f5b0b43094ccb..81e8f05427e2b5e56f234f8f654a5441
      <string-array name="language_labels">
          <item>Sistem Default</item>
          <item>English</item>
-@@ -1044,28 +1028,4 @@
+@@ -1044,28 +1030,4 @@
          <item>Emas</item>
          <item>Monet</item>
      </string-array>
@@ -4346,10 +4382,19 @@ index 359271982d763b034e87b3c0520f5b0b43094ccb..81e8f05427e2b5e56f234f8f654a5441
 -    </string-array>
  </resources>
 diff --git a/ui/src/commonMain/composeResources/values-it/strings.xml b/ui/src/commonMain/composeResources/values-it/strings.xml
-index 336562825ba890778fc2de571692335dff1d8bb0..c42ef94da906bd7ee7672a89c68bd882b97619fd 100644
+index 336562825ba890778fc2de571692335dff1d8bb0..0a051ae335a4dab3531fdf2802aa3ee64786eaa9 100644
 --- a/ui/src/commonMain/composeResources/values-it/strings.xml
 +++ b/ui/src/commonMain/composeResources/values-it/strings.xml
-@@ -627,8 +627,6 @@
+@@ -565,6 +565,8 @@
+     <string name="transfer_stage_joining">Unione delle parti</string>
+     <string name="transfer_stage_sealing">Crittografia della parte in corso</string>
+     <string name="transfer_stage_verifying">Controllo file</string>
++    <string name="transfer_stage_preparing">Preparing download</string>
++    <string name="transfer_stage_saving">Saving to phone</string>
+     <string name="transfer_type_backup">Backup</string>
+     <string name="transfer_type_download">Download</string>
+     <string name="transfer_type_restore">Ripristino</string>
+@@ -627,8 +629,6 @@
      <string name="settings_section_appearance_title">Aspetto</string>
      <string name="settings_section_backup_subtitle">Cartelle, pianificazione, rete</string>
      <string name="settings_section_backup_title">Backup</string>
@@ -4358,7 +4403,7 @@ index 336562825ba890778fc2de571692335dff1d8bb0..c42ef94da906bd7ee7672a89c68bd882
      <string name="settings_section_permissions_subtitle">Accesso ai file multimediali, notifiche</string>
      <string name="settings_section_permissions_title">Autorizzazioni</string>
      <string name="settings_section_playback_subtitle">Streaming, audio in background</string>
-@@ -753,8 +751,6 @@
+@@ -753,8 +753,6 @@
      <string name="settings_tighter_list_rows_without">Righe dell\'elenco più ravvicinate, senza l\'indicazione di dimensioni e data</string>
      <string name="settings_liquid_glass">Vetro liquido</string>
      <string name="settings_liquid_glass_summary">Effetto vetro sulla barra di navigazione e sulle barre superiori.</string>
@@ -4367,7 +4412,7 @@ index 336562825ba890778fc2de571692335dff1d8bb0..c42ef94da906bd7ee7672a89c68bd882
      <string name="settings_gallery_grid_columns">Colonne nella griglia della galleria</string>
      <string name="settings_gallery_grid_view">Visualizzazione a griglia nella galleria</string>
      <string name="settings_grid_columns">Colonne nella griglia dei file</string>
-@@ -767,11 +763,6 @@
+@@ -767,11 +765,6 @@
      <string name="settings_theme">Tema</string>
      <string name="settings_language">Lingua</string>
      <string name="settings_app_icon">Icona dell'app</string>
@@ -4379,7 +4424,7 @@ index 336562825ba890778fc2de571692335dff1d8bb0..c42ef94da906bd7ee7672a89c68bd882
      <string name="settings_app_icon_note_android">Alcuni launcher rimuovono la scorciatoia dalla schermata Home quando l'icona cambia.</string>
      <string name="settings_app_icon_note_desktop">Cambia l'icona della finestra e della barra delle applicazioni mentre TeleDrive è in esecuzione.</string>
      <string name="language_system">Predefinito di sistema</string>
-@@ -792,8 +783,6 @@
+@@ -792,8 +785,6 @@
      <string name="settings_stream_downloading">Riproduci in streaming prima del download</string>
  
      <!-- Settings: notifications -->
@@ -4388,7 +4433,7 @@ index 336562825ba890778fc2de571692335dff1d8bb0..c42ef94da906bd7ee7672a89c68bd882
  
      <!-- Settings: advanced -->
      <string name="settings_debug_logging">Log di debug</string>
-@@ -1019,11 +1008,6 @@
+@@ -1019,11 +1010,6 @@
          <item>Dopo 3 mesi</item>
          <item>Dopo un anno</item>
      </string-array>
@@ -4400,7 +4445,7 @@ index 336562825ba890778fc2de571692335dff1d8bb0..c42ef94da906bd7ee7672a89c68bd882
      <string-array name="language_labels">
          <item>Predefinito di sistema</item>
          <item>English</item>
-@@ -1049,29 +1033,5 @@
+@@ -1049,29 +1035,5 @@
          <item>Oro</item>
          <item>Monet</item>
      </string-array>
@@ -4431,10 +4476,19 @@ index 336562825ba890778fc2de571692335dff1d8bb0..c42ef94da906bd7ee7672a89c68bd882
  </resources>
  	
 diff --git a/ui/src/commonMain/composeResources/values-pt-rBR/strings.xml b/ui/src/commonMain/composeResources/values-pt-rBR/strings.xml
-index c688759564026c460ac152453e335e5fe2118f6c..359bb529e2936ae6b33963b115724525d27e87cf 100644
+index c688759564026c460ac152453e335e5fe2118f6c..96c7edf167c0e907335fc60d7e23513ec9d6424e 100644
 --- a/ui/src/commonMain/composeResources/values-pt-rBR/strings.xml
 +++ b/ui/src/commonMain/composeResources/values-pt-rBR/strings.xml
-@@ -627,8 +627,6 @@
+@@ -565,6 +565,8 @@
+     <string name="transfer_stage_joining">Mesclando partes</string>
+     <string name="transfer_stage_sealing">Criptografando parte</string>
+     <string name="transfer_stage_verifying">Verificando arquivo</string>
++    <string name="transfer_stage_preparing">Preparing download</string>
++    <string name="transfer_stage_saving">Saving to phone</string>
+     <string name="transfer_type_backup">Backup</string>
+     <string name="transfer_type_download">Download</string>
+     <string name="transfer_type_restore">Restauração</string>
+@@ -627,8 +629,6 @@
      <string name="settings_section_appearance_title">Aparência</string>
      <string name="settings_section_backup_subtitle">Pastas, agendamento, rede</string>
      <string name="settings_section_backup_title">Backup</string>
@@ -4443,7 +4497,7 @@ index c688759564026c460ac152453e335e5fe2118f6c..359bb529e2936ae6b33963b115724525
      <string name="settings_section_permissions_subtitle">Acesso a mídia, notificações</string>
      <string name="settings_section_permissions_title">Permissões</string>
      <string name="settings_section_playback_subtitle">Streaming, áudio em segundo plano</string>
-@@ -753,8 +751,6 @@
+@@ -753,8 +753,6 @@
      <string name="settings_tighter_list_rows_without">Linhas de lista mais compactas, sem exibir tamanho e data</string>
      <string name="settings_liquid_glass">Vidro líquido</string>
      <string name="settings_liquid_glass_summary">Efeito de vidro na barra de navegação e nas barras superiores.</string>
@@ -4452,7 +4506,7 @@ index c688759564026c460ac152453e335e5fe2118f6c..359bb529e2936ae6b33963b115724525
      <string name="settings_gallery_grid_columns">Colunas da grade na galeria</string>
      <string name="settings_gallery_grid_view">Visualização em grade na galeria</string>
      <string name="settings_grid_columns">Colunas da grade nos arquivos</string>
-@@ -767,11 +763,6 @@
+@@ -767,11 +765,6 @@
      <string name="settings_theme">Tema</string>
      <string name="settings_language">Idioma</string>
      <string name="settings_app_icon">Ícone do app</string>
@@ -4464,7 +4518,7 @@ index c688759564026c460ac152453e335e5fe2118f6c..359bb529e2936ae6b33963b115724525
      <string name="settings_app_icon_note_android">Alguns launchers removem o atalho da tela inicial quando o ícone muda.</string>
      <string name="settings_app_icon_note_desktop">Muda o ícone da janela e da barra de tarefas enquanto o TeleDrive está em execução.</string>
      <string name="language_system">Padrão do sistema</string>
-@@ -792,8 +783,6 @@
+@@ -792,8 +785,6 @@
      <string name="settings_stream_downloading">Transmitir antes de baixar</string>
  
      <!-- Settings: notifications -->
@@ -4473,7 +4527,7 @@ index c688759564026c460ac152453e335e5fe2118f6c..359bb529e2936ae6b33963b115724525
  
      <!-- Settings: advanced -->
      <string name="settings_debug_logging">Registro de depuração</string>
-@@ -1016,11 +1005,6 @@
+@@ -1016,11 +1007,6 @@
          <item>Após 3 meses</item>
          <item>Após 1 ano</item>
      </string-array>
@@ -4485,7 +4539,7 @@ index c688759564026c460ac152453e335e5fe2118f6c..359bb529e2936ae6b33963b115724525
      <string-array name="language_labels">
          <item>Padrão do sistema</item>
          <item>English</item>
-@@ -1046,28 +1030,4 @@
+@@ -1046,28 +1032,4 @@
          <item>Ouro</item>
          <item>Monet</item>
      </string-array>
@@ -4515,10 +4569,19 @@ index c688759564026c460ac152453e335e5fe2118f6c..359bb529e2936ae6b33963b115724525
 -    </string-array>
  </resources>
 diff --git a/ui/src/commonMain/composeResources/values-ru/strings.xml b/ui/src/commonMain/composeResources/values-ru/strings.xml
-index 7829840ff6b523f907afce902ef0e2ce44714913..36a0eef9d48eba12b11ba68e76b66904c692afff 100644
+index 7829840ff6b523f907afce902ef0e2ce44714913..f4dea244009ee6e9a93ddb705c4c10122d48ec6e 100644
 --- a/ui/src/commonMain/composeResources/values-ru/strings.xml
 +++ b/ui/src/commonMain/composeResources/values-ru/strings.xml
-@@ -655,8 +655,6 @@
+@@ -593,6 +593,8 @@
+     <string name="transfer_stage_joining">Объединение частей</string>
+     <string name="transfer_stage_sealing">Шифрование части</string>
+     <string name="transfer_stage_verifying">Проверка файла</string>
++    <string name="transfer_stage_preparing">Preparing download</string>
++    <string name="transfer_stage_saving">Saving to phone</string>
+     <string name="transfer_type_backup">Бэкап</string>
+     <string name="transfer_type_download">Скачивание</string>
+     <string name="transfer_type_restore">Восстановление</string>
+@@ -655,8 +657,6 @@
      <string name="settings_section_appearance_title">Внешний вид</string>
      <string name="settings_section_backup_subtitle">Папки, расписание, сеть</string>
      <string name="settings_section_backup_title">Резервное копирование</string>
@@ -4527,7 +4590,7 @@ index 7829840ff6b523f907afce902ef0e2ce44714913..36a0eef9d48eba12b11ba68e76b66904
      <string name="settings_section_permissions_subtitle">Доступ к медиафайлам, уведомления</string>
      <string name="settings_section_permissions_title">Разрешения</string>
      <string name="settings_section_playback_subtitle">Стриминг, фоновый звук</string>
-@@ -781,8 +779,6 @@
+@@ -781,8 +781,6 @@
      <string name="settings_tighter_list_rows_without">Компактные строки без размера и даты</string>
      <string name="settings_liquid_glass">Жидкое стекло</string>
      <string name="settings_liquid_glass_summary">Эффект стекла на панели навигации и верхних панелях.</string>
@@ -4536,7 +4599,7 @@ index 7829840ff6b523f907afce902ef0e2ce44714913..36a0eef9d48eba12b11ba68e76b66904
      <string name="settings_gallery_grid_columns">Колонок в сетке галереи</string>
      <string name="settings_gallery_grid_view">Вид сеткой в галерее</string>
      <string name="settings_grid_columns">Колонок в сетке файлов</string>
-@@ -795,11 +791,6 @@
+@@ -795,11 +793,6 @@
      <string name="settings_theme">Тема оформления</string>
      <string name="settings_language">Язык приложения</string>
      <string name="settings_app_icon">Значок приложения</string>
@@ -4548,7 +4611,7 @@ index 7829840ff6b523f907afce902ef0e2ce44714913..36a0eef9d48eba12b11ba68e76b66904
      <string name="settings_app_icon_note_android">Некоторые лаунчеры удаляют ярлык с главного экрана при смене значка.</string>
      <string name="settings_app_icon_note_desktop">Меняет значок окна и панели задач, пока TeleDrive запущен.</string>
      <string name="language_system">Системный (по умолчанию)</string>
-@@ -820,8 +811,6 @@
+@@ -820,8 +813,6 @@
      <string name="settings_stream_downloading">Стриминг при загрузке</string>
  
      <!-- Settings: notifications -->
@@ -4557,7 +4620,7 @@ index 7829840ff6b523f907afce902ef0e2ce44714913..36a0eef9d48eba12b11ba68e76b66904
  
      <!-- Settings: advanced -->
      <string name="settings_debug_logging">Журнал отладки</string>
-@@ -1044,11 +1033,6 @@
+@@ -1044,11 +1035,6 @@
          <item>Через 3 месяца</item>
          <item>Через год</item>
      </string-array>
@@ -4569,7 +4632,7 @@ index 7829840ff6b523f907afce902ef0e2ce44714913..36a0eef9d48eba12b11ba68e76b66904
      <string-array name="language_labels">
          <item>Системный (по умолчанию)</item>
          <item>English</item>
-@@ -1074,28 +1058,4 @@
+@@ -1074,28 +1060,4 @@
          <item>Золото</item>
          <item>Monet</item>
      </string-array>
@@ -4599,10 +4662,19 @@ index 7829840ff6b523f907afce902ef0e2ce44714913..36a0eef9d48eba12b11ba68e76b66904
 -    </string-array>
  </resources>
 diff --git a/ui/src/commonMain/composeResources/values-zh-rCN/strings.xml b/ui/src/commonMain/composeResources/values-zh-rCN/strings.xml
-index 499825c07daaf2aa1ed8522860f9fc91dd6329aa..810632b085955b5a0050d54d891eef291dae88df 100644
+index 499825c07daaf2aa1ed8522860f9fc91dd6329aa..7443b5cb2f9fbf98eccd8a58b6e7e73662a22fb8 100644
 --- a/ui/src/commonMain/composeResources/values-zh-rCN/strings.xml
 +++ b/ui/src/commonMain/composeResources/values-zh-rCN/strings.xml
-@@ -613,8 +613,6 @@
+@@ -551,6 +551,8 @@
+     <string name="transfer_stage_joining">正在合并分片</string>
+     <string name="transfer_stage_sealing">正在加密分片</string>
+     <string name="transfer_stage_verifying">正在校验文件</string>
++    <string name="transfer_stage_preparing">Preparing download</string>
++    <string name="transfer_stage_saving">Saving to phone</string>
+     <string name="transfer_type_backup">备份</string>
+     <string name="transfer_type_download">下载</string>
+     <string name="transfer_type_restore">恢复</string>
+@@ -613,8 +615,6 @@
      <string name="settings_section_appearance_title">外观</string>
      <string name="settings_section_backup_subtitle">文件夹、计划、网络</string>
      <string name="settings_section_backup_title">备份</string>
@@ -4611,7 +4683,7 @@ index 499825c07daaf2aa1ed8522860f9fc91dd6329aa..810632b085955b5a0050d54d891eef29
      <string name="settings_section_permissions_subtitle">媒体访问、通知</string>
      <string name="settings_section_permissions_title">权限</string>
      <string name="settings_section_playback_subtitle">串流、后台播放</string>
-@@ -739,8 +737,6 @@
+@@ -739,8 +739,6 @@
      <string name="settings_tighter_list_rows_without">更紧凑的列表行，不显示大小和日期</string>
      <string name="settings_liquid_glass">液态玻璃</string>
      <string name="settings_liquid_glass_summary">导航栏和顶部栏使用玻璃效果。</string>
@@ -4620,7 +4692,7 @@ index 499825c07daaf2aa1ed8522860f9fc91dd6329aa..810632b085955b5a0050d54d891eef29
      <string name="settings_gallery_grid_columns">图库网格列数</string>
      <string name="settings_gallery_grid_view">图库使用网格视图</string>
      <string name="settings_grid_columns">文件网格列数</string>
-@@ -753,11 +749,6 @@
+@@ -753,11 +751,6 @@
      <string name="settings_theme">主题</string>
      <string name="settings_language">语言</string>
      <string name="settings_app_icon">应用图标</string>
@@ -4632,7 +4704,7 @@ index 499825c07daaf2aa1ed8522860f9fc91dd6329aa..810632b085955b5a0050d54d891eef29
      <string name="settings_app_icon_note_android">部分启动器会在图标更改时移除主屏幕快捷方式。</string>
      <string name="settings_app_icon_note_desktop">在 TeleDrive 运行时更改窗口和任务栏图标。</string>
      <string name="language_system">跟随系统</string>
-@@ -778,8 +769,6 @@
+@@ -778,8 +771,6 @@
      <string name="settings_stream_downloading">先串流再下载</string>
  
      <!-- Settings: notifications -->
@@ -4641,7 +4713,7 @@ index 499825c07daaf2aa1ed8522860f9fc91dd6329aa..810632b085955b5a0050d54d891eef29
  
      <!-- Settings: advanced -->
      <string name="settings_debug_logging">调试日志</string>
-@@ -1002,11 +991,6 @@
+@@ -1002,11 +993,6 @@
          <item>3 个月后</item>
          <item>1 年后</item>
      </string-array>
@@ -4653,7 +4725,7 @@ index 499825c07daaf2aa1ed8522860f9fc91dd6329aa..810632b085955b5a0050d54d891eef29
      <string-array name="language_labels">
          <item>跟随系统</item>
          <item>English</item>
-@@ -1032,28 +1016,4 @@
+@@ -1032,28 +1018,4 @@
          <item>金色</item>
          <item>Monet</item>
      </string-array>
@@ -4683,7 +4755,7 @@ index 499825c07daaf2aa1ed8522860f9fc91dd6329aa..810632b085955b5a0050d54d891eef29
 -    </string-array>
  </resources>
 diff --git a/ui/src/commonMain/composeResources/values/strings.xml b/ui/src/commonMain/composeResources/values/strings.xml
-index 69f9ac53cc50c1e303a486642046f55f13a95ede..65bb66acd490859bdcd608cc0b148f5a5ba4db31 100644
+index 69f9ac53cc50c1e303a486642046f55f13a95ede..72d0cab73755d84658565ebd78d83daceac963f8 100644
 --- a/ui/src/commonMain/composeResources/values/strings.xml
 +++ b/ui/src/commonMain/composeResources/values/strings.xml
 @@ -1,6 +1,6 @@
@@ -4771,7 +4843,16 @@ index 69f9ac53cc50c1e303a486642046f55f13a95ede..65bb66acd490859bdcd608cc0b148f5a
      <string name="collection_offline_title">Offline files</string>
      <string name="collection_offline_subtitle">Open without internet</string>
      <string name="collection_offline_empty">Make a file or folder available offline to open it without internet.</string>
-@@ -590,7 +591,7 @@
+@@ -565,6 +566,8 @@
+     <string name="transfer_stage_joining">Merging parts</string>
+     <string name="transfer_stage_sealing">Encrypting part</string>
+     <string name="transfer_stage_verifying">Checking file</string>
++    <string name="transfer_stage_preparing">Preparing download</string>
++    <string name="transfer_stage_saving">Saving to phone</string>
+     <string name="transfer_type_backup">Backup</string>
+     <string name="transfer_type_download">Download</string>
+     <string name="transfer_type_restore">Restore</string>
+@@ -590,7 +593,7 @@
  
      <!-- Drives and channels -->
      <string name="channels_channel_container">channel-container</string>
@@ -4780,7 +4861,7 @@ index 69f9ac53cc50c1e303a486642046f55f13a95ede..65bb66acd490859bdcd608cc0b148f5a
      <string name="channels_creates_private_channel_account">Creates a private channel on your account. The name helps you tell your drives apart.</string>
      <string name="channels_creating_drive">Creating drive</string>
      <string name="channels_delete_confirm_hint">Type %1$s to confirm</string>
-@@ -627,8 +628,6 @@
+@@ -627,8 +630,6 @@
      <string name="settings_section_appearance_title">Appearance</string>
      <string name="settings_section_backup_subtitle">Folders, schedule, network</string>
      <string name="settings_section_backup_title">Backup</string>
@@ -4789,7 +4870,7 @@ index 69f9ac53cc50c1e303a486642046f55f13a95ede..65bb66acd490859bdcd608cc0b148f5a
      <string name="settings_section_permissions_subtitle">Media access, notifications</string>
      <string name="settings_section_permissions_title">Permissions</string>
      <string name="settings_section_playback_subtitle">Streaming, background audio</string>
-@@ -643,15 +642,15 @@
+@@ -643,15 +644,15 @@
      <string name="settings_log">Log out</string>
      <string name="settings_log_telegram">Log out of Telegram?</string>
      <string name="settings_reading_channel">Reading your storage channel</string>
@@ -4809,7 +4890,7 @@ index 69f9ac53cc50c1e303a486642046f55f13a95ede..65bb66acd490859bdcd608cc0b148f5a
      <string name="settings_telegram_account">Telegram account</string>
  
      <!-- Settings: backup -->
-@@ -672,7 +671,7 @@
+@@ -672,7 +673,7 @@
      <string name="settings_group_rules">Rules</string>
      <string name="settings_group_network">Network</string>
      <string name="settings_group_transfers">Transfers</string>
@@ -4818,7 +4899,7 @@ index 69f9ac53cc50c1e303a486642046f55f13a95ede..65bb66acd490859bdcd608cc0b148f5a
      <string name="settings_backup_interval">Backup interval</string>
      <string name="settings_folder_unreadable">That folder cannot be read directly</string>
      <string name="settings_no_folders_selected">No folders selected, so folder backup does nothing. Manual uploads from Files are unaffected.</string>
-@@ -694,7 +693,7 @@
+@@ -694,7 +695,7 @@
      <string name="settings_clear_cache_action">Clear cache</string>
      <string name="settings_clear_cache_title">Clear cache?</string>
      <string name="settings_download_location">Download location</string>
@@ -4827,7 +4908,7 @@ index 69f9ac53cc50c1e303a486642046f55f13a95ede..65bb66acd490859bdcd608cc0b148f5a
      <string name="settings_download_location_reset">Reset download location</string>
      <string name="settings_free_up_subtitle">%1$s of backed-up files stored locally</string>
      <string name="settings_free_up_none">No backed-up files are taking local space</string>
-@@ -703,7 +702,7 @@
+@@ -703,7 +704,7 @@
      <string name="settings_free_up_space_started">Freeing up space in the background</string>
      <string name="settings_free_up_space_title">Free up %1$s?</string>
      <string name="settings_keep_folder_structure">Keep folder structure</string>
@@ -4836,7 +4917,7 @@ index 69f9ac53cc50c1e303a486642046f55f13a95ede..65bb66acd490859bdcd608cc0b148f5a
      <string name="settings_delete_after_upload">Delete local copy after backup</string>
      <string name="settings_delete_after_upload_summary">Removes the file from this device once it is stored in the channel and its hash still matches. Files available offline are never removed.</string>
      <string name="settings_gallery_previews_regenerated_browse">Gallery previews will be regenerated as you browse. Your files are not affected.</string>
-@@ -711,7 +710,7 @@
+@@ -711,7 +712,7 @@
  
      <!-- Settings: security -->
      <string name="settings_app_lock">App lock</string>
@@ -4845,7 +4926,7 @@ index 69f9ac53cc50c1e303a486642046f55f13a95ede..65bb66acd490859bdcd608cc0b148f5a
      <string name="settings_back_encryption_key">Back up encryption key</string>
      <string name="settings_block_screenshots">Block screenshots</string>
      <string name="settings_block_screenshots_app_lock">Always on while App lock is on</string>
-@@ -753,8 +752,6 @@
+@@ -753,8 +754,6 @@
      <string name="settings_tighter_list_rows_without">Tighter list rows without the size and date line</string>
      <string name="settings_liquid_glass">Liquid glass</string>
      <string name="settings_liquid_glass_summary">Glass effect on the navigation bar and toolbars.</string>
@@ -4854,7 +4935,7 @@ index 69f9ac53cc50c1e303a486642046f55f13a95ede..65bb66acd490859bdcd608cc0b148f5a
      <string name="settings_gallery_grid_columns">Gallery grid columns</string>
      <string name="settings_gallery_grid_view">Grid view in gallery</string>
      <string name="settings_grid_columns">Files grid columns</string>
-@@ -767,13 +764,8 @@
+@@ -767,13 +766,8 @@
      <string name="settings_theme">Theme</string>
      <string name="settings_language">Language</string>
      <string name="settings_app_icon">App icon</string>
@@ -4869,7 +4950,7 @@ index 69f9ac53cc50c1e303a486642046f55f13a95ede..65bb66acd490859bdcd608cc0b148f5a
      <string name="language_system">System default</string>
      <string name="language_english">English</string>
      <string name="language_russian">Русский</string>
-@@ -792,22 +784,23 @@
+@@ -792,22 +786,23 @@
      <string name="settings_stream_downloading">Stream before downloading</string>
  
      <!-- Settings: notifications -->
@@ -4904,7 +4985,7 @@ index 69f9ac53cc50c1e303a486642046f55f13a95ede..65bb66acd490859bdcd608cc0b148f5a
  
      <!-- Exclusions -->
      <string name="exclusions_change_file">Change file</string>
-@@ -887,9 +880,11 @@
+@@ -887,9 +882,11 @@
      <!-- Permissions -->
      <string name="permission_all_files_rationale">Needed to back up documents, downloads and SD card folders</string>
      <string name="permission_all_files_title">All files access</string>
@@ -4918,7 +4999,7 @@ index 69f9ac53cc50c1e303a486642046f55f13a95ede..65bb66acd490859bdcd608cc0b148f5a
      <string name="permission_not_allowed">Not allowed \u00b7 %1$s</string>
      <string name="permission_notifications_rationale">Shows transfer and backup progress</string>
      <string name="permission_notifications_title">Notifications</string>
-@@ -898,6 +893,8 @@
+@@ -898,6 +895,8 @@
      <string name="permission_separator"> and </string>
      <string name="permission_videos_rationale">Needed to back up videos</string>
      <string name="permission_videos_title">Videos</string>
@@ -4927,7 +5008,7 @@ index 69f9ac53cc50c1e303a486642046f55f13a95ede..65bb66acd490859bdcd608cc0b148f5a
      <string name="permissions_allowed">Allowed</string>
      <string name="permissions_not_allowed">Not allowed</string>
      <string name="permissions_not_allowed_optional">Not allowed, optional</string>
-@@ -939,6 +936,8 @@
+@@ -939,6 +938,8 @@
      <string name="message_cache_cleared">Cache cleared</string>
      <string name="message_created_drive">Created %1$s</string>
      <string name="message_download_queued">Download queued</string>
@@ -4936,7 +5017,7 @@ index 69f9ac53cc50c1e303a486642046f55f13a95ede..65bb66acd490859bdcd608cc0b148f5a
      <string name="message_key_backup_saved">Key backup saved to Telegram</string>
      <string name="message_key_restored">Encryption key restored, reindexing</string>
      <string name="message_moved_count">Moved %1$d</string>
-@@ -1019,20 +1018,10 @@
+@@ -1019,20 +1020,10 @@
          <item>After 3 months</item>
          <item>After a year</item>
      </string-array>
@@ -4959,7 +5040,7 @@ index 69f9ac53cc50c1e303a486642046f55f13a95ede..65bb66acd490859bdcd608cc0b148f5a
      </string-array>
      <string-array name="launcher_icon_labels">
          <item>Classic</item>
-@@ -1049,28 +1038,230 @@
+@@ -1049,28 +1040,230 @@
          <item>Gold</item>
          <item>Monet</item>
      </string-array>
@@ -7041,7 +7122,7 @@ index 0000000000000000000000000000000000000000..7bebb3d5ae47f47586a8d6b16d4593eb
 +expect fun elapsedRealtimeMs(): Long
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLock.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLock.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..f97abb52ec4e02135d2561de473c0545b4dec4cf
+index 0000000000000000000000000000000000000000..e032c4b192c59c7140d7d8c4429aab181cfd2165
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/applock/GochaoLock.kt
 @@ -0,0 +1,1130 @@
@@ -7352,8 +7433,8 @@ index 0000000000000000000000000000000000000000..f97abb52ec4e02135d2561de473c0545
 +
 +    private suspend fun verifyLegacyVaultPasswordLocked(secret: String): Boolean {
 +        val p = dataStore.data.first()
-+        val salt = p[VAULT_SALT]?.let(::unb64) ?: return false
-+        val expected = p[VAULT_HASH]?.let(::unb64) ?: return false
++        val salt = p[VAULT_SALT]?.let { runCatching { unb64(it) }.getOrNull() } ?: return false
++        val expected = p[VAULT_HASH]?.let { runCatching { unb64(it) }.getOrNull() } ?: return false
 +        val actual = withContext(Dispatchers.Default) { derive(secret, salt) }
 +        return MessageDigest.isEqual(actual, expected)
 +    }
@@ -7578,8 +7659,8 @@ index 0000000000000000000000000000000000000000..f97abb52ec4e02135d2561de473c0545
 +    suspend fun checkResetCode(code: String): Boolean = resetMutex.withLock {
 +        val p = dataStore.data.first()
 +        p[RESET_EXP] ?: return@withLock false
-+        val salt = p[RESET_SALT]?.let(::unb64) ?: return@withLock false
-+        val hash = p[RESET_HASH]?.let(::unb64) ?: return@withLock false
++        val salt = p[RESET_SALT]?.let { runCatching { unb64(it) }.getOrNull() } ?: return@withLock false
++        val hash = p[RESET_HASH]?.let { runCatching { unb64(it) }.getOrNull() } ?: return@withLock false
 +        val tries = p[RESET_TRIES] ?: 0
 +        // Expiry on the monotonic clock too (N25): moving the wall
 +        // clock cannot extend (or revive) a reset code.
@@ -10459,14 +10540,15 @@ index 3f764c025b8d6af0635c2741eefc0163786219ea..5042af0569b534eb39da2cc19889eafd
          titleRes = Res.string.collection_hidden_title,
          subtitleRes = Res.string.collection_hidden_subtitle,
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionViewModel.kt
-index 09b45c26dbfe798826cd85ac0d840ef485a3ebd5..e2e7cf297ec595cb562adaa11767e8e35fa06832 100644
+index 09b45c26dbfe798826cd85ac0d840ef485a3ebd5..0fff13400d117000101def24a8890e00264c9eb8 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionViewModel.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/collection/CollectionViewModel.kt
-@@ -16,13 +16,22 @@ import com.drdisagree.teledrive.domain.repository.FileRepository
+@@ -16,13 +16,23 @@ import com.drdisagree.teledrive.domain.repository.FileRepository
  import com.drdisagree.teledrive.domain.repository.TransferRepository
  import com.drdisagree.teledrive.domain.repository.TrashRepository
  import com.drdisagree.teledrive.domain.usecase.MakeAvailableOfflineUseCase
 +import com.drdisagree.teledrive.presentation.common.UiText
++import com.drdisagree.teledrive.presentation.common.DownloadSheetRequests
 +import com.drdisagree.teledrive.presentation.common.trf
 +import com.drdisagree.teledrive.presentation.common.offlineDownloadFeedback
 +import com.drdisagree.teledrive.presentation.common.UserNotices
@@ -10485,7 +10567,7 @@ index 09b45c26dbfe798826cd85ac0d840ef485a3ebd5..e2e7cf297ec595cb562adaa11767e8e3
  import kotlinx.coroutines.flow.combine
  import kotlinx.coroutines.flow.flowOf
  import kotlinx.coroutines.flow.map
-@@ -35,7 +44,9 @@ class CollectionViewModel(
+@@ -35,7 +45,9 @@ class CollectionViewModel(
      private val fileRepository: FileRepository,
      private val trashRepository: TrashRepository,
      private val transferRepository: TransferRepository,
@@ -10496,7 +10578,7 @@ index 09b45c26dbfe798826cd85ac0d840ef485a3ebd5..e2e7cf297ec595cb562adaa11767e8e3
  ) : ViewModel() {
  
      val type: CollectionType = runCatching {
-@@ -51,22 +62,39 @@ class CollectionViewModel(
+@@ -51,22 +63,39 @@ class CollectionViewModel(
      val folders: StateFlow<List<DriveFolder>> = when (type) {
          CollectionType.FAVORITES -> fileRepository.observeFavoriteFolders()
          CollectionType.AVAILABLE_OFFLINE -> fileRepository.observeAvailableOfflineFolders()
@@ -10540,7 +10622,7 @@ index 09b45c26dbfe798826cd85ac0d840ef485a3ebd5..e2e7cf297ec595cb562adaa11767e8e3
          sortField = FileSortField.DATE_ADDED,
          sortDirection = SortDirection.DESCENDING
      )
-@@ -75,27 +103,75 @@ class CollectionViewModel(
+@@ -75,27 +104,75 @@ class CollectionViewModel(
          favoritesOnly = type == CollectionType.FAVORITES,
          availableOfflineOnly = type == CollectionType.AVAILABLE_OFFLINE,
          hiddenOnly = type == CollectionType.HIDDEN,
@@ -10624,7 +10706,7 @@ index 09b45c26dbfe798826cd85ac0d840ef485a3ebd5..e2e7cf297ec595cb562adaa11767e8e3
  
      val missingCount: StateFlow<Int> =
          if (type == CollectionType.AVAILABLE_OFFLINE) {
-@@ -104,10 +180,29 @@ class CollectionViewModel(
+@@ -104,10 +181,32 @@ class CollectionViewModel(
              }
          } else {
              flowOf(0)
@@ -10636,6 +10718,7 @@ index 09b45c26dbfe798826cd85ac0d840ef485a3ebd5..e2e7cf297ec595cb562adaa11767e8e3
 +        viewModelScope.launch {
 +            // Never silent (item 34): queue failures and errors say
 +            // so with the same messages every other screen uses.
++            val batchStartedAtMs = DownloadSheetRequests.beginPreparing()
 +            try {
 +                val result = makeAvailableOffline.downloadMissing()
 +                // Sheet when queued, real reason when not; nothing
@@ -10645,18 +10728,20 @@ index 09b45c26dbfe798826cd85ac0d840ef485a3ebd5..e2e7cf297ec595cb562adaa11767e8e3
 +                        result.failed == 0
 +                    ) 1 else result.verified)
 +                        .also { it.startedAtMs = result.startedAtMs },
-+                    available = true
++                    available = true,
++                    batchStartedAtMs = batchStartedAtMs
 +                )?.let { notices.post(it) }
 +            } catch (e: kotlinx.coroutines.CancellationException) {
 +                throw e
 +            } catch (e: Exception) {
++                DownloadSheetRequests.cancelPreparing(batchStartedAtMs)
 +                notices.post(UiText.Resource(Res.string.error_unknown))
 +            }
 +        }
      }
  
      fun toggleSelection(id: String) {
-@@ -129,8 +224,15 @@ class CollectionViewModel(
+@@ -129,8 +228,15 @@ class CollectionViewModel(
      /** Selects every file in this collection, including pages not loaded yet. */
      fun selectAll() {
          viewModelScope.launch {
@@ -10674,7 +10759,7 @@ index 09b45c26dbfe798826cd85ac0d840ef485a3ebd5..e2e7cf297ec595cb562adaa11767e8e3
              _allSelected.update { true }
          }
      }
-@@ -155,6 +257,8 @@ class CollectionViewModel(
+@@ -155,6 +261,8 @@ class CollectionViewModel(
          val folderIds = _folderSelection.value.toList()
          clearSelection()
          viewModelScope.launch {
@@ -10683,7 +10768,7 @@ index 09b45c26dbfe798826cd85ac0d840ef485a3ebd5..e2e7cf297ec595cb562adaa11767e8e3
              when (type) {
                  CollectionType.FAVORITES -> {
                      if (ids.isNotEmpty()) fileRepository.setFilesFavorite(ids, false)
-@@ -164,16 +268,34 @@ class CollectionViewModel(
+@@ -164,16 +272,37 @@ class CollectionViewModel(
                  CollectionType.AVAILABLE_OFFLINE ->
                      makeAvailableOffline(ids, folderIds, available = false)
  
@@ -10710,20 +10795,23 @@ index 09b45c26dbfe798826cd85ac0d840ef485a3ebd5..e2e7cf297ec595cb562adaa11767e8e3
 +        val folderIds = _folderSelection.value.toList()
 +        clearSelection()
 +        viewModelScope.launch {
++            val batchStartedAtMs =
++                if (available) DownloadSheetRequests.beginPreparing() else 0L
 +            val result = try {
 +                makeAvailableOffline(ids, folderIds, available)
 +            } catch (e: kotlinx.coroutines.CancellationException) {
 +                throw e
 +            } catch (e: Exception) {
++                DownloadSheetRequests.cancelPreparing(batchStartedAtMs)
 +                notices.post(UiText.Resource(Res.string.error_unknown))
 +                return@launch
 +            }
-+            offlineDownloadFeedback(result, available)
++            offlineDownloadFeedback(result, available, batchStartedAtMs)
 +                ?.let { notices.post(it) }
          }
      }
  
-@@ -182,8 +304,46 @@ class CollectionViewModel(
+@@ -182,8 +311,46 @@ class CollectionViewModel(
          val folderIds = _folderSelection.value.toList()
          clearSelection()
          viewModelScope.launch {
@@ -11846,10 +11934,10 @@ index f290cd974bd0b86245728392272fb3f2953a4c5d..bd0291f358635f8641d70459797e9e70
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/DownloadFeedback.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/DownloadFeedback.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..3c7b2420e71dbb602ab2e3da654e9d4c184aa987
+index 0000000000000000000000000000000000000000..3fbca24843b61a9b2f9f7cb2a30ad1e59e042312
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/DownloadFeedback.kt
-@@ -0,0 +1,291 @@
+@@ -0,0 +1,380 @@
 +package com.drdisagree.teledrive.presentation.common
 +
 +import com.drdisagree.teledrive.core.common.AppError
@@ -11892,7 +11980,16 @@ index 0000000000000000000000000000000000000000..3c7b2420e71dbb602ab2e3da654e9d4c
 +         *  in this sheet (the old fixed 5-minute grace showed
 +         *  unrelated failures); 0 = unknown, host falls back to
 +         *  a short grace before [issuedAtMs]. */
-+        val batchStartedAtMs: Long = 0
++        val batchStartedAtMs: Long = 0,
++        /** Fix30: sheet opened at tap time, queueing/resolving
++         *  still running. The old flow requested the sheet only
++         *  after every enqueue (incl. cloud search) returned,
++         *  so it appeared long after the tap. */
++        val preparing: Boolean = false,
++        /** Preparing batch ended with nothing queued: host
++         *  closes the sheet at once instead of leaving an
++         *  empty one up. */
++        val preparingCancelled: Boolean = false
 +    )
 +
 +    private val _request = MutableStateFlow(Request())
@@ -11943,6 +12040,7 @@ index 0000000000000000000000000000000000000000..3c7b2420e71dbb602ab2e3da654e9d4c
 +    @Synchronized
 +    fun failureDismissedAt(id: String): Long = dismissedFailures[id] ?: 0L
 +
++    @Synchronized
 +    fun request(
 +        failure: String? = null,
 +        idleAllowed: Boolean = false,
@@ -11952,6 +12050,74 @@ index 0000000000000000000000000000000000000000..3c7b2420e71dbb602ab2e3da654e9d4c
 +            Request(
 +                it.id + 1, failure, idleAllowed,
 +                System.currentTimeMillis(), batchStartedAtMs
++            )
++        }
++    }
++
++    /**
++     * Fix30: open the sheet the moment the user taps Download,
++     * before any enqueue/resolver/cloud-search work. Returns
++     * the batch start to thread through the feedback call.
++     */
++    @Synchronized
++    fun beginPreparing(): Long {
++        val now = System.currentTimeMillis()
++        // Batch token must be unique even on a double tap in
++        // the same millisecond.
++        val batch = maxOf(now, _request.value.batchStartedAtMs + 1)
++        _request.value = Request(
++            id = _request.value.id + 1,
++            issuedAtMs = now,
++            batchStartedAtMs = batch,
++            preparing = true
++        )
++        return batch
++    }
++
++    /**
++     * Queueing finished: settle the preparing sheet in place
++     * (same request, no reopen/reset) with the failure banner
++     * if any. Falls back to a fresh request when no matching
++     * preparing sheet is up (caller never began, or a newer
++     * batch replaced it).
++     */
++    @Synchronized
++    fun finishPreparing(failure: String?, batchStartedAtMs: Long) {
++        val current = _request.value
++        if (current.preparing &&
++            (batchStartedAtMs <= 0 ||
++                current.batchStartedAtMs == batchStartedAtMs)
++        ) {
++            _request.value = current.copy(
++                failure = failure, preparing = false
++            )
++        } else if (batchStartedAtMs > 0 &&
++            current.batchStartedAtMs > batchStartedAtMs
++        ) {
++            // A newer batch replaced this one while it queued:
++            // never hijack/reset its sheet. Merge this batch's
++            // failure into the live request and leave its
++            // preparing/idle state untouched.
++            if (failure != null) {
++                _request.value = current.copy(
++                    failure = listOfNotNull(current.failure, failure)
++                        .distinct().joinToString("\n")
++                )
++            }
++        } else {
++            request(failure, batchStartedAtMs = batchStartedAtMs)
++        }
++    }
++
++    /** Preparing batch queued nothing: close its sheet now. */
++    @Synchronized
++    fun cancelPreparing(batchStartedAtMs: Long) {
++        val current = _request.value
++        if (current.preparing && batchStartedAtMs > 0 &&
++            current.batchStartedAtMs == batchStartedAtMs
++        ) {
++            _request.value = current.copy(
++                preparing = false, preparingCancelled = true
 +            )
 +        }
 +    }
@@ -12024,9 +12190,7 @@ index 0000000000000000000000000000000000000000..3c7b2420e71dbb602ab2e3da654e9d4c
 +        } else {
 +            null
 +        }
-+        DownloadSheetRequests.request(
-+            failure, batchStartedAtMs = batchStartedAtMs
-+        )
++        DownloadSheetRequests.finishPreparing(failure, batchStartedAtMs)
 +        return null
 +    }
 +    // Nothing queued: the queue failures are recorded as FAILED
@@ -12035,12 +12199,12 @@ index 0000000000000000000000000000000000000000..3c7b2420e71dbb602ab2e3da654e9d4c
 +    // and offers no retry (fix24 item 5). Blocked-only failures
 +    // (firstError null) keep the caller's own message.
 +    if (failed > 0 && firstError != null) {
-+        DownloadSheetRequests.request(
-+            firstError.toUiText().load(),
-+            batchStartedAtMs = batchStartedAtMs
++        DownloadSheetRequests.finishPreparing(
++            firstError.toUiText().load(), batchStartedAtMs
 +        )
 +        return null
 +    }
++    DownloadSheetRequests.cancelPreparing(batchStartedAtMs)
 +    return when {
 +        firstError != null -> firstError.toUiText()
 +        failed > 0 -> UiText.Resource(Res.string.files_queued_partial, queued, failed)
@@ -12080,9 +12244,21 @@ index 0000000000000000000000000000000000000000..3c7b2420e71dbb602ab2e3da654e9d4c
 + */
 +suspend fun offlineDownloadFeedback(
 +    result: OfflineQueueResult,
-+    available: Boolean
++    available: Boolean,
++    batchStartedAtMs: Long = 0
 +): UiText? {
-+    if (!available) return UiText.Resource(Res.string.message_removed_from_offline)
++    // Fix30: the preparing sheet opened at tap time carries
++    // this batch start; the use-case result carries its own
++    // (slightly later) one for the failure window.
++    val sheetBatch = if (batchStartedAtMs > 0) {
++        batchStartedAtMs
++    } else {
++        result.startedAtMs
++    }
++    if (!available) {
++        DownloadSheetRequests.cancelPreparing(batchStartedAtMs)
++        return UiText.Resource(Res.string.message_removed_from_offline)
++    }
 +    val skipped = folderOfflineSkippedMessage(
 +        result.skippedHidden, result.skippedEncrypted
 +    )
@@ -12101,24 +12277,25 @@ index 0000000000000000000000000000000000000000..3c7b2420e71dbb602ab2e3da654e9d4c
 +        }
 +        // The sheet is the feedback here, so the skip reason
 +        // rides in its message instead of a snackbar behind it.
-+        DownloadSheetRequests.request(
++        DownloadSheetRequests.finishPreparing(
 +            listOfNotNull(failure, skipped).joinToString("\n")
 +                .takeIf { it.isNotEmpty() },
-+            batchStartedAtMs = result.startedAtMs
++            sheetBatch
 +        )
 +        return null
 +    }
 +    // Same as phone downloads: queue failures live in the sheet
 +    // as FAILED rows with name + reason + Retry.
 +    if (result.failed > 0 && result.firstError != null) {
-+        DownloadSheetRequests.request(
++        DownloadSheetRequests.finishPreparing(
 +            listOfNotNull(result.firstError!!.toUiText().load(), skipped)
 +                .joinToString("\n"),
-+            batchStartedAtMs = result.startedAtMs
++            sheetBatch
 +        )
 +        return null
 +    }
 +    val firstError = result.firstError
++    DownloadSheetRequests.cancelPreparing(sheetBatch)
 +    return when {
 +        firstError != null && skipped != null -> UiText.Plain(
 +            firstError.toUiText().load() + "\n" + skipped
@@ -12210,7 +12387,7 @@ index 1fac3338dad947a64a52419793e8357e41646ed5..46449e1fd1b440d3f552eeba40c543f9
  
      private const val MAX_BADGE_COUNT = 99
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Tr.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Tr.kt
-index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..d343935f1d5bf304c814a66395b4172e11d9ef37 100644
+index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..dc8999b67bc24434a88f7c85b7ab60e488f17ff2 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Tr.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/common/Tr.kt
 @@ -11,17 +11,347 @@ import com.drdisagree.teledrive.domain.model.AppLanguageState
@@ -12899,7 +13076,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..d343935f1d5bf304c814a66395b4172e
          "One moment — checking with the server." to "একটু অপেক্ষা করুন — সার্ভারে যাচাই করা হচ্ছে।",
          // Fix 3 (2026-12-19): one-time Authenticator re-setup in recovery.
          "Set up Authenticator again" to "অথেনটিকেটর আবার সেটআপ করুন",
-@@ -1702,9 +2168,121 @@ private val BANGLA: Map<String, String> = mapOf(
+@@ -1702,9 +2168,125 @@ private val BANGLA: Map<String, String> = mapOf(
          "After the 24-hour wait, only this new Authenticator entry will work. Keep it safe." to "২৪ ঘণ্টার অপেক্ষার পর শুধু এই নতুন অথেনটিকেটর এন্ট্রিই কাজ করবে। এটি নিরাপদে রাখুন।",
          "Confirm and start recovery" to "নিশ্চিত করে ফিরিয়ে আনা শুরু করুন",
          "Authenticator was already set up again once. It cannot be changed again." to "অথেনটিকেটর আগেই একবার আবার সেটআপ করা হয়েছে। এটি আর বদলানো যাবে না।",
@@ -12927,6 +13104,10 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..d343935f1d5bf304c814a66395b4172e
 +        "Backup paused" to "ব্যাকআপ থামানো",
 +        "Upload complete" to "আপলোড শেষ",
 +        "Download complete" to "ডাউনলোড শেষ",
++        "Preparing download…" to "ডাউনলোড তৈরি হচ্ছে…",
++        "Saving to phone…" to "ফোনে সংরক্ষণ হচ্ছে…",
++        "Joining parts…" to "অংশ জোড়া হচ্ছে…",
++        "Verifying…" to "যাচাই হচ্ছে…",
 +        "Upload failed" to "আপলোড হয়নি",
 +        "Download failed" to "ডাউনলোড হয়নি",
 +        "File has no remote copy" to "ফাইলটির ক্লাউড কপি নেই",
@@ -13021,7 +13202,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..d343935f1d5bf304c814a66395b4172e
          "Auto backup off" to "ऑटो बैकअप बंद",
          "%1\$s backed-up files" to "%1\$s बैकअप की फ़ाइलें",
          "%1\$s backed-up files will be removed from this phone." to "%1\$s बैकअप की फ़ाइलें इस फ़ोन से हट जाएँगी।",
-@@ -1757,11 +2335,24 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -1757,11 +2339,24 @@ private val HINDI: Map<String, String> = mapOf(
          "Space freed" to "जगह खाली हुई",
          "Uploading to Telegram" to "टेलीग्राम पर चढ़ रहा है",
          "Waiting to continue" to "चलने के इंतज़ार में",
@@ -13046,7 +13227,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..d343935f1d5bf304c814a66395b4172e
          "Backup could not start. Please try again." to "बैकअप शुरू नहीं हो सका। फिर कोशिश करें।",
          "Clean up could not finish. Please try again." to "सफ़ाई पूरी नहीं हो सकी। फिर कोशिश करें।",
          // Audit fix D (2026-12-19): untranslated strings + onboarding text.
-@@ -1883,7 +2474,6 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -1883,7 +2478,6 @@ private val HINDI: Map<String, String> = mapOf(
          "Decrypt & Share" to "डिक्रिप्ट करके शेयर करें",
          "Couldn't decrypt this file. It stays encrypted safely." to "यह फ़ाइल डिक्रिप्ट नहीं हो सकी। यह सुरक्षित रूप से एन्क्रिप्ट ही है।",
          "Hiding %1\$s…" to "%1\$s छिपाई जा रही है…",
@@ -13054,7 +13235,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..d343935f1d5bf304c814a66395b4172e
          "This file is no longer on the phone. Nothing was hidden." to "यह फ़ाइल अब फ़ोन पर नहीं है। कुछ नहीं छिपाया गया।",
          "Hidden safely in your vault, but Android wouldn't remove the phone copy. It is still in your gallery — allow file access for Megh Drive, then hide it again to finish." to "वॉल्ट में सुरक्षित छिपा दी गई, लेकिन Android ने फ़ोन वाली कॉपी हटाने नहीं दी। यह अभी भी गैलरी में है — Megh Drive को फ़ाइल की अनुमति दें, फिर दोबारा छिपाकर पूरा करें।",
          "Couldn't put this file back in your phone gallery. It stays hidden safely." to "यह फ़ाइल फ़ोन गैलरी में वापस नहीं रख सके। यह सुरक्षित रूप से छिपी ही है।",
-@@ -1892,6 +2482,19 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -1892,6 +2486,19 @@ private val HINDI: Map<String, String> = mapOf(
          // Tutorial loading, Pro page.
          "Restore" to "वापस लाएँ",
          "Delete permanently" to "हमेशा के लिए मिटाएँ",
@@ -13074,7 +13255,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..d343935f1d5bf304c814a66395b4172e
          "\"%1\$s\" will be deleted forever. This cannot be undone." to "\"%1\$s\" हमेशा के लिए मिट जाएगी। यह वापस नहीं होगा।",
          "Restored" to "वापस लाया गया",
          "Deleted permanently" to "हमेशा के लिए मिटाया गया",
-@@ -1916,7 +2519,6 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -1916,7 +2523,6 @@ private val HINDI: Map<String, String> = mapOf(
          "Old Hidden files found" to "पुरानी छिपी फ़ाइलें मिलीं",
          "An old Hidden vault exists for this Telegram account, but it is not set up on this phone. Recovery setup cannot finish until you restore it or reset it." to "इस टेलीग्राम खाते में पुराना छिपा वॉल्ट है, लेकिन इस फ़ोन पर सेटअप नहीं है। उसे वापस लाए या रीसेट किए बिना वापसी सेटअप पूरा नहीं होगा।",
          "Restore keeps your old hidden files. Reset deletes them forever — they cannot be recovered." to "वापस लाने से पुरानी छिपी फ़ाइलें रहेंगी। रीसेट से वे हमेशा के लिए मिट जाएँगी — वापस नहीं मिलेंगी।",
@@ -13082,7 +13263,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..d343935f1d5bf304c814a66395b4172e
          "To restore, open Hidden files and use your recovery code." to "वापस लाने के लिए छिपी फ़ाइलें खोलकर अपना वापसी कोड इस्तेमाल करें।",
          "Reset old Hidden vault" to "पुराना छिपा वॉल्ट रीसेट करें",
          "Reset deletes the old Hidden vault and every file hidden in it, forever. This cannot be undone." to "रीसेट से पुराना छिपा वॉल्ट और उसमें छिपी हर फ़ाइल हमेशा के लिए मिट जाएगी। यह वापस नहीं होगा।",
-@@ -1935,18 +2537,58 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -1935,18 +2541,58 @@ private val HINDI: Map<String, String> = mapOf(
          "Pause all" to "सभी रोकें",
          "Transferring" to "भेजा जा रहा है",
          "%1\$s files · %2\$s left" to "%1\$s फ़ाइलें · %2\$s बाकी",
@@ -13143,7 +13324,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..d343935f1d5bf304c814a66395b4172e
          "PRO" to "प्रो",
          "Fingerprint / face unlock" to "उँगली के निशान / चेहरे से खोलना",
          "Hidden files" to "छिपी फ़ाइलें",
-@@ -2025,10 +2667,14 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -2025,10 +2671,14 @@ private val HINDI: Map<String, String> = mapOf(
          "Megh Drive needs permission to show your phone gallery." to "आपकी फ़ोन गैलरी दिखाने के लिए मेघ ड्राइव को अनुमति चाहिए।",
          "People" to "लोग",
          "Photos grouped by face" to "चेहरे के अनुसार फ़ोटो",
@@ -13158,7 +13339,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..d343935f1d5bf304c814a66395b4172e
          "Couldn't delete this photo. Android may need " to "यह फ़ोटो नहीं हटाई जा सकी। एंड्रॉइड को चाहिए हो सकता है ",
          "Waiting for your Telegram code. It will fill in by itself." to "आपके टेलीग्राम कोड का इंतज़ार हो रहा है। अपने-आप भर जाएगा।",
          "Megh Drive can read the login-code notification from Telegram " to "मेघ ड्राइव टेलीग्राम की लॉगिन-कोड सूचना पढ़ सकती है ",
-@@ -2041,11 +2687,14 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -2041,11 +2691,14 @@ private val HINDI: Map<String, String> = mapOf(
          "Account ID copied" to "खाता आईडी कॉपी हुई",
          "Library" to "संग्रह",
          "Saved on this phone" to "इस फ़ोन पर सहेजा",
@@ -13173,7 +13354,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..d343935f1d5bf304c814a66395b4172e
          "Help, contact and about" to "मदद, संपर्क और जानकारी",
          "PIN, fingerprint and private vault" to "पिन, उँगली का निशान और निजी तिजोरी",
          "A locked place for your private files" to "आपकी निजी फ़ाइलों की बंद जगह",
-@@ -2067,6 +2716,8 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -2067,6 +2720,8 @@ private val HINDI: Map<String, String> = mapOf(
          "New photos upload by themselves" to "नई फ़ोटो अपने-आप अपलोड होती हैं",
          "WHAT TO BACK UP" to "क्या बैकअप होगा",
          "Advanced" to "उन्नत",
@@ -13182,7 +13363,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..d343935f1d5bf304c814a66395b4172e
          "Wi-Fi only, charging & more" to "सिर्फ़ वाई-फ़ाई, चार्ज और बहुत कुछ",
          "These rules are for Auto backup only" to "ये नियम सिर्फ़ अपने-आप बैकअप के लिए हैं",
          "Wi-Fi only" to "सिर्फ़ वाई-फ़ाई",
-@@ -2124,6 +2775,16 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -2124,6 +2779,16 @@ private val HINDI: Map<String, String> = mapOf(
          "Syncing your drive…" to "आपकी ड्राइव मिलाई जा रही है…",
          "Finish setup" to "व्यवस्था खत्म करें",
          "Share link" to "साझा लिंक",
@@ -13199,7 +13380,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..d343935f1d5bf304c814a66395b4172e
          "Preview only (download off)" to "सिर्फ़ झलक (डाउनलोड बंद)",
          "They can watch or view, but cannot download or forward." to "वे देख सकेंगे, पर डाउनलोड या आगे नहीं भेज सकेंगे।",
          "Waiting" to "इंतज़ार हो रहा है",
-@@ -2174,6 +2835,7 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -2174,6 +2839,7 @@ private val HINDI: Map<String, String> = mapOf(
          "Cancel transfer" to "स्थानांतरण रद्द करें",
          "That address is not on your Wi-Fi. Both phones must be on the same Wi-Fi." to "वह पता आपके वाई-फ़ाई पर नहीं है। दोनों फ़ोन एक ही वाई-फ़ाई पर होने चाहिए।",
          "Too many wrong PIN tries. Receiving stopped — start again for a new PIN." to "गलत पिन बहुत बार दिया गया। लेना रुका — नए पिन के लिए फिर शुरू करें।",
@@ -13207,7 +13388,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..d343935f1d5bf304c814a66395b4172e
          "You declined the transfer. Still waiting if they try again." to "आपने स्थानांतरण मना किया। वे फिर कोशिश करें तो अभी भी इंतज़ार हो रहा है।",
          "Checking Refer & Earn…" to "बुलाएँ और कमाएँ देखा जा रहा है…",
          "One moment — loading your invite details." to "एक पल — आपके बुलावे की जानकारी लोड हो रही है।",
-@@ -2361,7 +3023,7 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -2361,7 +3027,7 @@ private val HINDI: Map<String, String> = mapOf(
          "%1\$s days of Megh Drive Pro were added to your account." to "आपके खाते में %1\$s दिन का मेघ ड्राइव प्रो जोड़ा गया।",
          "Rewards claimed so far: %1\$s " to "अब तक लिए इनाम: %1\$s ",
          "Referral Pro is active until %1\$s." to "बुलावे का प्रो %1\$s तक चालू है।",
@@ -13216,7 +13397,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..d343935f1d5bf304c814a66395b4172e
          "%1\$s file(s) · %2\$s total" to "%1\$s फ़ाइलें · कुल %2\$s",
          "password" to "पासवर्ड",
          "now" to "अभी",
-@@ -2384,6 +3046,7 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -2384,6 +3050,7 @@ private val HINDI: Map<String, String> = mapOf(
          "Block screenshots also hides the app in recent apps." to "स्क्रीनशॉट रोकने से हाल के ऐप में भी ऐप छिपा रहता है।",
          "Use it if other people can touch your phone." to "दूसरे आपका फ़ोन छू सकें तो इसका इस्तेमाल करें।",
          "PIN or fingerprint" to "पिन या उँगली का निशान",
@@ -13224,7 +13405,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..d343935f1d5bf304c814a66395b4172e
          "Also hidden in recent apps" to "हाल के ऐप में भी छिपा",
          "Needed before Hidden files or Encrypt." to "छिपी फ़ाइलों या एन्क्रिप्ट से पहले ज़रूरी है।",
          "Lose Gmail, Telegram or Authenticator = no recovery." to "जीमेल, टेलीग्राम या ऑथेंटिकेटर खोया = वापसी नहीं होगी।",
-@@ -2515,7 +3178,7 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -2515,7 +3182,7 @@ private val HINDI: Map<String, String> = mapOf(
          "Restore with recovery code" to "वापसी कोड से वापस लाएँ",
          "Hidden files need the one-time Gmail, Telegram and Authenticator recovery setup before they can be turned on. Open More → Security to check recovery setup. Existing Hidden files are not changed." to "छिपी फ़ाइलें चालू करने से पहले एक बार की जीमेल, टेलीग्राम और ऑथेंटिकेटर वापसी व्यवस्था चाहिए। व्यवस्था देखने के लिए और → सुरक्षा खोलें। पुरानी छिपी फ़ाइलें नहीं बदलेंगी।",
          "Preparing your encrypted vault…" to "आपकी एन्क्रिप्ट तिजोरी तैयार हो रही है…",
@@ -13233,7 +13414,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..d343935f1d5bf304c814a66395b4172e
          "Create a 6-digit Hidden PIN" to "6 अंकों का छिपाने का पिन बनाएँ",
          "Only for Hidden files" to "सिर्फ़ छिपी फ़ाइलों के लिए",
          "Enter it again" to "फिर दें",
-@@ -2600,6 +3263,8 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -2600,6 +3267,8 @@ private val HINDI: Map<String, String> = mapOf(
          "Couldn't download this file to hide it. The original is untouched." to "छिपाने के लिए यह फ़ाइल नहीं उतर सकी। मूल अछूता है।",
          "Downloading took too long. The original is untouched — try again." to "उतारने में बहुत समय लगा। मूल अछूता है — फिर कोशिश करें।",
          "Not enough free space on this phone to hide this file safely. Free some space and try again. The original is untouched." to "सुरक्षित रूप से यह फ़ाइल छिपाने के लिए फ़ोन में पर्याप्त खाली जगह नहीं है। कुछ जगह खाली करके फिर कोशिश करें। मूल अछूता है।",
@@ -13242,7 +13423,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..d343935f1d5bf304c814a66395b4172e
          "Couldn't unhide this file. It stays hidden safely." to "यह फ़ाइल छिपाने से नहीं निकल सकी। यह सुरक्षित छिपी है।",
          "This hidden file couldn't be opened. It stays hidden safely." to "यह छिपी फ़ाइल नहीं खुल सकी। यह सुरक्षित छिपी है।",
          "The encrypted copy couldn't be found in Telegram. It stays hidden." to "टेलीग्राम में एन्क्रिप्ट प्रति नहीं मिली। यह छिपी है।",
-@@ -2629,6 +3294,7 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -2629,6 +3298,7 @@ private val HINDI: Map<String, String> = mapOf(
          "Send a code to my Telegram" to "मेरे टेलीग्राम पर कोड भेजें",
          "We'll send a 6-digit code to your Saved Messages" to "हम आपके सहेजे संदेशों में 6 अंकों का कोड भेजेंगे",
          "Use my recovery code" to "मेरा वापसी कोड इस्तेमाल करें",
@@ -13250,7 +13431,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..d343935f1d5bf304c814a66395b4172e
          "Find your recovery code in Telegram → Saved Messages" to "टेलीग्राम → सहेजे संदेशों में वापसी कोड मिलेगा",
          "Enter the code" to "कोड दें",
          "Enter recovery code" to "वापसी कोड दें",
-@@ -2658,7 +3324,7 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -2658,7 +3328,7 @@ private val HINDI: Map<String, String> = mapOf(
          "Your recovery code is in Telegram → Saved Messages and the key backup is saved. Anyone with your Telegram can read that message, so keep your Telegram account safe." to "आपका वापसी कोड टेलीग्राम → सहेजे संदेशों में है, चाबी का बैकअप भी सहेजा गया। जिसके पास आपका टेलीग्राम होगा वह वह संदेश पढ़ सकेगा, इसलिए टेलीग्राम खाता सुरक्षित रखें।",
          "Copy the code and keep it somewhere safe. If this phone and the code are both lost, encrypted files cannot be opened again." to "कोड कॉपी करके सुरक्षित जगह रखें। यह फ़ोन और कोड दोनों खो गए तो एन्क्रिप्ट फ़ाइलें फिर नहीं खुलेंगी।",
          "Sending…" to "भेजा जा रहा है…",
@@ -13259,7 +13440,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..d343935f1d5bf304c814a66395b4172e
          "Your code is ready above, but saving it to your cloud did not finish. Encryption stays off until the save is verified — tap retry below." to "आपका कोड ऊपर तैयार है, पर क्लाउड में सहेजना पूरा नहीं हुआ। सहेजना जाँचा न जाए तब तक एन्क्रिप्शन बंद रहेगा — नीचे फिर कोशिश दबाएँ।",
          "Saving your recovery code to your cloud… encryption turns on only after that save is verified." to "आपका वापसी कोड क्लाउड में सहेजा जा रहा है… सहेजना जाँचने के बाद ही एन्क्रिप्शन चालू होगा।",
          "Please wait for the cloud save to finish, or tap retry if it failed. Encryption is still off." to "क्लाउड में सहेजना पूरा होने की प्रतीक्षा करें, या असफल हो तो फिर कोशिश दबाएँ। एन्क्रिप्शन अभी बंद है।",
-@@ -3038,6 +3704,13 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -3038,6 +3708,13 @@ private val HINDI: Map<String, String> = mapOf(
          "Opening…" to "खुल रहा है…",
          "Downloading for offline…" to "ऑफ़लाइन के लिए डाउनलोड हो रहा है…",
          "Could not open this file." to "यह फ़ाइल नहीं खुल सकी।",
@@ -13273,7 +13454,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..d343935f1d5bf304c814a66395b4172e
          "Added to backup queue — see Queue above." to "बैकअप कतार में जुड़ गया — ऊपर कतार देखें।",
          "then tap \"Backup to my cloud\"." to "फिर \"मेरे क्लाउड में बैकअप करें\" दबाएँ।",
          "from where they stopped." to "जहाँ रुके थे वहाँ से।",
-@@ -3053,7 +3726,7 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -3053,7 +3730,7 @@ private val HINDI: Map<String, String> = mapOf(
          " · %1\$s members" to " · %1\$s सदस्य",
          " · Protected" to " · सुरक्षित",
          "%1\$s selected · %2\$s" to "%1\$s चुनी गईं · %2\$s",
@@ -13282,7 +13463,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..d343935f1d5bf304c814a66395b4172e
          " · Premium (4 GB uploads)" to " · प्रीमियम (4 जीबी अपलोड)",
          "Not connected" to "जुड़ा नहीं है",
          "Checking files…" to "फ़ाइलें देखी जा रही हैं…",
-@@ -3079,6 +3752,18 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -3079,6 +3756,18 @@ private val HINDI: Map<String, String> = mapOf(
          "Tap to see your recovery code" to "अपना वापसी कोड देखने के लिए दबाएँ",
          "%1\$s files left" to "%1\$s फ़ाइलें बाकी",
          "%1\$s of %2\$s files backed up" to "%1\$s / %2\$s फ़ाइलें बैकअप हुईं",
@@ -13301,7 +13482,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..d343935f1d5bf304c814a66395b4172e
          "%1\$s h" to "%1\$s घंटे",
          "%1\$s min" to "%1\$s मिनट",
          "%1\$s d" to "%1\$s दिन",
-@@ -3199,6 +3884,7 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -3199,6 +3888,7 @@ private val HINDI: Map<String, String> = mapOf(
          "Your payment was approved. Megh Drive Pro is now active." to "आपका भुगतान मंज़ूर हो गया। मेघ ड्राइव प्रो अब चालू है।",
          "Payment not approved" to "भुगतान मंज़ूर नहीं हुआ",
          "Your Pro plan ends in 3 days" to "आपकी प्रो योजना 3 दिन में ख़त्म होगी",
@@ -13309,7 +13490,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..d343935f1d5bf304c814a66395b4172e
          "Renew now to keep Pro — new time is added after your current expiry." to "प्रो रखने के लिए अभी नवीनीकरण करें — नया समय मौजूदा समय-सीमा के बाद जुड़ेगा।",
          "Your Pro plan ends tomorrow" to "आपकी प्रो योजना कल ख़त्म होगी",
          "Your Pro plan has expired" to "आपकी प्रो योजना का समय ख़त्म हो गया",
-@@ -3260,6 +3946,7 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -3260,6 +3950,7 @@ private val HINDI: Map<String, String> = mapOf(
          "%1\$s · Coming soon" to "%1\$s · जल्द आ रहा है",
          "Megh Drive v%1\$s · Grafexo Global App Development" to "मेघ ड्राइव संस्करण %1\$s · ग्राफ़ेक्सो ग्लोबल ऐप डेवलपमेंट",
          "Automatic backup is off." to "अपने आप बैकअप बंद है।",
@@ -13317,7 +13498,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..d343935f1d5bf304c814a66395b4172e
          "No backup folders selected. Pick folders in Settings, or upload files from Files." to "कोई बैकअप फ़ोल्डर नहीं चुना गया। सेटिंग्स में फ़ोल्डर चुनें, या फ़ाइलों से अपलोड करें।",
          "This channel already holds a key backup, and this device has no key yet. Restore the existing backup with its passphrase first, or files encrypted with the old key can never be decrypted." to "इस चैनल में पहले से चाबी का बैकअप है, और इस डिवाइस में अभी चाबी नहीं है। पहले पासफ़्रेज़ से मौजूद बैकअप वापस लाएँ, वरना पुरानी चाबी से एन्क्रिप्ट फ़ाइलें कभी नहीं खुलेंगी।",
          "Key backup upload did not complete" to "चाबी के बैकअप का अपलोड पूरा नहीं हुआ",
-@@ -3281,6 +3968,20 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -3281,6 +3972,20 @@ private val HINDI: Map<String, String> = mapOf(
          "Waiting for approval" to "मंज़ूरी की प्रतीक्षा में",
          "FREE" to "मुफ़्त",
          "Download" to "उतारना",
@@ -13338,7 +13519,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..d343935f1d5bf304c814a66395b4172e
          "Pro" to "प्रो",
          "Background music" to "पीछे का गाना",
          "Recovery setup is not available yet. Hidden files and encrypted uploads cannot be turned on until it is ready." to "वापसी की व्यवस्था अभी उपलब्ध नहीं है। तैयार होने तक छिपी फ़ाइलें और एन्क्रिप्ट अपलोड चालू नहीं हो सकते।",
-@@ -3291,7 +3992,7 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -3291,7 +3996,7 @@ private val HINDI: Map<String, String> = mapOf(
          "Recovery setup is not available yet. Please try again later." to "वापसी की व्यवस्था अभी उपलब्ध नहीं है। बाद में फिर कोशिश करें।",
          "That code is not correct. Check and try again." to "वह कोड सही नहीं है। देखकर फिर कोशिश करें।",
          "That code has expired. Send a new code." to "उस कोड का समय ख़त्म हो गया। नया कोड भेजें।",
@@ -13347,7 +13528,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..d343935f1d5bf304c814a66395b4172e
          "Too many wrong tries. Wait a while, then start again." to "बहुत बार गलत कोशिश हुई। कुछ देर प्रतीक्षा करके फिर शुरू करें।",
          "Please wait a minute before sending another code." to "एक और कोड भेजने से पहले एक मिनट प्रतीक्षा करें।",
          "Open the Megh Drive bot in Telegram and tap Start first, then come back." to "टेलीग्राम में मेघ ड्राइव बॉट खोलकर पहले Start दबाएँ, फिर लौट आएँ।",
-@@ -3311,6 +4012,7 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -3311,6 +4016,7 @@ private val HINDI: Map<String, String> = mapOf(
          "Enter your Gmail address." to "अपना जीमेल पता दें।",
          "Enter the new Gmail address." to "नया जीमेल पता दें।",
          "Send the Gmail code first." to "पहले जीमेल कोड भेजें।",
@@ -13355,7 +13536,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..d343935f1d5bf304c814a66395b4172e
          "Verify your Gmail first." to "पहले जीमेल जाँचें।",
          "Enter the Telegram code and continue." to "टेलीग्राम कोड देकर आगे बढ़ें।",
          "Verify Gmail and Telegram first." to "पहले जीमेल और टेलीग्राम जाँचें।",
-@@ -3380,6 +4082,16 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -3380,6 +4086,16 @@ private val HINDI: Map<String, String> = mapOf(
          "Telegram sent a code to your other devices. It will fill in by itself." to "टेलीग्राम ने आपके दूसरे डिवाइस पर कोड भेजा है। वह अपने आप भर जाएगा।",
          "Telegram sent a code to your other devices." to "टेलीग्राम ने आपके दूसरे डिवाइस पर कोड भेजा है।",
          "Checking your plan…" to "आपका प्लान जाँचा जा रहा है…",
@@ -13372,7 +13553,7 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..d343935f1d5bf304c814a66395b4172e
          "One moment — checking with the server." to "एक पल — सर्वर से जाँच हो रही है।",
          // Fix 3 (2026-12-19): one-time Authenticator re-setup in recovery.
          "Set up Authenticator again" to "ऑथेंटिकेटर फिर से सेटअप करें",
-@@ -3387,4 +4099,72 @@ private val HINDI: Map<String, String> = mapOf(
+@@ -3387,4 +4103,76 @@ private val HINDI: Map<String, String> = mapOf(
          "After the 24-hour wait, only this new Authenticator entry will work. Keep it safe." to "24 घंटे की प्रतीक्षा के बाद सिर्फ़ यही नई ऑथेंटिकेटर एंट्री काम करेगी। इसे सुरक्षित रखें।",
          "Confirm and start recovery" to "पक्का करके वापसी शुरू करें",
          "Authenticator was already set up again once. It cannot be changed again." to "ऑथेंटिकेटर पहले ही एक बार फिर से सेटअप किया जा चुका है। इसे फिर नहीं बदला जा सकता।",
@@ -13400,6 +13581,10 @@ index cf8bbd297981099e38dfb52c1835bd3d4128cdb8..d343935f1d5bf304c814a66395b4172e
 +        "Backup paused" to "बैकअप रुका हुआ",
 +        "Upload complete" to "अपलोड खत्म",
 +        "Download complete" to "डाउनलोड खत्म",
++        "Preparing download…" to "डाउनलोड तैयार हो रहा है…",
++        "Saving to phone…" to "फ़ोन में सहेजा जा रहा है…",
++        "Joining parts…" to "हिस्से जोड़े जा रहे हैं…",
++        "Verifying…" to "जाँच हो रही है…",
 +        "Upload failed" to "अपलोड नहीं हुआ",
 +        "Download failed" to "डाउनलोड नहीं हुआ",
 +        "File has no remote copy" to "फ़ाइल की क्लाउड कॉपी नहीं है",
@@ -16555,10 +16740,10 @@ index 0000000000000000000000000000000000000000..3f73ced2668f498ace2b2acaa2f706b1
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/duplicates/DuplicatesViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/duplicates/DuplicatesViewModel.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..0da1a6f38bbcaa2aae66fcde3a750cf161f8259d
+index 0000000000000000000000000000000000000000..813582162497bc38269ffa6af3535a1868b63ec6
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/duplicates/DuplicatesViewModel.kt
-@@ -0,0 +1,561 @@
+@@ -0,0 +1,565 @@
 +package com.drdisagree.teledrive.presentation.duplicates
 +
 +import androidx.lifecycle.ViewModel
@@ -16569,6 +16754,7 @@ index 0000000000000000000000000000000000000000..0da1a6f38bbcaa2aae66fcde3a750cf1
 +import com.drdisagree.teledrive.domain.repository.TrashRepository
 +import com.drdisagree.teledrive.domain.usecase.MakeAvailableOfflineUseCase
 +import com.drdisagree.teledrive.presentation.common.UiText
++import com.drdisagree.teledrive.presentation.common.DownloadSheetRequests
 +import com.drdisagree.teledrive.presentation.common.UserNotices
 +import com.drdisagree.teledrive.presentation.common.offlineDownloadFeedback
 +import com.drdisagree.teledrive.presentation.common.toUiText
@@ -16845,17 +17031,20 @@ index 0000000000000000000000000000000000000000..0da1a6f38bbcaa2aae66fcde3a750cf1
 +    /** ⋮ on a copy: keep it on this phone (downloads if needed), or stop. */
 +    fun setOffline(fileId: String, available: Boolean) {
 +        viewModelScope.launch {
++            val batchStartedAtMs =
++                if (available) DownloadSheetRequests.beginPreparing() else 0L
 +            try {
 +                val result = withContext(Dispatchers.IO) {
 +                    makeAvailableOffline(listOf(fileId), available = available)
 +                }
 +                // Never silent (item 31): sheet when queued, the
 +                // real reason when not (fix22).
-+                offlineDownloadFeedback(result, available)
++                offlineDownloadFeedback(result, available, batchStartedAtMs)
 +                    ?.let { notices.post(it) }
 +            } catch (e: CancellationException) {
 +                throw e
 +            } catch (e: Exception) {
++                DownloadSheetRequests.cancelPreparing(batchStartedAtMs)
 +                notices.post(UiText.Resource(Res.string.error_unknown))
 +            }
 +        }
@@ -18715,22 +18904,23 @@ index 954f7d0ce588b0235fd9afbf039d1b8ebd8e1b0a..693f555129bd2fae2d72b68991a6743f
      val folderSelection: Set<String> = emptySet(),
      val viewMode: ViewMode = ViewMode.GRID,
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesViewModel.kt
-index b5cad2e11c01358e58e8e97d8b06e5559d833929..cd77e9e746f2767ac6ee4ce6a77b4f6b51be9966 100644
+index b5cad2e11c01358e58e8e97d8b06e5559d833929..6a991f9c5c527f525135bb46aec13c7097a10295 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesViewModel.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/files/FilesViewModel.kt
-@@ -1,5 +1,11 @@
+@@ -1,5 +1,12 @@
  package com.drdisagree.teledrive.presentation.files
  
 +import com.drdisagree.teledrive.core.common.safeCoroutineExceptionHandler
 +
 +import com.drdisagree.teledrive.presentation.common.trf
++import com.drdisagree.teledrive.presentation.common.DownloadSheetRequests
 +
 +import com.drdisagree.teledrive.presentation.common.tr
 +
  import com.drdisagree.teledrive.core.files.MergedFolders
  import androidx.lifecycle.SavedStateHandle
  import androidx.lifecycle.ViewModel
-@@ -7,6 +13,7 @@ import androidx.lifecycle.viewModelScope
+@@ -7,6 +14,7 @@ import androidx.lifecycle.viewModelScope
  import androidx.navigation.toRoute
  import androidx.paging.PagingData
  import androidx.paging.cachedIn
@@ -18738,7 +18928,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..cd77e9e746f2767ac6ee4ce6a77b4f6b
  import com.drdisagree.teledrive.core.common.AppResult
  import com.drdisagree.teledrive.core.files.DeleteConsentRequest
  import com.drdisagree.teledrive.core.files.FileImporter
-@@ -29,6 +36,9 @@ import com.drdisagree.teledrive.domain.usecase.MakeAvailableOfflineUseCase
+@@ -29,6 +37,9 @@ import com.drdisagree.teledrive.domain.usecase.MakeAvailableOfflineUseCase
  import com.drdisagree.teledrive.presentation.common.ListPosition
  import com.drdisagree.teledrive.presentation.common.UiText
  import com.drdisagree.teledrive.presentation.common.UserNotices
@@ -18748,7 +18938,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..cd77e9e746f2767ac6ee4ce6a77b4f6b
  import com.drdisagree.teledrive.presentation.common.toUiText
  import com.drdisagree.teledrive.presentation.components.GridZoomLevel
  import com.drdisagree.teledrive.presentation.components.SelectionCapabilities
-@@ -36,6 +46,7 @@ import com.drdisagree.teledrive.presentation.components.zoomedIn
+@@ -36,6 +47,7 @@ import com.drdisagree.teledrive.presentation.components.zoomedIn
  import com.drdisagree.teledrive.presentation.components.zoomedOut
  import com.drdisagree.teledrive.presentation.navigation.Route
  import com.drdisagree.teledrive.resources.Res
@@ -18756,7 +18946,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..cd77e9e746f2767ac6ee4ce6a77b4f6b
  import com.drdisagree.teledrive.resources.files_copied_all
  import com.drdisagree.teledrive.resources.files_copied_partial
  import com.drdisagree.teledrive.resources.files_cut_count
-@@ -50,7 +61,6 @@ import com.drdisagree.teledrive.resources.files_import_uploading_duplicates
+@@ -50,7 +62,6 @@ import com.drdisagree.teledrive.resources.files_import_uploading_duplicates
  import com.drdisagree.teledrive.resources.files_import_uploading_failed
  import com.drdisagree.teledrive.resources.files_import_uploading_restored
  import com.drdisagree.teledrive.resources.files_moving_to_trash
@@ -18764,7 +18954,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..cd77e9e746f2767ac6ee4ce6a77b4f6b
  import com.drdisagree.teledrive.resources.files_queued_for_upload
  import com.drdisagree.teledrive.resources.files_queued_partial
  import com.drdisagree.teledrive.resources.files_kept_offline_copies
-@@ -71,6 +81,7 @@ import kotlinx.coroutines.NonCancellable
+@@ -71,6 +82,7 @@ import kotlinx.coroutines.NonCancellable
  import kotlinx.coroutines.SupervisorJob
  import kotlinx.coroutines.delay
  import kotlinx.coroutines.flow.Flow
@@ -18772,7 +18962,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..cd77e9e746f2767ac6ee4ce6a77b4f6b
  import kotlinx.coroutines.flow.MutableSharedFlow
  import kotlinx.coroutines.flow.MutableStateFlow
  import kotlinx.coroutines.flow.SharingStarted
-@@ -105,7 +116,9 @@ class FilesViewModel(
+@@ -105,7 +117,9 @@ class FilesViewModel(
      private val makeAvailableOffline: MakeAvailableOfflineUseCase,
      private val clipboard: FileClipboard,
      private val notices: UserNotices,
@@ -18783,7 +18973,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..cd77e9e746f2767ac6ee4ce6a77b4f6b
  ) : ViewModel() {
  
      private val folderId: String? = savedStateHandle.toRoute<Route.Files>().folderId
-@@ -127,6 +140,14 @@ class FilesViewModel(
+@@ -127,6 +141,14 @@ class FilesViewModel(
      private val _messages = MutableSharedFlow<UiText>(extraBufferCapacity = 8)
      val messages = _messages.asSharedFlow()
  
@@ -18798,7 +18988,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..cd77e9e746f2767ac6ee4ce6a77b4f6b
      private val _folderInfoTarget = MutableStateFlow<DriveFolder?>(null)
      val folderInfoTarget: StateFlow<DriveFolder?> = _folderInfoTarget.asStateFlow()
  
-@@ -145,6 +166,19 @@ class FilesViewModel(
+@@ -145,6 +167,19 @@ class FilesViewModel(
      private val _refreshing = MutableStateFlow(false)
      val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
  
@@ -18818,7 +19008,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..cd77e9e746f2767ac6ee4ce6a77b4f6b
      fun refresh() {
          if (_refreshing.value) return
          _refreshing.update { true }
-@@ -194,16 +228,38 @@ class FilesViewModel(
+@@ -194,16 +229,38 @@ class FilesViewModel(
       * Follows the selected rows, so an action taken from the menu updates the menu that is still
       * open.
       */
@@ -18860,7 +19050,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..cd77e9e746f2767ac6ee4ce6a77b4f6b
                      )
                  }
              }
-@@ -233,6 +289,10 @@ class FilesViewModel(
+@@ -233,6 +290,10 @@ class FilesViewModel(
                  ?: UiText.Resource(Res.string.files_root_name),
              breadcrumbs = breadcrumbsFor(folder),
              folders = folders,
@@ -18871,7 +19061,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..cd77e9e746f2767ac6ee4ce6a77b4f6b
              selection = selected,
              folderSelection = selectedFolders,
              viewMode = prefs.viewMode,
-@@ -244,7 +304,22 @@ class FilesViewModel(
+@@ -244,7 +305,22 @@ class FilesViewModel(
              folderGone = folderId != null && (folder == null || folder.isTrashed),
              capabilities = capabilities
          )
@@ -18895,7 +19085,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..cd77e9e746f2767ac6ee4ce6a77b4f6b
  
      private var folderGoneNoticed = false
  
-@@ -342,6 +417,17 @@ class FilesViewModel(
+@@ -342,6 +418,17 @@ class FilesViewModel(
          rangeBase = null
      }
  
@@ -18913,7 +19103,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..cd77e9e746f2767ac6ee4ce6a77b4f6b
      fun zoomIn() = applyZoom(GridZoomLevel::zoomedIn)
  
      fun zoomOut() = applyZoom(GridZoomLevel::zoomedOut)
-@@ -430,30 +516,121 @@ class FilesViewModel(
+@@ -430,30 +517,121 @@ class FilesViewModel(
          clearSelection()
          _working.value = UiText.Resource(Res.string.files_moving_to_trash, total)
          viewModelScope.launch {
@@ -19048,7 +19238,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..cd77e9e746f2767ac6ee4ce6a77b4f6b
          }
      }
  
-@@ -462,24 +639,63 @@ class FilesViewModel(
+@@ -462,24 +640,65 @@ class FilesViewModel(
          val folderIds = folderSelection.value.toList()
          clearSelection()
          viewModelScope.launch {
@@ -19075,7 +19265,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..cd77e9e746f2767ac6ee4ce6a77b4f6b
 +                        (it.id !in explicit && it.isEncrypted)
 +                }
 +            val blocked = blockedFiles.map { it.id }.toSet()
-+            val batchStartedAtMs = System.currentTimeMillis()
++            val batchStartedAtMs = DownloadSheetRequests.beginPreparing()
 +            var queued = 0
 +            // Fix25 item 29: skipped hidden/encrypted files are
 +            // explained by their own message below, not counted
@@ -19119,33 +19309,38 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..cd77e9e746f2767ac6ee4ce6a77b4f6b
 +                // when not, never a bare failed count.
 +                phoneDownloadFeedback(queued, failures, firstError, batchStartedAtMs)
 +                    ?.let { _messages.tryEmit(it) }
++            } else {
++                DownloadSheetRequests.cancelPreparing(batchStartedAtMs)
 +            }
          }
      }
  
-@@ -488,10 +704,18 @@ class FilesViewModel(
+@@ -488,10 +707,21 @@ class FilesViewModel(
          val folderIds = folderSelection.value.toList()
          clearSelection()
          viewModelScope.launch {
 -            val queued = makeAvailableOffline(ids, folderIds, available)
 -            if (queued > 0) {
 -                _messages.tryEmit(UiText.Resource(Res.string.files_queued_for_download, queued))
++            val batchStartedAtMs =
++                if (available) DownloadSheetRequests.beginPreparing() else 0L
 +            val result = try {
 +                makeAvailableOffline(ids, folderIds, available)
 +            } catch (e: kotlinx.coroutines.CancellationException) {
 +                throw e
 +            } catch (e: Exception) {
++                DownloadSheetRequests.cancelPreparing(batchStartedAtMs)
 +                _messages.tryEmit(
 +                    UiText.Plain(tr("Couldn't change offline. Please try again."))
 +                )
 +                return@launch
              }
-+            offlineDownloadFeedback(result, available)
++            offlineDownloadFeedback(result, available, batchStartedAtMs)
 +                ?.let { _messages.tryEmit(it) }
          }
      }
  
-@@ -510,8 +734,15 @@ class FilesViewModel(
+@@ -510,8 +740,15 @@ class FilesViewModel(
          val folderIds = folderSelection.value.toList()
          clearSelection()
          viewModelScope.launch {
@@ -19163,7 +19358,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..cd77e9e746f2767ac6ee4ce6a77b4f6b
          }
      }
  
-@@ -578,13 +809,21 @@ class FilesViewModel(
+@@ -578,13 +815,21 @@ class FilesViewModel(
          _copying.update { true }
          viewModelScope.launch {
              when (val result = fileRepository.copyFiles(ids, targetFolderId)) {
@@ -19187,7 +19382,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..cd77e9e746f2767ac6ee4ce6a77b4f6b
  
                  is AppResult.Failure -> _messages.tryEmit(result.error.toUiText())
              }
-@@ -593,7 +832,8 @@ class FilesViewModel(
+@@ -593,7 +838,8 @@ class FilesViewModel(
      }
  
      suspend fun childFolders(parentId: String?): List<DriveFolder> =
@@ -19197,7 +19392,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..cd77e9e746f2767ac6ee4ce6a77b4f6b
  
      suspend fun folderName(id: String): String =
          fileRepository.getFolder(id)?.name.orEmpty()
-@@ -658,7 +898,7 @@ class FilesViewModel(
+@@ -658,7 +904,7 @@ class FilesViewModel(
       * Imports run outside viewModelScope: preparing a large pick can take
       * minutes, and leaving this screen must not silently cancel it.
       */
@@ -19206,7 +19401,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..cd77e9e746f2767ac6ee4ce6a77b4f6b
  
      private val _folderConflict = MutableStateFlow<FolderConflict?>(null)
      val folderConflict: StateFlow<FolderConflict?> = _folderConflict.asStateFlow()
-@@ -710,6 +950,12 @@ class FilesViewModel(
+@@ -710,6 +956,12 @@ class FilesViewModel(
      val fileConflict: StateFlow<FileConflict?> = _fileConflict.asStateFlow()
  
      private suspend fun runImport(sources: List<ImportSource>, target: String?) {
@@ -19219,7 +19414,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..cd77e9e746f2767ac6ee4ce6a77b4f6b
          _messages.tryEmit(UiText.Resource(Res.string.files_import_preparing))
          var imported = 0
          var restored = 0
-@@ -717,17 +963,92 @@ class FilesViewModel(
+@@ -717,17 +969,92 @@ class FilesViewModel(
          var copied = 0
          var failed = 0
          val clashes = mutableListOf<PendingImport>()
@@ -19315,7 +19510,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..cd77e9e746f2767ac6ee4ce6a77b4f6b
              if (existing != null) {
                  if (existing.folderId == destination) {
                      duplicates++
-@@ -754,17 +1075,53 @@ class FilesViewModel(
+@@ -754,17 +1081,53 @@ class FilesViewModel(
          }
          if (imported + restored + duplicates + copied + failed > 0) {
              _messages.tryEmit(importSummary(imported, restored, duplicates, copied, failed))
@@ -19372,7 +19567,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..cd77e9e746f2767ac6ee4ce6a77b4f6b
              }
  
              is AppResult.Failure -> {
-@@ -781,20 +1138,46 @@ class FilesViewModel(
+@@ -781,20 +1144,46 @@ class FilesViewModel(
          val conflict = _fileConflict.getAndUpdate { null } ?: return
          importScope.launch {
              if (replace) {
@@ -19424,7 +19619,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..cd77e9e746f2767ac6ee4ce6a77b4f6b
          }
      }
  
-@@ -810,6 +1193,12 @@ class FilesViewModel(
+@@ -810,6 +1199,12 @@ class FilesViewModel(
          copied: Int,
          failed: Int
      ): UiText = when {
@@ -19437,7 +19632,7 @@ index b5cad2e11c01358e58e8e97d8b06e5559d833929..cd77e9e746f2767ac6ee4ce6a77b4f6b
          imported == 0 && restored == 0 && duplicates == 0 && copied > 0 ->
              UiText.Resource(Res.string.files_import_copied, copied)
  
-@@ -899,7 +1288,8 @@ class FilesViewModel(
+@@ -899,7 +1294,8 @@ class FilesViewModel(
      }
  
      companion object {
@@ -21470,20 +21665,21 @@ index f657f8f0339d32c1847f06a54e3cd6f934601aa7..59cc8d8adfb996aca0d67e0231329b2e
      ALBUMS(Res.string.gallery_tab_albums)
  }
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryViewModel.kt
-index 40427e3b267312176a9d3ea662381f918eb3108c..d6ce63554b0d2a3068df8571ad16813d8a98f73f 100644
+index 40427e3b267312176a9d3ea662381f918eb3108c..5a86cb0013e899445f8c94d6102a970c9d627c39 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryViewModel.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/gallery/GalleryViewModel.kt
-@@ -1,5 +1,9 @@
+@@ -1,5 +1,10 @@
  package com.drdisagree.teledrive.presentation.gallery
  
 +import com.drdisagree.teledrive.presentation.common.trf
++import com.drdisagree.teledrive.presentation.common.DownloadSheetRequests
 +
 +import com.drdisagree.teledrive.presentation.common.tr
 +
  import androidx.lifecycle.SavedStateHandle
  import androidx.lifecycle.ViewModel
  import androidx.lifecycle.viewModelScope
-@@ -27,6 +31,9 @@ import com.drdisagree.teledrive.domain.usecase.MakeAvailableOfflineUseCase
+@@ -27,6 +32,9 @@ import com.drdisagree.teledrive.domain.usecase.MakeAvailableOfflineUseCase
  import com.drdisagree.teledrive.presentation.common.Formatters
  import com.drdisagree.teledrive.presentation.common.ListPosition
  import com.drdisagree.teledrive.presentation.common.UiText
@@ -21493,7 +21689,7 @@ index 40427e3b267312176a9d3ea662381f918eb3108c..d6ce63554b0d2a3068df8571ad16813d
  import com.drdisagree.teledrive.presentation.common.toUiText
  import com.drdisagree.teledrive.presentation.components.GridZoomLevel
  import com.drdisagree.teledrive.presentation.components.MAX_GRID_COLUMNS
-@@ -40,11 +47,14 @@ import com.drdisagree.teledrive.presentation.navigation.Route
+@@ -40,11 +48,14 @@ import com.drdisagree.teledrive.presentation.navigation.Route
  import com.drdisagree.teledrive.presentation.preview.PreviewSequence
  import com.drdisagree.teledrive.resources.Res
  import com.drdisagree.teledrive.resources.files_cut_count
@@ -21509,7 +21705,7 @@ index 40427e3b267312176a9d3ea662381f918eb3108c..d6ce63554b0d2a3068df8571ad16813d
  import kotlinx.coroutines.flow.MutableSharedFlow
  import kotlinx.coroutines.flow.MutableStateFlow
  import kotlinx.coroutines.flow.SharingStarted
-@@ -54,6 +64,7 @@ import kotlinx.coroutines.flow.asStateFlow
+@@ -54,6 +65,7 @@ import kotlinx.coroutines.flow.asStateFlow
  import kotlinx.coroutines.flow.combine
  import kotlinx.coroutines.flow.distinctUntilChanged
  import kotlinx.coroutines.flow.first
@@ -21517,7 +21713,7 @@ index 40427e3b267312176a9d3ea662381f918eb3108c..d6ce63554b0d2a3068df8571ad16813d
  import kotlinx.coroutines.flow.flatMapLatest
  import kotlinx.coroutines.flow.flow
  import kotlinx.coroutines.flow.flowOf
-@@ -61,6 +72,7 @@ import kotlinx.coroutines.flow.map
+@@ -61,6 +73,7 @@ import kotlinx.coroutines.flow.map
  import kotlinx.coroutines.flow.stateIn
  import kotlinx.coroutines.flow.update
  import kotlinx.coroutines.launch
@@ -21525,7 +21721,7 @@ index 40427e3b267312176a9d3ea662381f918eb3108c..d6ce63554b0d2a3068df8571ad16813d
  
  @OptIn(ExperimentalCoroutinesApi::class)
  class GalleryViewModel(
-@@ -71,7 +83,9 @@ class GalleryViewModel(
+@@ -71,7 +84,9 @@ class GalleryViewModel(
      private val settingsRepository: SettingsRepository,
      private val syncRepository: SyncRepository,
      private val makeAvailableOffline: MakeAvailableOfflineUseCase,
@@ -21536,7 +21732,7 @@ index 40427e3b267312176a9d3ea662381f918eb3108c..d6ce63554b0d2a3068df8571ad16813d
  ) : ViewModel() {
  
      private val _messages = MutableSharedFlow<UiText>(extraBufferCapacity = 8)
-@@ -117,7 +131,13 @@ class GalleryViewModel(
+@@ -117,7 +132,13 @@ class GalleryViewModel(
              categories = when (currentTab) {
                  GalleryTab.PHOTOS -> listOf(FileCategory.IMAGE)
                  GalleryTab.VIDEOS -> listOf(FileCategory.VIDEO)
@@ -21551,7 +21747,7 @@ index 40427e3b267312176a9d3ea662381f918eb3108c..d6ce63554b0d2a3068df8571ad16813d
              },
              showHidden = false,
              showArchived = false,
-@@ -141,12 +161,17 @@ class GalleryViewModel(
+@@ -141,12 +162,17 @@ class GalleryViewModel(
              categories = when (current) {
                  GalleryTab.PHOTOS -> listOf(FileCategory.IMAGE)
                  GalleryTab.VIDEOS -> listOf(FileCategory.VIDEO)
@@ -21571,7 +21767,7 @@ index 40427e3b267312176a9d3ea662381f918eb3108c..d6ce63554b0d2a3068df8571ad16813d
  
      val pagedMedia: Flow<PagingData<GalleryListItem>> = spec
          .flatMapLatest { current ->
-@@ -154,10 +179,31 @@ class GalleryViewModel(
+@@ -154,10 +180,31 @@ class GalleryViewModel(
          }
          .cachedIn(viewModelScope)
  
@@ -21604,7 +21800,7 @@ index 40427e3b267312176a9d3ea662381f918eb3108c..d6ce63554b0d2a3068df8571ad16813d
              }
          }
  
-@@ -190,19 +236,42 @@ class GalleryViewModel(
+@@ -190,19 +237,42 @@ class GalleryViewModel(
              capabilities = capabilities,
              loaded = true
          )
@@ -21650,7 +21846,7 @@ index 40427e3b267312176a9d3ea662381f918eb3108c..d6ce63554b0d2a3068df8571ad16813d
          if (!spec.isDated()) {
              return fileRepository.pagedFiles(spec).map { data ->
                  data.map<DriveFile, GalleryListItem> { GalleryListItem.Media(it, scope) }
-@@ -229,10 +298,23 @@ class GalleryViewModel(
+@@ -229,10 +299,23 @@ class GalleryViewModel(
          _refreshing.update { true }
          viewModelScope.launch {
              val startedAt = System.currentTimeMillis()
@@ -21678,7 +21874,7 @@ index 40427e3b267312176a9d3ea662381f918eb3108c..d6ce63554b0d2a3068df8571ad16813d
          }
      }
  
-@@ -326,7 +408,9 @@ class GalleryViewModel(
+@@ -326,7 +409,9 @@ class GalleryViewModel(
      }
  
      suspend fun childFolders(parentId: String?): List<DriveFolder> =
@@ -21689,7 +21885,7 @@ index 40427e3b267312176a9d3ea662381f918eb3108c..d6ce63554b0d2a3068df8571ad16813d
  
      suspend fun createFolderIn(parentId: String?, name: String): Boolean =
          when (val result = fileRepository.createFolder(parentId, name)) {
-@@ -355,14 +439,81 @@ class GalleryViewModel(
+@@ -355,14 +440,81 @@ class GalleryViewModel(
      fun trashSelected() {
          val ids = selection.value.toList()
          clearSelection()
@@ -21748,7 +21944,7 @@ index 40427e3b267312176a9d3ea662381f918eb3108c..d6ce63554b0d2a3068df8571ad16813d
 +            // Fix22: progress sheet when queued; the real failure
 +            // reason (storage / no cloud copy / Telegram) when not,
 +            // never a bare "0 queued, N failed".
-+            val batchStartedAtMs = System.currentTimeMillis()
++            val batchStartedAtMs = DownloadSheetRequests.beginPreparing()
 +            var queued = 0
 +            var failed = blocked.size
 +            var firstError: AppError? = null
@@ -21773,7 +21969,7 @@ index 40427e3b267312176a9d3ea662381f918eb3108c..d6ce63554b0d2a3068df8571ad16813d
          }
      }
  
-@@ -370,7 +521,46 @@ class GalleryViewModel(
+@@ -370,7 +522,46 @@ class GalleryViewModel(
          val ids = selection.value.toList()
          clearSelection()
          viewModelScope.launch {
@@ -21821,7 +22017,7 @@ index 40427e3b267312176a9d3ea662381f918eb3108c..d6ce63554b0d2a3068df8571ad16813d
          }
      }
  
-@@ -404,10 +594,48 @@ class GalleryViewModel(
+@@ -404,10 +595,50 @@ class GalleryViewModel(
  
      fun downloadAlbum(folderId: String) {
          viewModelScope.launch {
@@ -21845,7 +22041,7 @@ index 40427e3b267312176a9d3ea662381f918eb3108c..d6ce63554b0d2a3068df8571ad16813d
 +                    !it.isHidden && it.isEncrypted
 +                }
 +            )?.let { _messages.tryEmit(UiText.Plain(it)) }
-+            val batchStartedAtMs = System.currentTimeMillis()
++            val batchStartedAtMs = DownloadSheetRequests.beginPreparing()
 +            var queued = 0
 +            var failed = 0
 +            var firstError: AppError? = null
@@ -21871,10 +22067,12 @@ index 40427e3b267312176a9d3ea662381f918eb3108c..d6ce63554b0d2a3068df8571ad16813d
 +            if (queued > 0 || failed > 0 || blocked.isEmpty()) {
 +                phoneDownloadFeedback(queued, failed, firstError, batchStartedAtMs)
 +                    ?.let { _messages.tryEmit(it) }
++            } else {
++                DownloadSheetRequests.cancelPreparing(batchStartedAtMs)
              }
          }
      }
-@@ -418,15 +646,45 @@ class GalleryViewModel(
+@@ -418,15 +649,48 @@ class GalleryViewModel(
  
      fun setAlbumAvailableOffline(folderId: String, available: Boolean) {
          viewModelScope.launch {
@@ -21887,11 +22085,14 @@ index 40427e3b267312176a9d3ea662381f918eb3108c..d6ce63554b0d2a3068df8571ad16813d
 +                return@launch
              }
 +            // Item N14: an exception here used to crash the app.
++            val batchStartedAtMs =
++                if (available) DownloadSheetRequests.beginPreparing() else 0L
 +            val result = try {
 +                makeAvailableOffline(emptyList(), listOf(folderId), available)
 +            } catch (e: kotlinx.coroutines.CancellationException) {
 +                throw e
 +            } catch (e: Exception) {
++                DownloadSheetRequests.cancelPreparing(batchStartedAtMs)
 +                _messages.tryEmit(
 +                    UiText.Plain(tr("Couldn't change offline. Please try again."))
 +                )
@@ -21899,7 +22100,7 @@ index 40427e3b267312176a9d3ea662381f918eb3108c..d6ce63554b0d2a3068df8571ad16813d
 +            }
 +            // Fix22: "available offline" only for verified local
 +            // copies; queued opens the progress sheet.
-+            offlineDownloadFeedback(result, available)
++            offlineDownloadFeedback(result, available, batchStartedAtMs)
 +                ?.let { _messages.tryEmit(it) }
          }
      }
@@ -21924,7 +22125,7 @@ index 40427e3b267312176a9d3ea662381f918eb3108c..d6ce63554b0d2a3068df8571ad16813d
      }
  
      fun setAlbumArchived(folderId: String, archived: Boolean) {
-@@ -448,7 +706,24 @@ class GalleryViewModel(
+@@ -448,7 +712,24 @@ class GalleryViewModel(
      }
  
      fun trashAlbum(folderId: String) {
@@ -21950,7 +22151,7 @@ index 40427e3b267312176a9d3ea662381f918eb3108c..d6ce63554b0d2a3068df8571ad16813d
      }
  
      fun showAlbumInfo(folder: DriveFolder) {
-@@ -473,24 +748,59 @@ class GalleryViewModel(
+@@ -473,24 +754,62 @@ class GalleryViewModel(
      fun favoriteSelected(favorite: Boolean) {
          val ids = selection.value.toList()
          clearSelection()
@@ -21976,11 +22177,14 @@ index 40427e3b267312176a9d3ea662381f918eb3108c..d6ce63554b0d2a3068df8571ad16813d
 -            val queued = makeAvailableOffline(ids, available = available)
 -            if (queued > 0) {
 -                _messages.tryEmit(UiText.Resource(Res.string.files_queued_for_download, queued))
++            val batchStartedAtMs =
++                if (available) DownloadSheetRequests.beginPreparing() else 0L
 +            val result = try {
 +                makeAvailableOffline(ids, available = available)
 +            } catch (e: kotlinx.coroutines.CancellationException) {
 +                throw e
 +            } catch (e: Exception) {
++                DownloadSheetRequests.cancelPreparing(batchStartedAtMs)
 +                _messages.tryEmit(
 +                    UiText.Plain(tr("Couldn't change offline. Please try again."))
 +                )
@@ -21988,7 +22192,7 @@ index 40427e3b267312176a9d3ea662381f918eb3108c..d6ce63554b0d2a3068df8571ad16813d
              }
 +            // Fix22: "available offline" only for verified local
 +            // copies; queued opens the progress sheet.
-+            offlineDownloadFeedback(result, available)
++            offlineDownloadFeedback(result, available, batchStartedAtMs)
 +                ?.let { _messages.tryEmit(it) }
          }
      }
@@ -22015,7 +22219,7 @@ index 40427e3b267312176a9d3ea662381f918eb3108c..d6ce63554b0d2a3068df8571ad16813d
      }
  
      fun archiveSelected(archived: Boolean) {
-@@ -500,6 +810,7 @@ class GalleryViewModel(
+@@ -500,6 +819,7 @@ class GalleryViewModel(
      }
  
      companion object {
@@ -31599,7 +31803,7 @@ index 0000000000000000000000000000000000000000..edba9b66f2cfcbf2a1f00986bdd122de
 +    }
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/hidden/HiddenVaultRepository.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/hidden/HiddenVaultRepository.kt
-index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..9d466e196a9dede1588b8aa3a4c0a64873364f3b 100644
+index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..40073969cef887b334e15632c016390619b648b6 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/hidden/HiddenVaultRepository.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/hidden/HiddenVaultRepository.kt
 @@ -1,8 +1,11 @@
@@ -34540,7 +34744,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..9d466e196a9dede1588b8aa3a4c0a648
          val doc = uploadBytes(envelope(DocKind.TOMBSTONE, sealed), DocKind.TOMBSTONE)
          val readBack = downloadBytes(doc)
          check(
-@@ -1791,35 +3505,113 @@ class HiddenVaultRepository(
+@@ -1791,35 +3505,115 @@ class HiddenVaultRepository(
          }
      }
  
@@ -34621,11 +34825,13 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..9d466e196a9dede1588b8aa3a4c0a648
 +                return@withPermit null
 +            }
 +            val record = entry.record
-+            val privateKey = HiddenVaultCrypto.unb64(payload.privateKey)
-+            val fileKey = vaultCrypto.openWithPrivate(
-+                privateKey, "file-key:${record.id}",
-+                HiddenVaultCrypto.unb64(record.wrappedFileKey)
-+            ) ?: return@withPermit null
++            val fileKey = runCatching {
++                val privateKey = HiddenVaultCrypto.unb64(payload.privateKey)
++                vaultCrypto.openWithPrivate(
++                    privateKey, "file-key:${record.id}",
++                    HiddenVaultCrypto.unb64(record.wrappedFileKey)
++                )
++            }.getOrNull() ?: return@withPermit null
 +            val plainFile = File(vaultTempDir(), "preview-${UUID.randomUUID()}")
 +            try {
 +                if (!decryptRecordToPlain(record, fileKey, plainFile)) {
@@ -34678,7 +34884,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..9d466e196a9dede1588b8aa3a4c0a648
          }
      }
  
-@@ -1842,23 +3634,20 @@ class HiddenVaultRepository(
+@@ -1842,23 +3636,20 @@ class HiddenVaultRepository(
                  HiddenVaultCrypto.unb64(record.wrappedFileKey)
              ) ?: return null
              try {
@@ -34712,7 +34918,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..9d466e196a9dede1588b8aa3a4c0a648
                      target.parentFile?.deleteRecursively()
                      return null
                  }
-@@ -1878,34 +3667,206 @@ class HiddenVaultRepository(
+@@ -1878,34 +3669,206 @@ class HiddenVaultRepository(
          }
      }
  
@@ -34936,7 +35142,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..9d466e196a9dede1588b8aa3a4c0a648
      /**
       * Old plain-hidden files (pre-vault) are secured into the encrypted
       * vault automatically when Hidden opens — no banner, no tap needed.
-@@ -1926,10 +3887,11 @@ class HiddenVaultRepository(
+@@ -1926,10 +3889,11 @@ class HiddenVaultRepository(
          rememberPendingOrphan(userId, messageId)
          // Also leave a sealed orphan document so another phone can clean up.
          runCatching {
@@ -34950,7 +35156,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..9d466e196a9dede1588b8aa3a4c0a648
              uploadBytes(envelope(DocKind.ORPHAN, sealed), DocKind.ORPHAN)
          }
      }
-@@ -1946,6 +3908,10 @@ class HiddenVaultRepository(
+@@ -1946,6 +3910,10 @@ class HiddenVaultRepository(
      }
  
      private suspend fun retryPendingLocked(userId: Long) {
@@ -34961,7 +35167,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..9d466e196a9dede1588b8aa3a4c0a648
          val pending = dataStore.data.first()[pendingPlainDeleteKey(userId)].orEmpty()
          for (fileId in pending) {
              val file = fileRepository.getFile(fileId)
-@@ -1973,7 +3939,7 @@ class HiddenVaultRepository(
+@@ -1973,7 +3941,7 @@ class HiddenVaultRepository(
       * (including the old hidden-unhide/ location) are purged. A staging
       * copy still referenced as a visible file's local copy is kept.
       */
@@ -34970,7 +35176,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..9d466e196a9dede1588b8aa3a4c0a648
          runCatching {
              val referenced = fileRepository
                  .observeFiles(FileQuerySpec(showHidden = true, showArchived = true))
-@@ -1987,6 +3953,11 @@ class HiddenVaultRepository(
+@@ -1987,6 +3955,11 @@ class HiddenVaultRepository(
              for (root in roots) {
                  if (!root.exists()) continue
                  root.walkBottomUp().forEach { file ->
@@ -34982,7 +35188,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..9d466e196a9dede1588b8aa3a4c0a648
                      if (file.isFile && file.absolutePath !in referenced) file.delete()
                      if (file.isDirectory && file != root &&
                          file.listFiles().isNullOrEmpty()
-@@ -2035,7 +4006,12 @@ class HiddenVaultRepository(
+@@ -2035,7 +4008,12 @@ class HiddenVaultRepository(
          }
      }
  
@@ -34996,7 +35202,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..9d466e196a9dede1588b8aa3a4c0a648
  
      private class ScanResult(
          val docs: List<FoundDoc>,
-@@ -2081,17 +4057,23 @@ class HiddenVaultRepository(
+@@ -2081,17 +4059,23 @@ class HiddenVaultRepository(
          val chatId = storageChatId()
          val candidates = mutableListOf<RemoteDocument>()
          var fromMessageId = 0L
@@ -35027,7 +35233,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..9d466e196a9dede1588b8aa3a4c0a648
              fromMessageId = page.nextFromMessageId
          }
          // Small index documents are sealed to the vault public key, so
-@@ -2102,49 +4084,136 @@ class HiddenVaultRepository(
+@@ -2102,49 +4086,136 @@ class HiddenVaultRepository(
          val small = candidates.filter { it.sizeBytes <= MAX_INDEX_BYTES }
          found += candidates.filter { it.sizeBytes > MAX_INDEX_BYTES }
              .map { FoundDoc(DocKind.CIPHERTEXT, it) }
@@ -35196,7 +35402,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..9d466e196a9dede1588b8aa3a4c0a648
      }
  
      private fun classify(bytes: ByteArray): DocKind? {
-@@ -2152,7 +4221,15 @@ class HiddenVaultRepository(
+@@ -2152,7 +4223,15 @@ class HiddenVaultRepository(
              return DocKind.fromByte(bytes[MAGIC.size])
          }
          // StreamCrypto ciphertext starts with its own magic.
@@ -35213,7 +35419,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..9d466e196a9dede1588b8aa3a4c0a648
      }
  
      private suspend fun findVaultDocs(): List<FoundDoc> = scanVaultDocs().docs
-@@ -2185,6 +4262,10 @@ class HiddenVaultRepository(
+@@ -2185,6 +4264,10 @@ class HiddenVaultRepository(
              .forEach { runCatching { deleteDoc(it.remote.messageId) } }
      }
  
@@ -35224,7 +35430,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..9d466e196a9dede1588b8aa3a4c0a648
      private suspend fun uploadHeaderDoc(payload: HiddenKeyPayload) {
          val header = HiddenHeaderRecord(
              vaultId = payload.vaultId,
-@@ -2193,14 +4274,44 @@ class HiddenVaultRepository(
+@@ -2193,14 +4276,44 @@ class HiddenVaultRepository(
          )
          val plain = json.encodeToString(HiddenHeaderRecord.serializer(), header)
              .toByteArray(Charsets.UTF_8)
@@ -35271,7 +35477,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..9d466e196a9dede1588b8aa3a4c0a648
  
      private suspend fun uploadBytes(bytes: ByteArray, kind: DocKind): RemoteDocument {
          val temp = File(vaultTempDir(), "up-${UUID.randomUUID()}")
-@@ -2213,6 +4324,7 @@ class HiddenVaultRepository(
+@@ -2213,6 +4326,7 @@ class HiddenVaultRepository(
      }
  
      private suspend fun uploadFile(file: File, kind: DocKind): RemoteDocument {
@@ -35279,7 +35485,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..9d466e196a9dede1588b8aa3a4c0a648
          var uploaded: RemoteDocument? = null
          telegramClient.uploadDocument(
              chatId = storageChatId(),
-@@ -2236,16 +4348,104 @@ class HiddenVaultRepository(
+@@ -2236,16 +4350,104 @@ class HiddenVaultRepository(
          }
      }
  
@@ -35391,7 +35597,7 @@ index cfb199b4ab93d91c84f4be047d1ab469a99fc6ad..9d466e196a9dede1588b8aa3a4c0a648
      }
  
      // ------------------------------------------------------------------ misc
-@@ -2319,11 +4519,21 @@ class HiddenVaultRepository(
+@@ -2319,11 +4521,21 @@ class HiddenVaultRepository(
          /** ManifestCodec's encrypted-caption prefix (content-key proof). */
          private const val ENCRYPTED_MANIFEST_PREFIX = "tde1:"
          private val MAGIC = byteArrayOf(0x4D, 0x47, 0x56, 0x31) // "MGV1"
@@ -40003,7 +40209,7 @@ index 0d65743e2975412f846632d220cfd5fd904e43bb..791aa5b865e28de843a6f24f31340be6
 +    val sequenceRevision: Int = 0
  )
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/preview/PreviewViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/preview/PreviewViewModel.kt
-index 82712f437f8ff1912e8f58ba6dcebc14db83c5ff..f494b9b4474708621d7352813de82f57584a233e 100644
+index 82712f437f8ff1912e8f58ba6dcebc14db83c5ff..c0f258a21b13b0716ebf47c1ca66664e43c42414 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/preview/PreviewViewModel.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/preview/PreviewViewModel.kt
 @@ -1,5 +1,9 @@
@@ -40291,7 +40497,7 @@ index 82712f437f8ff1912e8f58ba6dcebc14db83c5ff..f494b9b4474708621d7352813de82f57
 -            when (val result = transferRepository.enqueueDownload(file.id)) {
 -                is AppResult.Success -> _messages.tryEmit(UiText.Resource(Res.string.message_download_queued))
 -                is AppResult.Failure -> _messages.tryEmit(result.error.toUiText())
-+            val batchStartedAtMs = System.currentTimeMillis()
++            val batchStartedAtMs = DownloadSheetRequests.beginPreparing()
 +            // Item 76: callers show "Downloading…" only from
 +            // onQueued, after the enqueue really succeeded.
 +            val result = try {
@@ -40299,6 +40505,7 @@ index 82712f437f8ff1912e8f58ba6dcebc14db83c5ff..f494b9b4474708621d7352813de82f57
 +            } catch (e: kotlinx.coroutines.CancellationException) {
 +                throw e
 +            } catch (e: Exception) {
++                DownloadSheetRequests.cancelPreparing(batchStartedAtMs)
 +                _messages.tryEmit(
 +                    UiText.Plain(tr("Something went wrong. Please try again."))
 +                )
@@ -40311,17 +40518,16 @@ index 82712f437f8ff1912e8f58ba6dcebc14db83c5ff..f494b9b4474708621d7352813de82f57
 +                    // it the sheet's failure window fell back to a
 +                    // grace before the tap and an unrelated earlier
 +                    // failure resurfaced in this download's sheet.
-+                    DownloadSheetRequests.request(
-+                        batchStartedAtMs = batchStartedAtMs
++                    DownloadSheetRequests.finishPreparing(
++                        null, batchStartedAtMs
 +                    )
 +                    onQueued()
 +                }
 +                // Queue failure: the FAILED row (name + reason +
 +                // Retry) lives in the download sheet, not an
 +                // expiring snackbar with no retry (fix24 item 5).
-+                is AppResult.Failure -> DownloadSheetRequests.request(
-+                    result.error.toUiText().load(),
-+                    batchStartedAtMs = batchStartedAtMs
++                is AppResult.Failure -> DownloadSheetRequests.finishPreparing(
++                    result.error.toUiText().load(), batchStartedAtMs
 +                )
              }
          }
@@ -40396,7 +40602,7 @@ index 82712f437f8ff1912e8f58ba6dcebc14db83c5ff..f494b9b4474708621d7352813de82f57
              refreshFile(file.id)
              _messages.tryEmit(
                  if (favorite) UiText.Resource(Res.string.preview_added_favorites) else UiText.Resource(
-@@ -306,21 +533,70 @@ class PreviewViewModel(
+@@ -306,21 +533,73 @@ class PreviewViewModel(
          }
      }
  
@@ -40404,11 +40610,14 @@ index 82712f437f8ff1912e8f58ba6dcebc14db83c5ff..f494b9b4474708621d7352813de82f57
 +    fun setAvailableOffline(file: DriveFile, available: Boolean) {
          viewModelScope.launch {
 -            fileRepository.setFilesHidden(listOf(file.id), hidden)
++            val batchStartedAtMs =
++                if (available) DownloadSheetRequests.beginPreparing() else 0L
 +            val result = try {
 +                makeAvailableOffline(listOf(file.id), available = available)
 +            } catch (e: kotlinx.coroutines.CancellationException) {
 +                throw e
 +            } catch (e: Exception) {
++                DownloadSheetRequests.cancelPreparing(batchStartedAtMs)
 +                _messages.tryEmit(
 +                    UiText.Plain(tr("Couldn't change offline. Please try again."))
 +                )
@@ -40418,7 +40627,7 @@ index 82712f437f8ff1912e8f58ba6dcebc14db83c5ff..f494b9b4474708621d7352813de82f57
 -            _messages.tryEmit(
 -                if (hidden) UiText.Resource(Res.string.preview_hidden) else UiText.Resource(
 -                    Res.string.preview_unhidden
-+            offlineDownloadFeedback(result, available)
++            offlineDownloadFeedback(result, available, batchStartedAtMs)
 +                ?.let { _messages.tryEmit(it) }
 +        }
 +    }
@@ -40474,7 +40683,7 @@ index 82712f437f8ff1912e8f58ba6dcebc14db83c5ff..f494b9b4474708621d7352813de82f57
              refreshFile(file.id)
              _messages.tryEmit(
                  if (archived) UiText.Resource(Res.string.preview_archived) else UiText.Resource(
-@@ -344,15 +620,117 @@ class PreviewViewModel(
+@@ -344,15 +623,117 @@ class PreviewViewModel(
      }
  
      fun moveToTrash(file: DriveFile) {
@@ -46353,18 +46562,20 @@ index ad9bd7023e56e5e758370cd3944b2045e49bdd40..5af734281f81bbfb2a68f6b5194f6896
  ) {
      val selectionMode: Boolean get() = selection.isNotEmpty()
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/search/SearchViewModel.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/search/SearchViewModel.kt
-index f692b01213d7471eb60972952659317d1c3aa064..4daa22a816273a48f776e0d22c73568b3217b047 100644
+index f692b01213d7471eb60972952659317d1c3aa064..ee17954bd40025330c07af9609ad0a1a22386cb9 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/search/SearchViewModel.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/search/SearchViewModel.kt
-@@ -12,7 +12,15 @@ import com.drdisagree.teledrive.domain.repository.FileRepository
+@@ -12,7 +12,17 @@ import com.drdisagree.teledrive.domain.repository.FileRepository
  import com.drdisagree.teledrive.domain.repository.TransferRepository
  import com.drdisagree.teledrive.domain.repository.TrashRepository
  import com.drdisagree.teledrive.domain.usecase.MakeAvailableOfflineUseCase
 +import com.drdisagree.teledrive.core.common.AppError
 +import com.drdisagree.teledrive.core.common.AppResult
 +import com.drdisagree.teledrive.presentation.common.UiText
++import com.drdisagree.teledrive.presentation.common.DownloadSheetRequests
 +import com.drdisagree.teledrive.presentation.common.offlineDownloadFeedback
 +import com.drdisagree.teledrive.presentation.common.phoneDownloadFeedback
++import com.drdisagree.teledrive.presentation.common.tr
 +import com.drdisagree.teledrive.presentation.common.trf
 +import com.drdisagree.teledrive.presentation.common.UserNotices
  import com.drdisagree.teledrive.presentation.navigation.Route
@@ -46372,7 +46583,7 @@ index f692b01213d7471eb60972952659317d1c3aa064..4daa22a816273a48f776e0d22c73568b
  import kotlinx.coroutines.ExperimentalCoroutinesApi
  import kotlinx.coroutines.FlowPreview
  import kotlinx.coroutines.NonCancellable
-@@ -40,7 +48,9 @@ class SearchViewModel(
+@@ -40,7 +50,9 @@ class SearchViewModel(
      private val fileRepository: FileRepository,
      private val trashRepository: TrashRepository,
      private val transferRepository: TransferRepository,
@@ -46383,7 +46594,7 @@ index f692b01213d7471eb60972952659317d1c3aa064..4daa22a816273a48f776e0d22c73568b
  ) : ViewModel() {
  
      private val selection = MutableStateFlow<Set<String>>(emptySet())
-@@ -65,7 +75,8 @@ class SearchViewModel(
+@@ -65,7 +77,8 @@ class SearchViewModel(
                  !filterValues.backedUpOnly && !filterValues.notBackedUpOnly &&
                  filterValues.minSizeMb == null
              ) {
@@ -46393,7 +46604,7 @@ index f692b01213d7471eb60972952659317d1c3aa064..4daa22a816273a48f776e0d22c73568b
              } else {
                  searching.update { true }
                  fileRepository.observeFiles(
-@@ -77,11 +88,18 @@ class SearchViewModel(
+@@ -77,11 +90,18 @@ class SearchViewModel(
                          minSizeBytes = filterValues.minSizeMb?.let { it.toLong() * 1024 * 1024 },
                          showArchived = true,
                          sortField = filterValues.sortField,
@@ -46414,7 +46625,7 @@ index f692b01213d7471eb60972952659317d1c3aa064..4daa22a816273a48f776e0d22c73568b
                  }
              }
          }
-@@ -112,10 +130,11 @@ class SearchViewModel(
+@@ -112,10 +132,11 @@ class SearchViewModel(
          SearchUiState(
              query = text,
              filters = filterValues,
@@ -46428,7 +46639,7 @@ index f692b01213d7471eb60972952659317d1c3aa064..4daa22a816273a48f776e0d22c73568b
          )
      }
  
-@@ -149,7 +168,47 @@ class SearchViewModel(
+@@ -149,7 +170,48 @@ class SearchViewModel(
      fun downloadSelected() {
          val ids = selection.value.toList()
          clearSelection()
@@ -46440,7 +46651,7 @@ index f692b01213d7471eb60972952659317d1c3aa064..4daa22a816273a48f776e0d22c73568b
 +                .filter { it.isHidden }
 +                .map { it.id }
 +                .toSet()
-+            val batchStartedAtMs = System.currentTimeMillis()
++            val batchStartedAtMs = DownloadSheetRequests.beginPreparing()
 +            var queued = 0
 +            var failed = blocked.size
 +            var firstError: AppError? = null
@@ -46461,6 +46672,7 @@ index f692b01213d7471eb60972952659317d1c3aa064..4daa22a816273a48f776e0d22c73568b
 +                }
 +            }
 +            if (blocked.isNotEmpty() && queued == 0 && firstError == null) {
++                DownloadSheetRequests.cancelPreparing(batchStartedAtMs)
 +                notices.post(
 +                    UiText.Plain(
 +                        trf(
@@ -46477,14 +46689,27 @@ index f692b01213d7471eb60972952659317d1c3aa064..4daa22a816273a48f776e0d22c73568b
      }
  
      fun favoriteSelected() {
-@@ -161,14 +220,33 @@ class SearchViewModel(
+@@ -161,14 +223,46 @@ class SearchViewModel(
      fun setSelectedAvailableOffline(available: Boolean) {
          val ids = selection.value.toList()
          clearSelection()
 -        viewModelScope.launch { makeAvailableOffline(ids, available = available) }
 +        viewModelScope.launch {
-+            val result = makeAvailableOffline(ids, available = available)
-+            offlineDownloadFeedback(result, available)
++            val batchStartedAtMs =
++                if (available) DownloadSheetRequests.beginPreparing() else 0L
++            val result = try {
++                makeAvailableOffline(ids, available = available)
++            } catch (e: kotlinx.coroutines.CancellationException) {
++                DownloadSheetRequests.cancelPreparing(batchStartedAtMs)
++                throw e
++            } catch (e: Exception) {
++                DownloadSheetRequests.cancelPreparing(batchStartedAtMs)
++                notices.post(
++                    UiText.Plain(tr("Couldn't change offline. Please try again."))
++                )
++                return@launch
++            }
++            offlineDownloadFeedback(result, available, batchStartedAtMs)
 +                ?.let { notices.post(it) }
 +        }
      }
@@ -54587,10 +54812,10 @@ index 90c65cca61db2af10b17a6a9174125a2389915de..a9100ac237c767935c6461b7afcfa172
 +}
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/transfers/DownloadProgressSheet.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/transfers/DownloadProgressSheet.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..f42d39f9c2f628e570e053a59835d4d3a75571af
+index 0000000000000000000000000000000000000000..b87688ad2aa0d75249364a9c25360630154c4e19
 --- /dev/null
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/transfers/DownloadProgressSheet.kt
-@@ -0,0 +1,797 @@
+@@ -0,0 +1,922 @@
 +package com.drdisagree.teledrive.presentation.transfers
 +
 +import androidx.compose.foundation.background
@@ -54644,6 +54869,7 @@ index 0000000000000000000000000000000000000000..f42d39f9c2f628e570e053a59835d4d3
 +import androidx.compose.ui.unit.sp
 +import androidx.lifecycle.compose.collectAsStateWithLifecycle
 +import com.drdisagree.teledrive.domain.model.TransferSection
++import com.drdisagree.teledrive.domain.model.TransferStage
 +import com.drdisagree.teledrive.domain.model.TransferState
 +import com.drdisagree.teledrive.domain.model.TransferTask
 +import com.drdisagree.teledrive.domain.repository.TransferRepository
@@ -54762,6 +54988,11 @@ index 0000000000000000000000000000000000000000..f42d39f9c2f628e570e053a59835d4d3
 +    val batchSizes = remember { mutableStateMapOf<String, Long>() }
 +    val batchTransferred = remember { mutableStateMapOf<String, Long>() }
 +    var completedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
++    // Fix30: completed rows themselves, so the sheet can show
++    // 100% / Download complete instead of vanishing.
++    var completedTasks by remember {
++        mutableStateOf<List<TransferTask>>(emptyList())
++    }
 +    var seenTasks by remember { mutableStateOf(false) }
 +    var actionError by remember { mutableStateOf<String?>(null) }
 +    var failedTasks by remember {
@@ -54793,8 +55024,23 @@ index 0000000000000000000000000000000000000000..f42d39f9c2f628e570e053a59835d4d3
 +                    task.updatedAt >= batchFailureWindowStart(request))
 +        }.sortedByDescending { it.updatedAt }
 +    }
++    val activeIdsNow = tasks.map { it.id }.toSet()
++    val completedRows = if (!open || request.idleAllowed) {
++        emptyList()
++    } else {
++        completedTasks.filter { task ->
++            task.type.isIncoming && task.id !in activeIdsNow &&
++                (task.id in batchSizes ||
++                    task.updatedAt >= batchFailureWindowStart(request))
++        }.sortedByDescending { it.updatedAt }
++    }
 +    val currentFailedRows by rememberUpdatedState(failedRows)
++    val currentCompletedRows by rememberUpdatedState(completedRows)
 +    val currentActionError by rememberUpdatedState(actionError)
++    val currentTasks by rememberUpdatedState(tasks)
++    val currentSeenTasks by rememberUpdatedState(seenTasks)
++    val currentFailedLoaded by rememberUpdatedState(failedLoaded)
++    val currentRequestFailure by rememberUpdatedState(requestFailure)
 +
 +    fun closeSheet() {
 +        failedRows.forEach {
@@ -54813,6 +55059,7 @@ index 0000000000000000000000000000000000000000..f42d39f9c2f628e570e053a59835d4d3
 +            batchSizes.clear()
 +            batchTransferred.clear()
 +            completedIds = emptySet()
++            completedTasks = emptyList()
 +            actionError = null
 +            open = true
 +        }
@@ -54822,8 +55069,21 @@ index 0000000000000000000000000000000000000000..f42d39f9c2f628e570e053a59835d4d3
 +    LaunchedEffect(open, request.id) {
 +        DownloadSheetRequests.setSheetOpen(request.id, open)
 +    }
-+    LaunchedEffect(open, request.id) {
-+        if (open) {
++    LaunchedEffect(open, request.preparingCancelled) {
++        if (open && request.preparingCancelled) open = false
++    }
++    // Preparing safety net: a caller cancelled with its
++    // ViewModel must not leave "Preparing download…" forever.
++    LaunchedEffect(open, request.id, request.preparing) {
++        if (open && request.preparing) {
++            kotlinx.coroutines.delay(180_000)
++            DownloadSheetRequests.cancelPreparing(
++                request.batchStartedAtMs
++            )
++        }
++    }
++    LaunchedEffect(open, request.id, request.preparing) {
++        if (open && !request.preparing) {
 +            kotlinx.coroutines.delay(4_000)
 +            // Download finished before the sheet ever saw a task:
 +            // do not leave an empty "Queued" sheet behind. A sheet
@@ -54832,9 +55092,10 @@ index 0000000000000000000000000000000000000000..f42d39f9c2f628e570e053a59835d4d3
 +            // A failure (queue-time, executor, or a sheet action)
 +            // keeps the sheet up with its reason visible: closing
 +            // here hid why the download failed (fix24 item 5).
-+            if (open && !seenTasks && tasks.isEmpty() &&
-+                requestFailure == null && !request.idleAllowed &&
-+                failedLoaded &&
++            if (open && !request.preparing && !currentSeenTasks &&
++                currentTasks.isEmpty() && currentCompletedRows.isEmpty() &&
++                currentRequestFailure == null && !request.idleAllowed &&
++                currentFailedLoaded &&
 +                currentFailedRows.isEmpty() &&
 +                currentActionError == null
 +            ) {
@@ -54858,7 +55119,10 @@ index 0000000000000000000000000000000000000000..f42d39f9c2f628e570e053a59835d4d3
 +    LaunchedEffect(open) {
 +        if (open) {
 +            transferRepository.observeSection(TransferSection.COMPLETED, 500)
-+                .collect { rows -> completedIds = rows.map { it.id }.toSet() }
++                .collect { rows ->
++                    completedTasks = rows
++                    completedIds = rows.map { it.id }.toSet()
++                }
 +        }
 +    }
 +    LaunchedEffect(open) {
@@ -54872,9 +55136,12 @@ index 0000000000000000000000000000000000000000..f42d39f9c2f628e570e053a59835d4d3
 +    }
 +    LaunchedEffect(
 +        tasks.isEmpty(), open, failedRows.isEmpty(),
-+        requestFailure, actionError, failedLoaded
++        requestFailure, actionError, failedLoaded,
++        request.preparing, completedRows.isEmpty()
 +    ) {
-+        if (open && tasks.isNotEmpty()) seenTasks = true
++        if (open && (tasks.isNotEmpty() || completedRows.isNotEmpty())) {
++            seenTasks = true
++        }
 +        // Everything finished/cancelled while the sheet was up:
 +        // close instead of leaving an empty sheet behind. A
 +        // failure keeps it up instead (fix24 item 5): the reason
@@ -54886,13 +55153,24 @@ index 0000000000000000000000000000000000000000..f42d39f9c2f628e570e053a59835d4d3
 +        // Any task/failure arriving during the grace restarts
 +        // this effect and cancels the close.
 +        if (open && seenTasks && tasks.isEmpty() &&
++            !request.preparing && !request.idleAllowed &&
 +            failedRows.isEmpty() && requestFailure == null &&
 +            actionError == null && failedLoaded
 +        ) {
-+            kotlinx.coroutines.delay(FAILED_EMIT_GRACE_MS)
-+            if (open && tasks.isEmpty() &&
++            // Fix30: a completed batch stays readable for a
++            // moment (100% + Download complete) instead of
++            // disappearing the instant the last row leaves.
++            kotlinx.coroutines.delay(
++                if (completedRows.isNotEmpty()) {
++                    COMPLETED_HOLD_MS
++                } else {
++                    FAILED_EMIT_GRACE_MS
++                }
++            )
++            if (open && currentTasks.isEmpty() &&
++                !request.preparing && !request.idleAllowed &&
 +                currentFailedRows.isEmpty() &&
-+                requestFailure == null &&
++                currentRequestFailure == null &&
 +                currentActionError == null
 +            ) {
 +                open = false
@@ -54954,8 +55232,12 @@ index 0000000000000000000000000000000000000000..f42d39f9c2f628e570e053a59835d4d3
 +                Spacer(Modifier.width(12.dp))
 +                GText(
 +                    when {
++                        request.preparing && tasks.isEmpty() ->
++                            tr("Preparing download…")
 +                        tasks.isEmpty() && failedRows.isNotEmpty() ->
 +                            tr("Download failed")
++                        tasks.isEmpty() && completedRows.isNotEmpty() ->
++                            tr("Download complete")
 +                        tasks.isEmpty() -> tr("Downloads")
 +                        allPaused -> tr("Downloads paused")
 +                        tasks.size == 1 -> tr("Downloading 1 file")
@@ -55051,15 +55333,19 @@ index 0000000000000000000000000000000000000000..f42d39f9c2f628e570e053a59835d4d3
 +                        }
 +                    )
 +                }
-+                if (tasks.isEmpty() && failedRows.isEmpty()) {
++                completedRows.forEach { task ->
++                    DownloadCompletedRow(task)
++                }
++                if (tasks.isEmpty() && failedRows.isEmpty() &&
++                    completedRows.isEmpty()
++                ) {
 +                    GText(
-+                        // Idle list from the pill, or the brief
-+                        // moment a just-queued download has not
-+                        // reached the list yet.
-+                        if (request.idleAllowed) {
-+                            tr("No downloads yet")
-+                        } else {
-+                            tr("Queued")
++                        when {
++                            request.preparing ->
++                                tr("Preparing download…")
++                            request.idleAllowed ->
++                                tr("No downloads yet")
++                            else -> tr("Queued")
 +                        },
 +                        14.sp,
 +                        color = G.cardMuted,
@@ -55068,7 +55354,7 @@ index 0000000000000000000000000000000000000000..f42d39f9c2f628e570e053a59835d4d3
 +                }
 +            }
 +
-+            if (tasks.isNotEmpty()) {
++            if (tasks.isNotEmpty() || completedRows.isNotEmpty()) {
 +                Spacer(Modifier.height(6.dp))
 +                HorizontalDivider(color = G.border)
 +                Spacer(Modifier.height(14.dp))
@@ -55085,15 +55371,27 @@ index 0000000000000000000000000000000000000000..f42d39f9c2f628e570e053a59835d4d3
 +                            minOf(batchTransferred[id] ?: 0L, size)
 +                        }
 +                    }
++                // Completed rows the sheet never saw active
++                // (fast/local-copy finish) still count in full.
++                val unseenCompleted = completedRows
++                    .filter { it.id !in batchSizes }
 +                val total = maxOf(
 +                    tasks.sumOf { it.sizeBytes },
-+                    batchSizes.values.sum(),
++                    batchSizes.values.sum() +
++                        unseenCompleted.sumOf { it.sizeBytes },
 +                )
-+                val done = (tasks.sumOf { it.transferredBytes } + departedBytes)
-+                    .coerceAtMost(total)
-+                val fraction = if (total <= 0) 0f
-+                else (done.toFloat() / total).coerceIn(0f, 1f)
-+                val batchCount = maxOf(tasks.size, batchSizes.size)
++                val done = (
++                    tasks.sumOf { it.transferredBytes } + departedBytes +
++                        unseenCompleted.sumOf { it.sizeBytes }
++                    ).coerceAtMost(total)
++                val fraction = if (total <= 0) {
++                    if (tasks.isEmpty() && completedRows.isNotEmpty()) 1f else 0f
++                } else {
++                    (done.toFloat() / total).coerceIn(0f, 1f)
++                }
++                val batchCount = maxOf(
++                    tasks.size, batchSizes.size, completedRows.size
++                )
 +                Row(verticalAlignment = Alignment.CenterVertically) {
 +                    GText(
 +                        trf(
@@ -55114,6 +55412,7 @@ index 0000000000000000000000000000000000000000..f42d39f9c2f628e570e053a59835d4d3
 +                }
 +                Spacer(Modifier.height(10.dp))
 +                ProgressBar(fraction, height = 8)
++                if (tasks.isNotEmpty()) {
 +                Spacer(Modifier.height(18.dp))
 +                Row(
 +                    Modifier.fillMaxWidth(),
@@ -55178,6 +55477,7 @@ index 0000000000000000000000000000000000000000..f42d39f9c2f628e570e053a59835d4d3
 +                        )
 +                    }
 +                }
++                }
 +            }
 +        }
 +    }
@@ -55196,7 +55496,7 @@ index 0000000000000000000000000000000000000000..f42d39f9c2f628e570e053a59835d4d3
 +    // The pill opens the downloads list itself: every
 +    // not-yet-dismissed failure belongs in it, however old.
 +    request.idleAllowed -> 0L
-+    request.batchStartedAtMs > 0 -> request.batchStartedAtMs - 5_000L
++    request.batchStartedAtMs > 0 -> request.batchStartedAtMs
 +    request.issuedAtMs > 0 -> request.issuedAtMs - FAILED_GRACE_MS
 +    else -> Long.MAX_VALUE
 +}
@@ -55206,6 +55506,9 @@ index 0000000000000000000000000000000000000000..f42d39f9c2f628e570e053a59835d4d3
 +/** Wait for a just-failed row to reach the FAILED query before
 + *  auto-closing an emptied sheet (see the close effect). */
 +private const val FAILED_EMIT_GRACE_MS = 1_500L
++
++/** How long a completed batch stays readable before auto-close. */
++private const val COMPLETED_HOLD_MS = 2_800L
 +
 +@Composable
 +private fun DownloadFailedRow(
@@ -55319,9 +55622,19 @@ index 0000000000000000000000000000000000000000..f42d39f9c2f628e570e053a59835d4d3
 +                            Formatters.bytes(task.transferredBytes)
 +                        )
 +                    )
-+                    when (task.state) {
-+                        TransferState.QUEUED -> append(" · " + tr("Queued"))
-+                        TransferState.PAUSED -> append(" · " + tr("Paused"))
++                    when {
++                        task.state == TransferState.PAUSED ->
++                            append(" · " + tr("Paused"))
++                        task.stage == TransferStage.PREPARING ->
++                            append(" · " + tr("Preparing download…"))
++                        task.stage == TransferStage.SAVING ->
++                            append(" · " + tr("Saving to phone…"))
++                        task.stage == TransferStage.JOINING ->
++                            append(" · " + tr("Joining parts…"))
++                        task.stage == TransferStage.VERIFYING ->
++                            append(" · " + tr("Verifying…"))
++                        task.state == TransferState.QUEUED ->
++                            append(" · " + tr("Queued"))
 +                        else -> Unit
 +                    }
 +                },
@@ -55374,6 +55687,43 @@ index 0000000000000000000000000000000000000000..f42d39f9c2f628e570e053a59835d4d3
 +}
 +
 +@Composable
++private fun DownloadCompletedRow(task: TransferTask) {
++    Row(
++        Modifier.fillMaxWidth().padding(vertical = 12.dp),
++        verticalAlignment = Alignment.CenterVertically
++    ) {
++        Box(
++            Modifier.size(width = 76.dp, height = 54.dp)
++                .clip(RoundedCornerShape(12.dp))
++        ) {
++            TransferThumbnail(task, Modifier.fillMaxSize())
++        }
++        Spacer(Modifier.width(14.dp))
++        Column(Modifier.weight(1f)) {
++            Row(verticalAlignment = Alignment.CenterVertically) {
++                GText(
++                    task.displayName, 15.sp, FontWeight.SemiBold,
++                    color = G.cardText, maxLines = 1,
++                    modifier = Modifier.weight(1f)
++                )
++                Spacer(Modifier.width(8.dp))
++                GText(
++                    Formatters.percent(1f), 15.sp,
++                    FontWeight.Bold, color = MeghLogo.Blue, maxLines = 1
++                )
++            }
++            Spacer(Modifier.height(3.dp))
++            GText(
++                tr("Download complete"), 13.sp,
++                color = G.cardMuted, maxLines = 1
++            )
++            Spacer(Modifier.height(8.dp))
++            ProgressBar(1f, height = 6)
++        }
++    }
++}
++
++@Composable
 +private fun ProgressBar(fraction: Float, height: Int) {
 +    Box(
 +        Modifier.fillMaxWidth().height(height.dp)
@@ -55404,7 +55754,7 @@ index 68466db42733cd9592e8bf8280dd4f52accb67b4..52c30a330966dba979abaf5afdc812c0
          contentAlignment = Alignment.Center
      ) {
 diff --git a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/transfers/TransfersScreen.kt b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/transfers/TransfersScreen.kt
-index 20fd7901000d4ac0ab8e57e6777fbe968aaee655..7435d5494d09c368b93b32b374c32c727a8c105a 100644
+index 20fd7901000d4ac0ab8e57e6777fbe968aaee655..8ac779692dc8e958184f3fac3d02b767ade8ff6e 100644
 --- a/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/transfers/TransfersScreen.kt
 +++ b/ui/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/presentation/transfers/TransfersScreen.kt
 @@ -1,6 +1,15 @@
@@ -55482,7 +55832,16 @@ index 20fd7901000d4ac0ab8e57e6777fbe968aaee655..7435d5494d09c368b93b32b374c32c72
  import com.drdisagree.teledrive.presentation.components.CollectionShortcuts
  import com.drdisagree.teledrive.presentation.components.ConfirmDialog
  import com.drdisagree.teledrive.presentation.components.EmptyState
-@@ -151,8 +171,13 @@ fun TransfersScreen(
+@@ -82,6 +102,8 @@ import com.drdisagree.teledrive.resources.common_pause
+ import com.drdisagree.teledrive.resources.common_resume
+ import com.drdisagree.teledrive.resources.common_retry
+ import com.drdisagree.teledrive.resources.transfer_stage_joining
++import com.drdisagree.teledrive.resources.transfer_stage_preparing
++import com.drdisagree.teledrive.resources.transfer_stage_saving
+ import com.drdisagree.teledrive.resources.transfer_stage_sealing
+ import com.drdisagree.teledrive.resources.transfer_stage_verifying
+ import com.drdisagree.teledrive.resources.transfer_type_backup
+@@ -151,8 +173,13 @@ fun TransfersScreen(
  
      val listState = rememberLazyListState()
      val lifted by rememberToolbarLift(listState)
@@ -55496,7 +55855,7 @@ index 20fd7901000d4ac0ab8e57e6777fbe968aaee655..7435d5494d09c368b93b32b374c32c72
          topBar = {
              TopAppBar(
                  colors = liftedTopAppBarColors(lifted),
-@@ -172,21 +197,6 @@ fun TransfersScreen(
+@@ -172,21 +199,6 @@ fun TransfersScreen(
                  actions = {
                      GlassToolbarItem {
                          Row(verticalAlignment = Alignment.CenterVertically) {
@@ -55518,7 +55877,7 @@ index 20fd7901000d4ac0ab8e57e6777fbe968aaee655..7435d5494d09c368b93b32b374c32c72
                              IconButton(onClick = { showMenu = true }) {
                                  Icon(
                                      Icons.Filled.MoreVert,
-@@ -226,6 +236,12 @@ fun TransfersScreen(
+@@ -226,6 +238,12 @@ fun TransfersScreen(
      ) { padding ->
          val isEmpty = state.active.isEmpty() && state.paused.isEmpty() &&
                  state.failed.isEmpty() && state.completed.isEmpty()
@@ -55531,7 +55890,7 @@ index 20fd7901000d4ac0ab8e57e6777fbe968aaee655..7435d5494d09c368b93b32b374c32c72
          if (isEmpty && !state.loading) {
              EmptyState(
                  icon = Icons.Outlined.SwapVert,
-@@ -276,6 +292,9 @@ fun TransfersScreen(
+@@ -276,6 +294,9 @@ fun TransfersScreen(
                  contentPadding = padding.add(horizontal = 16.dp, top = 16.dp, bottom = 16.dp),
                  verticalArrangement = Arrangement.spacedBy(10.dp)
              ) {
@@ -55541,7 +55900,7 @@ index 20fd7901000d4ac0ab8e57e6777fbe968aaee655..7435d5494d09c368b93b32b374c32c72
                  section("active", activeTitle, state.active, state.activeTotal) { transfer ->
                      TransferRow(
                          transfer = transfer,
-@@ -327,13 +346,23 @@ private fun LazyListScope.section(
+@@ -327,13 +348,23 @@ private fun LazyListScope.section(
  ) {
      if (transfers.isEmpty()) return
      item(key = "header-$sectionKey") {
@@ -55571,7 +55930,20 @@ index 20fd7901000d4ac0ab8e57e6777fbe968aaee655..7435d5494d09c368b93b32b374c32c72
      }
      items(transfers, key = { "$sectionKey-${it.id}" }) { transfer ->
          content(transfer)
-@@ -385,6 +414,172 @@ private fun transferRate(transfer: TransferTask): String {
+@@ -370,9 +401,11 @@ private fun failedSectionTitle(failed: List<TransferTask>): String {
+ @Composable
+ private fun transferRate(transfer: TransferTask): String {
+     val stage = transfer.stage
+-    if (stage != null) {
++    if (stage != null && transfer.state == TransferState.RUNNING) {
+         return stringResource(
+             when (stage) {
++                TransferStage.PREPARING -> Res.string.transfer_stage_preparing
++                TransferStage.SAVING -> Res.string.transfer_stage_saving
+                 TransferStage.SEALING -> Res.string.transfer_stage_sealing
+                 TransferStage.JOINING -> Res.string.transfer_stage_joining
+                 TransferStage.VERIFYING -> Res.string.transfer_stage_verifying
+@@ -385,6 +418,172 @@ private fun transferRate(transfer: TransferTask): String {
      return "$speed · $eta"
  }
  
@@ -55744,7 +56116,7 @@ index 20fd7901000d4ac0ab8e57e6777fbe968aaee655..7435d5494d09c368b93b32b374c32c72
  @Composable
  private fun TransferRow(
      transfer: TransferTask,
-@@ -397,99 +592,138 @@ private fun TransferRow(
+@@ -397,99 +596,138 @@ private fun TransferRow(
  ) {
      val interactionSource = remember { MutableInteractionSource() }
      val actions = Modifier.focusProperties { canFocus = actionsFocusable }
