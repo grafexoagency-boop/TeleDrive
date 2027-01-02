@@ -110,7 +110,7 @@ jobs:
         with:
           tag_name: apk
           name: Megh Drive APK (সর্বশেষ)
-          body: "build: ${{ github.run_number }}\nversion: 1.6\nসর্বশেষ বিল্ড: ${{ github.sha }}। ফোনে Megh-Drive.apk চাপুন, নামলে ইনস্টল করুন।"
+          body: "build: ${{ github.run_number }}\nversion: 1.7\nসর্বশেষ বিল্ড: ${{ github.sha }}। ফোনে Megh-Drive.apk চাপুন, নামলে ইনস্টল করুন।"
           files: |
             Megh-Drive.apk
             Megh-Drive-old-phone.apk
