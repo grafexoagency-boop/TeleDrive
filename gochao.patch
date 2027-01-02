@@ -10,7 +10,7 @@ index 0000000000000000000000000000000000000000..c8bd12d1014e90591100ccec8246a620
 +supplied at build time, upstream update check switched off, Inter font (SIL OFL 1.1),
 +Bangla language, redesigned home header.
 diff --git a/android/build.gradle.kts b/android/build.gradle.kts
-index 8562ea82a24b5f247cf5b9f6bfcb34209b1f38ec..7ce92b9e1b5fe44a2a1b2a8241de3703d412368b 100644
+index 8562ea82a24b5f247cf5b9f6bfcb34209b1f38ec..6cefe8e62b6fd9bd4a92d7b35b5d97fe01f93a65 100644
 --- a/android/build.gradle.kts
 +++ b/android/build.gradle.kts
 @@ -12,12 +12,37 @@ android {
@@ -36,15 +36,15 @@ index 8562ea82a24b5f247cf5b9f6bfcb34209b1f38ec..7ce92b9e1b5fe44a2a1b2a8241de3703
 +        versionCode = ciRun?.let { 1000 + it } ?: libs.versions.appVersionCode.get().toInt()
 +        // Display version (Ritom, 2026-12-31): two numbers only, bumped by
 +        // hand per release: 1.1 -> 1.2 -> ... -> 1.9 -> 2.0 -> ... -> 9.9
-+        // -> 10.0 -> 10.1. Override per release with -PdisplayVersion=1.6
++        // -> 10.0 -> 10.1. Override per release with -PdisplayVersion=1.7
 +        // (or DISPLAY_VERSION env in CI). The internal build number
 +        // (versionCode / GOCHAO_BUILD) keeps increasing as before and is
-+        // never shown. Release notes must carry a "version: 1.6" line so
++        // never shown. Release notes must carry a "version: 1.7" line so
 +        // the updater popup can show the two-number version.
 +        val displayVersion = providers.gradleProperty("displayVersion").orNull
 +            ?.takeIf { it.isNotBlank() }
 +            ?: System.getenv("DISPLAY_VERSION")?.takeIf { it.isNotBlank() }
-+            ?: "1.6"
++            ?: "1.7"
 +        versionName = displayVersion
 +        buildConfigField("int", "GOCHAO_BUILD", (ciRun ?: 0).toString())
 +        buildConfigField("String", "DISPLAY_VERSION", "\"$displayVersion\"")
@@ -130,10 +130,10 @@ index 8562ea82a24b5f247cf5b9f6bfcb34209b1f38ec..7ce92b9e1b5fe44a2a1b2a8241de3703
      if (providers.gradleProperty("withFfmpegDecoder").isPresent) {
          implementation(libs.androidx.media3.decoder.ffmpeg)
 diff --git a/android/proguard-rules.pro b/android/proguard-rules.pro
-index 0f21f30746cb7674195f5265beaf0cfe4e434512..ff9c1e15f46dfd017b0041ea7d0561e0bba6b25b 100644
+index 0f21f30746cb7674195f5265beaf0cfe4e434512..825043edaa8e33d5fc412fe362b513fbc650b3a0 100644
 --- a/android/proguard-rules.pro
 +++ b/android/proguard-rules.pro
-@@ -23,3 +23,24 @@
+@@ -23,3 +23,30 @@
  -keepclasseswithmembers class com.drdisagree.teledrive.data.remote.telegram.** {
      kotlinx.serialization.KSerializer serializer(...);
  }
@@ -158,6 +158,12 @@ index 0f21f30746cb7674195f5265beaf0cfe4e434512..ff9c1e15f46dfd017b0041ea7d0561e0
 +-keep class com.google.android.gms.internal.mlkit_vision_document_scanner.** { *; }
 +-keep class com.google.mlkit.common.** { *; }
 +-keep class * implements android.os.Parcelable { public static final ** CREATOR; }
++
++# Fix27 crash reports: keep line numbers so an obfuscated stack
++# (zb5.f) can be retraced with that build's mapping.txt. The
++# mapping file itself must be saved per release (see report).
++-keepattributes SourceFile,LineNumberTable
++-renamesourcefileattribute SourceFile
 diff --git a/android/src/main/AndroidManifest.xml b/android/src/main/AndroidManifest.xml
 index a78c5201ee4bf4511376479923cbd2a6f8e2a431..045bf6df977a9bd41138a160dd4ca678e84d41e5 100644
 --- a/android/src/main/AndroidManifest.xml
@@ -702,7 +708,7 @@ index 0000000000000000000000000000000000000000..7908aab618ffba693a39bb4fb81977db
 +supplied at build time, upstream update check switched off, Anek Bangla font (SIL OFL 1.1),
 +Bangla language, redesigned home header.
 diff --git a/android/src/main/java/com/drdisagree/teledrive/TeleDriveApplication.kt b/android/src/main/java/com/drdisagree/teledrive/TeleDriveApplication.kt
-index b634380409da2396971f2ca1ec57790ac6f673bf..5a0821616f1d4d84794e18e8e4592058a4241247 100644
+index b634380409da2396971f2ca1ec57790ac6f673bf..6682aed41fd794cbb16970411f95b8913bdcb45a 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/TeleDriveApplication.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/TeleDriveApplication.kt
 @@ -4,6 +4,10 @@ import android.app.Application
@@ -742,10 +748,37 @@ index b634380409da2396971f2ca1ec57790ac6f673bf..5a0821616f1d4d84794e18e8e4592058
      private val appNotifications: AppNotifications by inject()
  
      private val maintenanceScheduler: MaintenanceScheduler by inject()
-@@ -61,15 +72,193 @@ class TeleDriveApplication : Application(), SingletonImageLoader.Factory {
+@@ -61,15 +72,220 @@ class TeleDriveApplication : Application(), SingletonImageLoader.Factory {
  
      override fun newImageLoader(context: PlatformContext): ImageLoader = imageLoader
  
++    /**
++     * Fix27 crash reports (LOW_MEMORY kills): the app never answered
++     * the system's trim requests, so it held Coil's whole tile cache
++     * (up to 30% of heap) until the system killed the process.
++     * Release it under real pressure / in the background; the disk
++     * cache still makes revisits instant. UI_HIDDEN alone keeps the
++     * cache, so returning to the app stays smooth.
++     */
++    override fun onTrimMemory(level: Int) {
++        super.onTrimMemory(level)
++        // Audit fix: level >= RUNNING_CRITICAL (15) also matched
++        // UI_HIDDEN (20), clearing the cache on every minimize —
++        // the opposite of the note above. Critical-while-running
++        // and background-or-worse (>= 40) only.
++        if (level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
++            level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND
++        ) {
++            runCatching { imageLoader.memoryCache?.clear() }
++        }
++    }
++
++    @Deprecated("Deprecated in Java")
++    override fun onLowMemory() {
++        super.onLowMemory()
++        runCatching { imageLoader.memoryCache?.clear() }
++    }
++
 +    /**
 +     * One best-effort preload step: failures are swallowed, but
 +     * cancellation is rethrown — runCatching also caught the
@@ -936,7 +969,7 @@ index b634380409da2396971f2ca1ec57790ac6f673bf..5a0821616f1d4d84794e18e8e4592058
          mediaStoreWatcher.start()
          proxyFailover.start(applicationScope)
          ForegroundReconnector(
-@@ -79,12 +268,87 @@ class TeleDriveApplication : Application(), SingletonImageLoader.Factory {
+@@ -79,12 +295,87 @@ class TeleDriveApplication : Application(), SingletonImageLoader.Factory {
          ).register(this)
          debugLogController.start(applicationScope, alwaysVerbose = BuildConfig.DEBUG)
          applicationScope.launch {
@@ -2248,8 +2281,24 @@ index 0000000000000000000000000000000000000000..286b2b3d6a665d61b134f152e9f7338d
 +        }
 +    }
 +}
+diff --git a/android/src/main/java/com/drdisagree/teledrive/core/media/AndroidChannelPhotoPreparer.kt b/android/src/main/java/com/drdisagree/teledrive/core/media/AndroidChannelPhotoPreparer.kt
+index 4eb612e9268435309518c2547d858e48a2fe9dde..607f442c711b45afcf50a8ad30964e44584f3a17 100644
+--- a/android/src/main/java/com/drdisagree/teledrive/core/media/AndroidChannelPhotoPreparer.kt
++++ b/android/src/main/java/com/drdisagree/teledrive/core/media/AndroidChannelPhotoPreparer.kt
+@@ -15,6 +15,11 @@ class AndroidChannelPhotoPreparer : ChannelPhotoPreparer {
+         val shortest = minOf(bounds.outWidth, bounds.outHeight)
+         var sample = 1
+         while (shortest / (sample * 2) >= ChannelPhotoPreparer.SIZE) sample *= 2
++        // Panorama guard: sampling by the short side alone decoded
++        // a very wide/tall photo almost whole. Cap the long edge;
++        // size below already shrinks to whatever side remains.
++        val longest = maxOf(bounds.outWidth, bounds.outHeight)
++        while (longest / sample > 4096) sample *= 2
+         val decoded = BitmapFactory.decodeFile(
+             source.absolutePath,
+             BitmapFactory.Options().apply { inSampleSize = sample }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/media/AndroidThumbnailStore.kt b/android/src/main/java/com/drdisagree/teledrive/core/media/AndroidThumbnailStore.kt
-index 8c5d2d0df59f39ceea7b33cef135bb5d558d8449..ca587cf9f7c720d9e66421d4d4bf6a8cbf0bb28f 100644
+index 8c5d2d0df59f39ceea7b33cef135bb5d558d8449..58d3cd0837fad36b704df0f36b62d2c4125b40e9 100644
 --- a/android/src/main/java/com/drdisagree/teledrive/core/media/AndroidThumbnailStore.kt
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/media/AndroidThumbnailStore.kt
 @@ -24,8 +24,16 @@ import com.drdisagree.teledrive.data.local.dao.FileDao
@@ -2269,7 +2318,7 @@ index 8c5d2d0df59f39ceea7b33cef135bb5d558d8449..ca587cf9f7c720d9e66421d4d4bf6a8c
  import kotlinx.coroutines.sync.Semaphore
  import kotlinx.coroutines.sync.withPermit
  import java.io.ByteArrayOutputStream
-@@ -45,27 +53,123 @@ class AndroidThumbnailStore(
+@@ -45,27 +53,126 @@ class AndroidThumbnailStore(
      private val settingsRepository: SettingsRepository
  ) : ThumbnailStore {
  
@@ -2335,8 +2384,11 @@ index 8c5d2d0df59f39ceea7b33cef135bb5d558d8449..ca587cf9f7c720d9e66421d4d4bf6a8c
          }
          thumbnailDao.byFileId(fileId)?.let { cached ->
              val file = File(cached.path)
-             if (file.exists()) {
+-            if (file.exists()) {
 -                thumbnailDao.touch(fileId, System.currentTimeMillis())
++            // A corrupt/oversized cache file must not be read whole
++            // into memory (LOW_MEMORY/OOM): drop and regenerate.
++            if (file.exists() && file.length() in 1..MAX_CACHED_THUMB_BYTES) {
 +                // LRU touch at most hourly: a DB write per thumbnail view
 +                // was pure IO churn while scrolling grids.
 +                val now = System.currentTimeMillis()
@@ -2378,6 +2430,7 @@ index 8c5d2d0df59f39ceea7b33cef135bb5d558d8449..ca587cf9f7c720d9e66421d4d4bf6a8c
 +                }
 +                return raw
              }
++            runCatching { file.delete() }
              thumbnailDao.delete(fileId)
          }
 -        return generationSemaphore.withPermit { generate(fileId) }
@@ -2400,7 +2453,7 @@ index 8c5d2d0df59f39ceea7b33cef135bb5d558d8449..ca587cf9f7c720d9e66421d4d4bf6a8c
      }
  
      override suspend fun uploadThumbnailFile(fileId: String): File? {
-@@ -73,7 +177,9 @@ class AndroidThumbnailStore(
+@@ -73,7 +180,9 @@ class AndroidThumbnailStore(
          val dir = File(context.cacheDir, "upload-thumbs").apply { mkdirs() }
          val target = File(dir, "$fileId.jpg")
          return runCatching {
@@ -2411,7 +2464,7 @@ index 8c5d2d0df59f39ceea7b33cef135bb5d558d8449..ca587cf9f7c720d9e66421d4d4bf6a8c
                  target.writeBytes(bytes)
              }
              target
-@@ -92,7 +198,7 @@ class AndroidThumbnailStore(
+@@ -92,7 +201,7 @@ class AndroidThumbnailStore(
      private suspend fun isNote(fileId: String): Boolean =
          fileDao.byId(fileId)?.let { MimeTypes.isText(it.mimeType) } == true
  
@@ -2420,7 +2473,7 @@ index 8c5d2d0df59f39ceea7b33cef135bb5d558d8449..ca587cf9f7c720d9e66421d4d4bf6a8c
          val entity = fileDao.byId(fileId) ?: return null
          val bitmap = entity.localPath?.let { path ->
              val file = File(path)
-@@ -108,7 +214,7 @@ class AndroidThumbnailStore(
+@@ -108,7 +217,7 @@ class AndroidThumbnailStore(
          } else {
              val iconFileId = entity.iconFileId
              if (iconFileId != null) {
@@ -2429,7 +2482,7 @@ index 8c5d2d0df59f39ceea7b33cef135bb5d558d8449..ca587cf9f7c720d9e66421d4d4bf6a8c
              } else {
                  fetchRemoteThumbnail(entity)
              }
-@@ -126,8 +232,12 @@ class AndroidThumbnailStore(
+@@ -126,8 +235,12 @@ class AndroidThumbnailStore(
      }
  
      override suspend fun storeFromStream(fileId: String, parts: List<MediaPart>, encrypted: Boolean) {
@@ -2443,7 +2496,7 @@ index 8c5d2d0df59f39ceea7b33cef135bb5d558d8449..ca587cf9f7c720d9e66421d4d4bf6a8c
          generationSemaphore.withPermit {
              val frame = PartedMediaByteSource(telegramClient, streamCrypto, parts, encrypted, key)
                  .use { source -> runCatching { streamedVideoFrame(source) }.getOrNull() }
-@@ -139,6 +249,9 @@ class AndroidThumbnailStore(
+@@ -139,6 +252,9 @@ class AndroidThumbnailStore(
      private suspend fun hasThumbnail(fileId: String): Boolean =
          thumbnailDao.byFileId(fileId)?.let { File(it.path).exists() } == true
  
@@ -2453,7 +2506,7 @@ index 8c5d2d0df59f39ceea7b33cef135bb5d558d8449..ca587cf9f7c720d9e66421d4d4bf6a8c
      private fun streamedVideoFrame(source: MediaByteSource): Bitmap? {
          val retriever = MediaMetadataRetriever()
          return try {
-@@ -169,13 +282,29 @@ class AndroidThumbnailStore(
+@@ -169,13 +285,29 @@ class AndroidThumbnailStore(
          output.toByteArray()
      }
  
@@ -2486,7 +2539,7 @@ index 8c5d2d0df59f39ceea7b33cef135bb5d558d8449..ca587cf9f7c720d9e66421d4d4bf6a8c
          val target = File(dir, "$fileId.thumb")
          runCatching { target.writeBytes(stored) }.onFailure { return jpegBytes }
  
-@@ -192,12 +321,19 @@ class AndroidThumbnailStore(
+@@ -192,12 +324,19 @@ class AndroidThumbnailStore(
                  lastAccessAt = now
              )
          )
@@ -2507,7 +2560,32 @@ index 8c5d2d0df59f39ceea7b33cef135bb5d558d8449..ca587cf9f7c720d9e66421d4d4bf6a8c
          val url = Urls.sole(file.readText()) ?: return null
          val imagePath = telegramClient
              .linkPreview(Urls.normalize(url), withImage = true)
-@@ -322,7 +458,9 @@ class AndroidThumbnailStore(
+@@ -277,15 +416,21 @@ class AndroidThumbnailStore(
+         if (bitmapFromPm != null) return bitmapFromPm
+ 
+         val bytes = ApkIconExtractor.extractIconBytes(file) ?: return null
+-        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
++        // Bounded decode: a crafted APK icon could otherwise
++        // decode at full size into memory.
++        return decodeBytesThumbnail(bytes)
+     }
+ 
+     private fun drawableToBitmap(drawable: Drawable): Bitmap {
+         if (drawable is BitmapDrawable && drawable.bitmap != null) {
+             return drawable.bitmap
+         }
+-        val width = if (drawable.intrinsicWidth > 0) drawable.intrinsicWidth else MAX_DIMENSION
+-        val height = if (drawable.intrinsicHeight > 0) drawable.intrinsicHeight else MAX_DIMENSION
++        // Cap a crafted/huge intrinsic size before allocating.
++        val rawWidth = if (drawable.intrinsicWidth > 0) drawable.intrinsicWidth else MAX_DIMENSION
++        val rawHeight = if (drawable.intrinsicHeight > 0) drawable.intrinsicHeight else MAX_DIMENSION
++        val capScale = minOf(1f, MAX_DIMENSION.toFloat() / maxOf(rawWidth, rawHeight))
++        val width = (rawWidth * capScale).toInt().coerceAtLeast(1)
++        val height = (rawHeight * capScale).toInt().coerceAtLeast(1)
+         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+         val canvas = Canvas(bitmap)
+         drawable.setBounds(0, 0, canvas.width, canvas.height)
+@@ -322,7 +467,9 @@ class AndroidThumbnailStore(
              }
          }
  
@@ -2518,9 +2596,16 @@ index 8c5d2d0df59f39ceea7b33cef135bb5d558d8449..ca587cf9f7c720d9e66421d4d4bf6a8c
          var readyPath: String? = null
          val rawRemoteFileId = iconFileId.substringBefore(":")
          runCatching {
-@@ -335,7 +473,8 @@ class AndroidThumbnailStore(
+@@ -333,9 +480,14 @@ class AndroidThumbnailStore(
+             }
+         }
          val path = readyPath ?: return null
-         val rawBytes = runCatching { File(path).readBytes() }.getOrNull() ?: return null
+-        val rawBytes = runCatching { File(path).readBytes() }.getOrNull() ?: return null
++        // An icon is a thumbnail; never read an unbounded file
++        // whole into memory for one.
++        val iconFile = File(path)
++        if (!iconFile.exists() || iconFile.length() !in 1..MAX_CACHED_THUMB_BYTES) return null
++        val rawBytes = runCatching { iconFile.readBytes() }.getOrNull() ?: return null
          return if (entity.isEncrypted) {
 -            val key = wrappedKeyRepository.get(CryptoKeys.CONTENT) ?: return null
 +            val key = wrappedKeyRepository
@@ -2528,7 +2613,7 @@ index 8c5d2d0df59f39ceea7b33cef135bb5d558d8449..ca587cf9f7c720d9e66421d4d4bf6a8c
              runCatching { streamCrypto.decryptBytes(key, rawBytes) }.getOrNull()
          } else {
              rawBytes
-@@ -346,7 +485,7 @@ class AndroidThumbnailStore(
+@@ -346,7 +498,7 @@ class AndroidThumbnailStore(
          val chatId = entity.chatId ?: return null
          val messageId = entity.messageId ?: return null
          if (MimeTypes.isText(entity.mimeType) &&
@@ -2537,6 +2622,14 @@ index 8c5d2d0df59f39ceea7b33cef135bb5d558d8449..ca587cf9f7c720d9e66421d4d4bf6a8c
          ) return null
          return runCatching { telegramClient.fetchThumbnail(chatId, messageId) }.getOrNull()
      }
+@@ -357,6 +509,7 @@ class AndroidThumbnailStore(
+     companion object {
+         private const val LINK_NOTE_LIMIT = 8L * 1024
+         private const val MAX_DIMENSION = 512
++        private const val MAX_CACHED_THUMB_BYTES = 4L * 1024 * 1024
+         private const val JPEG_QUALITY = 82
+         private const val TELEGRAM_EDGE = 320
+         private const val TELEGRAM_MAX_BYTES = 200 * 1024
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/media/AudioPlaybackService.kt b/android/src/main/java/com/drdisagree/teledrive/core/media/AudioPlaybackService.kt
 new file mode 100644
 index 0000000000000000000000000000000000000000..e32b3a2797e0ed5d992e91d0983b98713b132be0
@@ -7536,10 +7629,10 @@ index 007ce60cbe225955f031a79ce1347e1cc095ecea..8626c01eda274059156d66c4b8baf8a0
  }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/update/GochaoUpdater.kt b/android/src/main/java/com/drdisagree/teledrive/core/update/GochaoUpdater.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..0076e6479c9fa16f515721430ec7a55fddb4fbe1
+index 0000000000000000000000000000000000000000..1401ce54a70b32c036fea8d66c85d624e0e21684
 --- /dev/null
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/update/GochaoUpdater.kt
-@@ -0,0 +1,511 @@
+@@ -0,0 +1,552 @@
 +package com.drdisagree.teledrive.core.update
 +
 +import android.content.Context
@@ -7556,6 +7649,8 @@ index 0000000000000000000000000000000000000000..0076e6479c9fa16f515721430ec7a55f
 +import kotlinx.coroutines.Dispatchers
 +import kotlinx.coroutines.Job
 +import kotlinx.coroutines.async
++import kotlinx.coroutines.withContext
++import kotlinx.coroutines.withTimeoutOrNull
 +import kotlinx.coroutines.coroutineScope
 +import kotlinx.coroutines.SupervisorJob
 +import kotlinx.coroutines.flow.MutableStateFlow
@@ -7591,6 +7686,8 @@ index 0000000000000000000000000000000000000000..0076e6479c9fa16f515721430ec7a55f
 +    override val state: StateFlow<UpdaterState> = _state.asStateFlow()
 +
 +    private var remote: Remote? = null
++    // Audit fix: last GitHub API call (see fetch).
++    @Volatile private var lastApiFetchMs = 0L
 +    private var checkedThisRun = false
 +    private var job: Job? = null
 +    private val apkFile get() = File(File(context.cacheDir, "update").apply { mkdirs() }, "Megh-Drive-update.apk")
@@ -7606,7 +7703,7 @@ index 0000000000000000000000000000000000000000..0076e6479c9fa16f515721430ec7a55f
 +        checkedThisRun = true
 +        job = scope.launch {
 +            if (manual) _state.value = UpdaterState.Checking
-+            val found = runCatching { fetch() }
++            val found = runCatching { fetch(manual) }
 +                .onFailure { SafeLog.w(TAG, "Update check failed", it) }
 +                .getOrNull()
 +            if (found != null) prefs.edit().putLong(KEY_LAST_CHECK, now).apply()
@@ -7765,14 +7862,41 @@ index 0000000000000000000000000000000000000000..0076e6479c9fa16f515721430ec7a55f
 +    // Both sources, newest wins: the atom feed can lag after the release is
 +    // edited in place, and the API can be rate-limited on shared mobile IPs.
 +    // Trusting either one alone silently hid updates.
-+    private suspend fun fetch(): Remote? = coroutineScope {
-+        // Both sources in parallel: checking one after the other
-+        // delayed the prompt by a whole extra request (up to the
-+        // full timeout when the first source hung).
-+        val atomDeferred = async(Dispatchers.IO) { fetchAtom() }
-+        val apiDeferred = async(Dispatchers.IO) { runCatching { fetchApi() }.getOrNull() }
-+        val atom = atomDeferred.await()
-+        val api = apiDeferred.await()
++    // Audit fix (fix27 immediacy neighbour): the 30-second foreground
++    // loop called the unauthenticated GitHub API every check — 120/hour
++    // against a 60/hour per-IP quota, exhausting it in half an hour
++    // (and on shared mobile IPs, other people's too), after which the
++    // hash/size silently vanished. The atom feed (no quota) still runs
++    // every check, so the prompt stays immediate; the API runs on a
++    // manual/fresh check, when the atom feed fails or shows a newer
++    // build (its hash/size are needed then), and at most every five
++    // minutes otherwise, which still catches an atom-lagging release.
++    private suspend fun fetch(manual: Boolean): Remote? = coroutineScope {
++        val nowMs = System.currentTimeMillis()
++        // Manual / interval-due API calls run beside the atom feed,
++        // as before, so neither delays the other.
++        val apiDeferred = if (manual ||
++            nowMs - lastApiFetchMs >= API_INTERVAL_MS
++        ) {
++            lastApiFetchMs = nowMs
++            async(Dispatchers.IO) { runCatching { fetchApi() }.getOrNull() }
++        } else {
++            null
++        }
++        val atom = withContext(Dispatchers.IO) { fetchAtom() }
++        val api = apiDeferred?.await() ?: if (atom == null || isNewer(atom)) {
++            // Atom failed, or shows the update and its hash/size are
++            // needed: ask the API, but never let a hanging API delay
++            // a prompt the atom feed already proved.
++            lastApiFetchMs = System.currentTimeMillis()
++            withTimeoutOrNull(API_WAIT_MS) {
++                withContext(Dispatchers.IO) {
++                    runCatching { fetchApi() }.getOrNull()
++                }
++            }
++        } else {
++            null
++        }
 +        val chosen = when {
 +            api == null -> atom
 +            atom == null -> api
@@ -8044,7 +8168,17 @@ index 0000000000000000000000000000000000000000..0076e6479c9fa16f515721430ec7a55f
 +        const val KEY_READY_URL = "ready_url"
 +        const val KEY_PART_KEY = "part_key"
 +        const val KEY_READY_SHA256 = "ready_sha256"
-+        const val AUTO_INTERVAL_MS = 60L * 1000
++        // Fix27 immediacy: a return from minimize (onForeground)
++        // re-checks at once unless a check ran in the last 15
++        // seconds, so a just-published update prompts on resume
++        // instead of waiting out a minute. Fresh entry always
++        // checks (checkedThisRun), and AppNavHost re-checks every
++        // 30 seconds in the foreground. The atom feed has no rate
++        // limit; the GitHub API side is throttled in fetch() so
++        // this cannot exhaust the API quota.
++        const val AUTO_INTERVAL_MS = 15L * 1000
++        const val API_INTERVAL_MS = 5L * 60 * 1000
++        const val API_WAIT_MS = 6_000L
 +        const val UPLOAD_MARGIN_MS = 45L * 60 * 1000
 +        const val TIMEOUT_MS = 20_000
 +        val BUILD_REGEX = Regex("""build:\s*(\d+)""", RegexOption.IGNORE_CASE)
@@ -8053,10 +8187,10 @@ index 0000000000000000000000000000000000000000..0076e6479c9fa16f515721430ec7a55f
 +}
 diff --git a/android/src/main/java/com/drdisagree/teledrive/core/update/PlayUpdater.kt b/android/src/main/java/com/drdisagree/teledrive/core/update/PlayUpdater.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..f7f474c093ec982ccce7e32a4799e973eb43c029
+index 0000000000000000000000000000000000000000..2f6863b18bd05df15d48a8f80ca8474177874d53
 --- /dev/null
 +++ b/android/src/main/java/com/drdisagree/teledrive/core/update/PlayUpdater.kt
-@@ -0,0 +1,488 @@
+@@ -0,0 +1,492 @@
 +package com.drdisagree.teledrive.core.update
 +
 +import android.app.Activity
@@ -8092,7 +8226,7 @@ index 0000000000000000000000000000000000000000..f7f474c093ec982ccce7e32a4799e973
 + *
 + * Fresh entry only: [checkFreshEntry] is called when the main
 + * interface first composes (cold start) and asks Play at once, then
-+ * re-asks every minute while this entry stays in the foreground, so
++ * re-asks every 30 seconds while this entry stays in the foreground, so
 + * an update published during use prompts immediately. Returning
 + * from minimize never prompts, and a check that finishes while the
 + * app is in the background is dropped instead of popping up on
@@ -8297,7 +8431,7 @@ index 0000000000000000000000000000000000000000..f7f474c093ec982ccce7e32a4799e973
 +            checkedGeneration != entryGeneration -> checkFreshEntry()
 +            // Switch flipped on mid-entry and nothing is offered
 +            // (no update known yet, or the offer was cleared):
-+            // ask Play at once instead of waiting out the minute
++            // ask Play at once instead of waiting out the 30-second
 +            // recheck / resume throttle.
 +            !wasForced && _playUpdateVersionCode.value == null -> {
 +                lastQueryMs = 0L
@@ -8329,7 +8463,7 @@ index 0000000000000000000000000000000000000000..f7f474c093ec982ccce7e32a4799e973
 +        // instead of the check only starting after the splash.
 +        queryPlay(generation = generation)
 +        if (checkingGeneration == generation) checkingGeneration = -1
-+        // Keep asking every minute while this fresh entry stays in
++        // Keep asking every 30 seconds while this fresh entry stays in
 +        // the foreground: an update that becomes available during
 +        // use prompts at once, not on the next entry. Backgrounding
 +        // ends this entry's prompting (pausedSinceCheck), so a
@@ -8374,7 +8508,7 @@ index 0000000000000000000000000000000000000000..f7f474c093ec982ccce7e32a4799e973
 +                }
 +            }
 +        }
-+        // One Play query at a time: the minute re-check must not
++        // One Play query at a time: the 30-second re-check must not
 +        // pile onto a slow answer (an in-flight answer still
 +        // serves "Update now" via startWhenReady).
 +        if (queryInFlight) return
@@ -8385,7 +8519,7 @@ index 0000000000000000000000000000000000000000..f7f474c093ec982ccce7e32a4799e973
 +        // and no flow) or a forced prompt's return after the
 +        // user cancels Play's own update screen.
 +        if (attempt == 0 && !startWhenReady && !forcedUpdate &&
-+            nowMs - lastQueryMs < 15_000L
++            nowMs - lastQueryMs < 5_000L
 +        ) return
 +        lastQueryMs = nowMs
 +        queryInFlight = true
@@ -8539,8 +8673,12 @@ index 0000000000000000000000000000000000000000..f7f474c093ec982ccce7e32a4799e973
 +        const val TAG = "PlayUpdater"
 +        const val REQUEST_CODE = 4711
 +
-+        // Re-ask Play every minute during a foreground fresh entry.
-+        const val RECHECK_MS = 60_000L
++        // Re-ask Play every 30 seconds during a foreground fresh
++        // entry (fix27: the popup must reach everyone immediately
++        // when an update lands; Play's own propagation is the only
++        // remaining delay, and the resume re-query is throttled to
++        // 5 seconds above).
++        const val RECHECK_MS = 30_000L
 +        const val MAX_QUERY_RETRIES = 2
 +        const val QUERY_RETRY_MS = 2_000L
 +    }
@@ -11807,10 +11945,10 @@ index df1f15f7db4ffe32b516204d75df6fc8a2671926..65d0dc184596d21c2419d28be2c93987
  }
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/platform/ScannerCamera.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/platform/ScannerCamera.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..a62912dd271abc29a21d2c862627b9f644299382
+index 0000000000000000000000000000000000000000..e272a333ba8c4d7061b8065e0203e6749468ae47
 --- /dev/null
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/platform/ScannerCamera.kt
-@@ -0,0 +1,4912 @@
+@@ -0,0 +1,5315 @@
 +package com.drdisagree.teledrive.presentation.platform
 +
 +import android.Manifest
@@ -11821,8 +11959,6 @@ index 0000000000000000000000000000000000000000..a62912dd271abc29a21d2c862627b9f6
 +import android.graphics.Bitmap
 +import android.graphics.BitmapFactory
 +import android.graphics.Canvas as AndroidCanvas
-+import android.graphics.ColorMatrix
-+import android.graphics.ColorMatrixColorFilter
 +import android.graphics.ImageFormat
 +import android.graphics.Matrix
 +import android.graphics.Paint
@@ -11858,6 +11994,9 @@ index 0000000000000000000000000000000000000000..a62912dd271abc29a21d2c862627b9f6
 +import androidx.compose.foundation.clickable
 +import androidx.compose.foundation.combinedClickable
 +import androidx.compose.foundation.gestures.detectDragGestures
++import androidx.compose.foundation.gestures.detectHorizontalDragGestures
++import androidx.compose.foundation.gestures.detectTapGestures
++import androidx.compose.foundation.gestures.detectTransformGestures
 +import androidx.compose.foundation.interaction.MutableInteractionSource
 +import androidx.compose.foundation.layout.Arrangement
 +import androidx.compose.foundation.layout.Box
@@ -11929,6 +12068,7 @@ index 0000000000000000000000000000000000000000..a62912dd271abc29a21d2c862627b9f6
 +import androidx.compose.ui.Modifier
 +import androidx.compose.ui.draw.alpha
 +import androidx.compose.ui.draw.clip
++import androidx.compose.ui.graphics.graphicsLayer
 +import androidx.compose.ui.draw.shadow
 +import androidx.compose.ui.focus.FocusRequester
 +import androidx.compose.ui.focus.focusRequester
@@ -11978,6 +12118,7 @@ index 0000000000000000000000000000000000000000..a62912dd271abc29a21d2c862627b9f6
 +import kotlinx.coroutines.CancellationException
 +import kotlinx.coroutines.Dispatchers
 +import kotlinx.coroutines.delay
++import kotlinx.coroutines.isActive
 +import kotlinx.coroutines.launch
 +import kotlinx.coroutines.sync.Mutex
 +import kotlinx.coroutines.sync.withLock
@@ -12513,23 +12654,24 @@ index 0000000000000000000000000000000000000000..a62912dd271abc29a21d2c862627b9f6
 +        }
 +    }
 +
-+    fun capture() {
++    /** True when the shutter tap was accepted (Fix27 placeholder). */
++    fun capture(): Boolean {
 +        val session = cameraSession.value
 +        // Fix26 instant shutter: the tap is accepted while a
 +        // previous page is still processing (up to two in flight);
 +        // only a save/import or the camera capture itself blocks.
-+        if (screen != ScanScreen.CAMERA || !shutterReady) return
++        if (screen != ScanScreen.CAMERA || !shutterReady) return false
 +        if (pages.size + processingPages >= MAX_PAGES) {
 +            showMaxPagesMessage()
-+            return
++            return false
 +        }
 +        if (session == null || !session.isReady()) {
 +            // Never a dead shutter: say the camera is still starting.
 +            message = tr("Opening camera…")
 +            runCatching { session?.resume() }
-+            return
++            return false
 +        }
-+        if (!shutterClaim.compareAndSet(false, true)) return
++        if (!shutterClaim.compareAndSet(false, true)) return false
 +        capturing = true
 +        // The stable edge quad the user is looking at right now:
 +        // reusing it makes the crop match the blue frame exactly
@@ -12591,6 +12733,7 @@ index 0000000000000000000000000000000000000000..a62912dd271abc29a21d2c862627b9f6
 +            shutterClaim.set(false)
 +            message = tr("Camera is not available on this phone. You can still import photos.")
 +        }
++        return true
 +    }
 +
 +    fun applyCrop(index: Int, corners: ScanCorners?, fullPage: Boolean) {
@@ -13073,7 +13216,7 @@ index 0000000000000000000000000000000000000000..a62912dd271abc29a21d2c862627b9f6
 +    onClose: () -> Unit,
 +    onFlash: () -> Unit,
 +    onImport: () -> Unit,
-+    onCapture: () -> Unit,
++    onCapture: () -> Boolean,
 +    onDone: () -> Unit,
 +    onPageTap: (Int) -> Unit,
 +    onAllowCamera: () -> Unit,
@@ -13085,6 +13228,56 @@ index 0000000000000000000000000000000000000000..a62912dd271abc29a21d2c862627b9f6
 +    // the preview is actually showing, a few times a second. Any
 +    // failure just leaves the static guide frame — never a crash.
 +    var liveCorners by remember { mutableStateOf<ScanCorners?>(null) }
++    // Fix27 instant capture feedback: the moment the shutter is
++    // tapped, a white flash + a thumbnail of the exact preview
++    // frame the user just saw lands in the page strip. The
++    // high-resolution still is taken and processed in the
++    // background and replaces the placeholder when ready, so the
++    // tap feels instant (zero-shutter-lag style) without giving
++    // up full page quality — the preview frame itself is only
++    // ever the placeholder, never the saved page.
++    var pendingThumb by remember { mutableStateOf<Bitmap?>(null) }
++    var shutterFlash by remember { mutableStateOf(false) }
++    // Page count the placeholder is waiting for (two quick shots
++    // in flight keep it until both real pages land).
++    val pagesAtTap = remember { mutableIntStateOf(-1) }
++    LaunchedEffect(pages.size) {
++        if (pagesAtTap.intValue >= 0 && pages.size >= pagesAtTap.intValue) {
++            pendingThumb = null
++            pagesAtTap.intValue = -1
++        }
++    }
++    LaunchedEffect(pendingThumb) {
++        if (pendingThumb != null) {
++            delay(12_000)
++            // Capture failed or is very slow: drop the placeholder
++            // (the failure message / the real page still arrives).
++            pendingThumb = null
++            pagesAtTap.intValue = -1
++        }
++    }
++    LaunchedEffect(shutterFlash) {
++        if (shutterFlash) {
++            delay(90)
++            shutterFlash = false
++        }
++    }
++    fun shutterTap() {
++        // Fire the still FIRST, then grab the preview frame for
++        // the placeholder, so the grab can never delay the shot.
++        // Only an accepted tap gets the flash + placeholder.
++        if (!onCapture()) return
++        shutterFlash = true
++        pagesAtTap.intValue =
++            if (pagesAtTap.intValue > pages.size) {
++                pagesAtTap.intValue + 1
++            } else {
++                pages.size + 1
++            }
++        pendingThumb = runCatching {
++            textureView?.getBitmap(144, 192)
++        }.getOrNull()
++    }
 +    val busyNow = rememberUpdatedState(liveDetectionPaused)
 +    val liveCornersCallback = rememberUpdatedState(onLiveCorners)
 +    LaunchedEffect(textureView, hasCameraPermission) {
@@ -13097,7 +13290,7 @@ index 0000000000000000000000000000000000000000..a62912dd271abc29a21d2c862627b9f6
 +            // upscales it now) a little more often, so the blue
 +            // frame tracks the page smoothly without the main
 +            // thread copy stalling the preview (fotfot).
-+            delay(550)
++            delay(450)
 +            // Never compete with the camera capture/import for
 +            // the main thread: the frame copy below is main-thread
 +            // work. Background page processing does not pause it,
@@ -13231,6 +13424,7 @@ index 0000000000000000000000000000000000000000..a62912dd271abc29a21d2c862627b9f6
 +                    AndroidView(
 +                        factory = { ctx ->
 +                            TextureView(ctx).also { view ->
++                                view.isOpaque = true
 +                                val session = ScannerCameraSession(ctx, view, onCameraError)
 +                                view.tag = session
 +                                textureView = view
@@ -13253,6 +13447,12 @@ index 0000000000000000000000000000000000000000..a62912dd271abc29a21d2c862627b9f6
 +                        modifier = Modifier.fillMaxSize(),
 +                    )
 +                    DocumentEdgeFrame(liveCorners)
++                    if (shutterFlash) {
++                        Box(
++                            Modifier.fillMaxSize()
++                                .background(Color.White.copy(alpha = 0.55f))
++                        )
++                    }
 +                }
 +            } else {
 +                Column(
@@ -13302,7 +13502,8 @@ index 0000000000000000000000000000000000000000..a62912dd271abc29a21d2c862627b9f6
 +            enabled = !busy,
 +            addEnabled = shutterReady,
 +            onTap = onPageTap,
-+            onAddPage = onCapture,
++            onAddPage = { shutterTap() },
++            pendingThumb = pendingThumb,
 +        )
 +        Spacer(Modifier.height(14.dp))
 +        // Fix25 item 43: a Box, not a SpaceBetween row — Import is
@@ -13341,7 +13542,7 @@ index 0000000000000000000000000000000000000000..a62912dd271abc29a21d2c862627b9f6
 +                    .clip(CircleShape)
 +                    .background(Color.White)
 +                    .alpha(if (shutterReady) 1f else 0.65f)
-+                    .clickable(enabled = shutterReady, onClick = onCapture),
++                    .clickable(enabled = shutterReady) { shutterTap() },
 +                contentAlignment = Alignment.Center,
 +            ) {
 +            }
@@ -13470,6 +13671,37 @@ index 0000000000000000000000000000000000000000..a62912dd271abc29a21d2c862627b9f6
 +    // nothing saved and nothing changed.
 +    var saveNameOpen by remember { mutableStateOf(false) }
 +    LaunchedEffect(busy) { if (busy) saveNameOpen = false }
++    // Fix27: tap the big preview for a large zoomable view.
++    var viewerOpen by remember { mutableStateOf(false) }
++    // Fix27 speed: warm the bitmap cache in the background — every
++    // filter of the selected page, the neighbouring pages in the
++    // current filter, and the zoom-size decode — so a filter tap,
++    // a swipe or opening the viewer shows instantly instead of
++    // decoding/filtering on tap. Delayed + sequential + cancelled
++    // on change, so it never competes with the visible work.
++    // Audit fix: never prewarm against a save/crop/rotate in
++    // flight — the same CPU is writing the PDF then. Busy ending
++    // re-runs this effect, so the warm-up still happens after.
++    LaunchedEffect(selected, filter, pages.size, busy) {
++        if (busy) return@LaunchedEffect
++        delay(400)
++        withContext(Dispatchers.Default) {
++            val jobs = ArrayList<Triple<File, ScanFilter, Int>>()
++            pages.getOrNull(selected)?.let { page ->
++                for (option in ScanFilter.entries) {
++                    if (option != filter) jobs.add(Triple(page, option, 1000))
++                }
++                jobs.add(Triple(page, filter, 1800))
++            }
++            for (index in intArrayOf(selected - 1, selected + 1)) {
++                pages.getOrNull(index)?.let { jobs.add(Triple(it, filter, 1000)) }
++            }
++            for ((page, option, maxDim) in jobs) {
++                if (!isActive) break
++                runCatching { loadFilteredPageBitmap(page, option, maxDim) }
++            }
++        }
++    }
 +    // Landscape / short height: the fixed portrait stack (top bar +
 +    // preview + strip + filters + buttons) overflowed and clipped
 +    // Save PDF off-screen. Compact sizes plus a scrollable column
@@ -13593,6 +13825,7 @@ index 0000000000000000000000000000000000000000..a62912dd271abc29a21d2c862627b9f6
 +            },
 +            contentAlignment = Alignment.Center,
 +        ) {
++            val swipeThresholdPx = with(LocalDensity.current) { 56.dp.toPx() }
 +            Box(
 +                Modifier.fillMaxHeight().aspectRatio(0.74f)
 +                    .shadow(16.dp, RoundedCornerShape(14.dp))
@@ -13602,7 +13835,36 @@ index 0000000000000000000000000000000000000000..a62912dd271abc29a21d2c862627b9f6
 +                        1.dp,
 +                        Color.Black.copy(alpha = 0.06f),
 +                        RoundedCornerShape(14.dp),
-+                    ),
++                    )
++                    // Fix27: tap = large view; swipe left/right on
++                    // the page itself = next/previous page (the
++                    // thumbnail strip below still works as before).
++                    .pointerInput(selected, pages.size, busy) {
++                        detectTapGestures(onTap = {
++                            if (!busy && pages.isNotEmpty()) viewerOpen = true
++                        })
++                    }
++                    .pointerInput(selected, pages.size, busy) {
++                        var dragged = 0f
++                        detectHorizontalDragGestures(
++                            onDragStart = { dragged = 0f },
++                            onHorizontalDrag = { _, amount -> dragged += amount },
++                            onDragEnd = {
++                                if (!busy) {
++                                    when {
++                                        dragged < -swipeThresholdPx &&
++                                            selected < pages.lastIndex ->
++                                            onSelect(selected + 1)
++                                        dragged > swipeThresholdPx &&
++                                            selected > 0 ->
++                                            onSelect(selected - 1)
++                                    }
++                                }
++                                dragged = 0f
++                            },
++                            onDragCancel = { dragged = 0f },
++                        )
++                    },
 +                contentAlignment = Alignment.Center,
 +            ) {
 +                PageBitmapImage(
@@ -13771,6 +14033,16 @@ index 0000000000000000000000000000000000000000..a62912dd271abc29a21d2c862627b9f6
 +    }
 +    }
 +
++    if (viewerOpen && pages.isNotEmpty()) {
++        ScannerPageViewer(
++            pages = pages,
++            selected = selected,
++            filter = filter,
++            onSelect = onSelect,
++            onClose = { viewerOpen = false },
++        )
++    }
++
 +    if (renameOpen) {
 +        var draft by remember(pdfName) { mutableStateOf(pdfName ?: "") }
 +        // Blank still clears back to the default dated name; a
@@ -13844,6 +14116,146 @@ index 0000000000000000000000000000000000000000..a62912dd271abc29a21d2c862627b9f6
 +                onSavePdf(name)
 +            },
 +        )
++    }
++}
++
++
++/**
++ * Fix27 large page view (tap the Pages preview): pinch / double-tap
++ * zoom with pan, swipe left/right for the previous/next page while
++ * unzoomed, X or phone Back returns to Pages. Same filter as Pages,
++ * decoded larger (and prewarmed) so text stays sharp zoomed in.
++ * No new options — viewing only, exactly as asked.
++ */
++@Composable
++private fun ScannerPageViewer(
++    pages: List<File>,
++    selected: Int,
++    filter: ScanFilter,
++    onSelect: (Int) -> Unit,
++    onClose: () -> Unit,
++) {
++    var scale by remember(selected) { mutableStateOf(1f) }
++    var offset by remember(selected) { mutableStateOf(Offset.Zero) }
++    var swipeLocked by remember { mutableStateOf(false) }
++    LaunchedEffect(swipeLocked) {
++        if (swipeLocked) {
++            delay(450)
++            swipeLocked = false
++        }
++    }
++    Dialog(
++        onDismissRequest = onClose,
++        properties = DialogProperties(
++            usePlatformDefaultWidth = false,
++            dismissOnBackPress = false,
++            dismissOnClickOutside = false,
++        ),
++    ) {
++        // Back closes the viewer only, never the whole scanner.
++        BackHandler { onClose() }
++        val view = LocalView.current
++        DisposableEffect(view) {
++            val window = (view.parent as? DialogWindowProvider)?.window
++            runCatching { window?.setWindowAnimations(0) }
++            onDispose { }
++        }
++        Column(Modifier.fillMaxSize().background(Color.Black)) {
++            Box(
++                Modifier.fillMaxWidth().statusBarsPadding()
++                    .padding(horizontal = 10.dp, vertical = 6.dp)
++            ) {
++                Box(
++                    Modifier.size(48.dp).clip(CircleShape)
++                        .clickable(onClick = onClose),
++                    contentAlignment = Alignment.Center,
++                ) {
++                    Icon(
++                        Icons.Filled.Close,
++                        contentDescription = tr("Close"),
++                        tint = Color.White,
++                        modifier = Modifier.size(30.dp),
++                    )
++                }
++                Text(
++                    trf("%1\$s / %2\$s", selected + 1, pages.size),
++                    color = Color.White,
++                    fontSize = 16.sp,
++                    fontWeight = FontWeight.Medium,
++                    modifier = Modifier.align(Alignment.Center),
++                )
++            }
++            val swipeThresholdPx = with(LocalDensity.current) { 64.dp.toPx() }
++            BoxWithConstraints(
++                Modifier.weight(1f).fillMaxWidth()
++                    .pointerInput(selected, pages.size) {
++                        detectTapGestures(onDoubleTap = {
++                            if (scale > 1.01f) {
++                                scale = 1f
++                                offset = Offset.Zero
++                            } else {
++                                scale = 2.5f
++                            }
++                        })
++                    }
++                    .pointerInput(selected, pages.size) {
++                        var swipeX = 0f
++                        detectTransformGestures { _, pan, zoom, _ ->
++                            if (zoom != 1f || scale > 1.01f) {
++                                scale = (scale * zoom).coerceIn(1f, 4f)
++                                if (scale <= 1.01f) {
++                                    scale = 1f
++                                    offset = Offset.Zero
++                                } else {
++                                    val maxX = size.width * (scale - 1f) / 2f
++                                    val maxY = size.height * (scale - 1f) / 2f
++                                    offset = Offset(
++                                        (offset.x + pan.x).coerceIn(-maxX, maxX),
++                                        (offset.y + pan.y).coerceIn(-maxY, maxY),
++                                    )
++                                }
++                                swipeX = 0f
++                            } else if (!swipeLocked) {
++                                // Unzoomed horizontal drag = page swipe.
++                                swipeX += pan.x
++                                when {
++                                    swipeX < -swipeThresholdPx &&
++                                        selected < pages.lastIndex -> {
++                                        swipeLocked = true
++                                        swipeX = 0f
++                                        onSelect(selected + 1)
++                                    }
++                                    swipeX > swipeThresholdPx &&
++                                        selected > 0 -> {
++                                        swipeLocked = true
++                                        swipeX = 0f
++                                        onSelect(selected - 1)
++                                    }
++                                }
++                            }
++                        }
++                    },
++                contentAlignment = Alignment.Center,
++            ) {
++                Box(
++                    Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 8.dp)
++                        .graphicsLayer {
++                            scaleX = scale
++                            scaleY = scale
++                            translationX = offset.x
++                            translationY = offset.y
++                        },
++                    contentAlignment = Alignment.Center,
++                ) {
++                    PageBitmapImage(
++                        page = pages.getOrNull(selected),
++                        filter = filter,
++                        maxDim = 1800,
++                    )
++                }
++            }
++            Spacer(Modifier.navigationBarsPadding().height(10.dp))
++        }
 +    }
 +}
 +
@@ -14350,6 +14762,7 @@ index 0000000000000000000000000000000000000000..a62912dd271abc29a21d2c862627b9f6
 +    onTap: (Int) -> Unit,
 +    onAddPage: () -> Unit,
 +    compact: Boolean = false,
++    pendingThumb: Bitmap? = null,
 +) {
 +    val listState = rememberLazyListState()
 +    // -1 until the first composition of this strip (each screen has
@@ -14382,6 +14795,11 @@ index 0000000000000000000000000000000000000000..a62912dd271abc29a21d2c862627b9f6
 +            throw e
 +        } catch (t: Throwable) {
 +            // Scrolling is cosmetic; never crash the scanner for it.
++        }
++    }
++    LaunchedEffect(pendingThumb) {
++        if (pendingThumb != null) {
++            runCatching { listState.animateScrollToItem(pages.size) }
 +        }
 +    }
 +    val thumbW = if (compact) 54.dp else 72.dp
@@ -14436,6 +14854,27 @@ index 0000000000000000000000000000000000000000..a62912dd271abc29a21d2c862627b9f6
 +                        fontSize = 13.sp,
 +                        fontWeight = FontWeight.Bold,
 +                        maxLines = 1,
++                    )
++                }
++            }
++        }
++        // Fix27 instant-capture placeholder: the preview frame
++        // from the shutter tap, shown until the real processed
++        // page replaces it (camera screen only).
++        if (pendingThumb != null && !pendingThumb.isRecycled) {
++            item(key = "pending-page") {
++                Box(
++                    Modifier.size(width = thumbW, height = thumbH)
++                        .clip(RoundedCornerShape(10.dp))
++                        .background(Color.White)
++                        .border(3.dp, ScanBlue, RoundedCornerShape(10.dp)),
++                    contentAlignment = Alignment.Center,
++                ) {
++                    Image(
++                        bitmap = pendingThumb.asImageBitmap(),
++                        contentDescription = null,
++                        contentScale = ContentScale.Crop,
++                        modifier = Modifier.fillMaxSize(),
 +                    )
 +                }
 +            }
@@ -14548,28 +14987,16 @@ index 0000000000000000000000000000000000000000..a62912dd271abc29a21d2c862627b9f6
 +            displayedPathState.value = null
 +            return@LaunchedEffect
 +        }
-+        val key = "$path|$modified|${filter.name}|$maxDim"
-+        val cached = ScanBitmapCache.get(key)
++        val cached = ScanBitmapCache.get(
++            "$path|$modified|${filter.name}|$maxDim"
++        )
 +        if (cached != null) {
 +            bitmapState.value = cached
 +            displayedPathState.value = path
 +            return@LaunchedEffect
 +        }
-+        val decoded = ioOrNull {
-+            // Fix25 item 43 (speed): the unfiltered decode is cached
-+            // too, so tapping through filters only re-runs the colour
-+            // matrix on the already-decoded page instead of decoding
-+            // the JPEG again for every filter. The cached raw bitmap
-+            // is never recycled here (the cache owns it).
-+            val rawKey = "$path|$modified|RAW|$maxDim"
-+            val raw = ScanBitmapCache.get(rawKey)
-+                ?: decodeSampled(page, maxDim)?.also {
-+                    ScanBitmapCache.put(rawKey, it)
-+                }
-+            raw?.let { applyScanFilter(it, filter) }
-+        }
++        val decoded = ioOrNull { loadFilteredPageBitmap(page, filter, maxDim) }
 +        if (decoded != null) {
-+            ScanBitmapCache.put(key, decoded)
 +            bitmapState.value = decoded
 +            displayedPathState.value = path
 +        } else if (displayedPathState.value != path) {
@@ -14589,6 +15016,34 @@ index 0000000000000000000000000000000000000000..a62912dd271abc29a21d2c862627b9f6
 +            modifier = Modifier.fillMaxSize(),
 +        )
 +    }
++}
++
++
++/**
++ * Decode + filter one page through [ScanBitmapCache] (raw decode
++ * cached too, so filter taps never re-decode the JPEG). Shared by
++ * [PageBitmapImage] and the Pages prewarm, so a prewarmed bitmap
++ * is exactly the one the UI then shows. Never recycles: the cache
++ * owns every bitmap it holds.
++ */
++private fun loadFilteredPageBitmap(
++    page: File,
++    filter: ScanFilter,
++    maxDim: Int,
++): Bitmap? {
++    val path = page.absolutePath
++    val modified = page.lastModified()
++    val key = "$path|$modified|${filter.name}|$maxDim"
++    ScanBitmapCache.get(key)?.let { return it }
++    val rawKey = "$path|$modified|RAW|$maxDim"
++    val raw = ScanBitmapCache.get(rawKey)
++        ?: decodeSampled(page, maxDim)?.also {
++            ScanBitmapCache.put(rawKey, it)
++        }
++        ?: return null
++    val filtered = applyScanFilter(raw, filter)
++    ScanBitmapCache.put(key, filtered)
++    return filtered
 +}
 +
 +/** Bangla digits in Bangla UI, Latin digits otherwise (same rule as trf numbers). */
@@ -14624,7 +15079,7 @@ index 0000000000000000000000000000000000000000..a62912dd271abc29a21d2c862627b9f6
 +    val out = newPageFile(dir)
 +    try {
 +        java.io.BufferedOutputStream(FileOutputStream(out), 64 * 1024).use { stream ->
-+            check(bitmap.compress(Bitmap.CompressFormat.JPEG, 92, stream)) {
++            check(bitmap.compress(Bitmap.CompressFormat.JPEG, 90, stream)) {
 +                "page save failed"
 +            }
 +        }
@@ -14815,39 +15270,29 @@ index 0000000000000000000000000000000000000000..a62912dd271abc29a21d2c862627b9f6
 +    var display: File? = null
 +    var detected: ScanCorners? = null
 +    try {
-+        // Fix26: a fresh, stable live-preview quad is the crop the
-+        // user just framed — reuse it (grown a hair for any
-+        // preview/JPEG field-of-view difference) instead of
-+        // re-detecting on the full-size photo. If that warp fails
-+        // for any reason, fall back to detecting the photo itself.
-+        val hinted = hint?.let { expandScanCorners(it, 0.015f) }
-+        if (hinted != null) {
-+            val warped = runCatching { warpPerspective(upright, hinted) }.getOrNull()
++        // Fix27: detect on the captured photo itself first. The
++        // live-preview hint is a 144x192 frame and, on a book page
++        // over a patterned bedsheet, its quad overshot the page
++        // (user video) — reusing it baked that wrong crop into
++        // the page. The full photo has far more detail for the
++        // detector; this runs in the background behind the
++        // instant placeholder thumbnail, so the shutter does not
++        // wait for it. The hint (grown a hair for any
++        // preview/JPEG field-of-view difference) is only the
++        // fallback when the photo itself detects nothing.
++        detected = runCatching { detectDocumentCorners(upright) }.getOrNull()
++            ?: hint?.let { expandScanCorners(it, 0.015f) }
++        if (detected != null) {
++            val warped = runCatching { warpPerspective(upright, detected) }.getOrNull()
 +            if (warped != null) {
 +                try {
 +                    display = savePageBitmap(warped, dir)
-+                    detected = hinted
 +                } catch (t: Throwable) {
++                    // Fall through to the full page below — a failed warp
++                    // (including OOM) must not lose the captured page.
 +                    display = null
 +                } finally {
 +                    runCatching { warped.recycle() }
-+                }
-+            }
-+        }
-+        if (display == null) {
-+            detected = runCatching { detectDocumentCorners(upright) }.getOrNull()
-+            if (detected != null) {
-+                val warped = runCatching { warpPerspective(upright, detected) }.getOrNull()
-+                if (warped != null) {
-+                    try {
-+                        display = savePageBitmap(warped, dir)
-+                    } catch (t: Throwable) {
-+                        // Fall through to the full page below — a failed warp
-+                        // (including OOM) must not lose the captured page.
-+                        display = null
-+                    } finally {
-+                        runCatching { warped.recycle() }
-+                    }
 +                }
 +            }
 +        }
@@ -15208,95 +15653,190 @@ index 0000000000000000000000000000000000000000..a62912dd271abc29a21d2c862627b9f6
 +    }
 +}
 +
++/**
++ * Fix27 filters: one local-background-normalised pixel pass for
++ * every filter, used identically for the Pages preview, the
++ * thumbnails and the saved PDF, so what the user sees is what
++ * saves. The old filters were global colour matrices (Document
++ * contrast 1.45 + brightness washed light-grey text to white)
++ * and a B&W threshold against the block MEAN (text included):
++ * on a bright/overexposed capture the preview text fell above
++ * the threshold and blew out to unreadable white while the
++ * higher-resolution PDF kept dark stroke cores and looked fine.
++ *
++ * Now the paper level of each block is its 88th percentile
++ * (paper, not text), smoothly interpolated, and every filter
++ * works on the ratio gray/paper: text at 70% of paper stays
++ * text at any decode size, in any light, and a shadowed half
++ * of the page normalises against its own paper level instead
++ * of going black. Curves are 256-entry LUTs on the ratio, so
++ * the pass stays fast even at PDF size.
++ */
 +private fun applyScanFilter(src: Bitmap, filter: ScanFilter): Bitmap {
 +    if (filter == ScanFilter.ORIGINAL) return src
-+    if (filter == ScanFilter.BW) return blackAndWhite(src)
-+    val matrix = when (filter) {
-+        ScanFilter.DOCUMENT -> colorMatrix(saturation = 0.25f, contrast = 1.45f, brightness = 22f)
-+        ScanFilter.GRAYSCALE -> colorMatrix(saturation = 0f, contrast = 1.08f, brightness = 4f)
-+        ScanFilter.ENHANCE -> colorMatrix(saturation = 1.4f, contrast = 1.16f, brightness = 7f)
-+        else -> return src
-+    }
-+    val out = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
-+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-+        colorFilter = ColorMatrixColorFilter(matrix)
-+    }
-+    AndroidCanvas(out).drawBitmap(src, 0f, 0f, paint)
-+    return out
-+}
-+
-+private fun colorMatrix(saturation: Float, contrast: Float, brightness: Float): ColorMatrix {
-+    val sat = ColorMatrix().apply { setSaturation(saturation) }
-+    val translate = (-0.5f * contrast + 0.5f) * 255f + brightness
-+    val con = ColorMatrix(
-+        floatArrayOf(
-+            contrast, 0f, 0f, 0f, translate,
-+            0f, contrast, 0f, 0f, translate,
-+            0f, 0f, contrast, 0f, translate,
-+            0f, 0f, 0f, 1f, 0f,
-+        )
-+    )
-+    con.postConcat(sat)
-+    return con
-+}
-+
-+/**
-+ * B&W with a local-background threshold, so uneven light/shadow on the
-+ * page does not turn half the page black (plain global threshold does).
-+ * Callers decode at a capped size first, so the pixel arrays stay bounded.
-+ */
-+private fun blackAndWhite(src: Bitmap): Bitmap {
 +    val width = src.width
 +    val height = src.height
-+    // One pixel array only: the old gray IntArray beside it
-+    // doubled the B&W working set (~70 MB at PDF size) and was
-+    // the filter's OOM/slow path. Gray is computed on the fly.
-+    val pixels = IntArray(width * height)
-+    src.getPixels(pixels, 0, width, 0, 0, width, height)
 +    fun grayOf(p: Int): Int =
 +        (299 * ((p shr 16) and 0xFF) +
-+            587 * ((p shr 8) and 0xFF) +
-+            114 * (p and 0xFF)) / 1000
-+    // Background estimate from a coarse grid of block averages.
++            587 * ((p shr 8) and 0xFF) + 114 * (p and 0xFF)) / 1000
++    // Audit fix: no full-page IntArray. Fix27 put every filter
++    // through one (B&W alone did before), so at PDF size a
++    // Document/Enhance/Grayscale page held source bitmap + pixel
++    // array + output bitmap (~80 MB transient) and could OOM on
++    // a low-RAM phone where the old colour-matrix filters did
++    // not. Paper sampling reads one row at a time and the pixel
++    // pass runs in 128-row strips; sampled positions and every
++    // per-pixel result are exactly as before.
++    // Paper level per block: 88th percentile via a 16-bin
++    // histogram of sampled pixels (cheap, no sorting).
 +    val block = max(16, min(width, height) / 24)
 +    val gridW = (width + block - 1) / block
 +    val gridH = (height + block - 1) / block
-+    val background = IntArray(gridW * gridH)
++    val paper = FloatArray(gridW * gridH)
++    val hists = IntArray(gridW * gridH * 16)
++    val counts = IntArray(gridW * gridH)
++    val rowPixels = IntArray(width)
 +    for (gy in 0 until gridH) {
-+        for (gx in 0 until gridW) {
-+            var sum = 0L
-+            var count = 0
-+            val yEnd = min(height, (gy + 1) * block)
-+            val xEnd = min(width, (gx + 1) * block)
-+            var y = gy * block
-+            while (y < yEnd) {
++        val yEnd = min(height, (gy + 1) * block)
++        var y = gy * block
++        while (y < yEnd) {
++            src.getPixels(rowPixels, 0, width, 0, y, width, 1)
++            for (gx in 0 until gridW) {
++                val xEnd = min(width, (gx + 1) * block)
++                val cell = gy * gridW + gx
 +                var x = gx * block
-+                val row = y * width
 +                while (x < xEnd) {
-+                    sum += grayOf(pixels[row + x])
-+                    count++
++                    hists[cell * 16 + (grayOf(rowPixels[x]) shr 4)]++
++                    counts[cell]++
 +                    x += 4
 +                }
-+                y += 4
 +            }
-+            background[gy * gridW + gx] = if (count > 0) (sum / count).toInt() else 255
++            y += 4
 +        }
++    }
++    for (cell in paper.indices) {
++        var level = 255f
++        val count = counts[cell]
++        if (count > 0) {
++            val target = (count * 88 + 99) / 100
++            var seen = 0
++            for (bin in 0..15) {
++                seen += hists[cell * 16 + bin]
++                if (seen >= target) {
++                    level = (bin * 16 + 15).toFloat()
++                    break
++                }
++            }
++        }
++        paper[cell] = max(40f, level)
++    }
++    // Ratio curve per filter. Index = gray/paper * 255 clamped.
++    // Document: paper -> white, text (ratio ~0.6) -> dark grey.
++    // Grayscale: gentler, paper stays just off white.
++    // Enhance: mild lift, colour kept (saturation in the loop).
++    val exponent = when (filter) {
++        ScanFilter.DOCUMENT -> 2.2
++        ScanFilter.GRAYSCALE -> 1.45
++        ScanFilter.ENHANCE -> 1.55
++        else -> 1.0
++    }
++    val curve = IntArray(256) { i ->
++        val ratio = i / 255.0
++        val top = if (filter == ScanFilter.GRAYSCALE) 248.0 else 255.0
++        (top * Math.pow(ratio, exponent)).roundToInt().coerceIn(0, 255)
 +    }
 +    val black = android.graphics.Color.BLACK
 +    val white = android.graphics.Color.WHITE
-+    val colGrid = IntArray(width) { min(gridW - 1, it / block) }
-+    for (y in 0 until height) {
-+        val gy = min(gridH - 1, y / block)
-+        val row = y * width
-+        val gridRow = gy * gridW
-+        for (x in 0 until width) {
-+            val bg = background[gridRow + colGrid[x]]
-+            val value = grayOf(pixels[row + x])
-+            pixels[row + x] =
-+                if (value * 100 < bg * 78 && value < 215) black else white
-+        }
++    // Bilinear paper level: per-column grid position/weight once,
++    // per-row the two grid rows blended into one row array.
++    val colGrid = IntArray(width)
++    val colFrac = FloatArray(width)
++    for (x in 0 until width) {
++        val pos = ((x + 0.5f) / block - 0.5f).coerceIn(0f, (gridW - 1).toFloat())
++        colGrid[x] = min(gridW - 1, pos.toInt())
++        colFrac[x] = pos - colGrid[x]
 +    }
-+    return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
++    val paperRow = FloatArray(width)
++    val out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
++    val stripRows = 128
++    val strip = IntArray(width * min(stripRows, height))
++    var stripY = 0
++    while (stripY < height) {
++        val stripH = min(stripRows, height - stripY)
++        src.getPixels(strip, 0, width, 0, stripY, width, stripH)
++        for (rowInStrip in 0 until stripH) {
++            val y = stripY + rowInStrip
++            val posY = ((y + 0.5f) / block - 0.5f)
++                .coerceIn(0f, (gridH - 1).toFloat())
++            val gy = min(gridH - 1, posY.toInt())
++            val fy = posY - gy
++            val gyNext = min(gridH - 1, gy + 1)
++            for (x in 0 until width) {
++                val gx = colGrid[x]
++                val gxNext = min(gridW - 1, gx + 1)
++                val fx = colFrac[x]
++                val topRow = paper[gy * gridW + gx] * (1f - fx) +
++                    paper[gy * gridW + gxNext] * fx
++                val bottomRow = paper[gyNext * gridW + gx] * (1f - fx) +
++                    paper[gyNext * gridW + gxNext] * fx
++                paperRow[x] = topRow * (1f - fy) + bottomRow * fy
++            }
++            val row = rowInStrip * width
++            for (x in 0 until width) {
++                val p = strip[row + x]
++                val gray = grayOf(p)
++                val ratioIndex = (gray * 255f / paperRow[x])
++                    .roundToInt().coerceIn(0, 255)
++                strip[row + x] = when (filter) {
++                    ScanFilter.BW ->
++                        // Text is anything clearly darker than its own
++                        // paper (ratio < 0.84), at any decode size.
++                        if (ratioIndex < 214 && gray < 240) black else white
++                    ScanFilter.GRAYSCALE -> {
++                        val v = curve[ratioIndex]
++                        // Half plain grey, half normalised: a photo
++                        // page does not blow out, text stays dark.
++                        val vOut = (gray + v) / 2
++                        (0xFF shl 24) or (vOut shl 16) or
++                            (vOut shl 8) or vOut
++                    }
++                    ScanFilter.DOCUMENT, ScanFilter.ENHANCE -> {
++                        val target = curve[ratioIndex]
++                        val scale = if (gray > 0) {
++                            (target.toFloat() / gray).coerceAtMost(2.2f)
++                        } else {
++                            1f
++                        }
++                        var r = (p shr 16) and 0xFF
++                        var g = (p shr 8) and 0xFF
++                        var b = p and 0xFF
++                        if (filter == ScanFilter.DOCUMENT) {
++                            // Mostly grey, a hint of the original colour.
++                            r = (gray * 4 + r) / 5
++                            g = (gray * 4 + g) / 5
++                            b = (gray * 4 + b) / 5
++                        } else {
++                            // Enhance: saturation up, then the lift.
++                            r = (gray + (r - gray) * 1.35f).roundToInt()
++                                .coerceIn(0, 255)
++                            g = (gray + (g - gray) * 1.35f).roundToInt()
++                                .coerceIn(0, 255)
++                            b = (gray + (b - gray) * 1.35f).roundToInt()
++                                .coerceIn(0, 255)
++                        }
++                        val outR = (r * scale).roundToInt().coerceIn(0, 255)
++                        val outG = (g * scale).roundToInt().coerceIn(0, 255)
++                        val outB = (b * scale).roundToInt().coerceIn(0, 255)
++                        (0xFF shl 24) or (outR shl 16) or (outG shl 8) or outB
++                    }
++                    else -> p
++                }
++            }
++        }
++        out.setPixels(strip, 0, width, 0, stripY, width, stripH)
++        stripY += stripH
++    }
++    return out
 +}
 +
 +/**
@@ -15873,7 +16413,8 @@ index 0000000000000000000000000000000000000000..a62912dd271abc29a21d2c862627b9f6
 +        // fotfot) to every shot. Fire straight away when the
 +        // latest preview result says AE and AF are settled; only
 +        // a genuinely unsettled preview (just opened, torch just
-+        // toggled, big light change) waits, capped at 600ms.
++        // toggled, big light change) waits, capped at 350ms
++        // (Fix27: the old 600ms cap was itself a visible delay).
 +        if (previewSettled()) {
 +            fireStillCapture(device, session, reader, gen)
 +            return
@@ -15884,8 +16425,8 @@ index 0000000000000000000000000000000000000000..a62912dd271abc29a21d2c862627b9f6
 +                fireStillCapture(device, session, reader, gen)
 +            }
 +        }
-+        handler.postDelayed({ fireStill() }, 600L)
-+        val deadline = System.currentTimeMillis() + 600L
++        handler.postDelayed({ fireStill() }, 350L)
++        val deadline = System.currentTimeMillis() + 350L
 +        fun checkRequest(trigger: Boolean) {
 +            if (fired.get()) return
 +            if (synchronized(lock) { gen != generation || closed || paused }) {
@@ -16051,7 +16592,7 @@ index 0000000000000000000000000000000000000000..a62912dd271abc29a21d2c862627b9f6
 +                            else CaptureRequest.FLASH_MODE_OFF,
 +                        )
 +                    }
-+                    set(CaptureRequest.JPEG_QUALITY, 92.toByte())
++                    set(CaptureRequest.JPEG_QUALITY, 90.toByte())
 +                    set(CaptureRequest.JPEG_ORIENTATION, jpegOrientation())
 +                }
 +            captureSessionSnapshot.capture(
@@ -16725,10 +17266,10 @@ index 0000000000000000000000000000000000000000..a62912dd271abc29a21d2c862627b9f6
 +}
 diff --git a/android/src/main/java/com/drdisagree/teledrive/presentation/platform/ScannerCrop.kt b/android/src/main/java/com/drdisagree/teledrive/presentation/platform/ScannerCrop.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..60063ea6dce1f2519a209071bbaabfa2bb576180
+index 0000000000000000000000000000000000000000..e47a50cc9868952f802b6aa474af7e402464f7d9
 --- /dev/null
 +++ b/android/src/main/java/com/drdisagree/teledrive/presentation/platform/ScannerCrop.kt
-@@ -0,0 +1,650 @@
+@@ -0,0 +1,1207 @@
 +package com.drdisagree.teledrive.presentation.platform
 +
 +import android.graphics.Bitmap
@@ -16742,17 +17283,19 @@ index 0000000000000000000000000000000000000000..60063ea6dce1f2519a209071bbaabfa2
 +import kotlin.math.roundToInt
 +
 +/**
-+ * Fix22 auto document edge-detect + perspective crop (pure Kotlin, no
++ * Auto document edge-detect + perspective crop (pure Kotlin, no
 + * OpenCV/ML Kit dependency, fast: detection runs on a <=384px copy).
 + *
-+ * Pipeline: grayscale -> blur -> multi-threshold (Otsu +/- 28, both
-+ * polarities) on a closed mask -> largest connected component ->
-+ * exact boundary hull -> maximum-area quad -> edge line-fit refine
-+ * -> validate (area / solidity / inside-vs-outside contrast).
++ * Pipeline (Fix27): grayscale -> blur -> multi-threshold candidates
++ * (Otsu +/- 14/28/42, both polarities, opened variant) from the
++ * three largest components -> exact boundary hull -> maximum-area
++ * quad -> dedupe/pre-score by mask fill -> best candidates have
++ * every edge re-fitted to the real brightness step across the page
++ * boundary (robust line fit) -> scored by fill + edge step.
 + * Corners are fractions (0..1) of the source bitmap, ordered
 + * top-left, top-right, bottom-right, bottom-left. Null = not confident;
 + * the caller then keeps the full page and offers manual corner adjust.
-+ * See detectDocumentCorners for the Fix26 validation notes.
++ * See detectDocumentCorners for the book-page validation notes.
 + */
 +internal class ScanCorners(val points: FloatArray) { // 8 values: x0,y0..x3,y3
 +    fun copy(): ScanCorners = ScanCorners(points.copyOf())
@@ -16836,38 +17379,39 @@ index 0000000000000000000000000000000000000000..60063ea6dce1f2519a209071bbaabfa2
 +}
 +
 +/**
-+ * Fix26 auto-crop: multi-threshold detection with an exact hull.
++ * Fix27 auto-crop: book-page-proof detection.
 + *
-+ * The old pipeline used one Otsu threshold and simplified the hull
-+ * by repeatedly removing the least-area vertex (Visvalingam). That
-+ * cut real page corners: once the staircase points along an edge
-+ * were gone, a true corner's triangle was the smallest left, so it
-+ * was removed next and the crop sliced across the corner (up to
-+ * ~3% of the frame in synthetic tests). It also built the hull
-+ * from a stride-sampled subset of the component in DFS order, so
-+ * the true extremes were often not even in the point set, and
-+ * orderCorners (min/max x+y, x-y) duplicated a corner on a
-+ * diamond-rotated page. One threshold also missed pages under a
-+ * shadow or on a light table, a page filling the frame was
-+ * rejected outright, and a 192px live-preview frame was upscaled
-+ * to 384px before detection (slow, no extra detail).
++ * Fix26 failed on the user's book video: the blue quad overshot
++ * the right/top page edges onto the floral bedsheet. Bright
++ * flowers touching the page merged into the bright-page mask,
++ * the hull extremes became flower tips, and the single largest
++ * component + solidity/contrast score happily accepted the
++ * oversized quad. A two-page spread, a curved spine edge and
++ * low paper/background contrast were the same class of failure.
 + *
-+ * Now: never upscale; try Otsu and Otsu +/- 28 in both polarities
-+ * on a morphologically closed mask (closing joins a page split by
-+ * a shadow line and fills text holes); hull from the component's
-+ * exact boundary pixels; the quad is the maximum-area 4 hull
-+ * vertices (true corners win); corners ordered by angle around
-+ * the centroid; each edge is then line-fitted to the hull points
-+ * near it and adjacent lines intersected, which recovers a corner
-+ * rounded by blur; the quad is expanded a hair so the page edge
-+ * itself is never shaved off. Candidates are scored by solidity,
-+ * inside/outside contrast and a sane page area, with gates relaxed
-+ * enough for a small receipt or a page filling the frame, while a
-+ * background ring (hull = whole frame, page inside it) is still
-+ * rejected. Validated on synthetic straight / rotated /
-+ * perspective / dark / light-background / frame-filling / small /
-+ * shadow / gradient / noisy / diamond pages: worst corner error
-+ * ~1% of frame, blank scene detects nothing.
++ * Now: candidates come from Otsu +/- 14/28/42 in both polarities
++ * (plus a morphologically opened mask that breaks thin bright
++ * bridges to flowers/bedsheet), and from the three largest
++ * components of each mask — so the framed page of a spread is a
++ * candidate even when the other page is bigger in frame.
++ * Candidates are deduped, pre-scored by mask fill inside the
++ * quad (an overshoot quad contains dark background, so its fill
++ * drops), area, aspect ratio and centrality, and the best few
++ * have every edge re-fitted to the actual brightness step across
++ * the page boundary: sample points along the edge search
++ * in/out for the strongest inside-vs-outside step, and a robust
++ * line fit through those points (outliers — a flower crossing
++ * the edge — are rejected) replaces the hull edge. That pulls
++ * an overshot edge back onto the true page edge and can rotate
++ * it, which a parallel shift cannot. Final scoring rewards fill
++ * and mean edge step; a quad whose edges have no real step
++ * (blank scene, background ring) is rejected and the caller
++ * offers manual corner adjust, as before.
++ *
++ * Validated on synthetic scenes mirroring the video (bright
++ * floral blobs touching the page, partial facing page, spine
++ * shadow), a full two-page spread, curved/shaded spine, low
++ * contrast, plain, rotated, light-background and blank scenes.
 + */
 +internal fun detectDocumentCorners(source: Bitmap): ScanCorners? {
 +    if (source.width < 64 || source.height < 64) return null
@@ -16882,118 +17426,724 @@ index 0000000000000000000000000000000000000000..60063ea6dce1f2519a209071bbaabfa2
 +    try {
 +        val pixels = IntArray(w * h)
 +        small.getPixels(pixels, 0, w, 0, 0, w, h)
-+        var gray = FloatArray(w * h)
++        val gray = FloatArray(w * h)
 +        for (i in pixels.indices) {
 +            val px = pixels[i]
 +            gray[i] = 0.299f * ((px shr 16) and 0xFF) +
 +                0.587f * ((px shr 8) and 0xFF) + 0.114f * (px and 0xFF)
 +        }
-+        gray = blurSeparable(gray, w, h)
-+        gray = blurSeparable(gray, w, h)
-+        val otsu = otsu(gray)
-+        val thresholds = intArrayOf(otsu, otsu - 28, otsu + 28)
-+            .map { it.coerceIn(5, 250) }.distinct()
-+        var best: ScanCorners? = null
-+        var bestScore = -1f
-+        for (threshold in thresholds) {
-+            for (bright in booleanArrayOf(true, false)) {
-+                val rawMask = BooleanArray(w * h) {
-+                    if (bright) gray[it] > threshold else gray[it] <= threshold
-+                }
-+                val mask = closing(rawMask, w, h)
-+                val component = largestComponent(mask, w, h) ?: continue
-+                val areaFrac = component.size.toFloat() / (w * h)
-+                if (areaFrac < 0.07f || areaFrac > 0.985f) continue
-+                val inMask = BooleanArray(w * h)
-+                for (idx in component) inMask[idx] = true
-+                // Exact boundary pixels: the hull extremes are real
-+                // page-edge pixels, never a sampled interior point.
-+                val boundary = ArrayList<Int>()
-+                for (idx in component) {
-+                    val x = idx % w
-+                    val y = idx / w
-+                    if (x == 0 || !inMask[idx - 1] ||
-+                        x == w - 1 || !inMask[idx + 1] ||
-+                        y == 0 || !inMask[idx - w] ||
-+                        y == h - 1 || !inMask[idx + w]
-+                    ) {
-+                        boundary.add(idx)
-+                    }
-+                }
-+                val hull = convexHull(boundary, w)
-+                if (hull.size < 4) continue
-+                val quad = orderCorners(maxAreaQuad(hull))
-+                val quadArea = (polygonArea(quad) / (w * h)).toFloat()
-+                if (quadArea < 0.07f || quadArea > 0.995f) continue
-+                val solidity = areaFrac / quadArea
-+                if (solidity < 0.72f || solidity > 1.08f) continue
-+                // A quad touching every frame edge with most of the
-+                // frame outside the component is the background
-+                // around a page, not the page. A page that truly
-+                // fills the frame has almost everything inside.
-+                var touches = 0
-+                if (quad.minOf { it.first } <= 1.0) touches++
-+                if (quad.maxOf { it.first } >= w - 2.0) touches++
-+                if (quad.minOf { it.second } <= 1.0) touches++
-+                if (quad.maxOf { it.second } >= h - 2.0) touches++
-+                if (touches == 4 && areaFrac < 0.90f) continue
-+                var inSum = 0.0; var inCount = 0
-+                var outSum = 0.0; var outCount = 0
-+                for (i in gray.indices) {
-+                    if (inMask[i]) { inSum += gray[i]; inCount++ }
-+                    else { outSum += gray[i]; outCount++ }
-+                }
-+                if (inCount == 0 || outCount < 20) continue
-+                val contrast = abs(inSum / inCount - outSum / outCount).toFloat()
-+                if (contrast < 12f) continue
-+                var minSide = Float.MAX_VALUE
-+                for (k in 0..3) {
-+                    val a = quad[k]; val b = quad[(k + 1) % 4]
-+                    minSide = min(
-+                        minSide,
-+                        hypot((b.first - a.first).toFloat(), (b.second - a.second).toFloat()),
-+                    )
-+                }
-+                if (minSide < 0.12f * min(w, h)) continue
-+                val areaScore = when {
-+                    quadArea in 0.30f..0.92f -> 1f
-+                    quadArea < 0.30f -> quadArea / 0.30f
-+                    else -> max(0f, (0.995f - quadArea) / 0.075f)
-+                }
-+                val score = solidity * 2f +
-+                    min(contrast, 80f) / 80f + areaScore * 0.7f
-+                if (score <= bestScore) continue
-+                val refined = refineQuad(quad, hull, w, h) ?: quad
-+                // Expand a hair (0.4% of the diagonal) from the
-+                // centroid so the crop keeps the page edge itself
-+                // instead of shaving the outer line of text.
-+                val cx = refined.sumOf { it.first } / 4.0
-+                val cy = refined.sumOf { it.second } / 4.0
-+                val grow = 0.004 * hypot(w.toDouble(), h.toDouble())
-+                val points = FloatArray(8)
-+                for (i in 0..3) {
-+                    val dx = refined[i].first - cx
-+                    val dy = refined[i].second - cy
-+                    val len = max(1.0, hypot(dx, dy))
-+                    points[i * 2] = ((refined[i].first + dx / len * grow) / w)
-+                        .toFloat().coerceIn(0f, 1f)
-+                    points[i * 2 + 1] = ((refined[i].second + dy / len * grow) / h)
-+                        .toFloat().coerceIn(0f, 1f)
-+                }
-+                if (!isValidScanQuad(points, relaxed = true)) continue
-+                bestScore = score
-+                best = ScanCorners(points)
-+            }
-+        }
-+        return best
++        return detectCornersFromGray(gray, w, h)
 +    } finally {
 +        if (small !== source) small.recycle()
 +    }
 +}
 +
++/** Pure detection core on a grayscale frame (synthetic-testable). */
++internal fun detectCornersFromGray(
++    grayIn: FloatArray,
++    w: Int,
++    h: Int,
++): ScanCorners? {
++    if (w < 32 || h < 32 || grayIn.size < w * h) return null
++    var gray = blurSeparable(grayIn, w, h)
++    gray = blurSeparable(gray, w, h)
++    val otsu = otsu(gray)
++    // The page normally fills the centre: whichever polarity the
++    // centre has against the frame border gets the full threshold
++    // sweep; the other polarity still gets Otsu +/- 28 (a dark
++    // page on a light table, a bright page whose centre is a dark
++    // photo). This keeps the candidate count — and the live
++    // detection cost — down without losing either case.
++    var centerSum = 0.0
++    var centerCount = 0
++    var borderSum = 0.0
++    var borderCount = 0
++    val cx0 = w * 3 / 10
++    val cx1 = w * 7 / 10
++    val cy0 = h * 3 / 10
++    val cy1 = h * 7 / 10
++    var yy = 0
++    while (yy < h) {
++        var xx = 0
++        while (xx < w) {
++            val v = gray[yy * w + xx]
++            if (xx in cx0 until cx1 && yy in cy0 until cy1) {
++                centerSum += v
++                centerCount++
++            } else if (xx < 4 || yy < 4 || xx >= w - 4 || yy >= h - 4) {
++                borderSum += v
++                borderCount++
++            }
++            xx += 4
++        }
++        yy += 4
++    }
++    val centerBright = centerCount == 0 || borderCount == 0 ||
++        centerSum / centerCount >= borderSum / borderCount
++    val fullThresholds = intArrayOf(0, -14, 14, -28, 28, -42, 42)
++        .map { (otsu + it).coerceIn(5, 250) }.distinct()
++    val fewThresholds = intArrayOf(0, -28, 28)
++        .map { (otsu + it).coerceIn(5, 250) }.distinct()
++
++    class Candidate(
++        val quad: List<Pair<Double, Double>>,
++        val bright: Boolean,
++        val mask: BooleanArray,
++        val preScore: Float,
++    )
++
++    val candidates = ArrayList<Candidate>()
++    val seenQuads = HashSet<String>()
++    val inMask = BooleanArray(w * h)
++    for (bright in booleanArrayOf(centerBright, !centerBright)) {
++        val thresholds = if (bright == centerBright) {
++            fullThresholds
++        } else {
++            fewThresholds
++        }
++        for (threshold in thresholds) {
++            val rawMask = BooleanArray(w * h) {
++                if (bright) gray[it] > threshold else gray[it] <= threshold
++            }
++            // The opened variant only at Otsu itself: it exists to
++            // break thin bridges to bright background clutter, and
++            // running it at every threshold mostly duplicates quads.
++            val variants = if (threshold == otsu) {
++                listOf(false, true)
++            } else {
++                listOf(false)
++            }
++            for (opened in variants) {
++                var mask = closing(rawMask, w, h)
++                if (opened) {
++                    // Erode twice, dilate twice (3x3 opening x2),
++                    // then close text holes again.
++                    mask = morph(mask, w, h, dilate = false)
++                    mask = morph(mask, w, h, dilate = false)
++                    mask = morph(mask, w, h, dilate = true)
++                    mask = morph(mask, w, h, dilate = true)
++                    mask = closing(mask, w, h)
++                }
++                for (component in topComponents(mask, w, h, 3)) {
++                    val areaFrac = component.size.toFloat() / (w * h)
++                    if (areaFrac < 0.06f || areaFrac > 0.985f) continue
++                    for (idx in component) inMask[idx] = true
++                    val boundary = ArrayList<Int>()
++                    for (idx in component) {
++                        val x = idx % w
++                        val y = idx / w
++                        if (x == 0 || !inMask[idx - 1] ||
++                            x == w - 1 || !inMask[idx + 1] ||
++                            y == 0 || !inMask[idx - w] ||
++                            y == h - 1 || !inMask[idx + w]
++                        ) {
++                            boundary.add(idx)
++                        }
++                    }
++                    for (idx in component) inMask[idx] = false
++                    val hull = convexHull(boundary, w)
++                    if (hull.size < 4) continue
++                    val quad = orderCorners(maxAreaQuad(hull))
++                    if (quad.size != 4) continue
++                    val quadArea = (polygonArea(quad) / (w * h)).toFloat()
++                    if (quadArea < 0.06f || quadArea > 0.995f) continue
++                    val solidity = areaFrac / quadArea
++                    if (solidity < 0.62f || solidity > 1.25f) continue
++                    var touches = 0
++                    if (quad.minOf { it.first } <= 1.0) touches++
++                    if (quad.maxOf { it.first } >= w - 2.0) touches++
++                    if (quad.minOf { it.second } <= 1.0) touches++
++                    if (quad.maxOf { it.second } >= h - 2.0) touches++
++                    // Background ring around a page, not the page.
++                    if (touches == 4 && areaFrac < 0.90f) continue
++                    var minSide = Float.MAX_VALUE
++                    var maxSide = 0f
++                    for (k in 0..3) {
++                        val a = quad[k]; val b = quad[(k + 1) % 4]
++                        val side = hypot(
++                            (b.first - a.first).toFloat(),
++                            (b.second - a.second).toFloat(),
++                        )
++                        minSide = min(minSide, side)
++                        maxSide = max(maxSide, side)
++                    }
++                    if (minSide < 0.10f * min(w, h)) continue
++                    // Dedupe near-identical quads from neighbouring
++                    // thresholds before paying for edge fitting.
++                    val key = buildString {
++                        append(if (bright) 'B' else 'D')
++                        for (pt in quad) {
++                            append((pt.first / 5).roundToInt())
++                            append(',')
++                            append((pt.second / 5).roundToInt())
++                            append(';')
++                        }
++                    }
++                    if (!seenQuads.add(key)) continue
++                    val fill = quadFillFraction(mask, w, h, quad)
++                    if (fill < 0.72f) continue
++                    val ratio = maxSide / max(1f, minSide)
++                    val ratioScore = if (ratio in 1.05f..1.95f) {
++                        1f
++                    } else {
++                        max(0f, 1f - abs(ratio - 1.5f))
++                    }
++                    val areaScore = when {
++                        quadArea in 0.28f..0.92f -> 1f
++                        quadArea < 0.28f -> quadArea / 0.28f
++                        else -> max(0f, (0.995f - quadArea) / 0.075f)
++                    }
++                    val cx = quad.sumOf { it.first } / 4.0 / w
++                    val cy = quad.sumOf { it.second } / 4.0 / h
++                    val centerDist = hypot(cx - 0.5, cy - 0.5).toFloat()
++                    val touchPenalty = if (areaFrac < 0.90f) {
++                        0.12f * touches
++                    } else {
++                        0f
++                    }
++                    val preScore = 2.2f * fill + 0.7f * areaScore +
++                        0.35f * ratioScore - 0.5f * centerDist -
++                        touchPenalty
++                    candidates.add(Candidate(quad, bright, mask, preScore))
++                }
++            }
++        }
++    }
++    if (candidates.isEmpty()) return null
++    candidates.sortByDescending { it.preScore }
++
++    var best: ScanCorners? = null
++    var bestScore = -1f
++    // Edge fitting is the expensive part; only the best few
++    // distinct candidates earn it (Fix27 speed: five, deduped
++    // on a 5px grid, is enough — neighbours snap to the same page).
++    for (candidate in candidates.take(5)) {
++        val snapped = snapQuadToEdges(
++            gray, w, h, candidate.quad, candidate.bright,
++        )
++        val quadArea = (polygonArea(snapped) / (w * h)).toFloat()
++        if (quadArea < 0.06f || quadArea > 0.995f) continue
++        val fill = quadFillFraction(candidate.mask, w, h, snapped)
++        if (fill < 0.80f) continue
++        val cx = snapped.sumOf { it.first } / 4.0
++        val cy = snapped.sumOf { it.second } / 4.0
++        var stepSum = 0f
++        var minStep = Float.MAX_VALUE
++        for (k in 0..3) {
++            val step = edgeStepMean(
++                gray, w, h, snapped[k], snapped[(k + 1) % 4],
++                cx, cy, candidate.bright,
++            )
++            stepSum += step
++            minStep = min(minStep, step)
++        }
++        val meanStep = stepSum / 4f
++        // No real brightness step across the edges = no page
++        // boundary there (blank scene, background clutter).
++        if (meanStep < 7f) continue
++        var minSide = Float.MAX_VALUE
++        var maxSide = 0f
++        for (k in 0..3) {
++            val a = snapped[k]; val b = snapped[(k + 1) % 4]
++            val side = hypot(
++                (b.first - a.first).toFloat(),
++                (b.second - a.second).toFloat(),
++            )
++            minSide = min(minSide, side)
++            maxSide = max(maxSide, side)
++        }
++        if (minSide < 0.10f * min(w, h)) continue
++        val ratio = maxSide / max(1f, minSide)
++        val ratioScore = if (ratio in 1.05f..1.95f) {
++            1f
++        } else {
++            max(0f, 1f - abs(ratio - 1.5f))
++        }
++        val areaScore = when {
++            quadArea in 0.28f..0.92f -> 1f
++            quadArea < 0.28f -> quadArea / 0.28f
++            else -> max(0f, (0.995f - quadArea) / 0.075f)
++        }
++        val centerDist = hypot(cx / w - 0.5, cy / h - 0.5).toFloat()
++        var touches = 0
++        if (snapped.minOf { it.first } <= 1.0) touches++
++        if (snapped.maxOf { it.first } >= w - 2.0) touches++
++        if (snapped.minOf { it.second } <= 1.0) touches++
++        if (snapped.maxOf { it.second } >= h - 2.0) touches++
++        val touchPenalty = if (quadArea < 0.90f) 0.12f * touches else 0f
++        val score = 2.2f * fill +
++            min(meanStep, 70f) / 70f * 1.4f +
++            min(max(minStep, 0f), 40f) / 40f * 0.5f +
++            0.7f * areaScore + 0.35f * ratioScore -
++            0.5f * centerDist - touchPenalty
++        if (score <= bestScore) continue
++        // Expand a hair (0.4% of the diagonal) from the centroid
++        // so the crop keeps the page edge itself instead of
++        // shaving the outer line of text.
++        val grow = 0.004 * hypot(w.toDouble(), h.toDouble())
++        val points = FloatArray(8)
++        for (i in 0..3) {
++            val dx = snapped[i].first - cx
++            val dy = snapped[i].second - cy
++            val len = max(1.0, hypot(dx, dy))
++            points[i * 2] = ((snapped[i].first + dx / len * grow) / w)
++                .toFloat().coerceIn(0f, 1f)
++            points[i * 2 + 1] = ((snapped[i].second + dy / len * grow) / h)
++                .toFloat().coerceIn(0f, 1f)
++        }
++        if (!isValidScanQuad(points, relaxed = true)) continue
++        bestScore = score
++        best = ScanCorners(points)
++    }
++    return best
++}
++
++/** Fraction of sampled points inside [quad] that are in [mask]. */
++private fun quadFillFraction(
++    mask: BooleanArray,
++    w: Int,
++    h: Int,
++    quad: List<Pair<Double, Double>>,
++): Float {
++    var count = 0
++    var hit = 0
++    for (iu in 0..27) {
++        val u = 0.03 + 0.94 * iu / 27.0
++        for (iv in 0..35) {
++            val v = 0.03 + 0.94 * iv / 35.0
++            val topX = quad[0].first * (1 - u) + quad[1].first * u
++            val topY = quad[0].second * (1 - u) + quad[1].second * u
++            val botX = quad[3].first * (1 - u) + quad[2].first * u
++            val botY = quad[3].second * (1 - u) + quad[2].second * u
++            val x = (topX * (1 - v) + botX * v).roundToInt()
++            val y = (topY * (1 - v) + botY * v).roundToInt()
++            if (x in 0 until w && y in 0 until h) {
++                count++
++                if (mask[y * w + x]) hit++
++            }
++        }
++    }
++    return if (count == 0) 0f else hit.toFloat() / count
++}
++
++private fun sampleGray(
++    gray: FloatArray,
++    w: Int,
++    h: Int,
++    x: Double,
++    y: Double,
++): Double {
++    val cx = x.coerceIn(0.0, w - 1.001)
++    val cy = y.coerceIn(0.0, h - 1.001)
++    val x0 = cx.toInt()
++    val y0 = cy.toInt()
++    val fx = cx - x0
++    val fy = cy - y0
++    val row0 = y0 * w
++    val row1 = (y0 + 1) * w
++    return gray[row0 + x0] * (1 - fx) * (1 - fy) +
++        gray[row0 + x0 + 1] * fx * (1 - fy) +
++        gray[row1 + x0] * (1 - fx) * fy +
++        gray[row1 + x0 + 1] * fx * fy
++}
++
++/**
++ * Brightness step across a page edge at point ([px],[py]) with
++ * inward normal ([nx],[ny]): paper-side percentile of the inside
++ * profile (so a text row just inside cannot fake a step) minus
++ * the median outside profile, signed so a real page edge is
++ * positive for either polarity.
++ */
++private fun profileStep(
++    gray: FloatArray,
++    w: Int,
++    h: Int,
++    px: Double,
++    py: Double,
++    nx: Double,
++    ny: Double,
++    bright: Boolean,
++): Double {
++    val depthScale = max(0.5, min(w, h) / 288.0)
++    val inside = DoubleArray(4)
++    val outside = DoubleArray(4)
++    for (i in 0..3) {
++        val d = (3 + i) * depthScale
++        inside[i] = sampleGray(gray, w, h, px + nx * d, py + ny * d)
++        outside[i] = sampleGray(gray, w, h, px - nx * d, py - ny * d)
++    }
++    inside.sort()
++    outside.sort()
++    val inValue = if (bright) inside[2] else inside[1]
++    val outValue = (outside[1] + outside[2]) / 2.0
++    return if (bright) inValue - outValue else outValue - inValue
++}
++
++/** Trimmed-mean edge step along one quad edge. */
++private fun edgeStepMean(
++    gray: FloatArray,
++    w: Int,
++    h: Int,
++    a: Pair<Double, Double>,
++    b: Pair<Double, Double>,
++    centroidX: Double,
++    centroidY: Double,
++    bright: Boolean,
++): Float {
++    val dx = b.first - a.first
++    val dy = b.second - a.second
++    val len = max(1.0, hypot(dx, dy))
++    var nx = -dy / len
++    var ny = dx / len
++    val midX = (a.first + b.first) / 2
++    val midY = (a.second + b.second) / 2
++    if (nx * (centroidX - midX) + ny * (centroidY - midY) < 0) {
++        nx = -nx
++        ny = -ny
++    }
++    val values = DoubleArray(25)
++    for (i in 0..24) {
++        val t = 0.12 + 0.76 * i / 24.0
++        values[i] = profileStep(
++            gray, w, h,
++            a.first + dx * t, a.second + dy * t,
++            nx, ny, bright,
++        )
++    }
++    values.sort()
++    var sum = 0.0
++    for (i in 4..20) sum += values[i]
++    return (sum / 17.0).toFloat()
++}
++
++/**
++ * Re-fit every quad edge to the real page boundary (see
++ * detectDocumentCorners). Two rounds; a round that moves a
++ * corner implausibly far or changes the area too much is
++ * discarded whole, keeping the previous quad.
++ */
++private fun snapQuadToEdges(
++    gray: FloatArray,
++    w: Int,
++    h: Int,
++    quadIn: List<Pair<Double, Double>>,
++    bright: Boolean,
++): List<Pair<Double, Double>> {
++    var quad = quadIn
++    val maxOffset = 0.11 * min(w, h)
++    val offsetStep = max(1.0, min(w, h) / 144.0)
++    val penaltyScale = 288.0 / min(w, h)
++    val diag = hypot(w.toDouble(), h.toDouble())
++    for (round in 0..1) {
++        val centroidX = quad.sumOf { it.first } / 4.0
++        val centroidY = quad.sumOf { it.second } / 4.0
++        // Each fitted edge as point + unit direction.
++        val lines = ArrayList<Pair<Pair<Double, Double>, Pair<Double, Double>>>()
++        for (i in 0..3) {
++            val a = quad[i]
++            val b = quad[(i + 1) % 4]
++            val dx = b.first - a.first
++            val dy = b.second - a.second
++            val len = max(1.0, hypot(dx, dy))
++            val ux = dx / len
++            val uy = dy / len
++            var nx = -uy
++            var ny = ux
++            if (nx * (centroidX - (a.first + b.first) / 2) +
++                ny * (centroidY - (a.second + b.second) / 2) < 0
++            ) {
++                nx = -nx
++                ny = -ny
++            }
++            // Cap the step a sample can claim, based on the edge's
++            // current step: a text row inside the page can fake a
++            // huge step, and without the cap samples jump inward
++            // to the first text line and shrink the crop. Shrinking
++            // (inward) also costs more per pixel than expanding:
++            // cutting text is worse than including some background.
++            val baseStep = edgeStepMean(
++                gray, w, h, a, b, centroidX, centroidY, bright,
++            ).toDouble()
++            val stepCap = max(24.0, min(60.0, baseStep * 1.05 + 4.0))
++            val points = ArrayList<Pair<Double, Double>>()
++            val weights = ArrayList<Double>()
++            for (s in 0..23) {
++                val t = 0.07 + 0.86 * s / 23.0
++                val px = a.first + dx * t
++                val py = a.second + dy * t
++                var bestOffset = 0.0
++                var bestValue = -1e9
++                // Round two only fine-tunes around the fitted edge.
++                val searchRange = if (round == 0) maxOffset else maxOffset / 2
++                var offset = -searchRange
++                while (offset <= searchRange) {
++                    val penalty = abs(offset) * penaltyScale *
++                        if (offset > 0) 0.65 else 0.22
++                    val value = min(
++                        profileStep(
++                            gray, w, h,
++                            px + nx * offset, py + ny * offset,
++                            nx, ny, bright,
++                        ),
++                        stepCap,
++                    ) - penalty
++                    if (value > bestValue) {
++                        bestValue = value
++                        bestOffset = offset
++                    }
++                    offset += offsetStep
++                }
++                if (bestValue > 10.0) {
++                    points.add(
++                        Pair(px + nx * bestOffset, py + ny * bestOffset)
++                    )
++                    weights.add(min(bestValue, 80.0))
++                }
++            }
++            val fitted = if (points.size >= 8) {
++                fitLineRobust(points, weights, a, ux, uy, nx, ny)
++            } else {
++                null
++            }
++            if (fitted == null) {
++                lines.add(a to Pair(ux, uy))
++                continue
++            }
++            val (center, direction) = fitted
++            val cosAngle = abs(direction.first * ux + direction.second * uy)
++            val midX = (a.first + b.first) / 2
++            val midY = (a.second + b.second) / 2
++            val lineNormalX = -direction.second
++            val lineNormalY = direction.first
++            val midOffset = abs(
++                (midX - center.first) * lineNormalX +
++                    (midY - center.second) * lineNormalY
++            )
++            if (cosAngle < 0.978 || midOffset > maxOffset + 3) {
++                lines.add(a to Pair(ux, uy))
++            } else {
++                lines.add(center to direction)
++            }
++        }
++        val next = ArrayList<Pair<Double, Double>>()
++        for (i in 0..3) {
++            val (p1, d1) = lines[(i + 3) % 4]
++            val (p2, d2) = lines[i]
++            val det = d1.first * d2.second - d1.second * d2.first
++            if (abs(det) < 1e-9) return quad
++            val t = ((p2.first - p1.first) * d2.second -
++                (p2.second - p1.second) * d2.first) / det
++            next.add(Pair(p1.first + t * d1.first, p1.second + t * d1.second))
++        }
++        for (pt in next) {
++            if (pt.first < -0.03 * w || pt.first > 1.03 * w ||
++                pt.second < -0.03 * h || pt.second > 1.03 * h
++            ) {
++                return quad
++            }
++        }
++        val clamped = next.map {
++            Pair(
++                it.first.coerceIn(0.0, (w - 1).toDouble()),
++                it.second.coerceIn(0.0, (h - 1).toDouble()),
++            )
++        }
++        var maxMove = 0.0
++        for (i in 0..3) {
++            maxMove = max(
++                maxMove,
++                hypot(
++                    clamped[i].first - quad[i].first,
++                    clamped[i].second - quad[i].second,
++                ),
++            )
++        }
++        val areaBefore = polygonArea(quad)
++        val areaAfter = polygonArea(clamped)
++        if (maxMove > 0.10 * diag || areaBefore <= 0.0 ||
++            areaAfter / areaBefore !in 0.72..1.35
++        ) {
++            return quad
++        }
++        quad = clamped
++    }
++    return quad
++}
++
++/** Weighted total-least-squares line with outlier rejection. */
++private fun fitLineRobust(
++    pointsIn: List<Pair<Double, Double>>,
++    weightsIn: List<Double>,
++    edgeStart: Pair<Double, Double>,
++    ux: Double,
++    uy: Double,
++    nx: Double,
++    ny: Double,
++): Pair<Pair<Double, Double>, Pair<Double, Double>>? {
++    // Theil-Sen pre-filter in edge coordinates (along/across the
++    // original edge): a cluster of bad samples near a corner (a
++    // bright flower below the page) otherwise tilts the first
++    // least-squares fit so far that outlier rejection keeps
++    // everything. Median pairwise slope + median intercept is
++    // immune to ~30% bad samples.
++    var points = pointsIn
++    var weights = weightsIn
++    run {
++        val along = DoubleArray(points.size)
++        val across = DoubleArray(points.size)
++        for (i in points.indices) {
++            val rx = points[i].first - edgeStart.first
++            val ry = points[i].second - edgeStart.second
++            along[i] = rx * ux + ry * uy
++            across[i] = rx * nx + ry * ny
++        }
++        val slopes = ArrayList<Double>()
++        for (i in points.indices) {
++            for (j in i + 1 until points.size) {
++                if (abs(along[j] - along[i]) > 20.0) {
++                    slopes.add(
++                        (across[j] - across[i]) / (along[j] - along[i])
++                    )
++                }
++            }
++        }
++        if (slopes.isNotEmpty()) {
++            slopes.sort()
++            val slope = slopes[slopes.size / 2]
++            val intercepts = DoubleArray(points.size) {
++                across[it] - slope * along[it]
++            }
++            val sortedIntercepts = intercepts.copyOf()
++                .also { it.sort() }
++            val intercept = sortedIntercepts[sortedIntercepts.size / 2]
++            val residuals = DoubleArray(points.size) {
++                abs(across[it] - (intercept + slope * along[it]))
++            }
++            val sortedResiduals = residuals.copyOf().also { it.sort() }
++            val mad = sortedResiduals[sortedResiduals.size / 2]
++            val limit = max(4.0, 3.5 * max(mad, 1.0))
++            val keptPoints = ArrayList<Pair<Double, Double>>()
++            val keptWeights = ArrayList<Double>()
++            for (i in points.indices) {
++                if (residuals[i] <= limit) {
++                    keptPoints.add(points[i])
++                    keptWeights.add(weights[i])
++                }
++            }
++            if (keptPoints.size >= 6) {
++                points = keptPoints
++                weights = keptWeights
++            }
++        }
++    }
++    var center = Pair(0.0, 0.0)
++    var direction = Pair(1.0, 0.0)
++    repeat(3) {
++        var weightSum = 0.0
++        var cx = 0.0
++        var cy = 0.0
++        for (i in points.indices) {
++            weightSum += weights[i]
++            cx += points[i].first * weights[i]
++            cy += points[i].second * weights[i]
++        }
++        if (weightSum <= 0.0) return null
++        cx /= weightSum
++        cy /= weightSum
++        var sxx = 0.0
++        var syy = 0.0
++        var sxy = 0.0
++        for (i in points.indices) {
++            val ex = points[i].first - cx
++            val ey = points[i].second - cy
++            sxx += weights[i] * ex * ex
++            syy += weights[i] * ey * ey
++            sxy += weights[i] * ex * ey
++        }
++        val theta = 0.5 * kotlin.math.atan2(2.0 * sxy, sxx - syy)
++        center = Pair(cx, cy)
++        direction = Pair(kotlin.math.cos(theta), kotlin.math.sin(theta))
++        val residuals = DoubleArray(points.size) { i ->
++            abs(
++                (points[i].first - cx) * -direction.second +
++                    (points[i].second - cy) * direction.first
++            )
++        }
++        val sorted = residuals.copyOf().also { it.sort() }
++        val mad = sorted[sorted.size / 2]
++        val limit = max(2.5, 3.0 * max(mad, 0.8))
++        val keptPoints = ArrayList<Pair<Double, Double>>()
++        val keptWeights = ArrayList<Double>()
++        for (i in points.indices) {
++            if (residuals[i] <= limit) {
++                keptPoints.add(points[i])
++                keptWeights.add(weights[i])
++            }
++        }
++        if (keptPoints.size < 6 || keptPoints.size == points.size) {
++            if (keptPoints.size >= 6 &&
++                keptPoints.size != points.size
++            ) {
++                points = keptPoints
++                weights = keptWeights
++                // One final fit on the kept set.
++                var ws = 0.0
++                var fx = 0.0
++                var fy = 0.0
++                for (i in points.indices) {
++                    ws += weights[i]
++                    fx += points[i].first * weights[i]
++                    fy += points[i].second * weights[i]
++                }
++                fx /= ws
++                fy /= ws
++                var fxx = 0.0
++                var fyy = 0.0
++                var fxy = 0.0
++                for (i in points.indices) {
++                    val ex = points[i].first - fx
++                    val ey = points[i].second - fy
++                    fxx += weights[i] * ex * ex
++                    fyy += weights[i] * ey * ey
++                    fxy += weights[i] * ex * ey
++                }
++                val fTheta = 0.5 * kotlin.math.atan2(2.0 * fxy, fxx - fyy)
++                center = Pair(fx, fy)
++                direction = Pair(
++                    kotlin.math.cos(fTheta), kotlin.math.sin(fTheta)
++                )
++            }
++            return center to direction
++        }
++        points = keptPoints
++        weights = keptWeights
++    }
++    return center to direction
++}
++
++
++/** Reusable detection scratch (Fix27 speed: no per-mask MBs of garbage). */
++private class DetectScratch {
++    var boolTmp = BooleanArray(0)
++    var seen = BooleanArray(0)
++    var stack = IntArray(0)
++    var component = IntArray(0)
++    var floatTmp = FloatArray(0)
++    fun ensure(size: Int) {
++        if (boolTmp.size < size) boolTmp = BooleanArray(size)
++        if (seen.size < size) seen = BooleanArray(size)
++        if (stack.size < size) stack = IntArray(size)
++        if (component.size < size) component = IntArray(size)
++        if (floatTmp.size < size) floatTmp = FloatArray(size)
++    }
++}
++
++private val detectScratch = ThreadLocal.withInitial { DetectScratch() }
++
 +/** One separable 3-tap box blur (horizontal then vertical). */
 +private fun blurSeparable(src: FloatArray, w: Int, h: Int): FloatArray {
-+    val tmp = FloatArray(src.size)
++    val scratch = detectScratch.get()!!.also { it.ensure(src.size) }
++    val tmp = scratch.floatTmp
 +    for (y in 0 until h) {
 +        val row = y * w
 +        for (x in 0 until w) {
@@ -17038,7 +18188,8 @@ index 0000000000000000000000000000000000000000..60063ea6dce1f2519a209071bbaabfa2
 +    morph(morph(mask, w, h, dilate = true), w, h, dilate = false)
 +
 +private fun morph(mask: BooleanArray, w: Int, h: Int, dilate: Boolean): BooleanArray {
-+    val tmp = BooleanArray(mask.size)
++    val scratch = detectScratch.get()!!.also { it.ensure(mask.size) }
++    val tmp = scratch.boolTmp
 +    for (y in 0 until h) {
 +        val row = y * w
 +        for (x in 0 until w) {
@@ -17060,12 +18211,23 @@ index 0000000000000000000000000000000000000000..60063ea6dce1f2519a209071bbaabfa2
 +    return out
 +}
 +
-+/** Largest 4-connected component as pixel indices (iterative). */
-+private fun largestComponent(mask: BooleanArray, w: Int, h: Int): IntArray? {
-+    val seen = BooleanArray(mask.size)
-+    val stack = IntArray(mask.size)
-+    val component = IntArray(mask.size)
-+    var best: IntArray? = null
++/**
++ * The [limit] largest 4-connected components as pixel indices
++ * (iterative), largest first. Fix27: the framed page of a
++ * two-page spread is not always the largest component.
++ */
++private fun topComponents(
++    mask: BooleanArray,
++    w: Int,
++    h: Int,
++    limit: Int,
++): List<IntArray> {
++    val scratch = detectScratch.get()!!.also { it.ensure(mask.size) }
++    val seen = scratch.seen
++    seen.fill(false, 0, mask.size)
++    val stack = scratch.stack
++    val component = scratch.component
++    val best = ArrayList<IntArray>()
 +    for (start in mask.indices) {
 +        if (!mask[start] || seen[start]) continue
 +        var sp = 0
@@ -17081,8 +18243,15 @@ index 0000000000000000000000000000000000000000..60063ea6dce1f2519a209071bbaabfa2
 +            if (y > 0 && mask[idx - w] && !seen[idx - w]) { seen[idx - w] = true; stack[sp++] = idx - w }
 +            if (y < h - 1 && mask[idx + w] && !seen[idx + w]) { seen[idx + w] = true; stack[sp++] = idx + w }
 +        }
-+        if (best == null || count > best.size) {
-+            best = component.copyOf(count)
++        // Only copy components that can be a page (>= 6% of the
++        // frame) and can make the top list: copying every floral
++        // blob component was a measurable slice of detection time.
++        if (count * 100 >= mask.size * 6 &&
++            (best.size < limit || count > best.last().size)
++        ) {
++            best.add(component.copyOf(count))
++            best.sortByDescending { it.size }
++            while (best.size > limit) best.removeAt(best.lastIndex)
 +        }
 +    }
 +    return best
@@ -17168,77 +18337,6 @@ index 0000000000000000000000000000000000000000..60063ea6dce1f2519a209071bbaabfa2
 +        around[it].first + around[it].second
 +    } ?: 0
 +    return List(around.size) { around[(start + it) % around.size] }
-+}
-+
-+/**
-+ * Fit a line to the hull points near each quad edge (total least
-+ * squares) and intersect adjacent lines: recovers the true corner
-+ * when blur/noise rounded it and the hull vertex sits inside.
-+ * Returns null (caller keeps the quad) if any fitted corner moves
-+ * implausibly far or the area changes too much.
-+ */
-+private fun refineQuad(
-+    quad: List<Pair<Double, Double>>,
-+    hull: List<Pair<Double, Double>>,
-+    w: Int,
-+    h: Int,
-+): List<Pair<Double, Double>>? {
-+    // Each line: a point + unit direction.
-+    val lines = ArrayList<Pair<Pair<Double, Double>, Pair<Double, Double>>>()
-+    for (i in 0..3) {
-+        val a = quad[i]; val b = quad[(i + 1) % 4]
-+        val dx = b.first - a.first; val dy = b.second - a.second
-+        val len = hypot(dx, dy)
-+        if (len < 1.0) return null
-+        val ux = dx / len; val uy = dy / len
-+        val selected = hull.filter { pt ->
-+            val vx = pt.first - a.first; val vy = pt.second - a.second
-+            val t = (vx * ux + vy * uy) / len
-+            val dist = abs(vx * -uy + vy * ux)
-+            t in 0.12..0.88 && dist < max(3.0, 0.02 * len)
-+        }
-+        if (selected.size < 4) {
-+            lines.add(a to Pair(ux, uy))
-+            continue
-+        }
-+        val mx = selected.sumOf { it.first } / selected.size
-+        val my = selected.sumOf { it.second } / selected.size
-+        var sxx = 0.0; var syy = 0.0; var sxy = 0.0
-+        for (pt in selected) {
-+            val ex = pt.first - mx; val ey = pt.second - my
-+            sxx += ex * ex; syy += ey * ey; sxy += ex * ey
-+        }
-+        val theta = 0.5 * kotlin.math.atan2(2.0 * sxy, sxx - syy)
-+        lines.add(Pair(mx, my) to Pair(kotlin.math.cos(theta), kotlin.math.sin(theta)))
-+    }
-+    val out = ArrayList<Pair<Double, Double>>()
-+    for (i in 0..3) {
-+        val (p1, d1) = lines[(i + 3) % 4]
-+        val (p2, d2) = lines[i]
-+        val det = d1.first * -d2.second - d1.second * -d2.first
-+        if (abs(det) < 1e-9) return null
-+        val rx = p2.first - p1.first; val ry = p2.second - p1.second
-+        val t = (rx * -d2.second - ry * -d2.first) / det
-+        out.add(Pair(p1.first + t * d1.first, p1.second + t * d1.second))
-+    }
-+    val diag = hypot(w.toDouble(), h.toDouble())
-+    for (i in 0..3) {
-+        val (x, y) = out[i]
-+        if (x < -0.03 * w || x > 1.03 * w || y < -0.03 * h || y > 1.03 * h) {
-+            return null
-+        }
-+        if (hypot(x - quad[i].first, y - quad[i].second) > 0.09 * diag) return null
-+    }
-+    val quadArea = polygonArea(quad)
-+    if (quadArea <= 0.0 || abs(polygonArea(out) - quadArea) > 0.18 * quadArea) {
-+        return null
-+    }
-+    return out.map {
-+        Pair(
-+            it.first.coerceIn(0.0, (w - 1).toDouble()),
-+            it.second.coerceIn(0.0, (h - 1).toDouble()),
-+        )
-+    }
 +}
 +
 +private fun polygonArea(pts: List<Pair<Double, Double>>): Double {
@@ -39710,6 +40808,435 @@ index cb07fbf41549af3c9ec4135624c6fce349789c4b..f9439a5f959f50e547e21f5f015db29f
      )
  
      private val paths = object : AppStoragePaths by unused() {
+diff --git a/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/data/repository/CountingScheduler.kt b/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/data/repository/CountingScheduler.kt
+index 0a65a0bc23ddfe7bcb2fa87c34dfb363553705b8..79ec290b483477ed5538c75de591b0017dac33e1 100644
+--- a/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/data/repository/CountingScheduler.kt
++++ b/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/data/repository/CountingScheduler.kt
+@@ -7,4 +7,6 @@ internal class CountingScheduler : PublishScheduler {
+     override fun kick() {
+         kicks++
+     }
++
++    override suspend fun flush() = Unit
+ }
+diff --git a/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/data/repository/CrossDriveFolderTest.kt b/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/data/repository/CrossDriveFolderTest.kt
+index 8dba0c11dc7e6123587907f4fec4994ceeadee38..ae7cc9f30488c254ae195295dceff668c4c26a4e 100644
+--- a/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/data/repository/CrossDriveFolderTest.kt
++++ b/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/data/repository/CrossDriveFolderTest.kt
+@@ -154,7 +154,8 @@ class CrossDriveFolderTest {
+         filePartDao = database.filePartDao(),
+         activeChannel = harness.activeChannel,
+         transferRepository = unused<TransferRepository>(),
+-        tombstoneDao = database.folderTombstoneDao()
++        tombstoneDao = database.folderTombstoneDao(),
++        settingsRepository = harness.settings
+     )
+ 
+     private fun folder(id: String, name: String, chatId: Long) = FolderEntity(
+diff --git a/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/data/repository/DownloadCloudSearchTest.kt b/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/data/repository/DownloadCloudSearchTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..519ffee2707c1c4053da062e6cd7de7ab79fc709
+--- /dev/null
++++ b/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/data/repository/DownloadCloudSearchTest.kt
+@@ -0,0 +1,398 @@
++package com.drdisagree.teledrive.data.repository
++
++import com.drdisagree.teledrive.core.telegram.RemoteDocument
++import com.drdisagree.teledrive.core.transfer.RemoteCopyResolver
++import com.drdisagree.teledrive.data.local.entity.FileEntity
++import com.drdisagree.teledrive.data.remote.telegram.RemoteFileManifest
++import com.drdisagree.teledrive.domain.model.BackupState
++import com.drdisagree.teledrive.domain.model.FileCategory
++import kotlinx.coroutines.runBlocking
++import org.junit.After
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++/**
++ * Fix27 item C: a copied file (and a previously downloaded
++ * file) whose row lost its cloud address, with no local twin
++ * able to prove itself, must still download by finding its
++ * document in the storage chat — and must never adopt a wrong
++ * or partial document.
++ */
++class DownloadCloudSearchTest {
++
++    private val harness = SyncHarness()
++    private val database = harness.database
++    private val telegram = harness.telegram
++
++    @After
++    fun tearDown() = harness.close()
++
++    private fun row(
++        id: String,
++        name: String,
++        size: Long = 4_000_000,
++        hash: String? = null,
++        localPath: String? = null,
++        createdAt: Long = 1_000
++    ) = FileEntity(
++        id = id,
++        folderId = null,
++        name = name,
++        sizeBytes = size,
++        mimeType = "video/mp4",
++        category = FileCategory.VIDEO,
++        localPath = localPath,
++        contentHash = hash,
++        chatId = TEST_CHAT,
++        messageId = null,
++        remoteFileId = null,
++        remoteUniqueId = null,
++        backupState = BackupState.NONE,
++        createdAt = createdAt,
++        modifiedAt = 2_000,
++        addedAt = 3_000
++    )
++
++    private fun cloudDoc(
++        messageId: Long,
++        manifest: RemoteFileManifest,
++        size: Long = manifest.sizeBytes
++    ): RemoteDocument = document(
++        messageId,
++        harness.caption(manifest),
++        size = size
++    ).copy(
++        fileName = manifest.name,
++        mimeType = manifest.mimeType
++    )
++
++    private fun videoManifest(
++        id: String,
++        name: String,
++        size: Long = 4_000_000,
++        hash: String? = null,
++        createdAt: Long = 1_000,
++        trashedAt: Long? = null,
++        partCount: Int = 0,
++        partIndex: Int = 0,
++        partOffset: Long = 0,
++        partSize: Long = 0
++    ) = RemoteFileManifest(
++        fileId = id,
++        name = name,
++        folderPath = "",
++        mimeType = "video/mp4",
++        sizeBytes = size,
++        contentHash = hash,
++        trashedAt = trashedAt,
++        createdAt = createdAt,
++        modifiedAt = 2_000,
++        partCount = partCount,
++        partIndex = partIndex,
++        partOffset = partOffset,
++        partSize = partSize
++    )
++
++    private suspend fun resolve(entity: FileEntity) =
++        RemoteCopyResolver.resolve(
++            entity,
++            database.fileDao(),
++            database.filePartDao(),
++            telegram
++        )
++
++    @Test
++    fun `copied file with no source row downloads from cloud search`() =
++        runBlocking {
++            // The 1.6 failure shape: copy row local-only, phone
++            // duplicate gone, no hash/unique id/duration, and
++            // the source row no longer in the library. Only the
++            // source's cloud message remains.
++            val copy = row(
++                id = "11111111-2222-3333-4444-555555555555",
++                name = "XRecorder_20261220_030000 (1).mp4"
++            )
++            database.fileDao().upsert(copy)
++            telegram.documents = listOf(
++                cloudDoc(
++                    50,
++                    videoManifest(
++                        id = "source-row-gone",
++                        name = "XRecorder_20261220_030000.mp4"
++                    )
++                )
++            )
++
++            val outcome = resolve(copy)
++
++            assertTrue(outcome is RemoteCopyResolver.Outcome.Ready)
++            val ready = (outcome as RemoteCopyResolver.Outcome.Ready).entity
++            assertEquals(50L, ready.messageId)
++            assertEquals("remote-50", ready.remoteFileId)
++            // Persisted, so Retry/executor find it directly.
++            assertEquals(50L, database.fileDao().byId(copy.id)?.messageId)
++        }
++
++    @Test
++    fun `previously downloaded file re-downloads by hash`() = runBlocking {
++        val hash = "a".repeat(64)
++        val downloaded = row(
++            id = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
++            name = "renamed-on-phone.mp4",
++            hash = hash,
++            localPath = "content://media/external/video/42"
++        )
++        database.fileDao().upsert(downloaded)
++        telegram.documents = listOf(
++            cloudDoc(
++                60,
++                videoManifest(
++                    id = "cloud-original",
++                    name = "original-name.mp4",
++                    hash = hash.uppercase()
++                )
++            )
++        )
++
++        val outcome = resolve(downloaded)
++
++        assertTrue(outcome is RemoteCopyResolver.Outcome.Ready)
++        assertEquals(
++            60L,
++            (outcome as RemoteCopyResolver.Outcome.Ready).entity.messageId
++        )
++    }
++
++    @Test
++    fun `own manifest id proves document and repairs size`() = runBlocking {
++        val entity = row(
++            id = "12345678-1234-1234-1234-123456789abc",
++            name = "whatever.mp4",
++            size = 0
++        )
++        database.fileDao().upsert(entity)
++        telegram.documents = listOf(
++            cloudDoc(
++                70,
++                videoManifest(
++                    id = entity.id,
++                    name = "whatever.mp4",
++                    size = 4_000_000
++                )
++            )
++        )
++
++        val outcome = resolve(entity)
++
++        assertTrue(outcome is RemoteCopyResolver.Outcome.Ready)
++        val ready = (outcome as RemoteCopyResolver.Outcome.Ready).entity
++        assertEquals(70L, ready.messageId)
++        assertEquals(4_000_000L, ready.sizeBytes)
++    }
++
++    @Test
++    fun `same name and size but different file is never adopted`() =
++        runBlocking {
++            val hash = "b".repeat(64)
++            val entity = row(
++                id = "22222222-3333-4444-5555-666666666666",
++                name = "XRecorder_20261220_030000 (1).mp4",
++                hash = hash
++            )
++            database.fileDao().upsert(entity)
++            telegram.documents = listOf(
++                // Same name/size, different created-at and a
++                // contradicting hash: a different recording.
++                cloudDoc(
++                    80,
++                    videoManifest(
++                        id = "other-recording",
++                        name = "XRecorder_20261220_030000.mp4",
++                        hash = "c".repeat(64),
++                        createdAt = 9_999
++                    )
++                )
++            )
++
++            assertEquals(
++                RemoteCopyResolver.Outcome.NoCopy,
++                resolve(entity)
++            )
++            assertEquals(
++                null,
++                database.fileDao().byId(entity.id)?.messageId
++            )
++        }
++
++    @Test
++    fun `two metadata candidates are ambiguous and adopt nothing`() =
++        runBlocking {
++            val entity = row(
++                id = "33333333-4444-5555-6666-777777777777",
++                name = "XRecorder_20261220_030000 (1).mp4"
++            )
++            database.fileDao().upsert(entity)
++            telegram.documents = listOf(
++                cloudDoc(
++                    90,
++                    videoManifest(
++                        id = "candidate-one",
++                        name = "XRecorder_20261220_030000.mp4"
++                    )
++                ),
++                cloudDoc(
++                    91,
++                    videoManifest(
++                        id = "candidate-two",
++                        name = "XRecorder_20261220_030000.mp4"
++                    )
++                )
++            )
++
++            assertEquals(
++                RemoteCopyResolver.Outcome.NoCopy,
++                resolve(entity)
++            )
++        }
++
++    @Test
++    fun `a single part is never adopted as the whole file`() = runBlocking {
++        val entity = row(
++            id = "44444444-5555-6666-7777-888888888888",
++            name = "big-video.mp4"
++        )
++        database.fileDao().upsert(entity)
++        telegram.documents = listOf(
++            cloudDoc(
++                100,
++                videoManifest(
++                    id = entity.id,
++                    name = "big-video.mp4",
++                    partCount = 2,
++                    partIndex = 0,
++                    partOffset = 0,
++                    partSize = 2_000_000
++                ),
++                size = 2_000_000
++            )
++        )
++
++        assertEquals(RemoteCopyResolver.Outcome.NoCopy, resolve(entity))
++    }
++
++    @Test
++    fun `complete cloud part set rebuilds the part rows`() = runBlocking {
++        val entity = row(
++            id = "55555555-6666-7777-8888-999999999999",
++            name = "big-video.mp4"
++        )
++        database.fileDao().upsert(entity)
++        telegram.documents = listOf(
++            cloudDoc(
++                110,
++                videoManifest(
++                    id = entity.id,
++                    name = "big-video.mp4",
++                    partCount = 2,
++                    partIndex = 0,
++                    partOffset = 0,
++                    partSize = 2_000_000
++                ),
++                size = 2_000_000
++            ),
++            cloudDoc(
++                111,
++                videoManifest(
++                    id = entity.id,
++                    name = "big-video.mp4",
++                    partCount = 2,
++                    partIndex = 1,
++                    partOffset = 2_000_000,
++                    partSize = 2_000_000
++                ),
++                size = 2_000_000
++            )
++        )
++
++        val outcome = resolve(entity)
++
++        assertTrue(outcome is RemoteCopyResolver.Outcome.Ready)
++        val parts = database.filePartDao().partsOf(entity.id)
++        assertEquals(2, parts.size)
++        assertEquals(110L, parts[0].messageId)
++        assertEquals(111L, parts[1].messageId)
++    }
++
++    @Test
++    fun `retry skips the document a download just proved dead`() =
++        runBlocking {
++            val hash = "d".repeat(64)
++            val entity = row(
++                id = "66666666-7777-8888-9999-aaaaaaaaaaaa",
++                name = "video.mp4",
++                hash = hash
++            )
++            database.fileDao().upsert(entity)
++            telegram.documents = listOf(
++                cloudDoc(
++                    120,
++                    videoManifest(
++                        id = "older-copy",
++                        name = "video.mp4",
++                        hash = hash
++                    )
++                ),
++                cloudDoc(
++                    121,
++                    videoManifest(
++                        id = "newer-copy",
++                        name = "video.mp4",
++                        hash = hash
++                    )
++                )
++            )
++            RemoteCopyResolver.markDead("remote-121", TEST_CHAT, 121)
++            try {
++                val outcome = resolve(entity)
++                assertTrue(outcome is RemoteCopyResolver.Outcome.Ready)
++                assertEquals(
++                    120L,
++                    (outcome as RemoteCopyResolver.Outcome.Ready)
++                        .entity.messageId
++                )
++            } finally {
++                RemoteCopyResolver.markAlive("remote-121", TEST_CHAT, 121)
++            }
++        }
++
++    @Test
++    fun `trashed cloud document is a last resort`() = runBlocking {
++        val hash = "e".repeat(64)
++        val entity = row(
++            id = "77777777-8888-9999-aaaa-bbbbbbbbbbbb",
++            name = "video.mp4",
++            hash = hash
++        )
++        database.fileDao().upsert(entity)
++        telegram.documents = listOf(
++            cloudDoc(
++                130,
++                videoManifest(
++                    id = "trashed-source",
++                    name = "video.mp4",
++                    hash = hash,
++                    trashedAt = 5_000
++                )
++            )
++        )
++
++        val outcome = resolve(entity)
++
++        assertTrue(outcome is RemoteCopyResolver.Outcome.Ready)
++        assertEquals(
++            130L,
++            (outcome as RemoteCopyResolver.Outcome.Ready).entity.messageId
++        )
++    }
++}
 diff --git a/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/data/repository/LargeIdListTest.kt b/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/data/repository/LargeIdListTest.kt
 index 2d2b1ef6801c3d301c2661e3b54f35e5aa03a3ad..9cdabcc63bbdb1369002f13407d161b2094e11bc 100644
 --- a/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/data/repository/LargeIdListTest.kt
@@ -40071,6 +41598,18 @@ index 92e8f4370b396adc530a9a601e5ed2ccf7bdf46c..5c4ca0903ab30433b8517b7dc6c7cd0c
          tombstoneDao = database.folderTombstoneDao(),
          settingsRepository = FakeSettings(com.drdisagree.teledrive.domain.model.UserPreferences())
      )
+diff --git a/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/data/repository/SyncHarness.kt b/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/data/repository/SyncHarness.kt
+index dc01c5145c0c74e89877801b2ec4d23b76d1a62b..4ce5d437a276b6bd9b4b4823ad1d5caa9b9c209c 100644
+--- a/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/data/repository/SyncHarness.kt
++++ b/shared/src/desktopTest/kotlin/com/drdisagree/teledrive/data/repository/SyncHarness.kt
+@@ -28,6 +28,7 @@ internal class SyncHarness : AutoCloseable {
+         StreamCrypto(),
+         object : WrappedKeyRepository by unused() {
+             override fun exists(name: String): Boolean = false
++            override fun boundAccountId(): Long? = null
+         }
+     )
+     val activeChannel = ActiveChannel(settings)
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/crypto/FileWrappedKeyRepository.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/crypto/FileWrappedKeyRepository.kt
 index 8c160e22fd63509ed3c8b69ea4f7055a1d2ac401..0ce5a9829ec1939e2c939b6cd9cebb09040d42ba 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/crypto/FileWrappedKeyRepository.kt
@@ -43208,10 +44747,10 @@ index 0e28f56476c0e7a599ac89451aa6f0d423115dc8..56e0826f63915db27beddcd0301593ff
          fun messageIdOf(iconFileId: String): Long? =
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/RemoteCopyResolver.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/RemoteCopyResolver.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..b250ce26fad69dd6aad0327e0beba2cbc1caf323
+index 0000000000000000000000000000000000000000..52ae4da065a4196fd0ad40ae1a3bcca9f8aa9549
 --- /dev/null
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/RemoteCopyResolver.kt
-@@ -0,0 +1,956 @@
+@@ -0,0 +1,1481 @@
 +package com.drdisagree.teledrive.core.transfer
 +
 +import com.drdisagree.teledrive.core.common.AppError
@@ -43222,9 +44761,12 @@ index 0000000000000000000000000000000000000000..b250ce26fad69dd6aad0327e0beba2cb
 +import com.drdisagree.teledrive.core.telegram.TelegramException
 +import com.drdisagree.teledrive.data.local.dao.FileDao
 +import com.drdisagree.teledrive.data.local.dao.FilePartDao
++import com.drdisagree.teledrive.core.telegram.RemoteDocument
 +import com.drdisagree.teledrive.data.local.entity.FileEntity
 +import com.drdisagree.teledrive.data.local.entity.FilePartEntity
++import com.drdisagree.teledrive.data.remote.telegram.RemoteFileManifest
 +import com.drdisagree.teledrive.domain.model.BackupState
++import kotlinx.serialization.json.Json
 +import kotlinx.coroutines.CancellationException
 +import kotlinx.coroutines.Dispatchers
 +import kotlinx.coroutines.sync.Mutex
@@ -43257,6 +44799,28 @@ index 0000000000000000000000000000000000000000..b250ce26fad69dd6aad0327e0beba2cb
 + * Joinable part sets with junk offsets/count and stale split
 + * bookkeeping over a whole-size message are repaired instead
 + * of stranding the copy in the Retry loop.
++ * Fix27 item C (copied XRecorder video STILL failing in 1.6,
++ * and previously downloaded files not re-downloading): every
++ * step above only reads rows already in the local database.
++ * When the copy's row carries no address and no local twin
++ * proves itself (source row deleted/trashed without a stored
++ * hash, duration/dimensions missing on one side, two metadata
++ * candidates, twin in another chat, downloaded copy behind a
++ * content:// path that cannot be hashed), the cloud message
++ * itself was never looked for, although its caption manifest
++ * (file id, name, size, hash) sits in the storage chat. The
++ * last step before giving up now searches that chat by id /
++ * hash / name token, with a bounded page scan behind it, and
++ * adopts only a document proved to be these bytes: own
++ * manifest id, matching content hash, matching Telegram
++ * unique id, a complete part set, or the single document
++ * matching the exact metadata a copy inherits. Size must
++ * match exactly (a part is never adopted as the whole file),
++ * and the executor still size- and hash-verifies the landed
++ * bytes, so a wrong document can never land as this file.
++ * Dead-marked documents are skipped, so Retry after a failed
++ * download moves on to the next cloud copy instead of
++ * re-adopting the one that just failed.
 + *
 + * A stored remote id can go stale between sessions, so when
 + * the cloud message is known its fresh id wins and the stored
@@ -43391,6 +44955,13 @@ index 0000000000000000000000000000000000000000..b250ce26fad69dd6aad0327e0beba2cb
 +        }
 +
 +        adoptTwin(entity, fileDao, filePartDao, telegramClient)
++            ?.let { return Outcome.Ready(it) }
++
++        // Fix27 item C: no local row proved itself — search the
++        // storage chat's own manifests before giving up (see
++        // the class doc). A live cloud document found there
++        // beats the dead-marked last resort below.
++        adoptFromCloudSearch(entity, fileDao, filePartDao, telegramClient)
 +            ?.let { return Outcome.Ready(it) }
 +
 +        // Fix25 item 40 (copied file re-download): a copied file
@@ -44146,6 +45717,491 @@ index 0000000000000000000000000000000000000000..b250ce26fad69dd6aad0327e0beba2cb
 +    }
 +
 +    /**
++     * Fix27 item C: find this file's cloud document by searching
++     * the storage chat itself, for a row whose own address is
++     * gone and which no local twin could prove (see class doc).
++     * Caption search by id segment / content hash / name token
++     * first; when that finds nothing at all (search tokenisation
++     * can miss a name), a bounded newest-first page scan of the
++     * chat behind it. Adoption rules are in [cloudCandidate];
++     * nothing is adopted on name+size alone.
++     */
++    private suspend fun adoptFromCloudSearch(
++        entity: FileEntity,
++        fileDao: FileDao,
++        filePartDao: FilePartDao,
++        telegramClient: TelegramClient
++    ): FileEntity? {
++        // Hidden rows resolve through the vault's own paths, as
++        // in adoptTwin: a plain document must never be mapped
++        // onto a hidden row here.
++        if (entity.isHidden) return null
++        val hash = entity.contentHash?.takeIf { it.isNotBlank() }
++        // Size <= 0 still runs: the own-manifest-id document
++        // may prove itself and repair the size; every weaker
++        // proof is fenced off in cloudCandidate.
++        // The row's own chat first, then chats of same-size rows
++        // (a re-imported downloaded copy can sit under no chat
++        // or a stale one while its cloud bytes live in the
++        // storage chat a twin points at).
++        val chats = linkedSetOf<Long>()
++        entity.chatId?.let { chats += it }
++        if (entity.sizeBytes > 0) {
++            val sameSize = try {
++                fileDao.rowsBySizeForTwin(entity.sizeBytes, entity.id)
++            } catch (e: CancellationException) {
++                throw e
++            } catch (e: Exception) {
++                emptyList()
++            }
++            sameSize
++                .filter { !it.isHidden }
++                .mapNotNull { it.chatId }
++                .forEach { chats += it }
++        }
++        if (chats.isEmpty()) return null
++
++        val tokens = cloudSearchTokens(entity, hash)
++        for (chatId in chats.take(MAX_CLOUD_CHATS)) {
++            val found = linkedMapOf<Long, RemoteDocument>()
++            for (token in tokens) {
++                collectCloudPages(found) { cursor ->
++                    telegramClient.fetchDocumentsByQuery(
++                        chatId, token, cursor, CLOUD_PAGE_SIZE
++                    )
++                }
++                // A proved candidate ends the search: paging the
++                // remaining tokens would only spend Telegram
++                // calls on a download that can already start.
++                cloudCandidate(entity, hash, found.values.toList())
++                    ?.let { candidate ->
++                        return adoptCloudCandidate(
++                            entity, candidate, fileDao, filePartDao
++                        )
++                    }
++            }
++            if (found.isEmpty()) {
++                // Caption search found nothing in this chat at
++                // all: scan a bounded slice of the chat directly
++                // and read the manifests ourselves.
++                collectCloudPages(found, MAX_CLOUD_SCAN_PAGES) { cursor ->
++                    telegramClient.fetchDocuments(
++                        chatId, cursor, CLOUD_PAGE_SIZE
++                    )
++                }
++                cloudCandidate(entity, hash, found.values.toList())
++                    ?.let { candidate ->
++                        return adoptCloudCandidate(
++                            entity, candidate, fileDao, filePartDao
++                        )
++                    }
++            }
++        }
++        return null
++    }
++
++    /** Page one cloud search/scan into [found], bounded. */
++    private suspend fun collectCloudPages(
++        found: MutableMap<Long, RemoteDocument>,
++        maxPages: Int = MAX_CLOUD_QUERY_PAGES,
++        fetch: suspend (Long) -> com.drdisagree.teledrive.core.telegram.RemoteDocumentPage
++    ) {
++        var cursor = 0L
++        var pages = 0
++        while (pages < maxPages) {
++            val page = try {
++                fetch(cursor)
++            } catch (e: CancellationException) {
++                throw e
++            } catch (e: Exception) {
++                // Offline / Telegram failure: this search simply
++                // finds nothing; the caller's other fallbacks
++                // (and the real error from the message resolve)
++                // still stand.
++                SafeLog.w(TAG, "Cloud copy search failed", e)
++                return
++            }
++            pages++
++            page.documents.forEach { found[it.messageId] = it }
++            val next = page.nextFromMessageId
++            if (next == 0L || next == cursor) return
++            cursor = next
++        }
++    }
++
++    /**
++     * Caption-search tokens for this row: the longest id segment
++     * (the manifest caption carries the full id; a segment is
++     * one search word), the content hash (one word in the
++     * caption), and the longest name run. Every document found
++     * is re-proved from its parsed manifest, so a token only
++     * has to be selective, never exact.
++     */
++    private fun cloudSearchTokens(
++        entity: FileEntity,
++        hash: String?
++    ): List<String> {
++        val tokens = linkedSetOf<String>()
++        entity.id.split('-')
++            .maxByOrNull { it.length }
++            ?.takeIf { it.length >= 8 }
++            ?.let { tokens += it }
++        hash?.let { tokens += it }
++        Regex("[A-Za-z0-9]+").findAll(entity.name)
++            .map { it.value }
++            .filter { it.length >= 4 }
++            .maxByOrNull { it.length }
++            ?.let { tokens += it }
++        return tokens.toList()
++    }
++
++    private sealed interface CloudCandidate {
++        /** One whole-file document, with its parsed manifest. */
++        data class Whole(
++            val document: RemoteDocument,
++            val manifest: RemoteFileManifest?,
++            /** Own id / hash / unique id proved it (not metadata). */
++            val strong: Boolean
++        ) : CloudCandidate
++
++        /** A complete, exactly tiling part set. */
++        data class Parts(
++            val documents: List<Pair<RemoteDocument, RemoteFileManifest>>
++        ) : CloudCandidate
++    }
++
++    /**
++     * The one cloud document (or part set) proved to be this
++     * row's bytes, or null. Live documents before trashed ones;
++     * strong proof (own manifest id, content hash, Telegram
++     * unique id, complete parts) before the single exact-
++     * metadata match. A part document is never a whole file,
++     * size must match exactly, and a document a download just
++     * proved dead is skipped so Retry moves to the next copy.
++     */
++    private fun cloudCandidate(
++        entity: FileEntity,
++        hash: String?,
++        documents: List<RemoteDocument>
++    ): CloudCandidate? {
++        val usable = documents.filter { doc ->
++            doc.remoteFileId.isNotBlank() &&
++                !isDead(doc.remoteFileId) &&
++                !isDeadMessage(doc.chatId, doc.messageId)
++        }
++        if (usable.isEmpty()) return null
++
++        // Encrypted rows: the manifest caption is sealed, but
++        // the document is named by the row's own id
++        // ("<id>.tde", see copyRemote/upload). That exact name
++        // is the identity; the executor decrypts and size/hash
++        // verifies, so a wrong document cannot land.
++        if (entity.isEncrypted) {
++            // Audit fix: name-only proof (no size/hash can be
++            // checked against a sealed manifest) must not replace
++            // a parted row — adopting it deletes the part rows, so
++            // if this document is a stale whole upload and the
++            // download then fails verification, the parted copy
++            // that could have saved the file is gone. Same fence
++            // as the metadata proof below.
++            if (entity.partCount > 1) return null
++            return usable.firstOrNull {
++                it.fileName == "${entity.id}.tde"
++            }?.let { CloudCandidate.Whole(it, null, strong = true) }
++        }
++
++        val parsed = usable.mapNotNull { doc ->
++            parsePlainManifest(doc.caption)?.let { doc to it }
++        }.filter { (_, manifest) ->
++            !manifest.hidden && !manifest.encrypted &&
++                // A manifest hash contradicting the row's known
++                // hash is a different file, whatever else matches.
++                (hash == null || manifest.contentHash.isNullOrBlank() ||
++                    manifest.contentHash.equals(hash, ignoreCase = true))
++        }
++        if (parsed.isEmpty()) return null
++
++        for (trashed in listOf(false, true)) {
++            val pool = parsed.filter {
++                (it.second.trashedAt != null) == trashed
++            }
++            if (pool.isEmpty()) continue
++
++            // Complete part set for this row (own id, or the
++            // same content hash): rebuild the part rows instead
++            // of stranding a split copy whose local part rows
++            // were lost. Incomplete sets adopt nothing.
++            completeCloudParts(entity, hash, pool)
++                ?.let { return CloudCandidate.Parts(it) }
++
++            val whole = pool.filter { (doc, manifest) ->
++                manifest.partCount <= 1 &&
++                    doc.sizeBytes == manifest.sizeBytes &&
++                    (entity.sizeBytes <= 0 ||
++                        (doc.sizeBytes == entity.sizeBytes &&
++                            manifest.sizeBytes == entity.sizeBytes))
++            }
++            // Strong proof first, newest document first (the
++            // search returns newest first): own manifest id,
++            // then matching hash, then matching unique id.
++            whole.firstOrNull { it.second.fileId == entity.id }
++                ?.let {
++                    return CloudCandidate.Whole(it.first, it.second, true)
++                }
++            if (entity.sizeBytes <= 0) {
++                // Without a recorded size only the own-id
++                // manifest above may prove a document; anything
++                // else has nothing to verify against.
++                continue
++            }
++            if (hash != null) {
++                whole.firstOrNull {
++                    it.second.contentHash
++                        ?.equals(hash, ignoreCase = true) == true
++                }?.let {
++                    return CloudCandidate.Whole(it.first, it.second, true)
++                }
++            }
++            entity.remoteUniqueId?.takeIf { it.isNotBlank() }?.let { uid ->
++                whole.firstOrNull { it.first.uniqueFileId == uid }
++                    ?.let {
++                        return CloudCandidate.Whole(
++                            it.first, it.second, true
++                        )
++                    }
++            }
++            // Exact copy metadata, single candidate only — the
++            // same bar as the local metadata twin, but against
++            // the cloud index, so a source row deleted from the
++            // library no longer strands its copy. A parted row
++            // never takes this weaker proof for a whole file:
++            // deleting its part rows needs strong proof above.
++            if (entity.partCount <= 1) {
++                val metadata = whole.filter { (_, manifest) ->
++                    copyNameRelation(entity, manifest.name) &&
++                        manifest.mimeType == entity.mimeType &&
++                        manifest.createdAt == entity.createdAt &&
++                        ((manifest.durationMs != null &&
++                            manifest.durationMs == entity.durationMs) ||
++                            (manifest.width != null &&
++                                manifest.height != null &&
++                                manifest.width == entity.width &&
++                                manifest.height == entity.height) ||
++                            // Neither side recorded duration or
++                            // dimensions (a cloud-only video the
++                            // phone never probed): name, size,
++                            // mime and the exact created-at a
++                            // copy inherits, single candidate,
++                            // is the proof that remains.
++                            (manifest.durationMs == null &&
++                                entity.durationMs == null &&
++                                manifest.width == null &&
++                                entity.width == null))
++                }
++                metadata.singleOrNull()?.let {
++                    return CloudCandidate.Whole(it.first, it.second, false)
++                }
++            }
++        }
++        return null
++    }
++
++    /** A complete part set from cloud manifests, or null. */
++    private fun completeCloudParts(
++        entity: FileEntity,
++        hash: String?,
++        pool: List<Pair<RemoteDocument, RemoteFileManifest>>
++    ): List<Pair<RemoteDocument, RemoteFileManifest>>? {
++        val parts = pool.filter { (doc, manifest) ->
++            manifest.partCount > 1 &&
++                (manifest.fileId == entity.id ||
++                    (hash != null && manifest.contentHash
++                        ?.equals(hash, ignoreCase = true) == true)) &&
++                doc.sizeBytes == manifest.partSize &&
++                manifest.partSize > 0
++        }
++        if (parts.isEmpty()) return null
++        // One manifest id's set only: mixing two copies' parts
++        // could join bytes from different uploads. Audit fix:
++        // duplicate documents of the same set (a re-uploaded part,
++        // a superseded set still in the chat) used to make
++        // set.size != count and strand a complete set. Group by
++        // the manifest identity a set shares, then keep the first
++        // (newest) document per part index inside that identity —
++        // parts from a different upload carry a different
++        // modified-at/hash/size and never mix in.
++        val byFile = parts.groupBy { (_, manifest) ->
++            listOf(
++                manifest.fileId, manifest.name, manifest.mimeType,
++                manifest.sizeBytes.toString(),
++                manifest.contentHash?.lowercase().orEmpty(),
++                manifest.createdAt.toString(),
++                manifest.modifiedAt.toString(),
++                manifest.partCount.toString()
++            )
++        }
++        for ((_, group) in byFile) {
++            val count = group.first().second.partCount
++            if (count <= 1) continue
++            val set = group.distinctBy { it.second.partIndex }
++            if (set.size != count) continue
++            val sorted = set.sortedBy { it.second.partIndex }
++            var offset = 0L
++            var exact = true
++            for ((index, pair) in sorted.withIndex()) {
++                val manifest = pair.second
++                if (manifest.partIndex != index ||
++                    manifest.partOffset != offset ||
++                    manifest.partCount != count
++                ) {
++                    exact = false
++                    break
++                }
++                offset += manifest.partSize
++            }
++            if (!exact) continue
++            if (entity.sizeBytes > 0 && offset != entity.sizeBytes) {
++                continue
++            }
++            if (set.any { it.second.sizeBytes != offset }) continue
++            return sorted
++        }
++        return null
++    }
++
++    /** Write a proved cloud candidate onto the row. */
++    private suspend fun adoptCloudCandidate(
++        entity: FileEntity,
++        candidate: CloudCandidate,
++        fileDao: FileDao,
++        filePartDao: FilePartDao
++    ): FileEntity? {
++        // Re-read: the world may have moved during the search.
++        val current = fileDao.byId(entity.id) ?: return null
++        if (current.trashedAt != null || current.isHidden ||
++            current.isEncrypted != entity.isEncrypted
++        ) {
++            return null
++        }
++        if (partsReady(current, filePartDao)) return current
++        when (candidate) {
++            is CloudCandidate.Whole -> {
++                val doc = candidate.document
++                fileDao.setRemoteMapping(
++                    id = current.id,
++                    chatId = doc.chatId,
++                    messageId = doc.messageId,
++                    remoteFileId = doc.remoteFileId,
++                    remoteUniqueId = doc.uniqueFileId
++                        .takeIf { it.isNotBlank() }
++                        ?: current.remoteUniqueId,
++                    state = BackupState.BACKED_UP,
++                    encrypted = current.isEncrypted
++                )
++                // Junk/incomplete part rows would send the
++                // executor down the parts path to fail although
++                // a whole-file document just resolved.
++                filePartDao.deleteFor(listOf(current.id))
++                fileDao.setPartCount(current.id, 0)
++                val manifest = candidate.manifest
++                if (manifest != null) {
++                    if (current.sizeBytes <= 0 &&
++                        manifest.sizeBytes > 0
++                    ) {
++                        fileDao.setSizeBytes(
++                            current.id, manifest.sizeBytes
++                        )
++                    }
++                    // Strong proof only: the manifest hash then
++                    // hash-verifies the download itself. A
++                    // metadata-only match must not stamp another
++                    // file's hash onto this row.
++                    if (candidate.strong &&
++                        !manifest.contentHash.isNullOrBlank()
++                    ) {
++                        fileDao.setContentHashIfBlank(
++                            current.id, manifest.contentHash
++                        )
++                    }
++                }
++            }
++            is CloudCandidate.Parts -> {
++                val first = candidate.documents.first()
++                fileDao.setRemoteMapping(
++                    id = current.id,
++                    chatId = first.first.chatId,
++                    messageId = first.first.messageId,
++                    remoteFileId = first.first.remoteFileId,
++                    remoteUniqueId = first.first.uniqueFileId
++                        .takeIf { it.isNotBlank() }
++                        ?: current.remoteUniqueId,
++                    state = BackupState.BACKED_UP,
++                    encrypted = current.isEncrypted
++                )
++                val adopted = candidate.documents.map { (doc, manifest) ->
++                    FilePartEntity(
++                        fileId = current.id,
++                        partIndex = manifest.partIndex,
++                        chatId = doc.chatId,
++                        messageId = doc.messageId,
++                        remoteFileId = doc.remoteFileId,
++                        remoteUniqueId = doc.uniqueFileId
++                            .takeIf { it.isNotBlank() },
++                        plainOffset = manifest.partOffset,
++                        plainSize = manifest.partSize,
++                        storedSize = doc.sizeBytes,
++                        uploadedAt = doc.dateSeconds * 1000L
++                    )
++                }
++                adopted.forEach { filePartDao.upsert(it) }
++                filePartDao.deleteExcept(
++                    current.id, adopted.map { it.partIndex }
++                )
++                fileDao.setPartCount(current.id, adopted.size)
++                val total = adopted.sumOf { it.plainSize }
++                if (current.sizeBytes <= 0 && total > 0) {
++                    fileDao.setSizeBytes(current.id, total)
++                }
++                candidate.documents.first().second.contentHash
++                    ?.takeIf { it.isNotBlank() }
++                    ?.let {
++                        fileDao.setContentHashIfBlank(current.id, it)
++                    }
++            }
++        }
++        val refreshed = fileDao.byId(current.id) ?: return null
++        return if (partsReady(refreshed, filePartDao) ||
++            (!refreshed.remoteFileId.isNullOrBlank() &&
++                !isDead(refreshed.remoteFileId))
++        ) {
++            refreshed
++        } else {
++            null
++        }
++    }
++
++    private fun copyNameRelation(
++        entity: FileEntity,
++        otherName: String
++    ): Boolean =
++        entity.name == otherName ||
++            FileNameUtils.isCopyOf(entity.name, otherName) ||
++            FileNameUtils.isCopyOf(otherName, entity.name)
++
++    /** Plain ("td1:") manifest from a caption, or null. */
++    private fun parsePlainManifest(caption: String): RemoteFileManifest? {
++        if (!caption.startsWith(PLAIN_MANIFEST_PREFIX)) return null
++        return runCatching {
++            manifestJson.decodeFromString(
++                RemoteFileManifest.serializer(),
++                caption.removePrefix(PLAIN_MANIFEST_PREFIX)
++            )
++        }.getOrNull()
++    }
++
++    private val manifestJson = Json { ignoreUnknownKeys = true }
++
++    /**
 +     * Hash of the copy already on this phone, when it is exactly
 +     * the recorded size. Only used to find a cloud twin for a
 +     * row with no address.
@@ -44167,6 +46223,14 @@ index 0000000000000000000000000000000000000000..b250ce26fad69dd6aad0327e0beba2cb
 +    private const val MAX_TWIN_SCAN = 64
 +    private const val MAX_TWIN_HASH = 4
 +    private const val MAX_DEAD = 512
++    // Fix27 item C cloud search bounds: only ever runs when a
++    // download would otherwise fail, but still capped so one
++    // tap/retry never pages a whole big account.
++    private const val MAX_CLOUD_CHATS = 4
++    private const val CLOUD_PAGE_SIZE = 100
++    private const val MAX_CLOUD_QUERY_PAGES = 5
++    private const val MAX_CLOUD_SCAN_PAGES = 10
++    private const val PLAIN_MANIFEST_PREFIX = "td1:"
 +}
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferDrainResult.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferDrainResult.kt
 index e26f0c0c08ed0dcdc5d1c15826cee8427db4beaf..ca2361bd078eb721974ae0308e08698d70030fca 100644
@@ -44192,7 +46256,7 @@ index ba8156b8ef6122972696a23c7e4c2f487de77a27..f8f14f1a714608593d32fa5fe448a776
 +    singleOf(::DecryptOldFilesService)
  }
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferExecutor.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferExecutor.kt
-index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..60d8674306bf90d85ffbf6f42cbb9fcbe084f14e 100644
+index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..566fb0d9f4acc2c35e0a7de520caa73322459058 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferExecutor.kt
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/core/transfer/TransferExecutor.kt
 @@ -11,6 +11,7 @@ import com.drdisagree.teledrive.core.files.FileImporter
@@ -45386,7 +47450,7 @@ index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..60d8674306bf90d85ffbf6f42cbb9fcb
              folderPathResolver.pathOf(entity.folderId)
          } else {
              null
-@@ -603,26 +1265,201 @@ class TransferExecutor(
+@@ -603,28 +1265,209 @@ class TransferExecutor(
  
      private suspend fun reuseExistingCopy(
          transfer: TransferEntity,
@@ -45593,9 +47657,18 @@ index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..60d8674306bf90d85ffbf6f42cbb9fcb
 +            (entity.sizeBytes > 0 || entity.contentHash != null) &&
 +                target.length() == entity.sizeBytes && (
                      entity.contentHash == null ||
-                             Hashing.sha256(target.read()) == entity.contentHash
+-                            Hashing.sha256(target.read()) == entity.contentHash
++                            // Case-insensitive, like the single-file
++                            // finalize: a hash stored upper-case by
++                            // another client/version failed every
++                            // parted download's verification forever
++                            // (fix27 item C).
++                            Hashing.sha256(target.read())
++                                ?.equals(entity.contentHash, ignoreCase = true) == true
                      )
-@@ -633,10 +1470,34 @@ class TransferExecutor(
+         }
+         transferDao.setStage(transfer.id, null, System.currentTimeMillis())
+@@ -633,10 +1476,34 @@ class TransferExecutor(
              transferDao.setLocalPath(transfer.id, null)
              return TransferOutcome.Failed(messages.verifyFailed)
          }
@@ -45634,7 +47707,7 @@ index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..60d8674306bf90d85ffbf6f42cbb9fcb
          return TransferOutcome.Completed
      }
  
-@@ -644,15 +1505,21 @@ class TransferExecutor(
+@@ -644,15 +1511,21 @@ class TransferExecutor(
          transfer: TransferEntity,
          fileId: String,
          tdlibPath: String,
@@ -45658,7 +47731,7 @@ index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..60d8674306bf90d85ffbf6f42cbb9fcb
                  ?: return TransferOutcome.Failed(messages.keyMissing)
          } else {
              null
-@@ -662,7 +1529,7 @@ class TransferExecutor(
+@@ -662,7 +1535,7 @@ class TransferExecutor(
          var writtenBytes = 0L
          var verificationFailed = false
  
@@ -45667,7 +47740,7 @@ index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..60d8674306bf90d85ffbf6f42cbb9fcb
          val savedPath = downloadWriter.write(
              fileName = entity.name,
              mimeType = entity.mimeType,
-@@ -691,7 +1558,12 @@ class TransferExecutor(
+@@ -691,7 +1564,12 @@ class TransferExecutor(
                  }
              }
              tracked.flush()
@@ -45681,7 +47754,7 @@ index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..60d8674306bf90d85ffbf6f42cbb9fcb
              val hashMismatch = digest != null && !digest.digest()
                  .joinToString("") { "%02x".format(it) }
                  .equals(entity.contentHash, ignoreCase = true)
-@@ -707,11 +1579,33 @@ class TransferExecutor(
+@@ -707,11 +1585,33 @@ class TransferExecutor(
              }
          )
  
@@ -45717,7 +47790,7 @@ index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..60d8674306bf90d85ffbf6f42cbb9fcb
      /**
       * The user's own file only goes when the setting asks, it is not kept offline, and it still
       * hashes to what was uploaded.
-@@ -733,11 +1627,9 @@ class TransferExecutor(
+@@ -733,11 +1633,9 @@ class TransferExecutor(
  
          val source = File(localPath)
          if (!source.isFile || source.length() != entity.sizeBytes) return
@@ -45732,7 +47805,7 @@ index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..60d8674306bf90d85ffbf6f42cbb9fcb
          val cleanup = localCopyDeleter.delete(listOf(localPath))
          if (cleanup.deletedCount > 0) fileDao.setLocalPath(entity.id, null)
      }
-@@ -746,12 +1638,15 @@ class TransferExecutor(
+@@ -746,12 +1644,15 @@ class TransferExecutor(
          document: RemoteDocument,
          source: File,
          plainSize: Long,
@@ -45750,7 +47823,7 @@ index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..60d8674306bf90d85ffbf6f42cbb9fcb
      }
  
      private fun piecesOf(parts: List<FilePartEntity>): List<UploadedPiece>? = parts.map { part ->
-@@ -764,12 +1659,141 @@ class TransferExecutor(
+@@ -764,12 +1665,141 @@ class TransferExecutor(
          )
      }
  
@@ -45894,7 +47967,7 @@ index 663668e90026d4c8ce99aadf4d1f9cd41de1e13a..60d8674306bf90d85ffbf6f42cbb9fcb
      }
  
      private fun stagingDir(): File =
-@@ -777,9 +1801,13 @@ class TransferExecutor(
+@@ -777,9 +1807,13 @@ class TransferExecutor(
  
      companion object {
          private const val TAG = "TransferExecutor"
@@ -47936,7 +50009,7 @@ index b215273feaf80170baa68fb38bccc16b287a46d5..30aa40996c43f8a4019371f59d2ed351
              AppResult.Failure(
                  if (e.isRateLimit) AppError.RateLimited(e.retryAfterSeconds ?: 0)
 diff --git a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FileRepositoryImpl.kt b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FileRepositoryImpl.kt
-index e3762417139b37ebcf1c5d1a0f0db96756b0d1f9..b96611a110410450098e1a1394497ed420732671 100644
+index e3762417139b37ebcf1c5d1a0f0db96756b0d1f9..cfa9a9f2845cad6249bdf938bf5773f0bde3b221 100644
 --- a/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FileRepositoryImpl.kt
 +++ b/shared/src/jvmCommonMain/kotlin/com/drdisagree/teledrive/data/repository/FileRepositoryImpl.kt
 @@ -22,10 +22,15 @@ import com.drdisagree.teledrive.core.publish.PublishScheduler
@@ -48337,7 +50410,7 @@ index e3762417139b37ebcf1c5d1a0f0db96756b0d1f9..b96611a110410450098e1a1394497ed4
              fileId = copy.id,
              name = copy.name,
              folderPath = folderPathResolver.pathOf(copy.folderId),
-@@ -433,32 +666,195 @@ class FileRepositoryImpl(
+@@ -433,32 +666,203 @@ class FileRepositoryImpl(
              height = copy.height,
              durationMs = copy.durationMs
          )
@@ -48426,6 +50499,14 @@ index e3762417139b37ebcf1c5d1a0f0db96756b0d1f9..b96611a110410450098e1a1394497ed4
 +                )
 +            } else {
 +                for (part in sourceParts) {
++                    // A part row can carry a remote id/message but no
++                    // chat (older/copied rows): part.chatId!! crashed
++                    // the copy with an NPE. Fall back to the source
++                    // row's chat, else fail as "no remote copy".
++                    val partChatId = part.chatId ?: source.chatId
++                        ?: throw TelegramException(
++                            404, "File has no remote copy"
++                        )
 +                    val partManifest = baseManifest.copy(
 +                        version = RemoteFileManifest.PART_VERSION,
 +                        partCount = sourceParts.size,
@@ -48436,16 +50517,16 @@ index e3762417139b37ebcf1c5d1a0f0db96756b0d1f9..b96611a110410450098e1a1394497ed4
 +                    val partRemoteId = part.remoteFileId
 +                        ?.takeIf { it.isNotBlank() }
 +                        ?: part.messageId?.let { messageId ->
-+                            telegramClient.openChat(part.chatId!!)
++                            telegramClient.openChat(partChatId)
 +                            telegramClient.getDocument(
-+                                part.chatId!!, messageId
++                                partChatId, messageId
 +                            )?.remoteFileId?.takeIf { it.isNotBlank() }
 +                        }
 +                        ?: throw TelegramException(
 +                            404, "File has no remote copy"
 +                        )
 +                    val document = telegramClient.copyDocument(
-+                        chatId = part.chatId!!,
++                        chatId = partChatId,
 +                        remoteFileId = partRemoteId,
 +                        fileName = if (copy.isEncrypted) {
 +                            FileParts.nameFor(copy.id, part.partIndex)
@@ -48555,7 +50636,7 @@ index e3762417139b37ebcf1c5d1a0f0db96756b0d1f9..b96611a110410450098e1a1394497ed4
          return runCatching { source.copyTo(target, overwrite = false).absolutePath }
              .getOrNull()
      }
-@@ -534,11 +930,36 @@ class FileRepositoryImpl(
+@@ -534,11 +938,36 @@ class FileRepositoryImpl(
      override suspend fun setFilesFavorite(ids: List<String>, favorite: Boolean) {
          ids.chunked(SQL_BATCH).forEach { fileDao.setFavorite(it, favorite) }
          markFilesDirty(ids)
@@ -48592,7 +50673,7 @@ index e3762417139b37ebcf1c5d1a0f0db96756b0d1f9..b96611a110410450098e1a1394497ed4
      }
  
      override suspend fun setFilesArchived(ids: List<String>, archived: Boolean) {
-@@ -564,17 +985,87 @@ class FileRepositoryImpl(
+@@ -564,17 +993,87 @@ class FileRepositoryImpl(
      override suspend fun importLocalFile(
          localPath: String,
          folderId: String?,
@@ -48686,7 +50767,7 @@ index e3762417139b37ebcf1c5d1a0f0db96756b0d1f9..b96611a110410450098e1a1394497ed4
  
          val name = fileDao.freeNameIn(folderId, displayName ?: source.name)
          val mime = MimeTypes.fromFileName(name)
-@@ -587,13 +1078,14 @@ class FileRepositoryImpl(
+@@ -587,13 +1086,14 @@ class FileRepositoryImpl(
              name = name,
              sizeBytes = source.length(),
              mimeType = mime,
@@ -48702,7 +50783,7 @@ index e3762417139b37ebcf1c5d1a0f0db96756b0d1f9..b96611a110410450098e1a1394497ed4
              createdAt = capturedAt ?: source.lastModified().takeIf { it > 0 } ?: now,
              modifiedAt = source.lastModified().takeIf { it > 0 } ?: now,
              addedAt = now
-@@ -602,6 +1094,32 @@ class FileRepositoryImpl(
+@@ -602,6 +1102,32 @@ class FileRepositoryImpl(
          return AppResult.Success(entity.toDomain())
      }
  
@@ -48735,7 +50816,7 @@ index e3762417139b37ebcf1c5d1a0f0db96756b0d1f9..b96611a110410450098e1a1394497ed4
      override fun observeFilesByIds(ids: List<String>): Flow<List<DriveFile>> {
          if (ids.isEmpty()) return flowOf(emptyList())
          return combine(ids.chunked(SQL_BATCH).map { fileDao.observeByIds(it) }) { batches ->
-@@ -617,10 +1135,62 @@ class FileRepositoryImpl(
+@@ -617,10 +1143,62 @@ class FileRepositoryImpl(
  
      override suspend fun reconcileLocalCopies(ids: List<String>) {
          rowsByIds(ids)
@@ -48800,7 +50881,7 @@ index e3762417139b37ebcf1c5d1a0f0db96756b0d1f9..b96611a110410450098e1a1394497ed4
      override suspend fun saveNote(
          fileId: String?,
          folderId: String?,
-@@ -633,30 +1203,25 @@ class FileRepositoryImpl(
+@@ -633,30 +1211,25 @@ class FileRepositoryImpl(
          val now = System.currentTimeMillis()
  
          if (existing == null) {
@@ -48841,7 +50922,7 @@ index e3762417139b37ebcf1c5d1a0f0db96756b0d1f9..b96611a110410450098e1a1394497ed4
                  backupState = BackupState.NONE,
                  modifiedAt = now
              )
-@@ -670,13 +1235,19 @@ class FileRepositoryImpl(
+@@ -670,13 +1243,19 @@ class FileRepositoryImpl(
      }
  
      override suspend fun readNote(fileId: String): AppResult<String> {
@@ -48863,7 +50944,7 @@ index e3762417139b37ebcf1c5d1a0f0db96756b0d1f9..b96611a110410450098e1a1394497ed4
          val remoteFileId = entity.remoteFileId ?: return null
          var downloaded: String? = null
          telegramClient.downloadDocument(remoteFileId).collect { event ->
-@@ -687,7 +1258,9 @@ class FileRepositoryImpl(
+@@ -687,7 +1266,9 @@ class FileRepositoryImpl(
          val target = File(source.parentFile, "note-${entity.id}.tmp")
          val body = runCatching {
              if (entity.isEncrypted) {
@@ -48874,7 +50955,7 @@ index e3762417139b37ebcf1c5d1a0f0db96756b0d1f9..b96611a110410450098e1a1394497ed4
                  source.inputStream().buffered().use { input ->
                      target.outputStream().buffered().use { output ->
                          streamCrypto.decryptStream(key, input, output)
-@@ -715,22 +1288,59 @@ class FileRepositoryImpl(
+@@ -715,22 +1296,59 @@ class FileRepositoryImpl(
          return Markdown.plain(firstLine).take(NOTE_TITLE_LIMIT)
      }
  
@@ -48942,7 +51023,7 @@ index e3762417139b37ebcf1c5d1a0f0db96756b0d1f9..b96611a110410450098e1a1394497ed4
      private fun holdsSameContent(entity: FileEntity, source: File): Boolean {
          if (entity.sizeBytes != source.length()) return false
          val hash = entity.contentHash ?: return true
-@@ -740,6 +1350,12 @@ class FileRepositoryImpl(
+@@ -740,6 +1358,12 @@ class FileRepositoryImpl(
      override suspend fun reviveTrashedCopy(
          localPath: String,
          folderId: suspend () -> String?
@@ -48955,7 +51036,7 @@ index e3762417139b37ebcf1c5d1a0f0db96756b0d1f9..b96611a110410450098e1a1394497ed4
      ): DriveFile? {
          val source = File(localPath)
          if (!source.exists() || !source.isFile) return null
-@@ -748,7 +1364,7 @@ class FileRepositoryImpl(
+@@ -748,7 +1372,7 @@ class FileRepositoryImpl(
              source.name,
              source.length(),
              activeChannel.id()
@@ -48964,7 +51045,7 @@ index e3762417139b37ebcf1c5d1a0f0db96756b0d1f9..b96611a110410450098e1a1394497ed4
          if (candidates.isEmpty()) return null
  
          val localHash = Hashing.sha256(source) ?: return null
-@@ -758,29 +1374,177 @@ class FileRepositoryImpl(
+@@ -758,29 +1382,177 @@ class FileRepositoryImpl(
          fileDao.restoreFromTrash(listOf(match.id))
          fileDao.move(listOf(match.id), folderId(), now)
          fileDao.setLocalPath(match.id, source.absolutePath)
@@ -52348,10 +54429,10 @@ index 0000000000000000000000000000000000000000..686d23bdb12a8b978c81a1709a5d70a1
 +}
 diff --git a/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/collection/VaultThumb.android.kt b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/collection/VaultThumb.android.kt
 new file mode 100644
-index 0000000000000000000000000000000000000000..ba92d7e8455831fab203509ce035086dfc4d7d25
+index 0000000000000000000000000000000000000000..975d957e0faa075cb2fb617026ede9ee68719b0a
 --- /dev/null
 +++ b/ui/src/androidMain/kotlin/com/drdisagree/teledrive/presentation/collection/VaultThumb.android.kt
-@@ -0,0 +1,61 @@
+@@ -0,0 +1,63 @@
 +package com.drdisagree.teledrive.presentation.collection
 +
 +import android.graphics.Bitmap
@@ -52364,7 +54445,9 @@ index 0000000000000000000000000000000000000000..ba92d7e8455831fab203509ce035086d
 +    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
 +    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
 +    var sample = 1
-+    while (bounds.outWidth / (sample * 2) >= 256 && bounds.outHeight / (sample * 2) >= 256) {
++    // || not &&: a panorama/tall screenshot has one small side,
++    // so && left sample=1 and decoded the whole image (OOM).
++    while (bounds.outWidth / (sample * 2) >= 256 || bounds.outHeight / (sample * 2) >= 256) {
 +        sample *= 2
 +    }
 +    val options = BitmapFactory.Options().apply { inSampleSize = sample }
